@@ -375,6 +375,8 @@ function render() {
   for (const b of document.querySelectorAll("[data-uni]")) b.setAttribute("aria-pressed", b.dataset.uni === state.uni);
   const here = campusesOf(mine());
   $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${state.favFirst}">★ Favourites first</button>` : "")
+    // sync, next to the favourites: once you have any (opens the sync window; shows when it's set up)
+    + (sync.SYNC_URL && state.favs.size ? `<button class="chip${sync.syncOn() ? " synced" : ""}" type="button" data-k="sync">${sync.syncOn() ? "☁ Synced ✓" : "☁ Sync"}</button>` : "")
     + FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
     `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label}</button>`).join("");
   $("#when").hidden = state.tab !== "rooms";
@@ -437,6 +439,7 @@ function bind() {
   $("#chips").addEventListener("click", (e) => {
     const c = e.target.closest("[data-k]"); if (!c) return;
     if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
+    if (c.dataset.k === "sync") return $("#syncOpen").click();
     const on = state.on[state.tab], k = c.dataset.k;
     if (!on.includes(k)) STATS.filter(`${state.tab === "spaces" ? "Study spaces" : "Free rooms"}: ${c.textContent}`);
     state.on[state.tab] = on.includes(k) ? on.filter((x) => x !== k) : [...on, k];
@@ -595,7 +598,7 @@ function setupSync() {
     try {
       if (act === "new") { await sync.create(); show(); render(); STATS.act("sync_new"); }
       else if (act === "copy") { await navigator.clipboard?.writeText(sync.syncCode()); toast("✓ Code copied"); }
-      else if (act === "off") { sync.disconnect(); show(); }
+      else if (act === "off") { sync.disconnect(); show(); render(); }
     } catch (err) { console.warn(err); show("Couldn't reach the sync service. Check your connection and try again."); }
   });
   dlg.addEventListener("submit", async (e) => {
