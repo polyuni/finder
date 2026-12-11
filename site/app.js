@@ -74,7 +74,7 @@ const FILTERS = {
 };
 
 const state = {
-  tab: store.get("tab", "spaces"),
+  tab: store.get("startTab", "") || store.get("tab", "spaces"), // Settings → "Open on", else the tab used last
   uni: store.get("uni", "both"), // "eth" | "uzh" | "both", shared with the map
   on: store.get("filters", { spaces: [], rooms: ["free"] }),
   q: "",
@@ -404,6 +404,39 @@ function roomCard(r) {
   </article>`;
 }
 
+// ---- "Your rooms this week" (Classrooms tab): the free times of your favourite classrooms over the next 7 days,
+// from the same bookings as the list (07–21; "free" means not booked). Off in Settings → Extras.
+function roomWeek() {
+  if (!store.get("timetable", true)) return "";
+  const mine = state.rooms.filter((r) => ofUni(r) && isFav(r));
+  if (!mine.length) return "";
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); d.setHours(12, 0, 0, 0); return d; });
+  const nowFrac = (() => { const n = new Date(); return (n.getHours() + n.getMinutes() / 60 - 7) / 14; })();
+  const rooms = mine.map((r, ri) => {
+    const rows = days.map((d, i) => {
+      const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
+      if (d.getDay() === 0 || d.getDay() === 6) return `<li class="we"><span class="d">${label}</span><span class="free">Weekend: closed</span></li>`;
+      const blocks = daySchedule(r.busy, d);
+      const free = blocks.filter(([a, b, booked]) => !booked && b - a >= 30 * 6e4 && (i > 0 || b > new Date()));
+      const text = !blocks.some((b) => b[2]) ? "free all day"
+        : free.length ? `free ${free.map(([a, b]) => `${hhmm(i === 0 && a < new Date() ? new Date() : a)}–${hhmm(b)}`).join(", ")}`
+        : i === 0 ? "no more free time today" : "booked all day";
+      const bar = dayTimeline(r.busy, d).map(([a, b]) => `<i style="left:${a * 100}%;width:${(b - a) * 100}%"></i>`).join("")
+        + (i === 0 && nowFrac > 0 && nowFrac < 1 ? `<b style="left:${nowFrac * 100}%"></b>` : "");
+      return `<li><span class="d">${label}</span><span class="timeline tt-bar" aria-hidden="true">${bar}</span><span class="free">${text}</span></li>`;
+    }).join("");
+    return `<details class="ttroom"${ri === 0 || mine.length <= 2 ? " open" : ""}><summary><span class="star-on">★</span> ${esc(r.title)}
+      <small>${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""}</small></summary><ul class="tt">${rows}</ul></details>`;
+  }).join("");
+  return `<section class="trcard tt-card" aria-label="Your rooms this week"><div class="trtitle"><h2>Your rooms this week</h2>
+    <span class="sub">free times 07–21, from the bookings</span></div>${rooms}</section>`;
+}
+
+// "This week" (site/trends.js): on the Libraries tab until closed for the week (Settings → Extras turns it off)
+const weekId = () => { const d = new Date(); d.setDate(d.getDate() - todayWd()); return d.toDateString(); };
+const digestHere = () => store.get("digest", true) && store.get("digestHidden", "") !== weekId()
+  ? trends.digest(state.spaces.filter(ofUni), state.trMeta, { home: state.home, favs: state.favs, closable: true }) : "";
+
 function render() {
   for (const b of document.querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", b.dataset.tab === state.tab);
   $("#list").setAttribute("aria-labelledby", `tab-${state.tab}`);
@@ -416,8 +449,9 @@ function render() {
   $("#when").hidden = state.tab !== "rooms";
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
-  $("#list").innerHTML = tr ? trends.view(candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)), state.trMeta, state.tr)
-    : hint(items) + (items.length
+  const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
+  $("#list").innerHTML = tr ? trends.digest(trPlaces, state.trMeta, { home: state.home, favs: state.favs }) + trends.view(trPlaces, state.trMeta, state.tr)
+    : (state.tab === "spaces" ? digestHere() : roomWeek()) + hint(items) + (items.length
     ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
     : `<p class="empty">${state.tab === "rooms" && state.on.rooms.includes("free")
@@ -540,6 +574,8 @@ function bind() {
       return render();
     }
     // Trends tab: period, weekday to plan, a place's week
+    if (e.target.closest("[data-digest-close]")) { store.set("digestHidden", weekId()); toast("Hidden until next week"); return render(); }
+    if (e.target.closest(".tt-card")) return; // the rooms' week: its own open/close (details)
     const trp = e.target.closest("[data-trp]");
     if (trp) { state.tr.period = trp.dataset.trp; store.set("trPeriod", state.tr.period); return render(); }
     const trd = e.target.closest("[data-trday]");
@@ -565,14 +601,67 @@ function bind() {
     render();
   });
   $("#locate").addEventListener("click", () => locate(state.watch == null));
-  // Home campus (footer): listed first, and the Trends tab and the map start there
-  const home = $("#home");
-  home.value = state.home;
-  home.addEventListener("change", () => {
-    state.home = home.value; store.set("home", state.home);
-    const key = CAMPUS.find(([, name]) => name === state.home)?.[0];
-    state.on.trends = key ? [key] : []; store.set("filters", state.on);
-    render(); toast(state.home ? `⌂ Home campus: ${state.home}` : "No home campus");
+}
+
+// Home campus: listed first, and the Trends tab (its campus chip) and the map start there
+function setHome(home) {
+  state.home = home; store.set("home", home);
+  const key = CAMPUS.find(([, name]) => name === home)?.[0];
+  state.on.trends = key ? [key] : []; store.set("filters", state.on);
+  render(); toast(home ? `⌂ Home campus: ${home}` : "No home campus");
+}
+
+// ---- Settings (the gear in the header, and the footer link)
+const applyTheme = (t) => {
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+};
+function setupSettings() {
+  const dlg = $("#settings");
+  const opt = (v, label, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${label}</option>`;
+  const check = (k, label, on) => `<label class="tog"><input type="checkbox" data-set="${k}"${on ? " checked" : ""}><span>${label}</span></label>`;
+  const show = () => {
+    const code = sync.syncOn() && sync.syncCode(), theme = store.get("theme", "auto");
+    dlg.querySelector(".body").innerHTML = `
+      ${sync.SYNC_URL ? `<section><h3>★ Sync favourites</h3>
+        <p class="sub">${code ? `On, with the code <b>${esc(code)}</b>.` : "Off: your favourites are only on this device."}</p>
+        <p><button type="button" class="chip" data-set="sync">${code ? "Code, undo and earlier versions" : "Set up sync"}</button></p></section>` : ""}
+      <section><h3>⌂ Home campus</h3>
+        <p class="sub">Its places come first, and the Trends tab and the map start there.</p>
+        <select data-set="home" aria-label="Home campus">${opt("", "Not set", state.home)}${CAMPUS.map(([, n]) => opt(n, n, state.home)).join("")}</select></section>
+      <section><h3>Appearance</h3>
+        <div class="seg" role="group" aria-label="Appearance">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) =>
+          `<button type="button" data-theme-pick="${v}" aria-pressed="${v === theme}">${l}</button>`).join("")}</div>
+        <p class="sub">Auto follows your phone or computer.</p></section>
+      <section><h3>Open on</h3>
+        <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("spaces", "Libraries & lounges", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}</select></section>
+      <section><h3>Extras</h3>
+        ${check("digest", "“This week” summary on the Libraries tab", store.get("digest", true))}
+        ${check("timetable", "Your favourite classrooms’ week on the Classrooms tab", store.get("timetable", true))}</section>
+      <section><h3>Tips</h3>
+        <p class="sub">Bring back the hints you closed (sync, add to home screen, this week's summary).</p>
+        <p><button type="button" class="chip" data-set="hints">Show tips again</button></p></section>
+      <section><h3>Data</h3><p class="sub">${$("#health").innerHTML || "No status yet."}</p></section>`;
+  };
+  const open = () => { show(); dlg.showModal(); STATS.act("settings_open"); };
+  $("#gear").addEventListener("click", open);
+  $("#setOpen").addEventListener("click", open);
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close();
+    const th = e.target.closest("[data-theme-pick]");
+    if (th) { const t = th.dataset.themePick; store.set("theme", t); applyTheme(t); show(); return; }
+    const b = e.target.closest("button[data-set]")?.dataset.set;
+    if (b === "sync") { dlg.close(); $("#syncOpen").click(); }
+    else if (b === "hints") {
+      for (const k of ["syncHint", "a2hs", "digestHidden"]) localStorage.removeItem(k);
+      render(); toast("Tips will show again");
+    }
+  });
+  dlg.addEventListener("change", (e) => {
+    const k = e.target.dataset.set, v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    if (k === "home") setHome(v);
+    else if (k === "start") { store.set("startTab", v); toast(v ? "Opens on that tab from now on" : "Opens on the tab you used last"); }
+    else if (k === "digest" || k === "timetable") { store.set(k, v); render(); }
   });
 }
 
@@ -627,6 +716,7 @@ function setupInstall() {
 async function main() {
   setupInstall(); // first: Android fires its event early
   bind();
+  setupSettings(); // before the data: Appearance etc. work even offline
   STATS.view();
   try {
     await Promise.all([loadSpaces(), loadRooms()]);
@@ -707,8 +797,7 @@ function historyHtml() {
 
 function setupSync() {
   if (!sync.SYNC_URL) return; // no sync service configured: no link
-  const dlg = $("#sync"), open = $("#syncOpen");
-  open.hidden = false;
+  const dlg = $("#sync"), open = $("#syncOpen"); // the (hidden) trigger: the badge, the hint and Settings click it
   const fav = () => { state.favs = new Set(store.get("favs", [])); render(); };
   const show = (err = "") => {
     const code = sync.syncCode();

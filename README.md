@@ -107,6 +107,13 @@ Setup once (Cloudflare dashboard, free plan):
 If the site moves to another address, add it to `ORIGINS` in `sync/worker.js` and deploy the Worker again.
 After `sync/worker.js` changes (as for undo and versions): open the Worker → **Edit code**, replace everything with the new file, **Deploy**. The KV binding and the address stay the same.
 
+## Settings
+
+The gear at the top right (or "⚙ Settings" at the bottom): favourites sync (code, undo, earlier versions), home campus, appearance (Auto follows the system; Light or Dark override it, on the map too), which tab to open on, the extras below, and bringing back closed hints. Everything is saved on the device (localStorage), nothing on a server.
+
+- **This week** (Libraries tab, and on top of Trends): calmest and busiest weekday, the quietest place and its best hour, the place that fills up first, your favourites' best times, and a note when the semester or Lernphase starts within a week. From the Trends numbers, for your home campus if one is set; it appears once there are 5 days of the current period. Close it with × until next week.
+- **Your rooms this week** (Classrooms tab): for each favourite classroom, the next 7 days as a timeline with its free times (07–21, not booked).
+
 ## Health check
 
 Every update run checks that each part of the data is fresh (`scripts/health.py` → `site/data/health.json`): ETH and UZH occupancy (daytime), room bookings (every 8 h), forecast and trends, and that today's occupancy is being saved. The site's footer shows the result, and a warning appears above the list when the runs themselves stopped (the last one more than 40 minutes ago).

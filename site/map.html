@@ -7,6 +7,7 @@
 <title>Map · PolyUni Room Finder</title>
 <meta name="description" content="3D map of ETH Zurich: live occupancy of the study spaces and free lecture rooms, building by building.">
 <meta name="theme-color" content="#1f407a">
+<script>/* Settings → Appearance, before anything is drawn (no flash of the other theme) */try{const t=JSON.parse(localStorage.getItem("theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -45,11 +46,15 @@
   /* MapLibre's own buttons are white with dark icons: in dark mode, the card colour and light icons
      (invert flips the icons, hue-rotate keeps the blue "located" dot blue) */
   @media (prefers-color-scheme: dark) {
-    .maplibregl-ctrl-group, .maplibregl-ctrl-attrib { background-color: var(--card) !important; }
-    .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
-    .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(1) hue-rotate(180deg); }
-    .maplibregl-ctrl-attrib a { color: var(--muted); }
+    :root:not([data-theme="light"]) .maplibregl-ctrl-group, :root:not([data-theme="light"]) .maplibregl-ctrl-attrib { background-color: var(--card) !important; }
+    :root:not([data-theme="light"]) .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+    :root:not([data-theme="light"]) .maplibregl-ctrl-icon, :root:not([data-theme="light"]) .maplibregl-ctrl-attrib-button { filter: invert(1) hue-rotate(180deg); }
+    :root:not([data-theme="light"]) .maplibregl-ctrl-attrib a { color: var(--muted); }
   }
+  :root[data-theme="dark"] .maplibregl-ctrl-group, :root[data-theme="dark"] .maplibregl-ctrl-attrib { background-color: var(--card) !important; }
+  :root[data-theme="dark"] .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+  :root[data-theme="dark"] .maplibregl-ctrl-icon, :root[data-theme="dark"] .maplibregl-ctrl-attrib-button { filter: invert(1) hue-rotate(180deg); }
+  :root[data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--muted); }
 
   .pin { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
   .pin span {

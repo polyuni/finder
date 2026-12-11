@@ -30,7 +30,9 @@ const PALETTES = {
     spring: { grass: "#1f3a22", wood: "#26402a", tree: "#3a603c", tree2: "#325634", leaf: "#436a45" } },
 };
 export const systemPalette = () => {
-  const P = PALETTES[season() === "winter" || matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"];
+  // Settings → Appearance (data-theme on <html>) decides; on "Auto" the system setting, and winter nights are dark anyway
+  const t = document.documentElement.dataset.theme;
+  const P = PALETTES[t ? t : season() === "winter" || matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"];
   return { ...P, ...P[season()] }; // summer has no overrides
 };
 const FONT = ["Noto Sans Regular"], BOLD = ["Noto Sans Bold"];

@@ -5,14 +5,22 @@
   --radius: 14px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 2px 10px rgb(0 0 0 / .04);
   color-scheme: light dark;
 }
+/* Dark: from the system setting ("Auto"), unless Settings → Appearance says Light or Dark (data-theme on <html>) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0f1115; --card: #181b21; --text: #eceef2; --muted: #9aa1ad; --line: #272b33;
     --accent: #7ea3e6; --accent-ink: #0f1115; --chip: #22262e;
     --low: #3cc479; --medium: #ff8f3f; --high: #ef6a5f; --unknown: #5d6470;
     --shadow: none;
   }
 }
+:root[data-theme="dark"] {
+  --bg: #0f1115; --card: #181b21; --text: #eceef2; --muted: #9aa1ad; --line: #272b33;
+  --accent: #7ea3e6; --accent-ink: #0f1115; --chip: #22262e;
+  --low: #3cc479; --medium: #ff8f3f; --high: #ef6a5f; --unknown: #5d6470;
+  --shadow: none; color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
@@ -334,10 +342,7 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .foot .health { margin: 0 0 10px; }
 .trbest .n a { color: inherit; text-decoration: none; }
 .trbest .n a:hover { text-decoration: underline; }
-/* Home campus (footer setting) and the divider before the other campuses in the list */
-.homerow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 10px; }
-.homerow label { font-weight: 600; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
-.homerow select { font: inherit; font-size: 16px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+/* the divider before the other campuses in the list (home campus first) */
 .divider { margin: 6px 0 -2px; font-size: 13px; font-weight: 700; color: var(--muted); }
 /* sync window: undo and earlier versions */
 .vers .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -345,3 +350,46 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .vlist li { align-items: center; }
 .vlist li span { flex: 1; min-width: 0; }
 .vlist .chip { padding: 4px 10px; font-size: 13px; }
+
+/* Header buttons: Near me and the settings gear */
+.topbtns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.gear { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; box-shadow: var(--shadow); }
+.gear svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Settings window (same frame as the sync window) */
+.setdlg section { padding: 12px 0; border-top: 1px solid var(--line); }
+.setdlg section:first-child { border-top: 0; }
+.setdlg h3 { margin: 0 0 4px; font-size: 15px; }
+.setdlg p { margin: 4px 0; }
+.setdlg select { font: inherit; font-size: 16px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); max-width: 100%; }
+.setdlg .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--chip); margin: 4px 0; }
+.setdlg .seg button { flex: 1; padding: 7px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; cursor: pointer; color: var(--muted); }
+.setdlg .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.setdlg .tog { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 14px; cursor: pointer; }
+.setdlg .tog input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+.setdlg .body { max-height: min(70vh, 640px); overflow: auto; }
+/* "This week" (trends.js digest) */
+.digest .trtitle { flex-wrap: nowrap; }
+.digest .trtitle .sub { flex: 1; font-size: 12px; }
+.digest .x { border: 0; background: none; font-size: 20px; line-height: 1; padding: 2px 4px; cursor: pointer; color: var(--muted); }
+.trtips i.medium { background: var(--medium); } .trtips i.fav { background: #e0a100; }
+.trtips span { min-width: 0; }
+/* "Your rooms this week" (Classrooms tab) */
+.tt-card .trtitle .sub { font-size: 12px; }
+.ttroom { border-top: 1px solid var(--line); padding: 6px 0; }
+.ttroom summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; }
+.ttroom summary small { font-weight: 400; color: var(--muted); margin-left: 4px; }
+.ttroom .star-on { color: #e0a100; }
+.tt { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.tt li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 2px 8px; align-items: center; font-size: 12px; }
+.tt .d { grid-row: span 2; font-weight: 700; color: var(--muted); }
+.tt .tt-bar { grid-column: 2; margin: 0; height: 10px; }
+.tt .free { grid-column: 2; }
+.tt .free { color: var(--low); font-variant-numeric: tabular-nums; }
+.tt li.we .d { grid-row: auto; } .tt li.we .free { color: var(--muted); }
+/* phones: "Near me" as just its icon, so the title keeps one line next to it and the gear */
+@media (max-width: 440px) {
+  .locate#locate { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .locate#locate span { display: none; }
+}

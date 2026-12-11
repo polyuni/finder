@@ -197,3 +197,53 @@ export function view(places, meta, ui) {
   if (!withData.length) return head(meta, p) + `<p class="empty">No places with data match. Try removing a filter.</p>`;
   return head(meta, p) + bestPerDay(withData, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
 }
+
+// ---- "This week": a short summary from the same numbers, on the Libraries tab (closable for the week) and on
+// top of the Trends tab. places: the list's places (home campus first is up to the caller: pass `home` to focus).
+// Returns "" while there are fewer than MIN_DAYS days of the current period.
+const MIN_DAYS = 5;
+export function digest(places, meta, { home = "", favs = new Set(), closable = false } = {}) {
+  const p = meta?.current;
+  if (!p || (meta.days?.[p] || 0) < MIN_DAYS) return "";
+  const all = places.filter((s) => s.tr?.[p]);
+  const pool = home && all.some((s) => s.campus === home) ? all.filter((s) => s.campus === home) : all;
+  if (!pool.length) return "";
+  const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+  const mean = (xs) => { const v = xs.filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b) / v.length : null; };
+  const lines = [];
+  // the calmest and busiest weekday over all these places, 9:00–18:00
+  const byDay = DAYS.map((_, wd) => mean(pool.flatMap((s) => HOURS.map((h) => usual(s, p, wd, h)))));
+  const known = byDay.map((v, wd) => [v, wd]).filter(([v]) => v != null).sort((a, b) => a[0] - b[0]);
+  if (known.length >= 2) {
+    const [lo, hi] = [known[0], known[known.length - 1]];
+    lines.push(["low", `Calmest day: <b>${LONG[lo[1]]}</b> (about ${Math.round(lo[0])}% full); busiest: ${LONG[hi[1]]} (${Math.round(hi[0])}%)`]);
+  }
+  // the quietest place, and its best hour
+  const rated = pool.map((s) => {
+    const byHour = HOURS.map((h) => mean(DAYS.map((_, wd) => usual(s, p, wd, h))));
+    return { s, avg: mean(byHour), byHour };
+  }).filter((r) => r.avg != null);
+  if (rated.length) {
+    const q = rated.reduce((a, b) => (b.avg < a.avg ? b : a));
+    const bi = q.byHour.reduce((bi, v, i) => (v != null && (q.byHour[bi] == null || v < q.byHour[bi]) ? i : bi), 0);
+    lines.push(["low", `Quietest: <a href="${mapHref(q.s)}">${esc(nameOf(q.s))}</a>, best around ${HOURS[bi]}:00 (${Math.round(q.byHour[bi])}%)`]);
+    // the one that fills up first
+    const fills = rated.map((r) => ({ ...r, at: r.byHour.findIndex((v) => v != null && v >= FULL) })).filter((r) => r.at >= 0).sort((a, b) => a.at - b.at);
+    if (fills.length) lines.push(["high", `Fills up first: ${esc(nameOf(fills[0].s))}, usually full by ${HOURS[fills[0].at]}:00`]);
+    else lines.push(["low", "No place here usually gets full between 9:00 and 18:00"]);
+  }
+  // your favourites: the best weekday and hour of up to two
+  for (const s of all.filter((s) => favs.has(`space:${s.title}`)).slice(0, 2)) {
+    let best = null;
+    DAYS.forEach((_, wd) => HOURS.forEach((h) => { const v = usual(s, p, wd, h); if (v != null && (!best || v < best.v)) best = { v, wd, h }; }));
+    if (best) lines.push(["fav", `★ ${esc(nameOf(s))}: quietest ${LONG[best.wd]} at ${best.h}:00 (${best.v}%)`]);
+  }
+  // a new period starts within a week
+  const soon = (meta.periods || []).find((x) => { const d = (new Date(`${x.from}T00:00`) - new Date()) / 864e5; return d > 0 && d <= 7; });
+  if (soon) lines.push(["medium", `${label(soon.kind)} starts on ${new Date(`${soon.from}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}${soon.kind === "lernphase" ? ": libraries usually get busier" : ""}`]);
+  if (!lines.length) return "";
+  const where = pool === all ? "" : ` · ${esc(home)}`;
+  return `<section class="trcard digest" aria-label="This week">
+    <div class="trtitle"><h2>This week</h2><span class="sub">${label(p)}, usual levels${where}</span>${closable ? '<button type="button" class="x" data-digest-close aria-label="Hide until next week">×</button>' : ""}</div>
+    <ul class="trtips">${lines.map(([c, t]) => `<li><i class="${c}"></i><span>${t}</span></li>`).join("")}</ul></section>`;
+}
