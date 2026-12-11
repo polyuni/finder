@@ -55,6 +55,12 @@ def sample(now):
                 p[a["roomGlobalIdentifier"]] = a["occupancyPercentage"]
     except (OSError, ValueError, KeyError) as e:
         print(f"ETH occupancy unreadable: {e}", file=sys.stderr)
+    try:  # places ETH's feed leaves out (fetch_eth_extra.py), unless ETH has a count of its own
+        extra = json.loads((DATA / "eth_extra.json").read_text())
+        if now - dt.datetime.fromisoformat(extra["generated"]) < STALE:
+            p.update({k: v["pct"] for k, v in extra["places"].items() if v.get("pct") is not None and k not in p})
+    except (OSError, ValueError, KeyError) as e:
+        print(f"extra ETH occupancy unreadable: {e}", file=sys.stderr)
     try:
         uzh = json.loads((DATA / "uzh_spaces.json").read_text())
         if now - dt.datetime.fromisoformat(uzh["generated"]) < STALE:

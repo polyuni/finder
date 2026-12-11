@@ -1,6 +1,6 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -90,4 +90,14 @@ assert.deepEqual([on(1, 15), on(2, 28), on(3, 1), on(5, 31), on(6, 1), on(9, 21)
   ["winter", "winter", "spring", "spring", "summer", "summer", "autumn", "autumn", "winter"]);
 assert.equal(vsUsual(50, 40), "as busy as usual"); assert.equal(vsUsual(51, 40), "busier than usual");
 assert.equal(vsUsual(29, 40), "less busy than usual"); assert.equal(vsUsual(50, null), null); assert.equal(vsUsual(null, 40), null);
+// Infozentrum count fills in for ETH's feed (only when that has none, and only while fresh)
+{
+  const now = Date.parse("2026-12-11T10:00:00Z"), extra = { generated: "2026-12-11T09:55:00Z", places: {
+    "HCIG5.1": { pct: 60, occupancy: 92, max: 153, trend: "increasing", closed: false }, CABF31: { pct: 5, occupancy: 1, max: 20, trend: "stable", closed: false } } };
+  const live = withExtra(new Map([["HCIG5.1", { status: "unknown" }], ["CABF31", { status: "open", occupancyPercentage: 70 }]]), extra, now);
+  assert.equal(live.get("HCIG5.1").occupancyPercentage, 60); assert.equal(live.get("HCIG5.1").maxPeople, 153);
+  assert.equal(live.get("CABF31").occupancyPercentage, 70);
+  assert.equal(withExtra(new Map(), extra, now + 3600e3).size, 0);
+  assert.equal(withExtra(new Map(), null, now).size, 0);
+}
 console.log("logic ok");

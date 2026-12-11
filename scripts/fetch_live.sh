@@ -17,6 +17,10 @@ fi
 if [ ! -f "$DIR/uzh_spaces.json" ] || [ -n "$(find "$DIR/uzh_spaces.json" -mmin +4)" ]; then
   python3 "$(dirname "$0")/fetch_uzh_live.py" || echo "UZH occupancy fetch failed" >&2
 fi
+# Live counts ETH's feed leaves out (the Infozentrum HCI G 5.1), as often as the UZH ones
+if [ ! -f "$DIR/eth_extra.json" ] || [ -n "$(find "$DIR/eth_extra.json" -mmin +4)" ]; then
+  python3 "$(dirname "$0")/fetch_eth_extra.py" || echo "extra ETH occupancy fetch failed" >&2
+fi
 # Occupancy history and the forecast built from it: one sample per run (every 10 minutes). Older than 7 minutes,
 # not 9: the timer's runs start a minute or two late or early, and with 9 a run often found it "too fresh" and
 # skipped its sample. Two runs close together (a push right after the timer) just skip the second.

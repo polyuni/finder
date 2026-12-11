@@ -36,7 +36,8 @@ There's no backend. The site is plain static files, and two systemd timers on th
 |---|---|---|
 | Study-space list and live occupancy | `ethz.ch/bin/ethz/studyspaces.json`, `.../availability.json` | every minute |
 | Room bookings for the next 7 days | `ethz.ch/bin/ethz/roominfo` (centrally administered teaching rooms, plus `scripts/extra_rooms.txt`) | twice a day |
-| UZH library occupancy | the UB's live widgets (`hbzwwws04.ub.uzh.ch/occusense/...`, as on ub.uzh.ch's Belegungsanzeigen), plus the Zentralbibliothek without live data | every 5 minutes |
+| UZH library occupancy | the UB's live widgets (`hbzwwws04.ub.uzh.ch/occusense/...`, as on ub.uzh.ch's Belegungsanzeigen), plus the Zentralbibliothek's "Aktuelle Auslastung" bar on zb.uzh.ch (counted only while its reading rooms are open) | every 5 minutes |
+| Infozentrum HCI G 5.1 | its own counter (`iz-websrv01.ethz.ch:3000/api/visitors`, as on infoz01.ethz.ch), used when ETH's feed has no count for it (`scripts/fetch_eth_extra.py` → `eth_extra.json`) | every 5 minutes |
 | Occupancy history and forecast (`forecast.json`) | samples of the two files above, kept in `site/data/.history/` (not served) | every 10 minutes |
 | UZH room bookings for the next 7 days | UZH's public booking calendar (`uzh.book.3vrooms.app`, anonymous), teaching rooms only | twice a day |
 
@@ -146,7 +147,7 @@ Needs Python 3, curl and (for the tests) Node.
 python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
 python3 scripts/test_stats.py            # visit counting
-python3 scripts/test_uzh.py              # UZH parsers
+python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
 ```
 

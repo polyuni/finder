@@ -12,6 +12,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 OUT = Path(__file__).resolve().parent.parent / "site" / "data" / "uzh_spaces.json"
 WIDGET = "https://hbzwwws04.ub.uzh.ch/occusense/occusense_progressbar_150.php?id={}"
@@ -36,8 +37,9 @@ SPACES = [
 # shortcut: a fixed list (that API still lists libraries that merged in 2026); re-derive it if UZH moves libraries.
 # (title, description, building, seats, link, hours)
 UNMEASURED = [
+    # live: zb_live() below. Reading rooms P0–P3 (zb.uzh.ch/de/ueber-uns/kontakt); closed on some Sundays in summer.
     ("Zentralbibliothek", "Quiet floors P1–P3, collab space P0", "ZB", 600, "https://www.zb.uzh.ch/en/services/lernplatze",
-     ["Mon - Fri: 08.00 - 20.00", "Sat - Sun: 09.00 - 17.00"]),
+     ["Mon - Fri: 08.00 - 22.00", "Sat - Sun: 09.00 - 19.00"]),
     ("UB Law", "UZH library", "RAI", 500, UB + "recht.html", []),
     ("UB German & Scandinavian Studies", "UZH library", "SOD", 200, UB + "germanistik_skandinavistik.html", []),
     ("UB Business Administration", "UZH library", "PLM", 30, UB + "betriebswirtschaft.html", []),
@@ -71,6 +73,33 @@ UNMEASURED = [
 ]]
 
 
+ZB = "https://www.zb.uzh.ch/de"
+
+
+def zb_parse(page):
+    """Percent full from the ZB home page's "Aktuelle Auslastung Arbeitsplätze" bar, or None. The page has the current
+    value built in (zbPeopleMeterDisplay.set('42', 'de')); "zb-personcount-view hide" means the ZB switched the display off."""
+    if re.search(r'class="zb-personcount-view[^"]*\bhide\b', page):
+        return None
+    m = re.search(r"zbPeopleMeterDisplay\.set\('(\d{1,3})'", page)
+    return min(100, int(m[1])) if m else None
+
+
+def zb_open(now):
+    """Reading rooms P0–P3: Mon–Fri 08–22, Sat–Sun 09–19 (Zurich time)."""
+    h = now.hour + now.minute / 60
+    return 8 <= h < 22 if now.weekday() < 5 else 9 <= h < 19
+
+
+def zb_live():
+    try:
+        req = urllib.request.Request(ZB, headers={"User-Agent": "eth-room-finder"})
+        return zb_parse(urllib.request.urlopen(req, timeout=15).read().decode("utf-8", "replace"))
+    except Exception as e:  # the ZB is just one place: keep the rest
+        print(f"ZB occupancy: {e}", file=sys.stderr)
+        return None
+
+
 def parse(page):
     """(percent full, seats, closed) from a widget; "> 95% frei" counts as 5% full."""
     if "value: 'geschlossen'" in page:
@@ -98,7 +127,8 @@ def main():
                     "pct": pct, "closed": closed, "hours": [], "link": link})
     if not ok:
         sys.exit("no UZH sensor answered, keeping previous file")
-    out += [{"title": t, "description": d, "building": b, "seats": s, "pct": None, "closed": False, "hours": h, "link": l}
+    zb = zb_live() if zb_open(dt.datetime.now(ZoneInfo("Europe/Zurich"))) else None
+    out += [{"title": t, "description": d, "building": b, "seats": s, "pct": zb if b == "ZB" else None, "closed": False, "hours": h, "link": l}
             for t, d, b, s, l, h in UNMEASURED]
     tmp = OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps({"generated": dt.datetime.now().astimezone().isoformat(), "spaces": out}, ensure_ascii=False))

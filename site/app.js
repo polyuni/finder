@@ -1,4 +1,4 @@
-import { buildingLabel, bnamePrefix, BUILDINGS, campusOf, uniOf, roomTitle, placeOrder, distance, formatDistance, roomStatus, dayTimeline, occupancyLevel, vsUsual, hhmm, openingStatus, walkMinutes, shortStay, daySchedule, esc, getJSON } from "./logic.js";
+import { buildingLabel, bnamePrefix, BUILDINGS, campusOf, uniOf, roomTitle, placeOrder, distance, formatDistance, roomStatus, dayTimeline, occupancyLevel, vsUsual, hhmm, openingStatus, walkMinutes, shortStay, daySchedule, esc, getJSON, withExtra } from "./logic.js";
 import * as sync from "./sync.js";
 import * as trends from "./trends.js";
 
@@ -127,19 +127,20 @@ const stamp = (d) => d.toDateString() === new Date().toDateString() ? hhmm(d) : 
 
 // Spaces and rooms share one shape: title, building, campus, coord, seats, link (floor plan).
 async function loadSpaces() {
-  const [spaces, avail, uzh, fc, tr, run, health] = await Promise.all([getJSON("data/spaces.json"), getJSON("data/availability.json"),
+  const [spaces, avail, uzh, fc, tr, run, health, extra] = await Promise.all([getJSON("data/spaces.json"), getJSON("data/availability.json"),
     getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] })), // UZH missing: ETH still works
     getJSON("data/forecast.json").catch(() => ({ spaces: {} })), // see scripts/forecast.py
     getJSON("data/trends.json").catch(() => null), // see scripts/trends.py
     getJSON("data/status.json").catch(() => null), // written by every update run
-    getJSON("data/health.json").catch(() => null)]); // scripts/health.py
+    getJSON("data/health.json").catch(() => null), // scripts/health.py
+    getJSON("data/eth_extra.json").catch(() => null)]); // the Infozentrum's own counter, scripts/fetch_eth_extra.py
   state.trMeta = tr;
   Object.assign(state, { run: run?.at ? new Date(run.at) : null, health });
   const trOf = (id) => tr?.spaces?.[id];
   state.slot = fc.slot || 30;
   // today's measurements so far, unless the file is from yesterday (just after midnight)
   const measured = fc.generated && new Date(fc.generated).toDateString() === new Date().toDateString() ? fc.today || {} : {};
-  const live = new Map(avail.data.map((a) => [a.id, a.attributes]));
+  const live = withExtra(new Map(avail.data.map((a) => [a.id, a.attributes])), extra);
   const uzhAt = uzh.generated && new Date(uzh.generated);
   state.spaces = spaces.data.map(({ attributes: a }) => {
     const l = live.get(a.roomGlobalIdentifier) || {};
@@ -197,8 +198,8 @@ const ofUni = (x) => state.uni === "both" || x.uni === state.uni;
 const mine = () => (state.tab === "rooms" ? state.rooms : state.spaces).filter(ofUni);
 const campusesOf = (xs) => new Set(xs.map((x) => x.campus));
 
-// UZH's sensors only say open (a count) or closed; the Zentralbibliothek has hours instead.
-const spaceOpen = (s, now) => s.closed ? { open: false } : s.uni === "uzh" && s.pct != null ? { open: true } : openingStatus(s.hours, s.has24h, now);
+// UZH's sensors only say open (a count) or closed; the Zentralbibliothek has a count and hours: the hours decide.
+const spaceOpen = (s, now) => s.closed ? { open: false } : s.uni === "uzh" && s.pct != null && !s.hours?.length ? { open: true } : openingStatus(s.hours, s.has24h, now);
 
 // A space this full, or closed, doesn't count as a place to sit.
 const FULL = 90;

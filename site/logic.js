@@ -1,6 +1,20 @@
 // Pure helpers, no DOM. Tested by scripts/test_logic.mjs.
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// Counts that ETH's live feed leaves out (scripts/fetch_eth_extra.py: the Infozentrum HCI G 5.1), merged into its
+// map id → attributes, in the same shape. ETH's own count wins; a reading older than 30 minutes is ignored.
+export function withExtra(live, extra, now = Date.now()) {
+  const at = extra?.generated && new Date(extra.generated);
+  if (!at || now - at > 30 * 60e3) return live;
+  for (const [id, e] of Object.entries(extra.places || {})) {
+    const l = live.get(id);
+    if (l && l.status && l.status !== "unknown" && l.occupancyPercentage != null) continue;
+    live.set(id, { ...l, status: e.closed ? "closed" : "open", occupancyPercentage: e.pct, occupancy: e.occupancy, maxPeople: e.max,
+      trend: e.trend, timestamp: extra.generated });
+  }
+  return live;
+}
+
 export const getJSON = (p) => fetch(p, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 
 // UZH buildings with rooms or study spaces: UZH's own points (ziplaene-api.uzh.ch/v1/map/buildings); ZB from OSM.

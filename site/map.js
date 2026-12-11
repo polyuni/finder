@@ -1,4 +1,4 @@
-import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON } from "./logic.js";
+import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON, withExtra } from "./logic.js";
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
 import { pull as pullFavs } from "./sync.js";
 import { usual, period } from "./trends.js";
@@ -73,7 +73,8 @@ const fail = (text) => {
 };
 // Loaded now and again every minute while the map is in front, like the list (see refresh below)
 const fetchAll = () => Promise.all([...["data/spaces.json", "data/availability.json", "data/rooms.json"].map(getJSON),
-  getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] })), getJSON("data/trends.json").catch(() => null)]);
+  getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] })), getJSON("data/trends.json").catch(() => null),
+  getJSON("data/eth_extra.json").catch(() => null)]);
 const loading = fetchAll();
 
 // Most important first: the map starts while the data loads, looking straight down (only the few tiles
@@ -106,8 +107,8 @@ setTimeout(showBuildings, 3000); // no ETH building in sight: show the rest anyw
 
 let byBuilding = new Map(), roomsBy = new Map(), trMeta = null, loadedAt = 0;
 const add = (m, b, x) => BUILDINGS[b] && (m.get(b) ?? m.set(b, []).get(b)).push(x);
-function useData([spaces, avail, roomData, uzh, tr]) {
-  const live = new Map(avail.data.map((a) => [a.id, a.attributes]));
+function useData([spaces, avail, roomData, uzh, tr, extra]) {
+  const live = withExtra(new Map(avail.data.map((a) => [a.id, a.attributes])), extra);
   // places hidden in the list (Hide, "hidden" in localStorage) stay off the map too
   const hidden = new Set(readLS("hidden", []));
   spaces = { data: spaces.data.filter(({ attributes: a }) => !hidden.has(`space:${a.title}`)) };
@@ -120,8 +121,8 @@ function useData([spaces, avail, roomData, uzh, tr]) {
     add(spacesBy, a.building, { ...a, pct, open: openingStatus(a.hours || [], a.has24HourAccess).open,
       hours: a.hours || [], has24h: !!a.has24HourAccess, tr: tr?.spaces?.[a.roomGlobalIdentifier] });
   }
-  // UZH sensors say open (a count) or closed; the Zentralbibliothek has hours instead (as in the list)
-  for (const u of uzh.spaces) add(spacesBy, u.building, { ...u, open: u.closed ? false : u.pct != null || openingStatus(u.hours, false).open, tr: tr?.spaces?.[`uzh:${u.title}`] });
+  // UZH sensors say open (a count) or closed; the Zentralbibliothek's hours decide (as in the list)
+  for (const u of uzh.spaces) add(spacesBy, u.building, { ...u, open: u.closed ? false : (u.pct != null && !u.hours?.length) || openingStatus(u.hours, false).open, tr: tr?.spaces?.[`uzh:${u.title}`] });
   // ---- free rooms, same rules as the list (roomStatus: free until / free from, closed outside 07–21)
   for (const r of roomData.rooms) add(rooms, r.building, { ...r, status: roomStatus(r.busy) });
   byBuilding = spacesBy; roomsBy = rooms; trMeta = tr; loadedAt = Date.now();
