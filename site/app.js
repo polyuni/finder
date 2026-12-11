@@ -390,7 +390,8 @@ function render() {
   // Sync on the "updated" line: once you have favourites (or sync is on); opens the sync window
   const badge = $("#syncBadge"), on = sync.syncOn();
   badge.hidden = !(sync.SYNC_URL && (state.favs.size || on));
-  badge.textContent = on ? "☁ Synced" : "☁ Sync";
+  // A drawn cloud instead of the "☁" character: the character sits too high in most fonts
+  badge.innerHTML = '<svg class="cloud" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.99 5.99 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>' + (on ? "Synced" : "Sync");
   badge.classList.toggle("synced", on);
   requestAnimationFrame(fitBadge);
   // Sync hint: once you have a favourite, until sync is set up or you close it (then: footer link only)
