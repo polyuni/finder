@@ -202,9 +202,9 @@ export function view(places, meta, ui) {
 // top of the Trends tab. places: the list's places (home campus first is up to the caller: pass `home` to focus).
 // Returns "" while there are fewer than MIN_DAYS days of the current period.
 const MIN_DAYS = 5;
-export function digest(places, meta, { home = "", favs = new Set(), closable = false } = {}) {
+export function digest(places, meta, { home = "", favs = new Set(), closable = false, minDays = MIN_DAYS } = {}) {
   const p = meta?.current;
-  if (!p || (meta.days?.[p] || 0) < MIN_DAYS) return "";
+  if (!p || (meta.days?.[p] || 0) < minDays) return "";
   const all = places.filter((s) => s.tr?.[p]);
   const pool = home && all.some((s) => s.campus === home) ? all.filter((s) => s.campus === home) : all;
   if (!pool.length) return "";

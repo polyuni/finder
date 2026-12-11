@@ -434,8 +434,10 @@ function roomWeek() {
 
 // "This week" (site/trends.js): on the Libraries tab until closed for the week (Settings → Extras turns it off)
 const weekId = () => { const d = new Date(); d.setDate(d.getDate() - todayWd()); return d.toDateString(); };
-const digestHere = () => store.get("digest", true) && store.get("digestHidden", "") !== weekId()
-  ? trends.digest(state.spaces.filter(ofUni), state.trMeta, { home: state.home, favs: state.favs, closable: true }) : "";
+// Preview with whatever data there is (even one day), ignoring "hidden until next week": open the site with ?preview
+const PREVIEW = new URLSearchParams(location.search).has("preview");
+const digestHere = () => PREVIEW || (store.get("digest", true) && store.get("digestHidden", "") !== weekId())
+  ? trends.digest(state.spaces.filter(ofUni), state.trMeta, { home: state.home, favs: state.favs, closable: !PREVIEW, minDays: PREVIEW ? 1 : undefined }) : "";
 
 function render() {
   for (const b of document.querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", b.dataset.tab === state.tab);
@@ -450,7 +452,7 @@ function render() {
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
-  $("#list").innerHTML = tr ? trends.digest(trPlaces, state.trMeta, { home: state.home, favs: state.favs }) + trends.view(trPlaces, state.trMeta, state.tr)
+  $("#list").innerHTML = tr ? trends.digest(trPlaces, state.trMeta, { home: state.home, favs: state.favs, minDays: PREVIEW ? 1 : undefined }) + trends.view(trPlaces, state.trMeta, state.tr)
     : (state.tab === "spaces" ? digestHere() : roomWeek()) + hint(items) + (items.length
     ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
