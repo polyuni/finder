@@ -145,7 +145,7 @@ export function view(data, ui, ctx) {
   const group = GROUPS[ctx.group].toLowerCase();
 
   if (ui.view === "today") {
-    const day = showDay(data), meal = ui.meal || autoMeal(data, day);
+    const day = ui.day && data.dishes.some((d) => d.date === ui.day) ? ui.day : showDay(data), meal = ui.meal || autoMeal(data, day);
     const list = sortDishes(all.filter((d) => d.date === day && d.meal === meal), data, ui, ctx);
     const today = day === iso(new Date());
     const head = `<p class="mhead">${today ? (meal === "dinner" ? "Dinner today" : "Lunch today") : `${meal === "dinner" ? "Dinner" : "Lunch"} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s</p>`;

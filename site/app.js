@@ -91,7 +91,7 @@ const state = {
   favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
   // the Mensa tab (site/mensa.js): which view, sort, ♥ only, lunch/dinner (null: by the time), the week's day
-  mensa: { view: store.get("mview", "today"), sort: store.get("msort", "price"), favOnly: false, meal: null, wday: "all" },
+  mensa: { view: store.get("mview", "today"), sort: store.get("msort", "price"), favOnly: false, meal: null, wday: "all", day: null },
   menus: null, menuHist: null, group: store.get("priceGroup", 0), // group: whose prices (Student, Staff, External)
   dd: null, // the open filter dropdown ("campus" | "more"), kept across re-renders
   emptiest: store.get("emptiest", false), // the "Emptiest first" chip (libraries): by occupancy only, ignoring distance and home campus
@@ -318,7 +318,7 @@ function chipsHtml(here, tr) {
 function mensaChips(here) {
   const on = state.on.mensa, m = state.mensa;
   const chip = (k, l, pressed, attrs = "") => `<button class="chip" type="button" data-k="${k}" aria-pressed="${pressed}"${attrs}>${l}</button>`;
-  const meal = m.meal || mensa.autoMeal(state.menus, mensa.showDay(state.menus));
+  const meal = m.meal || mensa.autoMeal(state.menus, m.day || mensa.showDay(state.menus));
   const sortL = { price: "Price", rating: "Rating", nearest: "Nearest" }[m.sort] || "Price";
   const campuses = FILTERS.mensa.filter((f) => isCampus(f) && here.has(f[1]));
   const others = FILTERS.mensa.filter((f) => !isCampus(f));
@@ -1104,6 +1104,13 @@ async function main() {
     addEventListener("online", () => location.reload(), { once: true });
     console.error(e);
     return;
+  }
+  // ?day=YYYY-MM-DD opens the Mensa tab on one day (e.g. to check a past day's photos). Any day that's in the menus.
+  const dayParam = new URLSearchParams(location.search).get("day");
+  if (dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam)) {
+    Object.assign(state, { tab: "mensa" });
+    state.mensa.view = "today"; state.mensa.day = dayParam;
+    if (!state.menus) await loadMenus();
   }
   // From a map popup (map.html → ./#space=<title>): that space alone, details open, whatever the chips say.
   let from = "";
