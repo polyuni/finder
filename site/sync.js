@@ -45,9 +45,15 @@ async function call(method, code, body) {
 
 const sameList = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
+// Recent changes, kept on this device only (last 20): {t, from: "here" | "other" | "sync", add: [keys], del: [keys], note}
+const LOG_MAX = 20;
+function log(entry) { write("syncLog", [{ t: Date.now(), ...entry }, ...read("syncLog", [])].slice(0, LOG_MAX)); }
+export const history = () => read("syncLog", []);
+const count = (n = read("favs", []).length) => `${n} favourite${n === 1 ? "" : "s"}`;
+
 // Fetch the shared list, apply this device's queued changes on top, upload if anything was queued.
 // Returns true if this device's favourites changed (then the caller re-reads "favs"). One at a time.
-let running = Promise.resolve(false);
+let running = Promise.resolve(false), initial = false; // initial: the first round after connecting (logged separately)
 function sync() {
   running = running.catch(() => false).then(async () => {
     if (!syncOn()) return false;
@@ -71,6 +77,10 @@ function sync() {
     const s = new Set(list);
     for (const [k, on] of read("favsOps", [])) on ? s.add(k) : s.delete(k);
     write("favs", [...s]); write("favsRev", rev); write("syncedAt", Date.now());
+    // whatever changed here now came from another device (this device's own taps were already in "before")
+    const add = [...s].filter((k) => !before.includes(k)), del = before.filter((k) => !s.has(k));
+    if ((add.length || del.length) && !initial) log({ from: "other", add, del });
+    initial = false;
     return !sameList(before, [...s]);
   });
   return running;
@@ -88,6 +98,7 @@ export async function pull() {
 export function changed(key, on) {
   if (!syncOn()) return Promise.resolve(false);
   write("favsOps", [...read("favsOps", []), [key, on]]);
+  log({ from: "here", add: on ? [key] : [], del: on ? [] : [key] });
   return sync();
 }
 
@@ -96,7 +107,9 @@ export async function create() {
   const code = newCode();
   write("syncCode", code); write("favsRev", null);
   write("favsOps", read("favs", []).map((k) => [k, true]));
+  initial = true;
   try { await sync(); } catch (e) { disconnect(); throw e; }
+  log({ from: "sync", note: `Created the sync code on this device (${count()})` });
   return code;
 }
 
@@ -105,9 +118,11 @@ export async function connect(code) {
   await call("GET", code); // throws on a network error or an invalid code: stay unsynced
   write("syncCode", code); write("favsRev", null);
   write("favsOps", read("favs", []).map((k) => [k, true]));
+  initial = true;
   try { await sync(); } catch (e) { disconnect(); throw e; }
+  log({ from: "sync", note: `Connected this device (${count()} now)` });
 }
 
 export function disconnect() {
-  for (const k of ["syncCode", "syncedAt", "favsRev", "favsOps"]) localStorage.removeItem(k);
+  for (const k of ["syncCode", "syncedAt", "favsRev", "favsOps", "syncLog"]) localStorage.removeItem(k);
 }

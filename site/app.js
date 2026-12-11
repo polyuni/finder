@@ -375,8 +375,6 @@ function render() {
   for (const b of document.querySelectorAll("[data-uni]")) b.setAttribute("aria-pressed", b.dataset.uni === state.uni);
   const here = campusesOf(mine());
   $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${state.favFirst}">★ Favourites first</button>` : "")
-    // sync, next to the favourites: once you have any (opens the sync window; shows when it's set up)
-    + (sync.SYNC_URL && state.favs.size ? `<button class="chip${sync.syncOn() ? " synced" : ""}" type="button" data-k="sync">${sync.syncOn() ? "☁ Synced ✓" : "☁ Sync"}</button>` : "")
     + FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
     `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label}</button>`).join("");
   $("#when").hidden = state.tab !== "rooms";
@@ -389,6 +387,11 @@ function render() {
       ? `No teaching room is free ${whenLabel()}. They're closed on weekends and evenings.<br>Pick another day or time, or turn off “Free”.`
       : "Nothing matches. Try removing a filter."}</p>`);
   $("#list").setAttribute("aria-busy", "false");
+  // Sync on the "updated" line: once you have favourites (or sync is on); opens the sync window
+  const badge = $("#syncBadge"), on = sync.syncOn();
+  badge.hidden = !(sync.SYNC_URL && (state.favs.size || on));
+  badge.textContent = on ? "☁ Synced" : "☁ Sync";
+  badge.classList.toggle("synced", on);
   // Sync hint: once you have a favourite, until sync is set up or you close it (then: footer link only)
   $("#syncHint").hidden = !(sync.SYNC_URL && !sync.syncOn() && state.favs.size && store.get("syncHint", "") !== "no");
   $("#updated").textContent = state.tab === "spaces"
@@ -439,7 +442,6 @@ function bind() {
   $("#chips").addEventListener("click", (e) => {
     const c = e.target.closest("[data-k]"); if (!c) return;
     if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
-    if (c.dataset.k === "sync") return $("#syncOpen").click();
     const on = state.on[state.tab], k = c.dataset.k;
     if (!on.includes(k)) STATS.filter(`${state.tab === "spaces" ? "Study spaces" : "Free rooms"}: ${c.textContent}`);
     state.on[state.tab] = on.includes(k) ? on.filter((x) => x !== k) : [...on, k];
@@ -543,7 +545,7 @@ async function main() {
   pullToRefresh();
   setupSync();
   // favourites starred on other devices: now, every 30 s while the page is in front, and when you come back to it
-  const syncFavs = () => { if (!document.hidden) pullFavs().then((changed) => changed && render()); };
+  const syncFavs = () => { if (!document.hidden) pullFavs().then((changed) => { if (changed) { render(); if ($("#sync").open) $("#syncOpen").dispatchEvent(new Event("refresh")); } }); };
   syncFavs();
   setInterval(syncFavs, 30000);
   document.addEventListener("visibilitychange", syncFavs);
@@ -565,6 +567,22 @@ async function pullFavs() {
   } catch (e) { console.warn(e); return false; } // offline: keep this device's favourites, try again next time
 }
 
+// "Recent changes" in the sync window: what was added or removed, when, and on which device
+function historyHtml() {
+  const h = sync.history();
+  if (!h.length) return "";
+  const name = (k) => esc(k.slice(k.indexOf(":") + 1));
+  const items = h.map((e) => {
+    const what = e.note ? esc(e.note) : [
+      ...e.add.map((k) => `<span class="add">★ ${name(k)}</span>`),
+      ...e.del.map((k) => `<span class="del">☆ ${name(k)}</span>`),
+    ].join(", ");
+    const who = e.from === "here" ? "This device" : e.from === "other" ? "Another device" : "Sync";
+    return `<li><time>${stamp(new Date(e.t))}</time><span><b>${who}:</b> ${what}</span></li>`;
+  }).join("");
+  return `<details class="hist"${h.length ? " open" : ""}><summary>Recent changes</summary><ul>${items}</ul></details>`;
+}
+
 function setupSync() {
   if (!sync.SYNC_URL) return; // no sync service configured: no link
   const dlg = $("#sync"), open = $("#syncOpen");
@@ -578,6 +596,7 @@ function setupSync() {
       <p class="sub">To get the same favourites on another device, open “Sync favourites” there and enter this code.
         ${sync.lastSynced() ? `Last synced ${stamp(new Date(sync.lastSynced()))}.` : ""}</p>
       <p class="sub">Anyone who knows the code can see and change your favourites, nothing else.</p>
+      ${historyHtml()}
       <p class="acts"><button type="button" class="chip" data-act="off">Stop syncing on this device</button></p>` : `
       <p>Keep the same favourites on your phone and computer. No account: one code connects your devices.</p>
       <p class="acts"><button type="button" class="chip on" data-act="new">Create a sync code</button></p>
@@ -587,7 +606,9 @@ function setupSync() {
     dlg.querySelector(".err").textContent = err;
   };
   open.addEventListener("click", () => { show(); dlg.showModal(); STATS.act("sync_open"); });
+  open.addEventListener("refresh", () => show()); // new changes arrived while the window is open
   $("#syncHintGo").addEventListener("click", () => open.click());
+  $("#syncBadge").addEventListener("click", () => open.click());
   $("#syncHintX").addEventListener("click", () => {
     store.set("syncHint", "no"); render();
     toast("OK. “Sync favourites” stays at the bottom of the page.");

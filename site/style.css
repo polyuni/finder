@@ -222,4 +222,16 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .synchint span { flex: 1; }
 .synchint .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .synchint .x { border: 0; background: none; font-size: 20px; line-height: 1; padding: 2px 6px; cursor: pointer; color: var(--muted); }
-.chip.synced { color: var(--low); border-color: color-mix(in srgb, var(--low) 45%, transparent); font-weight: 600; }
+
+/* Sync on the "updated" line */
+.syncbadge { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.syncbadge[hidden] { display: none; } /* "all: unset" would otherwise show it */
+.syncbadge.synced { color: var(--low); }
+.syncbadge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* Recent changes in the sync window */
+.hist { margin-top: 12px; font-size: 13px; }
+.hist summary { cursor: pointer; font-weight: 600; }
+.hist ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 34vh; overflow: auto; }
+.hist li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.hist time { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; }
+.hist .add { color: #b38600; } .hist .del { color: var(--muted); }
