@@ -326,3 +326,22 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .trkey i.lern, .trkey i.sem { width: 14px; margin-right: 0; }
 .trcmp .v { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .trcmp small { color: var(--muted); font-weight: 500; }
+
+/* Data health (scripts/health.py, status.json): a warning above the list when updates stopped, a line in the footer */
+.stale { max-width: 728px; box-sizing: border-box; margin: 8px auto 0; width: calc(100% - 32px); padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  background: color-mix(in srgb, var(--medium) 14%, var(--card)); color: color-mix(in srgb, var(--medium) 70%, var(--text)); }
+.stale[hidden] { display: none; }
+.foot .health { margin: 0 0 10px; }
+.trbest .n a { color: inherit; text-decoration: none; }
+.trbest .n a:hover { text-decoration: underline; }
+/* Home campus (footer setting) and the divider before the other campuses in the list */
+.homerow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 10px; }
+.homerow label { font-weight: 600; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+.homerow select { font: inherit; font-size: 16px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.divider { margin: 6px 0 -2px; font-size: 13px; font-weight: 700; color: var(--muted); }
+/* sync window: undo and earlier versions */
+.vers .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.vers .acts .sub { margin: 0; }
+.vlist li { align-items: center; }
+.vlist li span { flex: 1; min-width: 0; }
+.vlist .chip { padding: 4px 10px; font-size: 13px; }

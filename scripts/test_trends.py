@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from trends import build, kind_of, periods, special  # noqa: E402
+from trends import build, kind_of, periods, special, trim  # noqa: E402
 
 D = dt.date
 spans = periods("# x\n2026-09-14 2026-12-18 semester  lectures\n2027-01-04 2027-02-19 lernphase\nbad line\n")
@@ -40,4 +40,16 @@ with tempfile.TemporaryDirectory() as tmp:
     out = build(h, D(2027, 4, 20), spans2, {D(2027, 4, 19): "pm"})
     v = out["spaces"]["A"]["semester"]["v"][0]
     assert v[3] == 10 and v[7] is None, v
+# trim: recent days all stay; older ones only as period weekdays; nothing past DAYS
+with tempfile.TemporaryDirectory() as tmp:
+    h = Path(tmp)
+    names = ["2025-09-01", "2026-09-14", "2026-09-19", "2026-12-21", "2026-12-25", "2027-01-04", "2027-03-01", "2027-03-06", "x.jsonl"]
+    for n in names:
+        (h / (n if n.endswith(".jsonl") else f"{n}.jsonl")).write_text("")
+    sp = [(D(2025, 9, 1), D(2025, 12, 19), "semester")] + spans
+    gone = trim(h, D(2027, 3, 10), sp, {D(2026, 12, 25): "day"})
+    left = sorted(f.stem for f in h.glob("*.jsonl"))
+    # 2025-09-01: too old; 2026-09-19 (Sat), 2026-12-21 (between periods), 2026-12-25 (special): older than 60 days
+    assert left == ["2026-09-14", "2027-01-04", "2027-03-01", "2027-03-06", "x"], left
+    assert gone == 4
 print("trends ok")

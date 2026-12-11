@@ -53,6 +53,14 @@ const count = (n = read("favs", []).length) => `${n} favourite${n === 1 ? "" : "
 
 // Fetch the shared list, apply this device's queued changes on top, upload if anything was queued.
 // Returns true if this device's favourites changed (then the caller re-reads "favs"). One at a time.
+// A queued change: [key, true] adds, [key, false] removes, ["=", [keys]] replaces the whole list (a restore).
+function apply(set, ops) {
+  for (const [k, v] of ops) {
+    if (k === "=") { set.clear(); for (const x of v) set.add(x); } else if (v) set.add(k); else set.delete(k);
+  }
+  return set;
+}
+
 let running = Promise.resolve(false), initial = false; // initial: the first round after connecting (logged separately)
 function sync(force = false) { // force: upload even with nothing queued (a new code must exist online at once)
   running = running.catch(() => false).then(async () => {
@@ -65,17 +73,14 @@ function sync(force = false) { // force: upload even with nothing queued (a new 
     const ops = read("favsOps", []);
     let list = remote.favs, rev = remote.updated;
     if (ops.length || force) {
-      const s = new Set(list);
-      for (const [k, on] of ops) on ? s.add(k) : s.delete(k);
-      list = [...s]; rev = newRev();
+      list = [...apply(new Set(list), ops)]; rev = newRev();
       await call("PUT", code, { favs: list, updated: rev });
       // drop only the changes that were sent (a tap during the upload stays queued for the next round)
       write("favsOps", read("favsOps", []).slice(ops.length));
     }
     const before = read("favs", []);
     // the shared list, plus any change tapped while this round was running (sent in the next round)
-    const s = new Set(list);
-    for (const [k, on] of read("favsOps", [])) on ? s.add(k) : s.delete(k);
+    const s = apply(new Set(list), read("favsOps", []));
     write("favs", [...s]); write("favsRev", rev); write("syncedAt", Date.now());
     // whatever changed here now came from another device (this device's own taps were already in "before")
     const add = [...s].filter((k) => !before.includes(k)), del = before.filter((k) => !s.has(k));
@@ -124,6 +129,25 @@ export async function connect(code) {
   initial = true;
   try { await sync(); } catch (e) { disconnect(); throw e; }
   log({ from: "sync", note: `Connected this device (${count()} now)` });
+}
+
+// Earlier lists, shared by every device with this code (newest first): [{favs, updated}], or null when the sync
+// service is an older version without history (then the site just doesn't offer it).
+export async function versions() {
+  if (!syncOn()) return null;
+  const res = await fetch(`${SYNC_URL}/favs/${syncCode()}/history`, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`sync history: ${res.status}`);
+  return (await res.json()).versions || [];
+}
+
+// Bring back an earlier list on every device (the list it replaces goes into the history, so this can be undone too).
+export function restore(favs, when) {
+  if (!syncOn()) return Promise.resolve(false);
+  write("favsOps", [...read("favsOps", []), ["=", favs]]);
+  write("favs", [...favs]);
+  log({ from: "here", note: `Brought back the list from ${when} (${count(favs.length)})` });
+  return sync();
 }
 
 export function disconnect() {

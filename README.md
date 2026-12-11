@@ -94,7 +94,7 @@ It starts empty and fills up by itself: the first Lernphase numbers appear once 
 Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.
 
 - `site/sync.js`: the site's side. A star change is uploaded right away; the list is fetched when the site opens, on pull-to-refresh and when the app comes back to the foreground (and on the map). The newest change wins. Connecting a second device keeps the favourites of both.
-- `sync/worker.js`: the sync service, a free [Cloudflare Worker](https://workers.cloudflare.com) with one KV namespace. It accepts calls only from the site (`ORIGINS` at the top), checks every list, and forgets a code after ~13 months without a change.
+- `sync/worker.js`: the sync service, a free [Cloudflare Worker](https://workers.cloudflare.com) with one KV namespace. It accepts calls only from the site (`ORIGINS` at the top), checks every list, and forgets a code after ~13 months without a change. It keeps the last 30 versions of each list, so the sync window offers **Undo last change** and **Earlier versions** (on every device). With an older copy of the worker the site still syncs, just without these two.
 
 Setup once (Cloudflare dashboard, free plan):
 
@@ -105,6 +105,15 @@ Setup once (Cloudflare dashboard, free plan):
 5. Copy the Worker's address (`https://polyuni-sync.<your-subdomain>.workers.dev`) into `SYNC_URL` at the top of `site/sync.js`. The sync link appears once that is set.
 
 If the site moves to another address, add it to `ORIGINS` in `sync/worker.js` and deploy the Worker again.
+After `sync/worker.js` changes (as for undo and versions): open the Worker → **Edit code**, replace everything with the new file, **Deploy**. The KV binding and the address stay the same.
+
+## Health check
+
+Every update run checks that each part of the data is fresh (`scripts/health.py` → `site/data/health.json`): ETH and UZH occupancy (daytime), room bookings (every 8 h), forecast and trends, and that today's occupancy is being saved. The site's footer shows the result, and a warning appears above the list when the runs themselves stopped (the last one more than 40 minutes ago).
+
+When a new problem shows up (or is still there a day later), the run's last step fails on purpose, so **GitHub emails you** (Settings → Notifications → Actions, "failed workflows", on by default). If the timer at cron-job.org stops, nothing runs and nothing can email: turn on cron-job.org's own notifications for the job ("on failure" and "when disabled").
+
+The occupancy history (`.history` in the `data` branch) trims itself: every day is kept for 60 days (the forecast uses 8 weeks), after that only the weekdays inside a semester or Lernphase (for the Trends tab), and nothing older than ~13 months.
 
 ## Run locally
 

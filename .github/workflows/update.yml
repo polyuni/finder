@@ -91,6 +91,13 @@ jobs:
             echo "- Room bookings: last fetched $rooms"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Is every part of the data fresh? Writes site/data/health.json (shown in the site's footer). A new problem
+      # (or one still there a day later) makes the last step fail, and GitHub emails you about the failed run.
+      - name: Health check
+        id: health
+        run: |
+          if python3 scripts/health.py; then echo "alert=0" >> "$GITHUB_OUTPUT"; else echo "alert=1" >> "$GITHUB_OUTPUT"; fi
+
       - name: Save data for the next run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -133,3 +140,10 @@ jobs:
       - id: deploy_retry
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+      # last, after publishing: the site is up to date either way, this only sends the email
+      - name: Alert (a data problem, see the warnings of the health check)
+        if: steps.health.outputs.alert == '1'
+        run: |
+          cat site/data/health.json
+          echo "::error::Some data stopped updating, see the health check above. This failed step is what makes GitHub email you."
+          exit 1

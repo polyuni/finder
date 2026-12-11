@@ -88,6 +88,7 @@ const state = {
   fday: new Map(),       // study spaces: title → weekday shown in the forecast (0 = Mon), default today
   favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
+  home: store.get("home", ""), // home campus ("Hönggerberg", …, "" = none): listed first, Trends and the map start there
   // Trends tab (site/trends.js): period (null = the current one), the hour of each card, the day to plan
   trMeta: null,
   tr: {
@@ -122,11 +123,14 @@ const stamp = (d) => d.toDateString() === new Date().toDateString() ? hhmm(d) : 
 
 // Spaces and rooms share one shape: title, building, campus, coord, seats, link (floor plan).
 async function loadSpaces() {
-  const [spaces, avail, uzh, fc, tr] = await Promise.all([getJSON("data/spaces.json"), getJSON("data/availability.json"),
+  const [spaces, avail, uzh, fc, tr, run, health] = await Promise.all([getJSON("data/spaces.json"), getJSON("data/availability.json"),
     getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] })), // UZH missing: ETH still works
     getJSON("data/forecast.json").catch(() => ({ spaces: {} })), // see scripts/forecast.py
-    getJSON("data/trends.json").catch(() => null)]); // see scripts/trends.py
+    getJSON("data/trends.json").catch(() => null), // see scripts/trends.py
+    getJSON("data/status.json").catch(() => null), // written by every update run
+    getJSON("data/health.json").catch(() => null)]); // scripts/health.py
   state.trMeta = tr;
+  Object.assign(state, { run: run?.at ? new Date(run.at) : null, health });
   const trOf = (id) => tr?.spaces?.[id];
   state.slot = fc.slot || 30;
   // today's measurements so far, unless the file is from yesterday (just after midnight)
@@ -205,7 +209,11 @@ function visible() {
   const items = sorted();
   if (!state.favFirst || !state.favs.size) return items;
   const top = items.filter((x) => isFav(x) && hasSpace(x));
-  return top.length ? [...top, ...items.filter((x) => !top.includes(x))] : items;
+  if (!top.length) return items;
+  const rest = items.filter((x) => !top.includes(x));
+  // the home-campus divider: after the favourites, before the first place on another campus
+  const i = rest.findIndex((x) => x.campus !== state.home);
+  return Object.assign([...top, ...rest], items.split && i > 0 ? { split: top.length + i } : {});
 }
 
 function sorted() {
@@ -224,7 +232,8 @@ function sorted() {
     const freeMins = (r) => (r.status.free ? (r.status.until - at) / 6e4 : -1);
     items.sort((a, b) => (b.status.free - a.status.free) || (state.pos ? byDist(a, b) : freeMins(b) - freeMins(a)));
   }
-  if (!state.pos || !isNow()) return items;
+  if (!state.pos) return homeFirst(items);
+  if (!isNow()) return items;
 
   // Near me: each building also shows up to 2 places of the other kind you can sit in now, after this tab's own.
   const other = state.tab === "spaces" ? "rooms" : "spaces", per = new Map();
@@ -239,6 +248,15 @@ function sorted() {
     seen.set(k, i + 1); slot.set(x, i < 2 ? 2 * i + odd : 9);
   }
   return [...items, ...extra].sort((a, b) => last(a) - last(b) || byDist(a, b) || slot.get(a) - slot.get(b));
+}
+
+// Home campus first (stable: each part keeps its order), when not sorting by distance. split: where the
+// other campuses start, for a divider (only when both parts have places).
+function homeFirst(items) {
+  if (!state.home) return items;
+  const mine = items.filter((x) => x.campus === state.home);
+  if (!mine.length || mine.length === items.length) return items;
+  return Object.assign([...mine, ...items.filter((x) => x.campus !== state.home)], { split: mine.length });
 }
 
 // Nothing usable in the list: point to the other tab, if it has something now.
@@ -258,6 +276,7 @@ function linksRow(x) {
   const link = (how, href, text) =>
     `<a href="${esc(href)}" target="_blank" rel="noopener" data-how="${how}" data-title="${esc(x.title)}" data-building="${esc(x.building)}">${text}</a>`;
   const links = [
+    x.coord && `<a href="map.html#${x.kind === "room" ? "rooms" : "spaces"}@${encodeURIComponent(x.building)}">Map</a>`,
     x.link && (x.uni === "uzh" ? link("info", x.link, "Info") : link("floorplan", x.link, "Floor plan")),
     x.coord && link("directions", `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${x.coord}`, "Directions"),
   ].filter(Boolean);
@@ -393,13 +412,13 @@ function render() {
   const tr = state.tab === "trends";
   $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${tr ? state.tr.favOnly : state.favFirst}">★ Favourites ${tr ? "only" : "first"}</button>` : "")
     + FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
-    `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label}</button>`).join("");
+    `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label === state.home ? `⌂ ${label}` : label}</button>`).join("");
   $("#when").hidden = state.tab !== "rooms";
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
   $("#list").innerHTML = tr ? trends.view(candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)), state.trMeta, state.tr)
     : hint(items) + (items.length
-    ? items.map((x) => x.kind === "room" ? roomCard(x) : spaceCard(x)).join("")
+    ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
     : `<p class="empty">${state.tab === "rooms" && state.on.rooms.includes("free")
       ? `No teaching room is free ${whenLabel()}. They're closed on weekends and evenings.<br>Pick another day or time, or turn off “Free”.`
@@ -414,6 +433,7 @@ function render() {
   requestAnimationFrame(fitBadge);
   // Sync hint: once you have a favourite, until sync is set up or you close it (then: footer link only)
   $("#syncHint").hidden = !(sync.SYNC_URL && !sync.syncOn() && state.favs.size && store.get("syncHint", "") !== "no");
+  healthHtml();
   $("#updated").textContent = tr ? trends.updatedText(state.trMeta, state.tr) : state.tab === "spaces"
     ? (state.updated ? `Live occupancy · updated ${hhmm(state.updated)}` : "Live occupancy")
     : `Room bookings${state.roomsAt ? ` · checked ${stamp(state.roomsAt)}` : ""} · ${state.rooms.filter(ofUni).filter((r) => roomStatus(r.busy, when()).free).length} free ${whenLabel()}`;
@@ -428,6 +448,19 @@ function renderQuietly() {
     return;
   }
   render();
+}
+
+// Is the data still updating? Every run (every 10 min) writes status.json, and scripts/health.py checks each part.
+// Too old a run means the timer stopped: a warning above the list. Problems with one part: in the footer.
+const STALE_RUN = 40 * 60e3;
+function healthHtml() {
+  const runOld = state.run && Date.now() - state.run > STALE_RUN;
+  $("#stale").hidden = !runOld;
+  if (runOld) $("#stale").textContent = `⚠ No update since ${stamp(state.run)}. The numbers may be out of date.`;
+  const h = state.health, last = state.run ? ` · last update ${stamp(state.run)}` : "";
+  $("#health").innerHTML = !h ? (last ? `Data${last}` : "")
+    : h.ok && !runOld ? `<span class="low">✓</span> All data up to date${last}`
+    : `<span class="medium">⚠</span> ${esc([...(runOld ? ["Updates stopped"] : []), ...h.problems].join(" · "))}${last}`;
 }
 
 function locate(on) {
@@ -532,6 +565,15 @@ function bind() {
     render();
   });
   $("#locate").addEventListener("click", () => locate(state.watch == null));
+  // Home campus (footer): listed first, and the Trends tab and the map start there
+  const home = $("#home");
+  home.value = state.home;
+  home.addEventListener("change", () => {
+    state.home = home.value; store.set("home", state.home);
+    const key = CAMPUS.find(([, name]) => name === state.home)?.[0];
+    state.on.trends = key ? [key] : []; store.set("filters", state.on);
+    render(); toast(state.home ? `⌂ Home campus: ${state.home}` : "No home campus");
+  });
 }
 
 // The free-rooms day picker: today and the next 6 days. Built again when the date has changed since
@@ -676,6 +718,7 @@ function setupSync() {
       <p class="sub">To get the same favourites on another device, open “Sync favourites” there and enter this code.
         ${sync.lastSynced() ? `Last synced ${stamp(new Date(sync.lastSynced()))}.` : ""}</p>
       <p class="sub">Anyone who knows the code can see and change your favourites, nothing else.</p>
+      <div class="vers" id="vers"></div>
       ${historyHtml()}
       <p class="acts"><button type="button" class="chip" data-act="off">Stop syncing on this device</button></p>` : `
       <p>Keep the same favourites on your phone and computer. No account: one code connects your devices.</p>
@@ -684,6 +727,28 @@ function setupSync() {
       <form class="join" data-act="join"><input name="code" placeholder="e.g. blue-tiger-4821" autocomplete="off"
         autocapitalize="none" spellcheck="false" aria-label="Sync code"><button type="submit" class="chip">Connect</button></form>`;
     dlg.querySelector(".err").textContent = err;
+    if (code) fillVersions();
+  };
+  // Undo and earlier versions: kept by the sync service, so the same on every device (nothing shown with an
+  // older sync service that has no history yet)
+  let vers = [];
+  const verTime = (v) => stamp(new Date(v.updated > 1e14 ? v.updated / 1000 : v.updated)); // a rev is ms × 1000 + random
+  const fillVersions = async () => {
+    const box = dlg.querySelector("#vers");
+    if (!box) return;
+    try { vers = await sync.versions(); } catch (e) { console.warn(e); vers = []; }
+    if (!vers?.length || !dlg.contains(box)) { box.innerHTML = ""; return; }
+    const now = state.favs, name = (k) => esc(k.slice(k.indexOf(":") + 1));
+    const diff = (f) => {
+      const add = f.filter((k) => !now.has(k)), del = [...now].filter((k) => !f.includes(k));
+      const list = (xs, sign) => xs.slice(0, 3).map((k) => `<span class="${sign === "★" ? "add" : "del"}">${sign} ${name(k)}</span>`).join(", ") + (xs.length > 3 ? ` +${xs.length - 3}` : "");
+      return [list(add, "★"), list(del, "☆")].filter(Boolean).join(", ") || "same as now";
+    };
+    box.innerHTML = `<p class="acts"><button type="button" class="chip" data-act="undo">↶ Undo last change</button>
+        <span class="sub">${diff(vers[0].favs)}</span></p>
+      <details class="hist vlist"><summary>Earlier versions (${vers.length})</summary><ul>${vers.map((v, i) =>
+        `<li><time>${verTime(v)}</time><span>${v.favs.length} favourite${v.favs.length === 1 ? "" : "s"}: ${diff(v.favs)}</span>
+          <button type="button" class="chip" data-act="restore" data-i="${i}">Restore</button></li>`).join("")}</ul></details>`;
   };
   open.addEventListener("click", () => { show(); dlg.showModal(); STATS.act("sync_open"); });
   open.addEventListener("refresh", () => show()); // new changes arrived while the window is open
@@ -700,6 +765,12 @@ function setupSync() {
       if (act === "new") { await sync.create(); show(); render(); STATS.act("sync_new"); }
       else if (act === "copy") { await navigator.clipboard?.writeText(sync.syncCode()); toast("✓ Code copied"); }
       else if (act === "off") { sync.disconnect(); show(); render(); }
+      else if (act === "undo" || act === "restore") {
+        const v = vers[act === "undo" ? 0 : +e.target.closest("[data-i]").dataset.i];
+        if (!v) return;
+        await sync.restore(v.favs, verTime(v)); fav(); show();
+        toast(act === "undo" ? "↶ Undone on all your devices" : "✓ Brought back on all your devices"); STATS.act(`sync_${act}`);
+      }
     } catch (err) { console.warn(err); show("Couldn't reach the sync service. Check your connection and try again."); }
   });
   dlg.addEventListener("submit", async (e) => {

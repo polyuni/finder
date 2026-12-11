@@ -71,6 +71,7 @@
   </section>
 
   <p class="locmsg" id="locmsg" hidden></p>
+  <p class="stale" id="stale" role="status" hidden></p>
   <main id="list" class="list" role="tabpanel" aria-labelledby="tab-spaces" aria-busy="true"></main>
 
   <div class="a2hs" id="a2hs" role="region" aria-label="Add to home screen" hidden>
@@ -87,6 +88,10 @@
 
   <footer class="foot">
     <p class="syncrow"><button type="button" class="linkbtn" id="syncOpen" hidden>★ Sync favourites across devices</button></p>
+    <p class="homerow"><label>⌂ Home campus
+      <select id="home"><option value="">Not set</option><option>Zentrum</option><option>Hönggerberg</option><option>Irchel</option><option>Oerlikon</option></select></label>
+      <span>Listed first; Trends and the map start there.</span></p>
+    <p class="health" id="health"></p>
     All credit goes to bquozon, the original creator of PolyUni Room Finder: this website and its code are entirely
     their work. Thank you for building it! This copy only keeps it running after the original site was taken down.<br>
     Free-room data builds on roominfo_checker by Oliver Saravanja, the original Sick Room Finder. Thank you!<br>

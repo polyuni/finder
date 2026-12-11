@@ -1,8 +1,17 @@
 import { BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON } from "./logic.js";
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
 import { pull as pullFavs } from "./sync.js";
+import { usual, period } from "./trends.js";
 const VIEWS = { z: { center: [8.5487, 47.3772], zoom: 16.6 }, h: { center: [8.5085, 47.4085], zoom: 16.4 },
   i: { center: [8.5495, 47.3972], zoom: 16.4 }, o: { center: [8.5465, 47.4125], zoom: 16.2 } };
+const CAMPUS_VIEW = { Zentrum: "z", "Hönggerberg": "h", Irchel: "i", Oerlikon: "o" };
+const readLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+// map.html#spaces@HG (from the list or the Trends tab): open on that building, its popup open.
+// Otherwise on the home campus (set in the list's footer), else Zentrum.
+const [hashMode, focusB] = decodeURIComponent(location.hash.slice(1)).split("@");
+const focus = BUILDINGS[focusB] ? focusB : null;
+const home = readLS("home", "");
+const START = focus ? { center: [BUILDINGS[focus][1], BUILDINGS[focus][0]], zoom: 17.3 } : VIEWS[CAMPUS_VIEW[home] || "z"];
 const STYLES = { "3D": 60, "Flat": 0 }; // name: camera pitch (same map style, so switching is instant)
 let current = "3D";
 
@@ -61,9 +70,10 @@ const fail = (text) => {
   const e = document.getElementById("maperr");
   e.innerHTML = `${text}<br><a href="./">Back to the list</a>`; e.hidden = false;
 };
-// shortcut: loaded once, unlike the list (every minute); add a refresh if people keep the map open long
-const loading = Promise.all([...["data/spaces.json", "data/availability.json", "data/rooms.json"].map(getJSON),
-  getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] }))]);
+// Loaded now and again every minute while the map is in front, like the list (see refresh below)
+const fetchAll = () => Promise.all([...["data/spaces.json", "data/availability.json", "data/rooms.json"].map(getJSON),
+  getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] })), getJSON("data/trends.json").catch(() => null)]);
+const loading = fetchAll();
 
 // Most important first: the map starts while the data loads, looking straight down (only the few tiles
 // under the campus, the biggest download), then tilts to 3D once those are drawn.
@@ -71,7 +81,7 @@ let map;
 try {
   maplibregl.setWorkerUrl("vendor/maplibre-gl-csp-worker.js"); // the CSP build loads its worker from a file
   map = new maplibregl.Map({
-    container: "map", style: campusStyle(), ...VIEWS.z, maxPitch: 70,
+    container: "map", style: campusStyle(), ...START, maxPitch: 70,
     minZoom: 12, maxBounds: [[8.40, 47.33], [8.65, 47.45]], // stay around Zurich: you can't get lost off the map
     attributionControl: { compact: true },
   });
@@ -93,33 +103,42 @@ map.on("sourcedata", (e) => {
 });
 setTimeout(showBuildings, 3000); // no ETH building in sight: show the rest anyway
 
-let spaces, avail, roomData, uzh;
-try {
-  [spaces, avail, roomData, uzh] = await loading;
-} catch (e) { fail("Couldn't load the data. Please reload."); throw e; }
-const live = new Map(avail.data.map((a) => [a.id, a.attributes]));
-const byBuilding = new Map();
+let byBuilding = new Map(), roomsBy = new Map(), trMeta = null, loadedAt = 0;
 const add = (m, b, x) => BUILDINGS[b] && (m.get(b) ?? m.set(b, []).get(b)).push(x);
-for (const { attributes: a } of spaces.data) {
-  const l = live.get(a.roomGlobalIdentifier) || {};
-  const pct = l.status && l.status !== "unknown" ? l.occupancyPercentage ?? null : null;
-  add(byBuilding, a.building, { ...a, pct, open: openingStatus(a.hours || [], a.has24HourAccess).open });
+function useData([spaces, avail, roomData, uzh, tr]) {
+  const live = new Map(avail.data.map((a) => [a.id, a.attributes]));
+  const spacesBy = new Map(), rooms = new Map();
+  for (const { attributes: a } of spaces.data) {
+    const l = live.get(a.roomGlobalIdentifier) || {};
+    const pct = l.status && l.status !== "unknown" ? l.occupancyPercentage ?? null : null;
+    add(spacesBy, a.building, { ...a, pct, open: openingStatus(a.hours || [], a.has24HourAccess).open,
+      hours: a.hours || [], has24h: !!a.has24HourAccess, tr: tr?.spaces?.[a.roomGlobalIdentifier] });
+  }
+  // UZH sensors say open (a count) or closed; the Zentralbibliothek has hours instead (as in the list)
+  for (const u of uzh.spaces) add(spacesBy, u.building, { ...u, open: u.closed ? false : u.pct != null || openingStatus(u.hours, false).open, tr: tr?.spaces?.[`uzh:${u.title}`] });
+  // ---- free rooms, same rules as the list (roomStatus: free until / free from, closed outside 07–21)
+  for (const r of roomData.rooms) add(rooms, r.building, { ...r, status: roomStatus(r.busy) });
+  byBuilding = spacesBy; roomsBy = rooms; trMeta = tr; loadedAt = Date.now();
 }
-// UZH sensors say open (a count) or closed; the Zentralbibliothek has hours instead (as in the list)
-for (const u of uzh.spaces) add(byBuilding, u.building, { ...u, open: u.closed ? false : u.pct != null || openingStatus(u.hours, false).open });
+try {
+  useData(await loading);
+} catch (e) { fail("Couldn't load the data. Please reload."); throw e; }
 
-// ---- free rooms, same rules as the list (roomStatus: free until / free from, closed outside 07–21)
-const roomsBy = new Map();
-for (const r of roomData.rooms) add(roomsBy, r.building, { ...r, status: roomStatus(r.busy) });
+// How full a space usually is at this hour on this weekday (the Trends tab's numbers), for the popups
+function usualNow(s) {
+  if (!trMeta?.current) return null; // between periods: no fair comparison
+  const d = new Date(), wd = (d.getDay() + 6) % 7;
+  return wd < 5 && d.getHours() >= 7 && d.getHours() <= 21 ? usual(s, period(trMeta, {}), wd, d.getHours()) : null;
+}
 
 // A popup row: name | status on top, seats | type (or a warning) below. Long text is cut with "…", never overlaps.
 const row = (name, status, bottomLeft, bottomRight) =>
   `<li><div class="r1">${name}${status}</div>${bottomLeft || bottomRight ? `<div class="r2">${bottomLeft}${bottomRight}</div>` : ""}</li>`;
-const seatsText = (n) => `<small class="seats">${Number(n) ? `${n} seats` : ""}</small>`;
+const seatsText = (n, u = null) => `<small class="seats">${[Number(n) ? `${n} seats` : "", u != null ? `usually ${u}% now` : ""].filter(Boolean).join(" · ")}</small>`;
 
 // Favourites, starred in the list ("favs" in localStorage, JSON like the list's store): a building with a favourite
 // that has space gets a gold pin, and in its popup those favourites come first, with a gold star.
-const favs = (() => { try { return new Set(JSON.parse(localStorage.getItem("favs")) || []); } catch { return new Set(); } })();
+const favs = new Set(readLS("favs", []));
 const spaceFav = (s) => favs.has(`space:${s.title}`), roomFav = (r) => favs.has(`room:${roomTitle(r)}`);
 const spaceHasSpace = (s) => s.open !== false && !(s.pct >= 100), roomHasSpace = (r) => r.status.free;
 const star = (on) => on ? `<span class="star" aria-label="favourite">★</span>` : "";
@@ -133,7 +152,7 @@ function spacesPin(xs) {
   return [occupancyLevel(best), best != null ? ` · ${best}%` : "", best != null ? 100 - best : -1, favsFirst(xs, spaceFav, spaceHasSpace).map((s) => row(
     `<a href="./#space=${esc(encodeURIComponent(s.title))}" title="${esc(s.title)}">${star(spaceFav(s))}${esc(s.title)}</a>`,
     `<b class="${s.open === false ? "high" : occupancyLevel(s.pct)}">${s.open === false ? "Closed" : s.pct == null ? "? unknown" : s.pct + "%"}</b>`,
-    seatsText(s.seats), s.description ? `<small title="${esc(s.description)}">${esc(s.description)}</small>` : "")),
+    seatsText(s.seats, usualNow(s)), s.description ? `<small title="${esc(s.description)}">${esc(s.description)}</small>` : "")),
     xs.some((s) => spaceFav(s) && spaceHasSpace(s))];
 }
 function roomsPin(xs) {
@@ -163,10 +182,12 @@ function declutter() {
 const queueDeclutter = () => { if (!queued) { queued = true; requestAnimationFrame(declutter); } };
 
 // opens on the list's tab (map.html#rooms), and the list follows a switch made here
-let mode = location.hash === "#rooms" ? "rooms" : "spaces", markers = [];
+let mode = hashMode === "rooms" ? "rooms" : "spaces", markers = [];
 // ETH / UZH / Both: the same choice as the list ("uni" in localStorage, JSON like the list's store)
 let uni = (() => { try { return JSON.parse(localStorage.getItem("uni")) || "both"; } catch { return "both"; } })();
 function showPins() {
+  // a popup that is open stays open over a refresh (its building's new pin opens it again)
+  const was = markers.find((m) => m.getPopup()?.isOpen())?.b;
   for (const m of markers) m.remove();
   markers = [...(mode === "spaces" ? byBuilding : roomsBy)].filter(([b]) => uni === "both" || uniOf(b) === uni).map(([b, xs]) => {
     const [level, text, prio, rows, gold] = (mode === "spaces" ? spacesPin : roomsPin)(xs);
@@ -181,9 +202,10 @@ function showPins() {
     // tapping a pin also brings the building to the middle, so the popup is never cut off
     el.addEventListener("click", () => map.easeTo({ center: [lon, lat], offset: [0, 120], duration: 500 }));
     const m = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([lon, lat]).setPopup(popup).addTo(map);
-    return Object.assign(m, { prio: gold ? 1000 + prio : prio, w: el.firstChild.offsetWidth }); // gold pins keep their label first
+    return Object.assign(m, { b, prio: gold ? 1000 + prio : prio, w: el.firstChild.offsetWidth }); // gold pins keep their label first
   });
   declutter();
+  if (was) markers.find((m) => m.b === was)?.togglePopup();
   for (const c of document.querySelectorAll("[data-mode]")) c.setAttribute("aria-pressed", c.dataset.mode === mode);
   for (const c of document.querySelectorAll("[data-uni]")) c.setAttribute("aria-pressed", c.dataset.uni === uni);
   // campus buttons of the chosen university only (data-for: who has buildings there)
@@ -216,13 +238,21 @@ bar.addEventListener("click", (e) => {
   try { localStorage.setItem("tab", JSON.stringify(mode)); } catch {}
 });
 showPins();
-// synced favourites (site/sync.js): if another device changed them, redraw the pins
-pullFavs().then((changed) => {
-  if (!changed) return;
-  favs.clear();
-  try { for (const k of JSON.parse(localStorage.getItem("favs")) || []) favs.add(k); } catch {}
-  showPins();
-}).catch(() => {});
+// opened on one building (map.html#spaces@HG): its popup open (it may hold no pin for this mode: then nothing)
+if (focus) markers.find((m) => m.b === focus)?.togglePopup();
+// favourites: starred in the list (maybe in another tab since) or on another device (site/sync.js)
+const readFavs = () => { favs.clear(); for (const k of readLS("favs", [])) favs.add(k); };
+pullFavs().then((changed) => { if (changed) { readFavs(); showPins(); } }).catch(() => {});
+
+// Fresh numbers every minute while the map is in front, and at once when you come back to it after a while.
+// Only the pins change: the camera stays where you are, and an open popup stays open.
+async function refresh() {
+  try { useData(await fetchAll()); } catch { return; } // offline: keep the pins you have
+  await pullFavs().catch(() => {});
+  readFavs(); showPins();
+}
+setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 60000) refresh(); });
 // "See all" in a study-spaces popup: append that building's rooms below its spaces
 map.getContainer().addEventListener("click", (e) => {
   const btn = e.target.closest("[data-all]"); if (!btn) return;
@@ -230,6 +260,8 @@ map.getContainer().addEventListener("click", (e) => {
   btn.remove();
 });
 
+// the home campus (set in the list's footer) gets a little house
+for (const c of document.querySelectorAll("[data-go]")) if (CAMPUS_VIEW[home] === c.dataset.go) c.textContent = `⌂ ${c.textContent}`;
 document.getElementById("campus").addEventListener("click", (e) => {
   if (e.target.closest("#tilt")) return setStyle(current === "3D" ? "Flat" : "3D");
   // minZoom 14: the flight stays on the z14 tiles every campus view uses, instead of zooming out to a

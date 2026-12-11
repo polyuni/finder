@@ -31,6 +31,8 @@ export const usual = (s, p, wd, h) => { const v = s.tr?.[p]?.v?.[wd]?.[h - H0]; 
 
 // ETH spaces have a code as title and the name as description; UZH libraries have the name as title.
 const nameOf = (s) => s.uni === "eth" && s.description ? s.description : s.title;
+// the building on the map, its popup open (map.html#spaces@HG)
+const mapHref = (s) => `map.html#spaces@${encodeURIComponent(s.building)}`;
 const subOf = (s) => [s.uni === "eth" && s.description ? s.title : "", s.campus, s.seats ? `${s.seats} seats` : ""].filter(Boolean).join(" · ");
 
 // A time you can change: a clock, the time and a thin arrow; the real (invisible) <select> lies on top, so the
@@ -83,7 +85,7 @@ function bestPerDay(places, p, ui) {
       if (v != null && (bv == null || v < bv)) { best = s; bv = v; }
     }
     return `<li${wd === today ? ' class="today"' : ""}><span class="d">${d}</span>
-      <span class="n">${best ? esc(nameOf(best)) : '<span class="muted">no data yet</span>'}</span>${best ? pctBadge(bv) : ""}</li>`;
+      <span class="n">${best ? `<a href="${mapHref(best)}" title="Show on the map">${esc(nameOf(best))}</a>` : '<span class="muted">no data yet</span>'}</span>${best ? pctBadge(bv) : ""}</li>`;
   }).join("");
   return `<section class="trcard"><div class="trtitle"><h2>Best pick each day</h2><span class="at">at ${tpick("best", ui.best, "Time for the best pick")}</span></div>
     <ul class="trbest">${rows}</ul></section>`;
@@ -112,7 +114,7 @@ function planDay(places, p, ui) {
       ? `<p class="trskip"><i class="high"></i><span><b>Skip:</b> ${esc(nameOf(worst.s))} is usually full from ${from + fullAt}:00 on ${LONG[wd]}s.</span></p>` : "";
     body = `<div class="trtop">
         <div class="trtopline"><span class="n">${esc(nameOf(top.s))}</span><b class="${occupancyLevel(top.peak)}">≤ ${top.peak}%</b></div>
-        <p class="sub">${esc(subOf(top.s))} · ${note}</p>
+        <p class="sub">${esc(subOf(top.s))} · ${note} · <a href="${mapHref(top.s)}">Map</a></p>
         ${bars(top.xs)}
         <div class="ticks"><span>${from}:00</span><span>${Math.round((from + until) / 2)}:00</span><span>${until}:00</span></div>
       </div>
@@ -161,7 +163,7 @@ function details(s, p, ui) {
       <span class="v">${l ?? "–"} / ${m ?? "–"}%${diff ? ` <small>${diff}</small>` : ""}</span></li>`;
   }).join("");
   return `<div class="trdetail">
-    <p class="sub">${esc(subOf(s))} · ${label(p)}, usual week</p>
+    <p class="sub">${esc(subOf(s))} · ${label(p)}, usual week · <a href="${mapHref(s)}">Show on the map</a></p>
     <div class="trweek" role="img" aria-label="How full ${esc(nameOf(s))} usually is, Monday to Friday, ${H0}:00 to ${H1}:00">${grid}</div>
     ${tips.length ? `<ul class="trtips">${tips.join("")}</ul>` : ""}
     <div class="trtitle sm"><h3>Lernphase vs semester</h3><span class="at">at ${tpick("cmp", ui.cmp, "Time for the comparison")}</span></div>

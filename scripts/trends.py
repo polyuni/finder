@@ -27,6 +27,7 @@ DATA = HERE.parent / "site" / "data"
 HOURS = list(range(7, 22))  # 7:00 … 21:00
 DAYS = 400  # a little over a year: last year's Lernphase still counts until this year's has data
 KINDS = ("semester", "lernphase")
+RECENT = 60  # days every history file is kept (forecast.py uses the last 8 weeks)
 
 
 def periods(text):
@@ -114,10 +115,28 @@ def build(history, today, spans, skip):
     return {"since": since and since.isoformat(), "days": counted, "spaces": spaces}
 
 
+def trim(history, today, spans, skip):
+    """Delete history files nobody reads any more, so the data branch stays small: after RECENT days only the
+    weekdays inside a period (not special) are kept, for the Trends tab, and after DAYS days none. Returns the count."""
+    gone = 0
+    for f in sorted(history.glob("*.jsonl")) if history.exists() else []:
+        try:
+            day = dt.date.fromisoformat(f.stem)
+        except ValueError:
+            continue
+        age = (today - day).days
+        useful = day.weekday() < 5 and kind_of(day, spans) and skip.get(day) != "day"
+        if age > DAYS or (age > RECENT and not useful):
+            f.unlink()
+            gone += 1
+    return gone
+
+
 def main():
     now = dt.datetime.now(ZH)
     spans = periods((HERE / "periods.txt").read_text())
     skip = special((HERE / "special_days.txt").read_text()) if (HERE / "special_days.txt").exists() else {}
+    trim(DATA / ".history", now.date(), spans, skip)
     out = build(DATA / ".history", now.date(), spans, skip)
     out.update(generated=now.isoformat(), current=kind_of(now.date(), spans), hours=HOURS,
                periods=[{"from": a.isoformat(), "to": b.isoformat(), "kind": k} for a, b, k in spans])
