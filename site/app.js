@@ -465,7 +465,9 @@ function bind() {
     if (star) {
       const k = star.dataset.fav;
       if (!state.favs.delete(k)) state.favs.add(k);
-      store.set("favs", [...state.favs]); sync.changed(); STATS.act("favourite");
+      store.set("favs", [...state.favs]); STATS.act("favourite");
+      // send just this change; if another device changed something meanwhile, show that too
+      sync.changed(k, state.favs.has(k)).then((ch) => { if (ch) { state.favs = new Set(store.get("favs", [])); render(); } }).catch((e) => console.warn(e));
       return render();
     }
     const fd = e.target.closest("[data-fday]");
@@ -535,7 +537,12 @@ async function main() {
   setInterval(async () => { try { await loadSpaces(); render(); } catch {} }, 60000);
   pullToRefresh();
   setupSync();
-  pullFavs().then((changed) => changed && render());
+  // favourites starred on other devices: now, every 30 s while the page is in front, and when you come back to it
+  const syncFavs = () => { if (!document.hidden) pullFavs().then((changed) => changed && render()); };
+  syncFavs();
+  setInterval(syncFavs, 30000);
+  document.addEventListener("visibilitychange", syncFavs);
+  addEventListener("focus", syncFavs);
   // The home-screen app is often reopened after hours: refresh at once instead of showing old numbers.
   let hidden = 0;
   document.addEventListener("visibilitychange", () => {

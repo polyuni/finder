@@ -1,6 +1,11 @@
 // Favourites sync across devices with a sync code (no account). The list and the map both use this.
 // The code is stored on the device; the favourites themselves stay in localStorage ("favs") as before,
-// and the sync service (sync/worker.js on Cloudflare) keeps one copy per code. The newest change wins.
+// and the sync service (sync/worker.js on Cloudflare) keeps one shared copy per code.
+//
+// How changes travel: a star tap is queued as a change ("add X" / "remove X", in "favsOps") and then applied
+// to the *latest* shared list (fetch, apply, upload), so a device that hasn't refreshed in a while can't
+// overwrite another device's stars. Queued changes survive closing the app and are sent on the next start.
+// "favsRev" is the version of the shared list this device last saw (the "updated" value, a unique number).
 
 // Address of the sync service (a Cloudflare Worker, see README "Favourites sync"). Empty: sync is off and hidden.
 export const SYNC_URL = "https://polyuni-sync.lolhalolha131.workers.dev";
@@ -25,10 +30,12 @@ export function newCode() {
   const r = crypto.getRandomValues(new Uint32Array(3));
   return `${pick(WORDS1, r[0])}-${pick(WORDS2, r[1])}-${String(r[2] % 10000).padStart(4, "0")}`;
 }
+// A version number no other upload will have (milliseconds × 1000 + random, still an exact number in JS)
+const newRev = () => Date.now() * 1000 + Math.floor(Math.random() * 1000);
 
 async function call(method, code, body) {
   const res = await fetch(`${SYNC_URL}/favs/${code}`, {
-    method, cache: "no-store",
+    method, cache: "no-store", keepalive: method === "PUT", // keepalive: the upload finishes even if the app closes
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -36,54 +43,66 @@ async function call(method, code, body) {
   return res.json();
 }
 
-// A favourite was added or removed on this device: remember when, then upload.
-let timer;
-export function changed() {
-  write("favsAt", Date.now());
-  if (!syncOn()) return;
-  clearTimeout(timer);
-  timer = setTimeout(() => push().catch(() => {}), 400); // a few quick taps become one upload
+const sameList = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+
+// Fetch the shared list, apply this device's queued changes on top, upload if anything was queued.
+// Returns true if this device's favourites changed (then the caller re-reads "favs"). One at a time.
+let running = Promise.resolve(false);
+function sync() {
+  running = running.catch(() => false).then(async () => {
+    if (!syncOn()) return false;
+    const code = syncCode(), remote = await call("GET", code), ops = read("favsOps", []);
+    let list = remote.favs, rev = remote.updated;
+    if (ops.length) {
+      const s = new Set(list);
+      for (const [k, on] of ops) on ? s.add(k) : s.delete(k);
+      list = [...s]; rev = newRev();
+      await call("PUT", code, { favs: list, updated: rev });
+      // drop only the changes that were sent (a tap during the upload stays queued for the next round)
+      write("favsOps", read("favsOps", []).slice(ops.length));
+    }
+    const before = read("favs", []);
+    // the shared list, plus any change tapped while this round was running (sent in the next round)
+    const s = new Set(list);
+    for (const [k, on] of read("favsOps", [])) on ? s.add(k) : s.delete(k);
+    write("favs", [...s]); write("favsRev", rev); write("syncedAt", Date.now());
+    return !sameList(before, [...s]);
+  });
+  return running;
 }
 
-export async function push() {
-  if (!syncOn()) return;
-  await call("PUT", syncCode(), { favs: read("favs", []), updated: read("favsAt", 0) || Date.now() });
-  write("syncedAt", Date.now());
-}
-
-// Fetch the shared list. Returns true if this device's favourites changed (then the caller re-reads "favs").
+// Check for changes made on other devices (and send anything still queued from this one).
 export async function pull() {
   if (!syncOn()) return false;
-  const remote = await call("GET", syncCode()), localAt = read("favsAt", 0);
-  let changedHere = false;
-  if (remote.updated > localAt) {
-    const before = JSON.stringify([...read("favs", [])].sort());
-    write("favs", remote.favs); write("favsAt", remote.updated);
-    changedHere = before !== JSON.stringify([...remote.favs].sort());
-  } else if (localAt > remote.updated) {
-    await call("PUT", syncCode(), { favs: read("favs", []), updated: localAt }); // made while offline, or never uploaded
-  }
-  write("syncedAt", Date.now());
-  return changedHere;
+  // first start with this version: send this device's whole list once as additions (nothing is lost)
+  if (read("favsRev", null) == null && !read("favsOps", []).length) write("favsOps", read("favs", []).map((k) => [k, true]));
+  return sync();
+}
+
+// A star was tapped on this device (the caller has already updated "favs"). Returns like pull().
+export function changed(key, on) {
+  if (!syncOn()) return Promise.resolve(false);
+  write("favsOps", [...read("favsOps", []), [key, on]]);
+  return sync();
 }
 
 // Start syncing with a new code: this device's favourites become the shared list.
 export async function create() {
   const code = newCode();
-  write("syncCode", code);
-  if (!read("favsAt", 0)) write("favsAt", Date.now());
-  try { await push(); } catch (e) { localStorage.removeItem("syncCode"); throw e; }
+  write("syncCode", code); write("favsRev", null);
+  write("favsOps", read("favs", []).map((k) => [k, true]));
+  try { await sync(); } catch (e) { disconnect(); throw e; }
   return code;
 }
 
 // Join a code made on another device: favourites from both are kept (nothing is lost by connecting).
 export async function connect(code) {
-  const remote = await call("GET", code); // throws on a network error or an invalid code: stay unsynced
-  const merged = [...new Set([...remote.favs, ...read("favs", [])])];
-  write("syncCode", code); write("favs", merged); write("favsAt", Date.now());
-  await push();
+  await call("GET", code); // throws on a network error or an invalid code: stay unsynced
+  write("syncCode", code); write("favsRev", null);
+  write("favsOps", read("favs", []).map((k) => [k, true]));
+  try { await sync(); } catch (e) { disconnect(); throw e; }
 }
 
 export function disconnect() {
-  for (const k of ["syncCode", "syncedAt"]) localStorage.removeItem(k);
+  for (const k of ["syncCode", "syncedAt", "favsRev", "favsOps"]) localStorage.removeItem(k);
 }
