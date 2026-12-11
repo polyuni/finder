@@ -92,7 +92,7 @@ const state = {
   // Trends tab (site/trends.js): period (null = the current one), the hour of each card, the day to plan
   trMeta: null,
   tr: {
-    period: store.get("trPeriod", null), best: 10, heat: 10, cmp: 10, from: 9, until: 17,
+    period: store.get("trPeriod", null), best: 10, stay: 2, heat: 10, cmp: 10, from: 9, until: 17, bday: "week", bopen: null,
     day: [0, 1, 2, 3, 4].includes((new Date().getDay() + 6) % 7) ? (new Date().getDay() + 6) % 7 : 0, // today, or Monday at the weekend
     open: new Set(), favOnly: false,
   },
@@ -166,6 +166,26 @@ async function loadRooms() {
     seats: Number(r.seats) || 0,
     link: r.uni !== "uzh" && `${ETH}/en/utils/location.html?${new URLSearchParams({ building: r.building, floor: r.floor, room: r.room })}`,
   }));
+  state.roomFree = roomFreeShares(state.rooms);
+}
+
+// For the Trends tab's "best building": each room's free share of every hour 7:00–18:00, Monday to Friday, from the
+// bookings of the next 7 days (each weekday's next date, today included). title → [Mon..Fri][12 hours] of 0–1.
+function roomFreeShares(rooms) {
+  const dates = [0, 1, 2, 3, 4].map((wd) => { const d = new Date(); d.setDate(d.getDate() + ((wd - todayWd() + 7) % 7)); d.setHours(12, 0, 0, 0); return d; });
+  const out = new Map();
+  for (const r of rooms) {
+    out.set(r.title, dates.map((d) => {
+      const booked = daySchedule(r.busy, d).filter((b) => b[2]);
+      return Array.from({ length: 12 }, (_, i) => {
+        const a = new Date(d); a.setHours(7 + i, 0, 0, 0);
+        const b = new Date(a.getTime() + 3600e3);
+        const busy = booked.reduce((m, [x, y]) => m + Math.max(0, Math.min(+y, +b) - Math.max(+x, +a)), 0);
+        return 1 - Math.min(busy, 3600e3) / 3600e3;
+      });
+    }));
+  }
+  return out;
 }
 
 const ofUni = (x) => state.uni === "both" || x.uni === state.uni;
@@ -460,7 +480,7 @@ function render() {
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
-  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr)
+  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr, candidates("rooms"), state.roomFree && ((r) => state.roomFree.get(r.title)))
     : (state.tab === "rooms" ? roomWeek() : "") + hint(items) + (items.length
     ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
@@ -587,6 +607,10 @@ function bind() {
     if (e.target.closest(".tt-card")) return; // the rooms' week: its own open/close (details)
     const trp = e.target.closest("[data-trp]");
     if (trp) { state.tr.period = trp.dataset.trp; store.set("trPeriod", state.tr.period); return render(); }
+    const tbd = e.target.closest("[data-trbday]");
+    if (tbd) { state.tr.bday = tbd.dataset.trbday === "week" ? "week" : +tbd.dataset.trbday; return render(); }
+    const tbo = e.target.closest("[data-trbopen]");
+    if (tbo) { state.tr.bopen = state.tr.bopen === tbo.dataset.trbopen ? null : tbo.dataset.trbopen; return render(); }
     const trd = e.target.closest("[data-trday]");
     if (trd) { state.tr.day = +trd.dataset.trday; return render(); }
     const tro = e.target.closest("[data-tropen]");

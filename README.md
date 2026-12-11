@@ -89,6 +89,10 @@ The numbers come from the occupancy the site already saves every 10 minutes (`si
 
 It starts empty and fills up by itself: the first Lernphase numbers appear once the winter Lernphase starts (4 Jan 2027).
 
+In the Trends tab you'll also find:
+- **Best place if you arrive at** a time **for** a number of hours: for each weekday, the place whose fullest hour while you're there is the emptiest, with roughly how many seats that leaves; the best day is marked.
+- **Best building to study**: study places and empty classrooms together, 7:00–18:00, for the whole week or one day. "Places" = seats usually left in the libraries and lounges + free classrooms (each counts as up to 40 seats for the part of an hour it's free, so a room free most of the day counts most; from the bookings of the coming 7 days). Tap a building for its hours.
+
 ## Favourites sync
 
 Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.

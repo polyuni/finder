@@ -408,3 +408,20 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
   .locate#locate { width: 40px; height: 40px; padding: 0; justify-content: center; }
   .locate#locate span { display: none; }
 }
+/* Trends: best place on arrival (tags, free seats) and the best building */
+.trbest .n small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.trbest li.top { background: color-mix(in srgb, var(--low) 8%, transparent); border-radius: 8px; }
+.trbest .tag { font-size: 11px; font-weight: 700; color: var(--low); white-space: nowrap; }
+.trdays.wide { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.trbuild { list-style: none; margin: 0; padding: 0; }
+.trbuild li { padding: 6px 0; border-top: 1px solid var(--line); }
+.trbuild li:first-child { border-top: 0; }
+.trbuild .bhead { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; padding: 2px 0; }
+.trbuild .rank { width: 18px; font-weight: 700; color: var(--muted); }
+.trbuild .n { flex: 1; min-width: 0; font-weight: 700; }
+.trbuild .n small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.trbuild .bhead b { font-variant-numeric: tabular-nums; color: var(--low); }
+.trbuild > li > .sub { margin: 0 0 0 28px; font-size: 12px; }
+.trbuild .bdetail { margin: 6px 0 0 28px; }
+.trbars.tall { height: 56px; }
+.trbars.tall i { background: var(--accent); opacity: .8; }

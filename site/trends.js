@@ -40,9 +40,15 @@ const subOf = (s) => [s.uni === "eth" && s.description ? s.title : "", s.campus,
 const CLOCK = '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const CHEV = '<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 export function tpick(key, v, what, from = H0, to = H1) {
-  let opts = "";
-  for (let h = from; h <= to; h++) opts += `<option value="${h}"${h === v ? " selected" : ""}>${h}:00</option>`;
-  return `<label class="tpick">${CLOCK}<span>${v}:00</span>${CHEV}<select data-tp="${key}" aria-label="${esc(what)}">${opts}</select></label>`;
+  const opts = [];
+  for (let h = from; h <= to; h++) opts.push([h, `${h}:00`]);
+  return tsel(key, v, opts, what, CLOCK);
+}
+// the same, for any list of [value, label] (e.g. how long you stay)
+function tsel(key, v, opts, what, icon = "") {
+  const cur = opts.find(([x]) => x === v)?.[1] ?? v;
+  return `<label class="tpick">${icon}<span>${cur}</span>${CHEV}<select data-tp="${key}" aria-label="${esc(what)}">${opts.map(([x, l]) =>
+    `<option value="${x}"${x === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
 }
 
 const pctBadge = (v) => v == null ? `<span class="trpct unknown">–</span>` : `<span class="trpct ${occupancyLevel(v)}">${v}%</span>`;
@@ -76,19 +82,84 @@ function empty(meta, p) {
 }
 
 // Mon–Fri: the place that is usually emptiest at the chosen hour
+// Mon–Fri: where you'll most likely find a seat if you arrive at ui.best and stay ui.stay hours: the place whose
+// fullest hour in that time is the emptiest, with the seats usually left; the best day of the week is marked.
 function bestPerDay(places, p, ui) {
-  const today = (new Date().getDay() + 6) % 7;
-  const rows = DAYS.map((d, wd) => {
-    let best = null, bv = null;
+  const today = (new Date().getDay() + 6) % 7, stay = ui.stay || 2;
+  const hours = Array.from({ length: stay }, (_, i) => ui.best + i).filter((h) => h <= H1);
+  const picks = DAYS.map((d, wd) => {
+    let best = null;
     for (const s of places) {
-      const v = usual(s, p, wd, ui.best);
-      if (v != null && (bv == null || v < bv)) { best = s; bv = v; }
+      const xs = hours.map((h) => usual(s, p, wd, h));
+      if (xs[0] == null || xs.filter((v) => v != null).length * 2 < xs.length) continue; // open when you arrive, and most of the stay
+      const peak = Math.max(...xs.filter((v) => v != null));
+      // ties: the bigger place (more seats left)
+      if (!best || peak < best.peak || (peak === best.peak && (s.seats || 0) > (best.s.seats || 0))) best = { s, peak };
     }
-    return `<li${wd === today ? ' class="today"' : ""}><span class="d">${d}</span>
-      <span class="n">${best ? `<a href="${mapHref(best)}" title="Show on the map">${esc(nameOf(best))}</a>` : '<span class="muted">no data yet</span>'}</span>${best ? pctBadge(bv) : ""}</li>`;
-  }).join("");
-  return `<section class="trcard"><div class="trtitle"><h2>Best pick each day</h2><span class="at">at ${tpick("best", ui.best, "Time for the best pick")}</span></div>
+    return best;
+  });
+  const free = (b) => b.s.seats ? Math.round(b.s.seats * (1 - b.peak / 100)) : null;
+  const bestDay = picks.reduce((bi, b, i) => (b && (bi < 0 || b.peak < picks[bi].peak) ? i : bi), -1);
+  const rows = picks.map((b, wd) => `<li class="${[wd === today ? "today" : "", wd === bestDay ? "top" : ""].join(" ").trim()}"><span class="d">${DAYS[wd]}</span>
+      <span class="n">${b ? `<a href="${mapHref(b.s)}" title="Show on the map">${esc(nameOf(b.s))}</a>${b.s.campus ? `<small>${esc(b.s.campus)}${free(b) != null ? ` · ~${free(b)} seats free` : ""}</small>` : ""}`
+        : '<span class="muted">nothing open with data</span>'}</span>
+      ${wd === bestDay ? '<span class="tag">best day</span>' : ""}${b ? pctBadge(b.peak) : ""}</li>`).join("");
+  const stays = [1, 2, 3, 4, 6].map((n) => [n, `${n} h`]);
+  return `<section class="trcard"><div class="trtitle"><h2>Best place if you arrive at</h2>
+      <span class="at">${tpick("best", ui.best, "Arrival time", H0, H1 - 1)} for ${tsel("stay", stay, stays, "How long you stay")}</span></div>
+    <p class="sub">Each day, the place that usually stays emptiest while you're there (its fullest hour).</p>
     <ul class="trbest">${rows}</ul></section>`;
+}
+
+// ---- Best building to study: study places and empty classrooms together. For each hour 7–18:
+//   study seats left = Σ seats × (1 − usual %) of the building's libraries and lounges (the Trends numbers), and
+//   free classrooms = rooms not booked in that hour (rooms.json, the bookings of the next 7 days),
+// as one number, "places": a free classroom counts as up to ROOM_SEATS seats for the part of the hour it is free.
+// So a room that stays free most of the day adds the most. roomFree(r): [Mon..Fri][7..18] = free share 0–1, or null.
+const ROOM_SEATS = 40, BH = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+function buildings(places, rooms, roomFree, p, ui) {
+  if (!roomFree) return "";
+  const day = ui.bday ?? "week"; // 0–4 or "week"
+  const wds = day === "week" ? [0, 1, 2, 3, 4] : [day];
+  const by = new Map();
+  const of = (b, campus) => by.get(b) ?? by.set(b, { b, campus, spaces: [], rooms: [] }).get(b);
+  for (const s of places) if (s.building && s.tr?.[p]) of(s.building, s.campus).spaces.push(s);
+  for (const r of rooms) if (r.building && roomFree(r)) of(r.building, r.campus).rooms.push(r);
+  const rated = [...by.values()].map((x) => {
+    const hourly = BH.map((h, hi) => {
+      let seats = 0, freeRooms = 0, roomSeats = 0;
+      for (const wd of wds) {
+        for (const s of x.spaces) { const v = usual(s, p, wd, h); if (v != null && s.seats) seats += s.seats * (1 - v / 100); }
+        for (const r of x.rooms) { const f = roomFree(r)[wd]?.[hi] ?? 0; freeRooms += f; roomSeats += f * Math.min(r.seats || ROOM_SEATS, ROOM_SEATS); }
+      }
+      const n = wds.length;
+      return { seats: seats / n, rooms: freeRooms / n, total: (seats + roomSeats) / n };
+    });
+    const avg = (k) => hourly.reduce((a, o) => a + o[k], 0) / hourly.length;
+    const allDay = x.rooms.filter((r) => wds.every((wd) => (roomFree(r)[wd] || []).reduce((a, f) => a + f, 0) / BH.length >= 0.9)).length;
+    return { ...x, hourly, score: avg("total"), seats: avg("seats"), freeRooms: avg("rooms"), allDay };
+  }).filter((x) => x.score >= 1).sort((a, b) => b.score - a.score).slice(0, 8);
+  const chips = [["week", "Week"], ...DAYS.map((d, i) => [i, d])].map(([v, l]) =>
+    `<button type="button" class="chip" data-trbday="${v}" aria-pressed="${v === day}">${l}</button>`).join("");
+  if (!rated.length) return `<section class="trcard"><div class="trtitle"><h2>Best building to study</h2></div><div class="trdays wide">${chips}</div>
+    <p class="sub">No data for these campuses yet.</p></section>`;
+  const max = Math.max(...rated.flatMap((x) => x.hourly.map((o) => o.total)), 1);
+  const rows = rated.map((x, i) => {
+    const open = ui.bopen === x.b;
+    const bars = x.hourly.map((o, hi) => `<i style="height:${Math.max(3, (o.total / max) * 100)}%" title="${BH[hi]}:00: ~${Math.round(o.seats)} study seats left, ${Math.round(o.rooms)} free classrooms"></i>`).join("");
+    const parts = [x.spaces.length ? `~${Math.round(x.seats)} study seats left` : "", x.rooms.length ? `about ${Math.round(x.freeRooms)} of ${x.rooms.length} classrooms free${x.allDay ? `, ${x.allDay} all day` : ""}` : ""].filter(Boolean);
+    return `<li><button type="button" class="bhead expand" data-trbopen="${esc(x.b)}" aria-expanded="${open}">
+        <span class="rank">${i + 1}</span><span class="n">${esc(x.b)}<small>${esc(x.campus || "")}</small></span><b>~${Math.round(x.score)}</b></button>
+      <p class="sub">${parts.join(" · ")}</p>
+      ${open ? `<div class="bdetail"><div class="trbars tall" role="img" aria-label="Places to sit in ${esc(x.b)} by hour, 7:00 to 18:00">${bars}</div>
+        <div class="ticks"><span>7:00</span><span>10:00</span><span>13:00</span><span>16:00</span><span>18:00</span></div>
+        <p class="sub">${x.spaces.map((s) => esc(nameOf(s))).slice(0, 4).join(", ")}${x.spaces.length > 4 ? "…" : ""}${x.spaces.length && x.rooms.length ? " · " : ""}${x.rooms.length ? `${x.rooms.length} classroom${x.rooms.length === 1 ? "" : "s"}` : ""}
+          · <a href="map.html#spaces@${encodeURIComponent(x.b)}">Map</a></p></div>` : ""}</li>`;
+  }).join("");
+  return `<section class="trcard"><div class="trtitle"><h2>Best building to study</h2><span class="at">7:00–18:00</span></div>
+    <div class="trdays wide" role="group" aria-label="Day">${chips}</div>
+    <p class="sub">Places to sit on average: study seats usually left plus free classrooms (one counts as up to ${ROOM_SEATS} seats while it's free, so rooms free most of the day count most). Classrooms from the bookings of the coming 7 days.</p>
+    <ol class="trbuild">${rows}</ol></section>`;
 }
 
 // One day from ui.from to ui.until: the place that stays emptiest, three more, and one to skip
@@ -189,13 +260,13 @@ function table(places, p, ui) {
       : `<p class="sub">No data yet for these places.</p>`}</section>`;
 }
 
-export function view(places, meta, ui) {
+export function view(places, meta, ui, rooms = [], roomFree = null) {
   const p = period(meta, ui);
   if (!meta) return `<p class="empty">Couldn't load the trends. Please reload.</p>`;
   if (!(meta.days?.[p] > 0)) return head(meta, p) + empty(meta, p);
   const withData = places.filter((s) => s.tr?.[p]);
   if (!withData.length) return head(meta, p) + `<p class="empty">No places with data match. Try removing a filter.</p>`;
-  return head(meta, p) + bestPerDay(withData, p, ui) + calmestDay(withData, p) + planDay(withData, p, ui) + table(withData, p, ui);
+  return head(meta, p) + bestPerDay(withData, p, ui) + calmestDay(withData, p) + buildings(withData, rooms, roomFree, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
 }
 
 // ---- How full each weekday usually is, 7:00–18:00 over these places (the "Calmest day" card and "This week")
