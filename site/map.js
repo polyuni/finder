@@ -171,7 +171,7 @@ function showPins() {
     const [level, text, prio, rows, gold] = (mode === "spaces" ? spacesPin : roomsPin)(xs);
     const el = document.createElement("div");
     el.className = `pin ${level}${gold ? " fav" : ""}`;
-    el.innerHTML = `<span>${gold ? "★ " : ""}${esc(b)}${text}</span><i></i><em></em>`;
+    el.innerHTML = `<span>${gold ? '<b class="star">★</b>' : ""}${esc(b)}${text}</span><i></i><em></em>`;
     const [lat, lon] = BUILDINGS[b];
     const all = mode === "spaces" && roomsBy.has(b) ? `<button class="all" data-all="${esc(b)}">See all (+${roomsBy.get(b).length} rooms)</button>` : "";
     const popup = new maplibregl.Popup({ offset: 56, maxWidth: "min(320px, 88vw)" }).setHTML(
