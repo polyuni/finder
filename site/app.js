@@ -502,51 +502,84 @@ async function main() {
   }
   setInterval(async () => { try { await loadSpaces(); render(); } catch {} }, 60000);
   pullToRefresh();
+  $("#refresh").addEventListener("click", () => refreshAll());
   // The home-screen app is often reopened after hours: refresh at once instead of showing old numbers.
   let hidden = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) hidden = Date.now();
-    else if (hidden && Date.now() - hidden > 60000) refreshAll().catch(() => {});
+    else if (hidden && Date.now() - hidden > 60000) refreshAll({ quiet: true });
   });
 }
 
-async function refreshAll() {
-  await Promise.all([loadSpaces(), loadRooms()]);
-  render();
+// Refresh button, pull-down and reopening the app all come here. Shows what happened: the data itself only changes
+// every ~10 minutes (when the GitHub workflow runs), so "updated" says how fresh it is.
+let refreshing = null;
+function refreshAll({ quiet = false } = {}) {
+  if (refreshing) return refreshing;
+  const btn = $("#refresh");
+  btn?.setAttribute("data-busy", "");
+  const t0 = Date.now();
+  refreshing = Promise.all([loadSpaces(), loadRooms()])
+    .then(() => { render(); return true; }, (e) => { console.error(e); return false; })
+    .then(async (ok) => {
+      await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0)))); // long enough to see it spin
+      btn?.removeAttribute("data-busy");
+      if (!quiet || !ok) toast(ok ? `✓ Updated · latest data from ${state.updated ? stamp(state.updated) : "now"}` : "Couldn't refresh. Check your connection.", ok);
+      refreshing = null;
+      return ok;
+    });
+  return refreshing;
+}
+
+function toast(text, ok = true) {
+  let el = $("#toast");
+  if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.append(el); }
+  el.textContent = text;
+  el.className = ok ? "toast show" : "toast show bad";
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.className = el.className.replace(" show", ""); }, 2500);
 }
 
 // Pull down to refresh, for the app added to the home screen: it has no reload button, and iOS gives it no
 // pull-to-refresh of its own. In a normal browser tab the browser's own pull-to-refresh is used instead.
 function pullToRefresh() {
   if (!(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) return;
-  const PULL = 70; // px of finger travel that triggers it
+  const PULL = 60; // px of finger travel that triggers it
   const ind = document.createElement("div");
   ind.className = "ptr";
   ind.setAttribute("aria-hidden", "true");
   document.body.prepend(ind);
-  let y0 = null, x0 = 0, d = 0, busy = false;
+  let y0 = null, x0 = 0, d = 0, decided = false;
   const show = (px, text) => { ind.textContent = text; ind.style.transform = `translate(-50%, ${px}px)`; ind.style.opacity = px > 0 ? 1 : 0; };
-  const reset = () => { y0 = null; d = 0; ind.style.transition = "transform .2s, opacity .2s"; show(0, ""); };
+  const reset = () => { y0 = null; d = 0; decided = false; ind.style.transition = "transform .2s, opacity .2s"; show(0, ""); };
   addEventListener("touchstart", (e) => {
-    y0 = !busy && scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
-    x0 = e.touches[0].clientX; ind.style.transition = "none";
+    // at the top of the page (iOS's rubber band can make scrollY slightly negative)
+    y0 = !refreshing && scrollY <= 1 && e.touches.length === 1 ? e.touches[0].clientY : null;
+    x0 = e.touches[0].clientX; decided = false; ind.style.transition = "none";
   }, { passive: true });
   addEventListener("touchmove", (e) => {
     if (y0 == null) return;
-    const t = e.touches[0];
+    const t = e.touches[0], dx = Math.abs(t.clientX - x0);
     d = t.clientY - y0;
-    if (d <= 0 || scrollY > 0 || Math.abs(t.clientX - x0) > d) { reset(); return; } // scrolling or swiping sideways
-    show(Math.min(d, 120) * 0.6, d >= PULL ? "↻ Release to refresh" : "↓ Pull to refresh");
+    if (!decided) {
+      if (d < 8 && dx < 8) return; // too small to tell the direction yet
+      if (d <= 0 || dx > d) { reset(); return; } // scrolling up or swiping sideways (e.g. the campus chips)
+      decided = true;
+    }
+    if (d <= 0) { show(0, ""); return; }
+    show(Math.min(d, 130) * 0.6, d >= PULL ? "↻ Release to refresh" : "↓ Pull to refresh");
   }, { passive: true });
-  addEventListener("touchend", async () => {
+  const end = async () => {
     if (y0 == null) return;
-    const go = d >= PULL;
+    const go = decided && d >= PULL;
     y0 = null;
     if (!go) { reset(); return; }
-    busy = true; ind.style.transition = "transform .2s"; show(48, "Refreshing…");
-    try { await refreshAll(); } catch (e) { console.error(e); }
-    busy = false; reset();
-  });
+    ind.style.transition = "transform .2s"; show(48, "Refreshing…");
+    await refreshAll();
+    reset();
+  };
+  addEventListener("touchend", end);
+  addEventListener("touchcancel", () => reset());
 }
 
 main();

@@ -28,10 +28,16 @@
       <p class="tagline">Study spaces &amp; free rooms at ETH and UZH</p>
       <p class="updated" id="updated" aria-live="polite">Loading…</p>
     </div>
+    <div class="actions">
+    <button class="refresh" id="refresh" type="button" aria-label="Refresh data">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+      <span>Refresh</span>
+    </button>
     <button class="locate" id="locate" type="button" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" class="dot"/></svg>
       <span>Near me</span>
     </button>
+    </div>
   </header>
 
   <div class="tabrow">
@@ -73,12 +79,11 @@
   </div>
 
   <footer class="foot">
-    Free-room data builds on <a href="https://github.com/ollie-sara/roominfo_checker">roominfo_checker</a>
-    by Oliver Saravanja (<a href="https://github.com/ollie-sara">@ollie-sara</a>), the original
-    <a href="https://rooms.saravanja.ch">Sick Room Finder</a>. Thank you!<br>
+    All credit goes to bquozon, the original creator of PolyUni Room Finder: this website and its code are entirely
+    their work. Thank you for building it! This copy only keeps it running after the original site was taken down.<br>
+    Free-room data builds on roominfo_checker by Oliver Saravanja, the original Sick Room Finder. Thank you!<br>
     Data: ETH Zurich (study-space occupancy, room bookings), UZH (library occupancy, room bookings, building locations).
-    Unofficial, not affiliated with ETH or UZH.<br>
-    <a href="https://github.com/bquozon/ETH-room-finder">Source code on GitHub</a> · <a href="https://polyuni.ch">Poly+Uni Agenda</a>: student events in Zurich
+    Unofficial, not affiliated with ETH or UZH.
   </footer>
 </body>
 </html>
