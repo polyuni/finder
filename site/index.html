@@ -28,15 +28,10 @@
       <p class="tagline">Study spaces &amp; free rooms at ETH and UZH</p>
       <p class="updated" id="updated" aria-live="polite">Loading…</p>
     </div>
-    <div class="actions">
-    <button class="refresh" id="refresh" type="button" aria-label="Refresh data" title="Refresh">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
-    </button>
     <button class="locate" id="locate" type="button" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" class="dot"/></svg>
       <span>Near me</span>
     </button>
-    </div>
   </header>
 
   <div class="tabrow">
@@ -72,7 +67,7 @@
   <main id="list" class="list" role="tabpanel" aria-labelledby="tab-spaces" aria-busy="true"></main>
 
   <div class="a2hs" id="a2hs" role="region" aria-label="Add to home screen" hidden>
-    <img src="icon-192.png" alt=""><span id="a2hsText"></span>
+    <img src="icon-192.png" alt=""><div class="a2hs-text" id="a2hsText"></div>
     <button class="locate" type="button" id="a2hsAdd" hidden>Add</button>
     <button class="x" type="button" id="a2hsX" aria-label="Close">×</button>
   </div>

@@ -464,7 +464,11 @@ function setupInstall() {
   $("#a2hsX").addEventListener("click", () => { bar.hidden = true; never(); STATS.act("a2hs_no"); });
   window.addEventListener("appinstalled", () => { bar.hidden = true; never(); STATS.act("installed"); });
   if (ios) {
-    $("#a2hsText").innerHTML = 'Add Room Finder to your home screen: tap Share <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share"><path d="M12 3v12M8.5 6.5 12 3l3.5 3.5M8 10H6v10h12V10h-2"/></svg>, then “Add to Home Screen”.';
+    // iPhone/iPad: Apple lets no website add itself, so the steps are the best we can do (no Add button here).
+    const dots = '<svg viewBox="0 0 24 24" fill="currentColor" aria-label="three dots"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    const share = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share"><path d="M12 3v12M8.5 6.5 12 3l3.5 3.5M8 10H6v10h12V10h-2"/></svg>';
+    $("#a2hsText").innerHTML = `<strong>Add Room Finder to your home screen</strong><ol>
+      <li>Tap ${dots} at the bottom right</li><li>Tap Share ${share}</li><li>Tap “Add to Home Screen”</li></ol>`;
     return show();
   }
   window.addEventListener("beforeinstallprompt", (ev) => { // Chrome/Edge/Samsung on Android: one-tap install
@@ -502,7 +506,6 @@ async function main() {
   }
   setInterval(async () => { try { await loadSpaces(); render(); } catch {} }, 60000);
   pullToRefresh();
-  $("#refresh").addEventListener("click", () => refreshAll());
   // The home-screen app is often reopened after hours: refresh at once instead of showing old numbers.
   let hidden = 0;
   document.addEventListener("visibilitychange", () => {
@@ -511,19 +514,16 @@ async function main() {
   });
 }
 
-// Refresh button, pull-down and reopening the app all come here. Shows what happened: the data itself only changes
+// Pull-down and reopening the app both come here. Shows what happened: the data itself only changes
 // every ~10 minutes (when the GitHub workflow runs), so "updated" says how fresh it is.
 let refreshing = null;
 function refreshAll({ quiet = false } = {}) {
   if (refreshing) return refreshing;
-  const btn = $("#refresh");
-  btn?.setAttribute("data-busy", "");
   const t0 = Date.now();
   refreshing = Promise.all([loadSpaces(), loadRooms()])
     .then(() => { render(); return true; }, (e) => { console.error(e); return false; })
     .then(async (ok) => {
-      await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0)))); // long enough to see it spin
-      btn?.removeAttribute("data-busy");
+      await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0)))); // long enough to see "Refreshing…"
       if (!quiet || !ok) toast(ok ? `✓ Updated · latest data from ${state.updated ? stamp(state.updated) : "now"}` : "Couldn't refresh. Check your connection.", ok);
       refreshing = null;
       return ok;
