@@ -424,7 +424,7 @@ function roomCard(r) {
   </article>`;
 }
 
-// ---- "Your rooms this week" (Classrooms tab): the free times of your favourite classrooms over the next 7 days,
+// ---- "Your rooms this week" (Trends tab): the free times of your favourite classrooms over the next 7 days,
 // from the same bookings as the list (07–21; "free" means not booked). Off in Settings → Extras.
 function roomWeek() {
   if (!store.get("timetable", true)) return "";
@@ -480,8 +480,8 @@ function render() {
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
-  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr, candidates("rooms"), state.roomFree && ((r) => state.roomFree.get(r.title)))
-    : (state.tab === "rooms" ? roomWeek() : "") + hint(items) + (items.length
+  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr, candidates("rooms"), state.roomFree && ((r) => state.roomFree.get(r.title)), roomWeek())
+    : hint(items) + (items.length
     ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
     : `<p class="empty">${state.tab === "rooms" && state.on.rooms.includes("free")
@@ -682,7 +682,7 @@ function setupSettings() {
         <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("spaces", "Libraries & lounges", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}</select></section>
       <section><h3>Extras</h3>
         ${check("digest", "“This week” pop-up on Mondays: the go-to place, the busiest one and the calmest day", store.get("digest", true))}
-        ${check("timetable", "Your favourite classrooms’ week on the Classrooms tab", store.get("timetable", true))}</section>
+        ${check("timetable", "Your favourite classrooms’ week in the Trends tab", store.get("timetable", true))}</section>
       <section><h3>Tips</h3>
         <p class="sub">Bring back the hints you closed (sync, add to home screen), and show “This week” now.</p>
         <p><button type="button" class="chip" data-set="hints">Show tips again</button></p></section>

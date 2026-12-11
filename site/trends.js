@@ -260,13 +260,14 @@ function table(places, p, ui) {
       : `<p class="sub">No data yet for these places.</p>`}</section>`;
 }
 
-export function view(places, meta, ui, rooms = [], roomFree = null) {
+// roomsCard: "Your rooms this week" (made by app.js from the bookings): shown even before there is occupancy data
+export function view(places, meta, ui, rooms = [], roomFree = null, roomsCard = "") {
   const p = period(meta, ui);
-  if (!meta) return `<p class="empty">Couldn't load the trends. Please reload.</p>`;
-  if (!(meta.days?.[p] > 0)) return head(meta, p) + empty(meta, p);
+  if (!meta) return roomsCard + `<p class="empty">Couldn't load the trends. Please reload.</p>`;
+  if (!(meta.days?.[p] > 0)) return head(meta, p) + empty(meta, p) + roomsCard;
   const withData = places.filter((s) => s.tr?.[p]);
-  if (!withData.length) return head(meta, p) + `<p class="empty">No places with data match. Try removing a filter.</p>`;
-  return head(meta, p) + bestPerDay(withData, p, ui) + calmestDay(withData, p) + buildings(withData, rooms, roomFree, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
+  if (!withData.length) return head(meta, p) + `<p class="empty">No places with data match. Try removing a filter.</p>` + roomsCard;
+  return head(meta, p) + bestPerDay(withData, p, ui) + calmestDay(withData, p) + roomsCard + buildings(withData, rooms, roomFree, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
 }
 
 // ---- How full each weekday usually is, 7:00–18:00 over these places (the "Calmest day" card and "This week")

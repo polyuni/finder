@@ -116,7 +116,7 @@ After `sync/worker.js` changes (as for undo and versions): open the Worker → *
 The gear at the top right (or "⚙ Settings" at the bottom): favourites sync (code, undo, earlier versions), home campus, appearance (Auto follows the system; Light or Dark override it, on the map too), which tab to open on, the extras below, and bringing back closed hints. Everything is saved on the device (localStorage), nothing on a server.
 
 - **This week**: a pop-up on the first visit of each week (from Monday): the go-to place for the week (emptiest on average, 7:00–18:00, with its calmest day), the busiest place, and the calmest weekday, for your home campus if one is set, plus a note when the semester or Lernphase starts within a week. It needs 5 days of the current period; `?preview` in the address shows it now with whatever data there is. The Trends tab has the calmest day too (Mon–Fri as bars). Off in Settings → Extras.
-- **Your rooms this week** (Classrooms tab): for each favourite classroom, the next 7 days as a timeline with its free times (07–21, not booked).
+- **Your rooms this week** (Trends tab, star a classroom first): for each favourite classroom, the next 7 days as a timeline with its free times (07–21, not booked).
 
 ## Health check
 
