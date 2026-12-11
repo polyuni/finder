@@ -3,7 +3,7 @@
 // and the sync service (sync/worker.js on Cloudflare) keeps one copy per code. The newest change wins.
 
 // Address of the sync service (a Cloudflare Worker, see README "Favourites sync"). Empty: sync is off and hidden.
-export const SYNC_URL = "";
+export const SYNC_URL = "https://polyuni-sync.lolhalolha131.workers.dev";
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
