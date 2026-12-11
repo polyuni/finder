@@ -284,9 +284,9 @@ function homeFirst(items) {
   return Object.assign([...mine, ...items.filter((x) => x.campus !== state.home)], { split: mine.length });
 }
 
-// ⇄ on a library card: pick it for the compare window (the floating button bottom right opens it)
-const cmpBtn = (s) => `<button type="button" class="cmpbtn" data-cmp="${esc(s.title)}" aria-pressed="${state.cmp.has(s.title)}"
-  aria-label="${state.cmp.has(s.title) ? "Remove from" : "Add to"} compare" title="Compare">⇄</button>`;
+// "⇄ Compare" in a library card's links row: pick it for the compare window (the floating button bottom right opens it)
+const cmpBtn = (s) => `<button type="button" class="linkbtn cmpbtn" data-cmp="${esc(s.title)}" aria-pressed="${state.cmp.has(s.title)}"
+  title="${state.cmp.has(s.title) ? "Remove from" : "Add to"} compare">${state.cmp.has(s.title) ? "✓ Comparing" : "⇄ Compare"}</button>`;
 const CMP_MAX = 4;
 function toggleCompare(t) {
   if (state.cmp.delete(t)) {} else if (state.cmp.size >= CMP_MAX) return toast(`Up to ${CMP_MAX} places at a time`, false);
@@ -331,6 +331,7 @@ function linksRow(x) {
     x.link && (x.uni === "uzh" ? link("info", x.link, "Info") : link("floorplan", x.link, "Floor plan")),
     x.coord && link("directions", `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${x.coord}`, "Directions"),
   ].filter(Boolean);
+  if (x.kind === "space") links.push(cmpBtn(x));
   links.push(`<button type="button" class="linkbtn hidebtn" data-hide="${esc(favKey(x))}" title="Hide this place everywhere (Settings lists hidden places)">Hide</button>`);
   return `<div class="row"><span class="dist">${formatDistance(x.dist)}</span><span>${links.join(" · ")}</span></div>`;
 }
@@ -435,7 +436,7 @@ function spaceCard(s) {
   return `<article class="card ${s.img ? "has-img" : ""}" data-space="${esc(s.title)}">
     ${s.img ? `<img class="thumb" src="${esc(s.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     <div>
-      <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button>${cmpBtn(s)}</h2>
+      <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h2>
       <p class="sub">${esc(s.description)}${s.description ? " · " : ""}${bnamePrefix(s.building)}${esc(s.campus)}${s.seats ? ` · ${s.seats} seats` : ""}</p>
       <p class="sub hours">${hoursLine(s)}</p>
       ${arrivalLine(s)}
