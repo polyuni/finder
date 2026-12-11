@@ -61,7 +61,7 @@ jobs:
           fi
 
       - name: Live occupancy, UZH libraries, forecast
-        run: ./scripts/fetch_live.sh || echo "::warning::live data fetch had problems, see the log above"
+        run: sh ./scripts/fetch_live.sh || echo "::warning::live data fetch had problems, see the log above"
 
       - name: Room bookings (when asked for, or if there are none yet)
         env:
