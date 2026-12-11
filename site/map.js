@@ -116,25 +116,35 @@ const row = (name, status, bottomLeft, bottomRight) =>
   `<li><div class="r1">${name}${status}</div>${bottomLeft || bottomRight ? `<div class="r2">${bottomLeft}${bottomRight}</div>` : ""}</li>`;
 const seatsText = (n) => `<small class="seats">${Number(n) ? `${n} seats` : ""}</small>`;
 
-// One pin per building: [colour level, text after the code, popup rows]
+// Favourites, starred in the list ("favs" in localStorage, JSON like the list's store): a building with a favourite
+// that has space gets a gold pin, and in its popup those favourites come first, with a gold star.
+const favs = (() => { try { return new Set(JSON.parse(localStorage.getItem("favs")) || []); } catch { return new Set(); } })();
+const spaceFav = (s) => favs.has(`space:${s.title}`), roomFav = (r) => favs.has(`room:${roomTitle(r)}`);
+const spaceHasSpace = (s) => s.open !== false && !(s.pct >= 100), roomHasSpace = (r) => r.status.free;
+const star = (on) => on ? `<span class="star" aria-label="favourite">★</span>` : "";
+// favourites with space first, everything else in its usual order (sort is stable)
+const favsFirst = (xs, fav, ok) => [...xs].sort((a, b) => (fav(b) && ok(b)) - (fav(a) && ok(a)));
+
+// One pin per building: [colour level, text after the code, popup rows, gold?]
 function spacesPin(xs) {
   const known = xs.filter((s) => s.open !== false && s.pct != null).map((s) => s.pct);
   const best = known.length ? Math.min(...known) : null;
-  return [occupancyLevel(best), best != null ? ` · ${best}%` : "", best != null ? 100 - best : -1, xs.map((s) => row(
-    `<a href="./#space=${esc(encodeURIComponent(s.title))}" title="${esc(s.title)}">${esc(s.title)}</a>`,
+  return [occupancyLevel(best), best != null ? ` · ${best}%` : "", best != null ? 100 - best : -1, favsFirst(xs, spaceFav, spaceHasSpace).map((s) => row(
+    `<a href="./#space=${esc(encodeURIComponent(s.title))}" title="${esc(s.title)}">${star(spaceFav(s))}${esc(s.title)}</a>`,
     `<b class="${s.open === false ? "high" : occupancyLevel(s.pct)}">${s.open === false ? "Closed" : s.pct == null ? "? unknown" : s.pct + "%"}</b>`,
-    seatsText(s.seats), s.description ? `<small title="${esc(s.description)}">${esc(s.description)}</small>` : ""))];
+    seatsText(s.seats), s.description ? `<small title="${esc(s.description)}">${esc(s.description)}</small>` : "")),
+    xs.some((s) => spaceFav(s) && spaceHasSpace(s))];
 }
 function roomsPin(xs) {
   const free = xs.filter((r) => r.status.free).length, closed = xs.every((r) => r.status.closed);
   const label = (st) => st.closed ? ["Closed", "unknown"] : st.free ? [`free until ${hhmm(st.until)}`, "low"]
     : st.nextFree ? [`free from ${hhmm(st.nextFree)}`, "high"] : ["busy all day", "high"];
-  const rows = [...xs].sort((a, b) => b.status.free - a.status.free).map((r) => {
+  const rows = favsFirst([...xs].sort((a, b) => b.status.free - a.status.free), roomFav, roomHasSpace).map((r) => {
     const [text, lvl] = label(r.status), left = shortStay(r.status, new Date());
     const warn = left == null ? "" : `<small class="warn">⚠ only ${left} min left</small>`;
-    return row(`<span title="${esc(roomTitle(r))}">${esc(roomTitle(r))}</span>`, `<b class="${lvl}">${text}</b>`, seatsText(r.seats), warn);
+    return row(`<span title="${esc(roomTitle(r))}">${star(roomFav(r))}${esc(roomTitle(r))}</span>`, `<b class="${lvl}">${text}</b>`, seatsText(r.seats), warn);
   });
-  return [closed ? "unknown" : free ? "low" : "high", closed ? "" : ` · ${free} free`, free, rows];
+  return [closed ? "unknown" : free ? "low" : "high", closed ? "" : ` · ${free} free`, free, rows, xs.some((r) => roomFav(r) && roomHasSpace(r))];
 }
 
 // Pins that would overlap on screen: the most useful one keeps its label, the others shrink to a dot.
@@ -158,10 +168,10 @@ let uni = (() => { try { return JSON.parse(localStorage.getItem("uni")) || "both
 function showPins() {
   for (const m of markers) m.remove();
   markers = [...(mode === "spaces" ? byBuilding : roomsBy)].filter(([b]) => uni === "both" || uniOf(b) === uni).map(([b, xs]) => {
-    const [level, text, prio, rows] = (mode === "spaces" ? spacesPin : roomsPin)(xs);
+    const [level, text, prio, rows, gold] = (mode === "spaces" ? spacesPin : roomsPin)(xs);
     const el = document.createElement("div");
-    el.className = `pin ${level}`;
-    el.innerHTML = `<span>${esc(b)}${text}</span><i></i><em></em>`;
+    el.className = `pin ${level}${gold ? " fav" : ""}`;
+    el.innerHTML = `<span>${gold ? "★ " : ""}${esc(b)}${text}</span><i></i><em></em>`;
     const [lat, lon] = BUILDINGS[b];
     const all = mode === "spaces" && roomsBy.has(b) ? `<button class="all" data-all="${esc(b)}">See all (+${roomsBy.get(b).length} rooms)</button>` : "";
     const popup = new maplibregl.Popup({ offset: 56, maxWidth: "min(320px, 88vw)" }).setHTML(
@@ -170,7 +180,7 @@ function showPins() {
     // tapping a pin also brings the building to the middle, so the popup is never cut off
     el.addEventListener("click", () => map.easeTo({ center: [lon, lat], offset: [0, 120], duration: 500 }));
     const m = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([lon, lat]).setPopup(popup).addTo(map);
-    return Object.assign(m, { prio, w: el.firstChild.offsetWidth });
+    return Object.assign(m, { prio: gold ? 1000 + prio : prio, w: el.firstChild.offsetWidth }); // gold pins keep their label first
   });
   declutter();
   for (const c of document.querySelectorAll("[data-mode]")) c.setAttribute("aria-pressed", c.dataset.mode === mode);
