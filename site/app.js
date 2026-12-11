@@ -83,6 +83,8 @@ const state = {
   opened: new Set(), // free rooms: titles whose full day schedule is shown
   openSpaces: new Set(), // study spaces: titles whose details and forecast are shown
   fday: new Map(),       // study spaces: title → weekday shown in the forecast (0 = Mon), default today
+  favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
+  favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
 };
 
 // The moment the free-rooms tab looks at.
@@ -158,6 +160,15 @@ const FULL = 90;
 // Somewhere you can sit right now (for rooms: at the chosen time).
 const usable = (x) => x.kind === "room" ? x.status.free : x.open.open !== false && !(x.pct >= FULL);
 
+// Favourites: a star on each card. With "Favourites first" on, favourites that have space go to the top:
+// a library or lounge that is open and not 100% full (unknown occupancy counts as space), a room that isn't booked.
+const favKey = (x) => `${x.kind === "room" ? "room" : "space"}:${x.title}`;
+const isFav = (x) => state.favs.has(favKey(x));
+const hasSpace = (x) => x.kind === "room" ? x.status.free : x.open.open !== false && !(x.pct >= 100);
+const favsHere = () => [...state.favs].some((k) => k.startsWith(state.tab === "rooms" ? "room:" : "space:"));
+const favStar = (x) => `<button type="button" class="fav" data-fav="${esc(favKey(x))}" aria-pressed="${isFav(x)}"
+  aria-label="${isFav(x) ? "Remove from" : "Add to"} favourites" title="Favourite">${isFav(x) ? "★" : "☆"}</button>`;
+
 // One tab's places at the chosen university, with open/free status, narrowed by the current tab's
 // campus chips and the search (both apply to either kind). Other chips are per kind and left out.
 function candidates(tab) {
@@ -174,6 +185,13 @@ function candidates(tab) {
 
 // Spaces/rooms with distance attached, filtered and sorted for display.
 function visible() {
+  const items = sorted();
+  if (!state.favFirst || !state.favs.size) return items;
+  const top = items.filter((x) => isFav(x) && hasSpace(x));
+  return top.length ? [...top, ...items.filter((x) => !top.includes(x))] : items;
+}
+
+function sorted() {
   const at = when();
   // The other chips narrow down (AND).
   const rest = FILTERS[state.tab].filter((f) => !isCampus(f) && state.on[state.tab].includes(f[0]));
@@ -300,7 +318,7 @@ function spaceCard(s) {
   return `<article class="card ${s.img ? "has-img" : ""}" data-space="${esc(s.title)}">
     ${s.img ? `<img class="thumb" src="${esc(s.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     <div>
-      <h2 class="title"><button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h2>
+      <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h2>
       <p class="sub">${esc(s.description)}${s.description ? " · " : ""}${esc(s.campus)}${s.seats ? ` · ${s.seats} seats` : ""}</p>
       <p class="sub hours">${hoursLine(s)}</p>
     </div>
@@ -335,7 +353,7 @@ function roomCard(r) {
     `<li class="${booked ? "booked" : "free"}${a <= at && at < b ? " at" : ""}"><span>${hhmm(a)}–${hhmm(b)}</span><span>${booked ? "Booked" : "Free"}${a <= at && at < b ? ` <small>← ${isNow() ? "now" : hhmm(at)}</small>` : ""}</span></li>`).join("")}</ol>` : "";
   return `<article class="card room" data-room="${esc(r.title)}">
     <div>
-      <h2 class="title"><button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(r.title)}</button></h2>
+      <h2 class="title">${favStar(r)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(r.title)}</button></h2>
       <p class="sub">${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""}</p>
       ${warn}
     </div>
@@ -355,7 +373,8 @@ function render() {
   $("#list").setAttribute("aria-labelledby", `tab-${state.tab}`);
   for (const b of document.querySelectorAll("[data-uni]")) b.setAttribute("aria-pressed", b.dataset.uni === state.uni);
   const here = campusesOf(mine());
-  $("#chips").innerHTML = FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
+  $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${state.favFirst}">★ Favourites first</button>` : "")
+    + FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
     `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label}</button>`).join("");
   $("#when").hidden = state.tab !== "rooms";
   $("#maplink").href = `map.html#${state.tab}`; // the map opens on the same tab
@@ -414,6 +433,7 @@ function bind() {
   });
   $("#chips").addEventListener("click", (e) => {
     const c = e.target.closest("[data-k]"); if (!c) return;
+    if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
     const on = state.on[state.tab], k = c.dataset.k;
     if (!on.includes(k)) STATS.filter(`${state.tab === "spaces" ? "Study spaces" : "Free rooms"}: ${c.textContent}`);
     state.on[state.tab] = on.includes(k) ? on.filter((x) => x !== k) : [...on, k];
@@ -440,6 +460,13 @@ function bind() {
     if (a) return STATS.click(a.dataset.how, a.dataset.title, a.dataset.building);
     const go = e.target.closest("[data-goto]");
     if (go) { STATS.act(`hint_${go.dataset.goto}`); showTab(go.dataset.goto); return scrollTo(0, 0); }
+    const star = e.target.closest("[data-fav]");
+    if (star) {
+      const k = star.dataset.fav;
+      if (!state.favs.delete(k)) state.favs.add(k);
+      store.set("favs", [...state.favs]); STATS.act("favourite");
+      return render();
+    }
     const fd = e.target.closest("[data-fday]");
     if (fd) { state.fday.set(fd.closest("[data-space]").dataset.space, +fd.dataset.fday); STATS.act("forecast_day"); return render(); }
     // The whole card opens a room's day schedule or a space's details (the title button is the keyboard way in).
