@@ -171,7 +171,7 @@ function showPins() {
   markers = [...(mode === "spaces" ? byBuilding : roomsBy)].filter(([b]) => uni === "both" || uniOf(b) === uni).map(([b, xs]) => {
     const [level, text, prio, rows, gold] = (mode === "spaces" ? spacesPin : roomsPin)(xs);
     const el = document.createElement("div");
-    el.className = `pin ${level}${gold ? " fav" : ""}`;
+    el.className = `pin ${level}${gold ? " gold" : ""}`; // not "fav": style.css (loaded here too) styles .fav for the list's star button
     el.innerHTML = `<span>${gold ? '<b class="star">★</b>' : ""}${esc(b)}${text}</span><i></i><em></em>`;
     const [lat, lon] = BUILDINGS[b];
     const all = mode === "spaces" && roomsBy.has(b) ? `<button class="all" data-all="${esc(b)}">See all (+${roomsBy.get(b).length} rooms)</button>` : "";
