@@ -38,6 +38,7 @@ API = ("https://idapps.ethz.ch/cookpit-pub-services/v1/weeklyrotas?client-id=eth
        "&valid-after={monday}")
 HISTORY_DAYS = 400
 HISTORY_VERSION = 2  # raise when dish_key changes
+FORMAT = 2  # menus.json's "v": raise when the output changes, and fetch_live.sh's check with it, to fetch again at once
 ETH_PAGE = "https://ethz.ch/de/campus/erleben/gastronomie-und-einkaufen/gastronomie/restaurants-und-cafeterias/"
 
 # (facility id, meal) → name, campus, building for distances (the building it is in or next to), opening times, page.
@@ -214,7 +215,7 @@ def main():
     mensas = {f"eth:{fid}:{meal}": {"name": n, "campus": c, "building": b, "meal": meal, "hours": h, "link": ETH_PAGE + slug,
                                     "uni": "eth"}
               for (fid, meal), (n, c, b, h, slug) in ETH.items()}
-    out = {"generated": dt.datetime.now(ZH).isoformat(), "weeks": [m.isoformat() for m in weeks], "mensas": mensas,
+    out = {"v": FORMAT, "generated": dt.datetime.now(ZH).isoformat(), "weeks": [m.isoformat() for m in weeks], "mensas": mensas,
            "dishes": sorted(dishes, key=lambda d: (d["date"], d["m"], d["line"]))}
     tmp = DATA / "menus.json.tmp"
     tmp.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
