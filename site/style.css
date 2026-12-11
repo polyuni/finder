@@ -369,12 +369,27 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .setdlg .tog { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 14px; cursor: pointer; }
 .setdlg .tog input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
 .setdlg .body { max-height: min(70vh, 640px); overflow: auto; }
-/* "This week" (trends.js digest) */
-.digest .trtitle { flex-wrap: nowrap; }
-.digest .trtitle .sub { flex: 1; font-size: 12px; }
-.digest .x { border: 0; background: none; font-size: 20px; line-height: 1; padding: 2px 4px; cursor: pointer; color: var(--muted); }
-.trtips i.medium { background: var(--medium); } .trtips i.fav { background: #e0a100; }
-.trtips span { min-width: 0; }
+/* "This week" pop-up (trends.js weekly) */
+.weekdlg .body > .sub { margin: 6px 0 10px; }
+.weekdlg .wk { display: grid; gap: 1px; padding: 10px 12px; margin: 8px 0; border-radius: 12px; border: 1px solid var(--line); }
+.weekdlg .wk .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.weekdlg .wk .n { font-size: 17px; font-weight: 700; color: var(--text); text-decoration: none; }
+.weekdlg .wk a.n:hover { text-decoration: underline; }
+.weekdlg .wk .sub { margin: 0; }
+.weekdlg .go { border-color: var(--low); } .weekdlg .go .k { color: var(--low); }
+.weekdlg .busy .k { color: var(--high); }
+.weekdlg .calm .k { color: var(--accent); }
+.weekdlg .acts { display: flex; gap: 8px; margin: 12px 0 0; }
+/* Trends: the calmest day, Mon–Fri as bars */
+.calmline { margin: 0; font-size: 14px; }
+.trdaysbar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.trdaysbar li { display: grid; justify-items: center; gap: 2px; font-size: 12px; }
+.trdaysbar .bar { display: flex; align-items: flex-end; width: 100%; max-width: 46px; height: 56px; border-radius: 6px; background: var(--chip); overflow: hidden; }
+.trdaysbar .bar i { width: 100%; background: var(--unknown); }
+.trdaysbar .bar i.low { background: var(--low); } .trdaysbar .bar i.medium { background: var(--medium); } .trdaysbar .bar i.high { background: var(--high); }
+.trdaysbar .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.trdaysbar .d { color: var(--muted); font-weight: 700; }
+.trdaysbar .calm .d { color: var(--low); }
 /* "Your rooms this week" (Classrooms tab) */
 .tt-card .trtitle .sub { font-size: 12px; }
 .ttroom { border-top: 1px solid var(--line); padding: 6px 0; }

@@ -195,55 +195,59 @@ export function view(places, meta, ui) {
   if (!(meta.days?.[p] > 0)) return head(meta, p) + empty(meta, p);
   const withData = places.filter((s) => s.tr?.[p]);
   if (!withData.length) return head(meta, p) + `<p class="empty">No places with data match. Try removing a filter.</p>`;
-  return head(meta, p) + bestPerDay(withData, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
+  return head(meta, p) + bestPerDay(withData, p, ui) + calmestDay(withData, p) + planDay(withData, p, ui) + table(withData, p, ui);
 }
 
-// ---- "This week": a short summary from the same numbers, on the Libraries tab (closable for the week) and on
-// top of the Trends tab. places: the list's places (home campus first is up to the caller: pass `home` to focus).
-// Returns "" while there are fewer than MIN_DAYS days of the current period.
+// ---- How full each weekday usually is, 7:00–18:00 over these places (the "Calmest day" card and "This week")
+const WEEK_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+const mean = (xs) => { const v = xs.filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b) / v.length : null; };
+export function dayLevels(places, p) {
+  return DAYS.map((_, wd) => mean(places.flatMap((s) => WEEK_HOURS.map((h) => usual(s, p, wd, h)))));
+}
+const calmBusy = (levels) => {
+  const known = levels.map((v, wd) => [v, wd]).filter(([v]) => v != null).sort((a, b) => a[0] - b[0]);
+  return known.length >= 2 ? [known[0], known[known.length - 1]] : null;
+};
+
+// Trends tab: Mon–Fri as bars, the calmest one marked
+function calmestDay(places, p) {
+  const levels = dayLevels(places, p), cb = calmBusy(levels);
+  if (!cb) return "";
+  const [[lo, lwd], [hi, hwd]] = cb;
+  const bars = levels.map((v, wd) => `<li${wd === lwd ? ' class="calm"' : ""}><span class="bar"><i class="${v == null ? "unknown" : occupancyLevel(v)}" style="height:${Math.max(v ?? 0, 3)}%"></i></span>
+    <span class="v">${v == null ? "–" : `${Math.round(v)}%`}</span><span class="d">${DAYS[wd]}</span></li>`).join("");
+  return `<section class="trcard"><div class="trtitle"><h2>Calmest day</h2><span class="at">7:00–18:00, usual</span></div>
+    <p class="calmline"><b class="low">${LONG[lwd]}</b> is usually the calmest (${Math.round(lo)}%), <b class="high">${LONG[hwd]}</b> the busiest (${Math.round(hi)}%).</p>
+    <ul class="trdaysbar" role="img" aria-label="How full Monday to Friday usually are">${bars}</ul></section>`;
+}
+
+// ---- "This week": the pop-up on the first visit of each week (from Monday): which place to go to this week, the
+// busiest one, and the calmest day, 7:00–18:00, for the home campus if one is set. "" without enough data (fewer than
+// MIN_DAYS days of the current period, or between periods).
 const MIN_DAYS = 5;
-export function digest(places, meta, { home = "", favs = new Set(), closable = false, minDays = MIN_DAYS } = {}) {
+export function weekly(places, meta, { home = "", minDays = MIN_DAYS } = {}) {
   const p = meta?.current;
   if (!p || (meta.days?.[p] || 0) < minDays) return "";
   const all = places.filter((s) => s.tr?.[p]);
   const pool = home && all.some((s) => s.campus === home) ? all.filter((s) => s.campus === home) : all;
-  if (!pool.length) return "";
-  const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-  const mean = (xs) => { const v = xs.filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b) / v.length : null; };
-  const lines = [];
-  // the calmest and busiest weekday over all these places, 9:00–18:00
-  const byDay = DAYS.map((_, wd) => mean(pool.flatMap((s) => HOURS.map((h) => usual(s, p, wd, h)))));
-  const known = byDay.map((v, wd) => [v, wd]).filter(([v]) => v != null).sort((a, b) => a[0] - b[0]);
-  if (known.length >= 2) {
-    const [lo, hi] = [known[0], known[known.length - 1]];
-    lines.push(["low", `Calmest day: <b>${LONG[lo[1]]}</b> (about ${Math.round(lo[0])}% full); busiest: ${LONG[hi[1]]} (${Math.round(hi[0])}%)`]);
-  }
-  // the quietest place, and its best hour
+  const preview = minDays < MIN_DAYS; // ?preview: take what there is
   const rated = pool.map((s) => {
-    const byHour = HOURS.map((h) => mean(DAYS.map((_, wd) => usual(s, p, wd, h))));
-    return { s, avg: mean(byHour), byHour };
-  }).filter((r) => r.avg != null);
-  if (rated.length) {
-    const q = rated.reduce((a, b) => (b.avg < a.avg ? b : a));
-    const bi = q.byHour.reduce((bi, v, i) => (v != null && (q.byHour[bi] == null || v < q.byHour[bi]) ? i : bi), 0);
-    lines.push(["low", `Quietest: <a href="${mapHref(q.s)}">${esc(nameOf(q.s))}</a>, best around ${HOURS[bi]}:00 (${Math.round(q.byHour[bi])}%)`]);
-    // the one that fills up first
-    const fills = rated.map((r) => ({ ...r, at: r.byHour.findIndex((v) => v != null && v >= FULL) })).filter((r) => r.at >= 0).sort((a, b) => a.at - b.at);
-    if (fills.length) lines.push(["high", `Fills up first: ${esc(nameOf(fills[0].s))}, usually full by ${HOURS[fills[0].at]}:00`]);
-    else lines.push(["low", "No place here usually gets full between 9:00 and 18:00"]);
-  }
-  // your favourites: the best weekday and hour of up to two
-  for (const s of all.filter((s) => favs.has(`space:${s.title}`)).slice(0, 2)) {
-    let best = null;
-    DAYS.forEach((_, wd) => HOURS.forEach((h) => { const v = usual(s, p, wd, h); if (v != null && (!best || v < best.v)) best = { v, wd, h }; }));
-    if (best) lines.push(["fav", `★ ${esc(nameOf(s))}: quietest ${LONG[best.wd]} at ${best.h}:00 (${best.v}%)`]);
-  }
-  // a new period starts within a week
+    const days = DAYS.map((_, wd) => mean(WEEK_HOURS.map((h) => usual(s, p, wd, h))));
+    const known = days.map((v, wd) => [v, wd]).filter(([v]) => v != null);
+    return { s, avg: mean(days), calm: known.reduce((a, c) => (!a || c[0] < a[0] ? c : a), null), enough: known.length >= (preview ? 1 : 3) };
+  }).filter((r) => r.enough && r.avg != null).sort((a, b) => a.avg - b.avg);
+  if (!rated.length) return "";
+  const known2 = (r) => r.calm && rated.length && DAYS.filter((_, wd) => usual(r.s, p, wd, 12) != null).length > 1 ? ` · calmest on ${LONG[r.calm[1]]}s (${Math.round(r.calm[0])}%)` : "";
+  const go = rated[0], busy = rated.length > 1 ? rated[rated.length - 1] : null, cb = calmBusy(dayLevels(pool, p));
+  const where = pool === all ? "all campuses" : home;
   const soon = (meta.periods || []).find((x) => { const d = (new Date(`${x.from}T00:00`) - new Date()) / 864e5; return d > 0 && d <= 7; });
-  if (soon) lines.push(["medium", `${label(soon.kind)} starts on ${new Date(`${soon.from}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}${soon.kind === "lernphase" ? ": libraries usually get busier" : ""}`]);
-  if (!lines.length) return "";
-  const where = pool === all ? "" : ` · ${esc(home)}`;
-  return `<section class="trcard digest" aria-label="This week">
-    <div class="trtitle"><h2>This week</h2><span class="sub">${label(p)}, usual levels${where}</span>${closable ? '<button type="button" class="x" data-digest-close aria-label="Hide until next week">×</button>' : ""}</div>
-    <ul class="trtips">${lines.map(([c, t]) => `<li><i class="${c}"></i><span>${t}</span></li>`).join("")}</ul></section>`;
+  return `<p class="sub">${label(p)} · usual levels 7:00–18:00 · ${esc(where)}</p>
+    <div class="wk go"><span class="k">Go-to place this week</span>
+      <a class="n" href="${mapHref(go.s)}">${esc(nameOf(go.s))}</a>
+      <span class="sub">about ${Math.round(go.avg)}% full on average${known2(go)}</span></div>
+    ${busy ? `<div class="wk busy"><span class="k">Busiest</span><span class="n">${esc(nameOf(busy.s))}</span>
+      <span class="sub">about ${Math.round(busy.avg)}% full on average: go early or pick another place</span></div>` : ""}
+    ${cb ? `<div class="wk calm"><span class="k">Calmest day</span><span class="n">${LONG[cb[0][1]]}</span>
+      <span class="sub">about ${Math.round(cb[0][0])}% full · busiest: ${LONG[cb[1][1]]} (${Math.round(cb[1][0])}%)</span></div>` : ""}
+    ${soon ? `<p class="sub">Note: ${label(soon.kind)} starts on ${new Date(`${soon.from}T12:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}${soon.kind === "lernphase" ? ", and libraries usually get busier" : ""}.</p>` : ""}`;
 }

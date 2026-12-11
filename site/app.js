@@ -432,12 +432,20 @@ function roomWeek() {
     <span class="sub">free times 07–21, from the bookings</span></div>${rooms}</section>`;
 }
 
-// "This week" (site/trends.js): on the Libraries tab until closed for the week (Settings → Extras turns it off)
+// "This week" (site/trends.js weekly): a pop-up on the first visit of each week, from Monday on, once there is
+// enough data. Settings → Extras turns it off. ?preview in the address shows it now, with whatever data there is.
 const weekId = () => { const d = new Date(); d.setDate(d.getDate() - todayWd()); return d.toDateString(); };
-// Preview with whatever data there is (even one day), ignoring "hidden until next week": open the site with ?preview
 const PREVIEW = new URLSearchParams(location.search).has("preview");
-const digestHere = () => PREVIEW || (store.get("digest", true) && store.get("digestHidden", "") !== weekId())
-  ? trends.digest(state.spaces.filter(ofUni), state.trMeta, { home: state.home, favs: state.favs, closable: !PREVIEW, minDays: PREVIEW ? 1 : undefined }) : "";
+function showWeek({ force = false } = {}) {
+  if (!force && (!store.get("digest", true) || store.get("weekSeen", "") === weekId())) return;
+  const body = trends.weekly(state.spaces.filter(ofUni), state.trMeta, { home: state.home, minDays: force ? 1 : undefined });
+  const dlg = $("#week");
+  if (!body || dlg.open || document.querySelector("dialog[open]")) return;
+  dlg.querySelector(".body").innerHTML = body;
+  dlg.showModal();
+  if (!force) store.set("weekSeen", weekId());
+  STATS.act("week_open");
+}
 
 function render() {
   for (const b of document.querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", b.dataset.tab === state.tab);
@@ -452,8 +460,8 @@ function render() {
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
-  $("#list").innerHTML = tr ? trends.digest(trPlaces, state.trMeta, { home: state.home, favs: state.favs, minDays: PREVIEW ? 1 : undefined }) + trends.view(trPlaces, state.trMeta, state.tr)
-    : (state.tab === "spaces" ? digestHere() : roomWeek()) + hint(items) + (items.length
+  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr)
+    : (state.tab === "rooms" ? roomWeek() : "") + hint(items) + (items.length
     ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
     : `<p class="empty">${state.tab === "rooms" && state.on.rooms.includes("free")
@@ -576,7 +584,6 @@ function bind() {
       return render();
     }
     // Trends tab: period, weekday to plan, a place's week
-    if (e.target.closest("[data-digest-close]")) { store.set("digestHidden", weekId()); toast("Hidden until next week"); return render(); }
     if (e.target.closest(".tt-card")) return; // the rooms' week: its own open/close (details)
     const trp = e.target.closest("[data-trp]");
     if (trp) { state.tr.period = trp.dataset.trp; store.set("trPeriod", state.tr.period); return render(); }
@@ -613,6 +620,18 @@ function setHome(home) {
   render(); toast(home ? `⌂ Home campus: ${home}` : "No home campus");
 }
 
+function setupWeek() {
+  const dlg = $("#week");
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close();
+    if (e.target.closest("[data-act=trends]")) { dlg.close(); state.tab = "trends"; store.set("tab", "trends"); render(); scrollTo(0, 0); }
+    if (e.target.closest("a.n")) dlg.close(); // the go-to place on the map
+  });
+  showWeek({ force: PREVIEW });
+  // the app is often left open: check again when it comes back to the front (a new week may have started)
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(showWeek, 1500); });
+}
+
 // ---- Settings (the gear in the header, and the footer link)
 const applyTheme = (t) => {
   if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
@@ -638,10 +657,10 @@ function setupSettings() {
       <section><h3>Open on</h3>
         <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("spaces", "Libraries & lounges", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}</select></section>
       <section><h3>Extras</h3>
-        ${check("digest", "“This week” summary on the Libraries tab", store.get("digest", true))}
+        ${check("digest", "“This week” pop-up on Mondays: the go-to place, the busiest one and the calmest day", store.get("digest", true))}
         ${check("timetable", "Your favourite classrooms’ week on the Classrooms tab", store.get("timetable", true))}</section>
       <section><h3>Tips</h3>
-        <p class="sub">Bring back the hints you closed (sync, add to home screen, this week's summary).</p>
+        <p class="sub">Bring back the hints you closed (sync, add to home screen), and show “This week” now.</p>
         <p><button type="button" class="chip" data-set="hints">Show tips again</button></p></section>
       <section><h3>Data</h3><p class="sub">${$("#health").innerHTML || "No status yet."}</p></section>`;
   };
@@ -655,8 +674,9 @@ function setupSettings() {
     const b = e.target.closest("button[data-set]")?.dataset.set;
     if (b === "sync") { dlg.close(); $("#syncOpen").click(); }
     else if (b === "hints") {
-      for (const k of ["syncHint", "a2hs", "digestHidden"]) localStorage.removeItem(k);
-      render(); toast("Tips will show again");
+      for (const k of ["syncHint", "a2hs", "weekSeen"]) localStorage.removeItem(k);
+      render(); dlg.close();
+      if (trends.weekly(state.spaces.filter(ofUni), state.trMeta, { home: state.home })) showWeek(); else toast("Tips will show again");
     }
   });
   dlg.addEventListener("change", (e) => {
@@ -738,6 +758,7 @@ async function main() {
     history.replaceState(null, "", location.pathname);
   }
   render();
+  setupWeek();
   // Resume "near me" without a prompt if the user already granted it.
   if (store.get("locate", false)) {
     const p = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
