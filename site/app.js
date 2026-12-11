@@ -106,8 +106,6 @@ const stamp = (d) => d.toDateString() === new Date().toDateString() ? hhmm(d) : 
 
 // Spaces and rooms share one shape: title, building, campus, coord, seats, link (floor plan).
 async function loadSpaces() {
-  // which GitHub Actions run made the data (written by .github/workflows/update.yml)
-  state.run = await getJSON("data/status.json").catch(() => null);
   const [spaces, avail, uzh, fc] = await Promise.all([getJSON("data/spaces.json"), getJSON("data/availability.json"),
     getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] })), // UZH missing: ETH still works
     getJSON("data/forecast.json").catch(() => ({ spaces: {} }))]); // see scripts/forecast.py
@@ -372,9 +370,6 @@ function render() {
   $("#updated").textContent = state.tab === "spaces"
     ? (state.updated ? `Live occupancy · updated ${hhmm(state.updated)}` : "Live occupancy")
     : `Room bookings${state.roomsAt ? ` · checked ${stamp(state.roomsAt)}` : ""} · ${state.rooms.filter(ofUni).filter((r) => roomStatus(r.busy, when()).free).length} free ${whenLabel()}`;
-  const how = { timer: "automatic", schedule: "automatic", push: "after a code change", workflow_dispatch: "started by hand" };
-  $("#runinfo").textContent = state.run
-    ? `Data refreshed ${stamp(new Date(state.run.at))} · ${how[state.run.event] || state.run.event} (run #${state.run.run})` : "";
 }
 
 function locate(on) {
@@ -506,6 +501,52 @@ async function main() {
     if (p?.state === "granted") locate(true);
   }
   setInterval(async () => { try { await loadSpaces(); render(); } catch {} }, 60000);
+  pullToRefresh();
+  // The home-screen app is often reopened after hours: refresh at once instead of showing old numbers.
+  let hidden = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hidden = Date.now();
+    else if (hidden && Date.now() - hidden > 60000) refreshAll().catch(() => {});
+  });
+}
+
+async function refreshAll() {
+  await Promise.all([loadSpaces(), loadRooms()]);
+  render();
+}
+
+// Pull down to refresh, for the app added to the home screen: it has no reload button, and iOS gives it no
+// pull-to-refresh of its own. In a normal browser tab the browser's own pull-to-refresh is used instead.
+function pullToRefresh() {
+  if (!(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) return;
+  const PULL = 70; // px of finger travel that triggers it
+  const ind = document.createElement("div");
+  ind.className = "ptr";
+  ind.setAttribute("aria-hidden", "true");
+  document.body.prepend(ind);
+  let y0 = null, x0 = 0, d = 0, busy = false;
+  const show = (px, text) => { ind.textContent = text; ind.style.transform = `translate(-50%, ${px}px)`; ind.style.opacity = px > 0 ? 1 : 0; };
+  const reset = () => { y0 = null; d = 0; ind.style.transition = "transform .2s, opacity .2s"; show(0, ""); };
+  addEventListener("touchstart", (e) => {
+    y0 = !busy && scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
+    x0 = e.touches[0].clientX; ind.style.transition = "none";
+  }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    const t = e.touches[0];
+    d = t.clientY - y0;
+    if (d <= 0 || scrollY > 0 || Math.abs(t.clientX - x0) > d) { reset(); return; } // scrolling or swiping sideways
+    show(Math.min(d, 120) * 0.6, d >= PULL ? "↻ Release to refresh" : "↓ Pull to refresh");
+  }, { passive: true });
+  addEventListener("touchend", async () => {
+    if (y0 == null) return;
+    const go = d >= PULL;
+    y0 = null;
+    if (!go) { reset(); return; }
+    busy = true; ind.style.transition = "transform .2s"; show(48, "Refreshing…");
+    try { await refreshAll(); } catch (e) { console.error(e); }
+    busy = false; reset();
+  });
 }
 
 main();

@@ -168,3 +168,11 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .a2hs span { flex: 1; }
 .a2hs svg { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
 .a2hs .x { border: 0; background: none; font-size: 20px; line-height: 1; padding: 4px 6px; cursor: pointer; color: var(--muted); }
+
+/* pull-to-refresh hint (home-screen app only, see pullToRefresh in app.js) */
+.ptr {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) - 36px); z-index: 50; opacity: 0;
+  transform: translate(-50%, 0); pointer-events: none; white-space: nowrap;
+  background: var(--card); color: var(--muted); border: 1px solid var(--line); box-shadow: var(--shadow);
+  border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600;
+}
