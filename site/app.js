@@ -367,7 +367,9 @@ function hint(items) {
 }
 
 // Distance, then floor plan and walking directions (data-how: counted by the stats).
-function linksRow(x) {
+// The card's last line: distance and (collapsed library cards) the feature tags on the left, the links on the right;
+// the links move under them, still on the right, when the line is too narrow.
+function linksRow(x, left = "") {
   const link = (how, href, text) =>
     `<a href="${esc(href)}" target="_blank" rel="noopener" data-how="${how}" data-title="${esc(x.title)}" data-building="${esc(x.building)}">${text}</a>`;
   const links = [
@@ -377,7 +379,8 @@ function linksRow(x) {
   ].filter(Boolean);
   if (x.kind === "space") links.push(cmpBtn(x));
   links.push(`<button type="button" class="linkbtn hidebtn" data-hide="${esc(favKey(x))}" title="Hide this place everywhere (Settings lists hidden places)">Hide</button>`);
-  return `<div class="row"><span class="dist">${formatDistance(x.dist)}</span><span>${links.join(" · ")}</span></div>`;
+  const dist = formatDistance(x.dist);
+  return `<div class="row">${dist || left ? `<div class="rowleft">${dist ? `<span class="dist">${dist}</span>` : ""}${left}</div>` : ""}<span class="links">${links.join(" · ")}</span></div>`;
 }
 
 function hoursLine(s) {
@@ -515,9 +518,8 @@ function spaceCard(s) {
         : `<div class="big">${s.pct}%${trend}<small>${s.occupancy != null ? `${s.occupancy} / ${s.max ?? "?"} people` : "approx."}</small>${usual ? `<small class="vs">${usual}</small>` : ""}${s.updated ? `<small>counted ${stamp(s.updated)}</small>` : ""}</div>`}
     </div>
     ${s.pct == null ? "" : `<div class="meter ${lvl}" role="img" aria-label="${s.pct}% full"><i style="width:${s.pct}%"></i></div>`}
-    ${!open && feats.length ? `<div class="feats">${feats.map((f) => `<span class="feat">${esc(f.label.replace(" | ", ": "))}</span>`).join("")}</div>` : ""}
     ${open ? spaceDetails(s, id) : ""}
-    ${linksRow(s)}
+    ${linksRow(s, !open && feats.length ? `<div class="feats">${feats.map((f) => `<span class="feat">${esc(f.label.replace(" | ", ": "))}</span>`).join("")}</div>` : "")}
   </article>`;
 }
 

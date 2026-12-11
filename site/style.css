@@ -177,7 +177,10 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .sched small { color: var(--muted); font-weight: 500; }
 .feats { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .feat { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); }
-.row { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.rowleft { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.rowleft .feats { margin-top: 0; }
+.row .links { margin-left: auto; text-align: right; }
 .row a { font-weight: 600; text-decoration: none; white-space: nowrap; }
 .dist { color: var(--text); font-weight: 600; }
 
