@@ -113,6 +113,11 @@ jobs:
           # the history and bookkeeping files stay private (the VPS's Caddyfile hid them too)
           rm -rf _site/data/.history _site/data/.mtimes
           find _site -name '*.tmp' -delete
+          # Stamp the code files with this commit, so a phone never mixes a new page with an old cached stylesheet
+          # or script (GitHub Pages lets browsers keep files for 10 minutes).
+          v=${GITHUB_SHA::7}
+          sed -i -E "s#(href|src)=\"(style\.css|app\.js|map\.js)\"#\1=\"\2?v=$v\"#g" _site/*.html
+          sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" _site/*.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
