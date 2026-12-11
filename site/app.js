@@ -285,8 +285,12 @@ function homeFirst(items) {
 }
 
 // "⇄ Compare" in a library card's links row: pick it for the compare window (the floating button bottom right opens it)
-const cmpBtn = (s) => `<button type="button" class="linkbtn cmpbtn" data-cmp="${esc(s.title)}" aria-pressed="${state.cmp.has(s.title)}"
-  title="${state.cmp.has(s.title) ? "Remove from" : "Add to"} compare">${state.cmp.has(s.title) ? "✓ Comparing" : "⇄ Compare"}</button>`;
+// Once picked: "Comparing" with a dot in the colour this place has in the compare window
+const cmpBtn = (s) => {
+  const i = [...state.cmp].indexOf(s.title);
+  return `<button type="button" class="linkbtn cmpbtn" data-cmp="${esc(s.title)}" aria-pressed="${i >= 0}"
+    title="${i >= 0 ? "Remove from" : "Add to"} compare">${i >= 0 ? `<i style="background:${trends.CMP_COLORS[i]}"></i>Comparing` : "⇄ Compare"}</button>`;
+};
 const CMP_MAX = 4;
 function toggleCompare(t) {
   if (state.cmp.delete(t)) {} else if (state.cmp.size >= CMP_MAX) return toast(`Up to ${CMP_MAX} places at a time`, false);

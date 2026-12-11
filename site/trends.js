@@ -267,7 +267,8 @@ function table(places, p, ui) {
 
 // ---- Compare (the window behind the floating "Compare" button): 2–4 places picked with ⇄, their usual day hour by
 // hour (one weekday, or the week's average), and Mon–Fri side by side. ui.cday: "week" or 0–4.
-export const CMP_COLORS = ["#3b82f6", "#f97316", "#a855f7", "#14b8a6"];
+// colours of the compared places (style.css --cmp1…--cmp4: one set for light, one for dark mode)
+export const CMP_COLORS = [1, 2, 3, 4].map((i) => `var(--cmp${i})`);
 export function compareView(chosen, meta, ui) {
   const p = period(meta, ui), day = ui.cday ?? "week", wds = day === "week" ? [0, 1, 2, 3, 4] : [day];
   const at = (s, h) => mean(wds.map((wd) => usual(s, p, wd, h)));
