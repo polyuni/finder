@@ -33,6 +33,8 @@ export function sameDish(a, b) {
   if (a === b) return true;
   if (!a || !b || apart(a, b)) return false;
   const A = tokens(a), B = tokens(b), [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  // the meat and the vegetarian version are two dishes (fetch_menus.py adds "vegi"/"vegan" to the key)
+  if (["vegi", "vegan"].some((v) => A.has(v) !== B.has(v))) return false;
   return similarity(a, b) >= 0.66 || (small.size >= 2 && [...small].every((t) => big.has(t)));
 }
 
@@ -87,7 +89,8 @@ function mensaDist(m, pos) {
 }
 export function sortDishes(list, data, ui, ctx) {
   const g = ctx.group, home = ctx.home;
-  const p = (d) => price(d, g) ?? 999;
+  // a buffet by weight, or anything under CHF 4 (a side, a soup: a plate costs more), after the full meals
+  const p = (d) => { const v = price(d, g) ?? 999; return v + (d.per || v < 4 ? 1000 : 0); };
   const r = (d) => myEntry(d.key)[1]?.r ?? 0;
   const far = (d) => { const m = data.mensas[d.m], x = mensaDist(m, ctx.pos); return x ?? (m?.campus === home ? 0 : 1e6); };
   const by = { price: (a, b) => p(a) - p(b), rating: (a, b) => r(b) - r(a) || p(a) - p(b), nearest: (a, b) => far(a) - far(b) || p(a) - p(b) }[ui.sort] || ((a, b) => p(a) - p(b));
@@ -101,19 +104,21 @@ export const photo = (d, cls) => d.img
   : `<span class="${cls} nophoto">${FORK}</span>`;
 export const noPhoto = (cls) => `<span class="${cls} nophoto">${FORK}</span>`;
 
+// counter names: "Green", "Classic Pot Abend" as they come; "STREET" (all caps) as "Street"
+const lineName = (l) => !l ? "" : l === l.toUpperCase() ? l.charAt(0) + l.slice(1).toLowerCase() : l;
 function vegTag(d) { return d.veg === 2 ? "vegan" : d.veg === 1 ? "vegi" : ""; }
 
 function card(d, data, ctx) {
   const m = data.mensas[d.m], [, me] = myEntry(d.key), dist = mensaDist(m, ctx.pos);
   const badge = me?.fav ? `<span class="dbadge fav">♥ Favourite</span>` : me?.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
-  const where = [m.name, d.line && d.line.charAt(0) + d.line.slice(1).toLowerCase(), vegTag(d), dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
+  const where = [m.name, lineName(d.line), vegTag(d), dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
   return `<button type="button" class="dish${me?.fav ? " isfav" : ""}" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
     <span class="dphoto">${photo(d, "dimg")}${badge}</span>
     <span class="dbody">
       <span class="dname">${esc(d.name)}</span>
       ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
       <span class="dwhere">${esc(where)}</span>
-      <span class="dfoot"><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : "Rate"}</span><b class="dprice">${fmt(price(d, ctx.group))}</b></span>
+      <span class="dfoot"><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : "Rate"}</span><b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
     </span>
   </button>`;
 }
@@ -124,7 +129,7 @@ function row(d, data, ctx, withDay) {
   return `<li><button type="button" class="drow" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
     ${photo(d, "rimg")}
     <span class="rtext"><b>${me?.fav ? "♥ " : ""}${esc(d.name)}</b><small>${esc(sub)}</small></span>
-    <span class="rside"><b>${fmt(price(d, ctx.group))}</b><small class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : ""}</small></span>
+    <span class="rside"><b>${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b><small class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : ""}</small></span>
   </button></li>`;
 }
 
@@ -168,7 +173,7 @@ export function view(data, ui, ctx) {
   const upcoming = (data.dishes || []).filter((d) => d.date >= now);
   const items = entries.map(([k, v]) => {
     const next = upcoming.find((d) => sameDish(d.key, k));
-    const past = ctx.history?.[k]?.slice(-1)[0];
+    const past = Array.isArray(ctx.history?.[k]) ? ctx.history[k].slice(-1)[0] : null;
     const when = next ? `On ${whenLabel(next.date)} at ${esc(data.mensas[next.m]?.name || "")}` : past ? `Last on ${dateLabel(past[0])}` : "Not on the menu these two weeks";
     return `<li><button type="button" class="drow"${next ? ` data-dish="${esc(next.m)}|${esc(next.date)}|${esc(next.line)}|${esc(next.meal)}"` : " disabled"}>
       ${next ? photo(next, "rimg") : noPhoto("rimg")}
@@ -182,7 +187,7 @@ export function view(data, ui, ctx) {
 // One dish's window: photo, prices, your rating and ♥, the names it came under, how often it comes back.
 export function dishHtml(d, data, ctx) {
   const m = data.mensas[d.m], [k, me] = myEntry(d.key);
-  const hist = Object.entries(ctx.history || {}).filter(([hk]) => sameDish(hk, d.key));
+  const hist = Object.entries(ctx.history || {}).filter(([hk, v]) => hk !== "_v" && Array.isArray(v) && sameDish(hk, d.key));
   const seen = hist.flatMap(([, v]) => v).sort((a, b) => a[0].localeCompare(b[0]));
   const names = [...new Set([d.name, ...seen.map((e) => e[2])])];
   const others = hist.filter(([hk]) => hk !== d.key && hk !== k);
@@ -192,11 +197,11 @@ export function dishHtml(d, data, ctx) {
   return `<div class="dhero">${photo(d, "himg")}</div>
     <div class="dhead">
       <div><h2 id="dishTitle">${esc(d.name)}</h2>
-        <p class="sub">${esc(m.name)}${d.line ? ` · ${esc(d.line.charAt(0) + d.line.slice(1).toLowerCase())}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(m.hours)}</p></div>
+        <p class="sub">${esc(m.name)}${d.line ? ` · ${esc(lineName(d.line))}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(m.hours)}</p></div>
       <button type="button" class="dfav" data-dfav aria-pressed="${!!me?.fav}" aria-label="Favourite dish">${me?.fav ? "♥" : "♡"}</button>
     </div>
     ${d.desc ? `<p class="ddesc2">${esc(d.desc)}</p>` : ""}
-    <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b></span>` : "").join("")}${vegTag(d) ? `<span class="vtag">${vegTag(d)}</span>` : ""}</p>
+    <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b>${d.per ? ` /${d.per}` : ""}</span>` : "").join("")}${vegTag(d) ? `<span class="vtag">${vegTag(d)}</span>` : ""}</p>
     <section><h3>Your rating</h3>
       <div class="dstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) =>
         `<button type="button" data-drate="${n}" aria-label="${n} star${n > 1 ? "s" : ""}" aria-pressed="${me?.r === n}">${n <= (me?.r || 0) ? "★" : "☆"}</button>`).join("")}</div>

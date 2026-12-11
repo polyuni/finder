@@ -26,6 +26,8 @@ ROOT = {"weekly-rota-array": [
                     line("STREET", "Chicken Tikka Masala", "Basmatireis  Raita"),
                     line("GARDEN", "Rösti mit Spiegelei", "Rahmspinat", (5.9, 9.1, 12.0), ["vegetarisch"]),
                     line("HOME", "Geschlossen", img=None),
+                    line("GRILL", "Ausverkauft", "Dieses Gericht ist bereits ausverkauft", (0, 0, 0)),
+                    line("Hot & Cold 100g", "Hot & Cold Buffet", "Salate", (2.2, 2.6, 3.1), ["vegetarisch"]),
                     {"name": "PIZZA"},  # no meal that day
                 ]},
                 {"name": "Abendessen", "time-from": "17:30", "time-to": "19:30", "line-array": [
@@ -45,11 +47,17 @@ d = parse_eth(ROOT, MON)
 assert [(x["m"], x["date"], x["meal"], x["line"], x["name"]) for x in d] == [
     ("eth:9:lunch", "2026-12-08", "lunch", "STREET", "Chicken Tikka Masala"),
     ("eth:9:lunch", "2026-12-08", "lunch", "GARDEN", "Rösti mit Spiegelei"),
+    ("eth:9:lunch", "2026-12-08", "lunch", "Hot & Cold 100g", "Hot & Cold Buffet"),
     ("eth:9:dinner", "2026-12-08", "dinner", "GARDEN", "Linsen-Dal mit Naan"),
 ], d
 assert d[0]["p"] == [6.4, 9.6, 12.5] and d[0]["veg"] == 0 and d[0]["desc"] == "Basmatireis Raita"
 assert d[0]["img"] == "https://idapps.ethz.ch/cookpit-pub-services/v1/images/123?client-id=ethz-wcms"
-assert d[1]["veg"] == 1 and d[2]["veg"] == 2 and d[2]["img"] is None
+assert d[1]["veg"] == 1 and d[3]["veg"] == 2 and d[3]["img"] is None
+assert d[2]["per"] == "100 g" and d[0]["per"] is None
+from fetch_menus import per_weight
+assert per_weight({"name": "Warmes Buffet"}, "Globetrotter") == "100 g"
+assert per_weight({"name": "Pizza", "price-unit-desc": "100 Gramm"}, "X") == "100 g"
+assert per_weight({"name": "Pizza", "price-unit-desc": "Portion"}, "X") is None
 assert parse_eth({}, MON) == [] and parse_eth({"weekly-rota-array": None}, MON) == []
 
 # prices: by group name, unnamed groups fill gaps, one price only
@@ -64,6 +72,9 @@ assert dish_key("Rösti mit Spiegelei") == dish_key("Roesti mit Spiegelei".repla
 assert dish_key("Älplermagronen") == dish_key("Alplermagrone") == "alplermagrone"
 assert words("Penne all'arrabbiata, Tomaten") == ["penne", "arrabbiata", "tomate"]
 assert dish_key("Rindsgeschnetzeltes") != dish_key("Chicken Tikka Masala")
+assert dish_key("Kara Ninniku Ramen", 1) != dish_key("Kara Ninniku Ramen", 0)  # Planted vs Poulet: two dishes
+assert dish_key("Hörnli vegan", 2) == dish_key("Hörnli vegan")  # "vegan" in the name already
+assert "vegan" in d[3]["key"].split()
 
 # history: past days only, no duplicates, old entries dropped
 h = update_history({"old": [["2025-01-01", "eth:9:lunch", "Old"]]}, d, dt.date(2026, 12, 8))

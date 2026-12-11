@@ -14,7 +14,8 @@ UZH: its mensas (ZFV) publish menus only through an API that needs a private key
 
 Writes {"generated", "weeks": [monday, …], "mensas": {id: {"name", "campus", "building", "meal", "hours", "link"}},
 "dishes": [{"m": mensa id, "date", "meal": "lunch"|"dinner", "line", "name", "desc", "p": [student, staff, external]
-(CHF, null where not sold to that group), "veg": 0 | 1 vegetarian | 2 vegan, "img": url|null, "key": dish key}]}
+(CHF, null where not sold to that group), "per": "100 g" for a buffet priced by weight | null, "veg": 0 | 1 vegetarian
+| 2 vegan, "img": url|null, "key": dish key}]}. Sold-out and closed lines are left out.
 and keeps site/data/menu_history.json {key: [[date, mensa id, name], …]} (the last 400 days): how often a dish comes
 back, and the names it came under.
 
@@ -36,6 +37,7 @@ DATA = Path(__file__).resolve().parent.parent / "site" / "data"
 API = ("https://idapps.ethz.ch/cookpit-pub-services/v1/weeklyrotas?client-id=ethz-wcms&lang=de&rs-first=0&rs-size=150"
        "&valid-after={monday}")
 HISTORY_DAYS = 400
+HISTORY_VERSION = 2  # raise when dish_key changes
 ETH_PAGE = "https://ethz.ch/de/campus/erleben/gastronomie-und-einkaufen/gastronomie/restaurants-und-cafeterias/"
 
 # (facility id, meal) → name, campus, building for distances (the building it is in or next to), opening times, page.
@@ -91,8 +93,14 @@ def words(name):
     return out
 
 
-def dish_key(name):
-    return " ".join(sorted(words(name)))
+def dish_key(name, veg=0):
+    """veg 1/2 adds "vegi"/"vegan": the meat and the vegetarian dish often share a name (Kara Ninniku Ramen with
+    Poulet or with Planted), and must not share a rating."""
+    w = words(name)
+    tag = {1: "vegi", 2: "vegan"}.get(veg)
+    if tag and not ({"vegi", "vegan", "vegetarisch"} & set(w)):
+        w.append(tag)
+    return " ".join(sorted(w))
 
 
 def prices(arr):
@@ -111,6 +119,15 @@ def prices(arr):
         if None in out:
             out[out.index(None)] = v
     return [round(v, 2) if isinstance(v, (int, float)) else None for v in out]
+
+
+def per_weight(meal, counter):
+    """"100 g" for a buffet sold by weight (its price is per 100 g, not a plate), else None."""
+    unit = f"{meal.get('price-unit-desc') or ''} {meal.get('price-unit-desc-short') or ''}"
+    if re.search(r"100\s*g|gramm", unit, re.I) or re.search(r"100\s*g", counter or "", re.I) \
+            or re.search(r"buffet", meal.get("name") or "", re.I):
+        return "100 g"
+    return None
 
 
 def veg(classes):
@@ -143,7 +160,7 @@ def parse_eth(root, monday):
                         if not m or not (m.get("name") or "").strip():
                             continue
                         name = re.sub(r"\s+", " ", m["name"]).strip()
-                        if re.search(r"geschlossen|closed|kein angebot", name, re.I):
+                        if re.search(r"geschlossen|closed|kein angebot|ausverkauft|sold out", name, re.I):
                             continue
                         img = m.get("image-url")
                         out.append({
@@ -151,7 +168,8 @@ def parse_eth(root, monday):
                             "name": name, "desc": re.sub(r"\s+", " ", m.get("description") or "").strip(),
                             "p": prices(m.get("meal-price-array")), "veg": veg(m.get("meal-class-array")),
                             "img": f"{img}{'&' if '?' in img else '?'}client-id=ethz-wcms" if img else None,
-                            "key": dish_key(name),
+                            "per": per_weight(m, line.get("name")),
+                            "key": dish_key(name, veg(m.get("meal-class-array"))),
                         })
     return out
 
@@ -206,8 +224,11 @@ def main():
         history = json.loads(hist_file.read_text())
     except (OSError, ValueError):
         history = {}
+    if history.get("_v") != HISTORY_VERSION:  # keys made another way: start again (this week's past days come back now)
+        history = {}
+    history.pop("_v", None)
     tmp = DATA / "menu_history.json.tmp"
-    tmp.write_text(json.dumps(update_history(history, dishes, today), ensure_ascii=False, separators=(",", ":")))
+    tmp.write_text(json.dumps({"_v": HISTORY_VERSION, **update_history(history, dishes, today)}, ensure_ascii=False, separators=(",", ":")))
     tmp.replace(hist_file)
     print(f"menus: {len(dishes)} dishes, {sum(1 for d in dishes if d['img'])} with a photo")
 
