@@ -387,6 +387,8 @@ function render() {
       ? `No teaching room is free ${whenLabel()}. They're closed on weekends and evenings.<br>Pick another day or time, or turn off “Free”.`
       : "Nothing matches. Try removing a filter."}</p>`);
   $("#list").setAttribute("aria-busy", "false");
+  // Sync hint: once you have a favourite, until sync is set up or you close it (then: footer link only)
+  $("#syncHint").hidden = !(sync.SYNC_URL && !sync.syncOn() && state.favs.size && store.get("syncHint", "") !== "no");
   $("#updated").textContent = state.tab === "spaces"
     ? (state.updated ? `Live occupancy · updated ${hhmm(state.updated)}` : "Live occupancy")
     : `Room bookings${state.roomsAt ? ` · checked ${stamp(state.roomsAt)}` : ""} · ${state.rooms.filter(ofUni).filter((r) => roomStatus(r.busy, when()).free).length} free ${whenLabel()}`;
@@ -582,11 +584,16 @@ function setupSync() {
     dlg.querySelector(".err").textContent = err;
   };
   open.addEventListener("click", () => { show(); dlg.showModal(); STATS.act("sync_open"); });
+  $("#syncHintGo").addEventListener("click", () => open.click());
+  $("#syncHintX").addEventListener("click", () => {
+    store.set("syncHint", "no"); render();
+    toast("OK. “Sync favourites” stays at the bottom of the page.");
+  });
   dlg.addEventListener("click", async (e) => {
     if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close(); // tap outside or ×
     const act = e.target.closest("button[data-act]")?.dataset.act;
     try {
-      if (act === "new") { await sync.create(); show(); STATS.act("sync_new"); }
+      if (act === "new") { await sync.create(); show(); render(); STATS.act("sync_new"); }
       else if (act === "copy") { await navigator.clipboard?.writeText(sync.syncCode()); toast("✓ Code copied"); }
       else if (act === "off") { sync.disconnect(); show(); }
     } catch (err) { console.warn(err); show("Couldn't reach the sync service. Check your connection and try again."); }

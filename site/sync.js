@@ -51,7 +51,12 @@ let running = Promise.resolve(false);
 function sync() {
   running = running.catch(() => false).then(async () => {
     if (!syncOn()) return false;
-    const code = syncCode(), remote = await call("GET", code), ops = read("favsOps", []);
+    const code = syncCode(), remote = await call("GET", code);
+    // The online copy is gone (expired after ~13 months without a change, or lost): this device still has
+    // its favourites, so upload them again instead of taking the empty list.
+    if (!remote.updated && read("favsRev", null) && read("favs", []).length && !read("favsOps", []).length)
+      write("favsOps", read("favs", []).map((k) => [k, true]));
+    const ops = read("favsOps", []);
     let list = remote.favs, rev = remote.updated;
     if (ops.length) {
       const s = new Set(list);

@@ -101,7 +101,7 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 }
 .card.has-img { grid-template-columns: 64px 1fr auto; }
 .thumb { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--chip); grid-row: span 3; }
-.title { font-weight: 650; font-size: 16px; margin: 0; }
+.title { font-weight: 650; font-size: 16px; margin: 0; display: flex; align-items: baseline; } /* star + name: a long name wraps next to the star */
 .sub { color: var(--muted); font-size: 13px; margin: 0; }
 .side { text-align: right; grid-row: span 2; }
 .big { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -214,3 +214,11 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
   background: var(--bg); color: var(--text); }
 .syncdlg .err { color: var(--high); font-size: 13px; margin: 6px 0 0; }
 .syncdlg .err:empty { display: none; }
+
+/* "Set up sync" hint under the chips (until sync is set up or closed) */
+.synchint { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 8px 8px 14px; font-size: 13px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.synchint[hidden] { display: none; }
+.synchint span { flex: 1; }
+.synchint .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.synchint .x { border: 0; background: none; font-size: 20px; line-height: 1; padding: 2px 6px; cursor: pointer; color: var(--muted); }
