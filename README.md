@@ -97,7 +97,8 @@ More in the Trends tab:
 - **All / Libraries / Classrooms** at the top: show only the cards about libraries and lounges (usual occupancy) or about classrooms (bookings).
 - **This week** on top (the same as the Monday pop-up).
 - **Most free classrooms this week**: the 3 rooms free the biggest share of 7:00–18:00, Monday to Friday (☆ adds one to "Your rooms this week").
-- **Compare**: two places side by side, hour by hour, for the week or one weekday, and which one is usually emptier.
+- **Compare**: tap ⇄ on 2–4 libraries (on their cards, or in a place's week in Trends); the floating "Compare" button bottom right opens them side by side, hour by hour, for the week or one weekday, with which one is usually emptiest.
+- **Hide**: on any card, leaves a place out of the list, Trends and the map. Settings → Hidden places lists them, with "Show again".
 
 In the list: with **Near me** on, each library card says how full it will likely be **when you get there** (the live level, moved by how the usual level changes during your walk), and suggests a nearby place if it will likely be full. On wide screens (laptop, iPad) buildings also show their name or address ("HG · Main building"); phones keep the codes.
 

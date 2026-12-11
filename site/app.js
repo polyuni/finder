@@ -88,20 +88,23 @@ const state = {
   fday: new Map(),       // study spaces: title → weekday shown in the forecast (0 = Mon), default today
   favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
+  hidden: new Set(store.get("hidden", [])), // places you hid ("space:…" / "room:…"): left out everywhere; Settings lists them
+  cmp: new Set(store.get("compare", [])),   // libraries picked with ⇄ for the compare window (titles, 2–4)
   home: store.get("home", ""), // home campus ("Hönggerberg", …, "" = none): listed first, Trends and the map start there
   // Trends tab (site/trends.js): period (null = the current one), the hour of each card, the day to plan
   trMeta: null,
   tr: {
     period: store.get("trPeriod", null), best: 10, stay: 2, heat: 10, cmp: 10, from: 9, until: 17, bday: "week", bopen: null,
-    kind: store.get("trKind", "all"), ca: store.get("trCa", ""), cb: store.get("trCb", ""), cday: "week",
+    kind: store.get("trKind", "all"), cday: "week",
     day: [0, 1, 2, 3, 4].includes((new Date().getDay() + 6) % 7) ? (new Date().getDay() + 6) % 7 : 0, // today, or Monday at the weekend
-    open: new Set(), favOnly: false,
+    open: new Set(), favOnly: false, cmp: null, // cmp: set below (the same set as state.cmp)
   },
 };
 // saved filters from an older version may lack a tab (or be something else entirely)
 if (!state.on || typeof state.on !== "object") state.on = {};
 for (const [k, d] of [["spaces", []], ["rooms", ["free"]], ["trends", []]]) if (!Array.isArray(state.on[k])) state.on[k] = d;
 if (!["spaces", "rooms", "trends"].includes(state.tab)) state.tab = "spaces";
+state.tr.cmp = state.cmp;
 
 // The moment the free-rooms tab looks at.
 function when() {
@@ -206,6 +209,7 @@ const usable = (x) => x.kind === "room" ? x.status.free : x.open.open !== false 
 // a library or lounge that is open and not 100% full (unknown occupancy counts as space), a room that isn't booked.
 const favKey = (x) => `${x.kind === "room" ? "room" : "space"}:${x.title}`;
 const isFav = (x) => state.favs.has(favKey(x));
+const notHidden = (x) => !state.hidden.has(favKey(x));
 const hasSpace = (x) => x.kind === "room" ? x.status.free : x.open.open !== false && !(x.pct >= 100);
 const favsHere = () => [...state.favs].some((k) => k.startsWith(state.tab === "rooms" ? "room:" : "space:"));
 const favStar = (x) => `<button type="button" class="fav" data-fav="${esc(favKey(x))}" aria-pressed="${isFav(x)}"
@@ -217,7 +221,7 @@ function candidates(tab) {
   const now = new Date(), at = when(), here = campusesOf(mine());
   const campus = FILTERS[state.tab].filter((f) => isCampus(f) && here.has(f[1]) && state.on[state.tab].includes(f[0]));
   const q = state.q.trim().toLowerCase();
-  return (tab === "spaces" ? state.spaces : state.rooms).filter(ofUni)
+  return (tab === "spaces" ? state.spaces : state.rooms).filter(ofUni).filter(notHidden)
     .map((x) => tab === "spaces" ? { ...x, open: spaceOpen(x, now) } : { ...x, status: roomStatus(x.busy, at) })
     // Campus chips are alternatives (OR); a chip hidden by the uni switch doesn't count.
     .filter((x) => !campus.length || campus.some(([, , f]) => f(x)))
@@ -280,6 +284,32 @@ function homeFirst(items) {
   return Object.assign([...mine, ...items.filter((x) => x.campus !== state.home)], { split: mine.length });
 }
 
+// ⇄ on a library card: pick it for the compare window (the floating button bottom right opens it)
+const cmpBtn = (s) => `<button type="button" class="cmpbtn" data-cmp="${esc(s.title)}" aria-pressed="${state.cmp.has(s.title)}"
+  aria-label="${state.cmp.has(s.title) ? "Remove from" : "Add to"} compare" title="Compare">⇄</button>`;
+const CMP_MAX = 4;
+function toggleCompare(t) {
+  if (state.cmp.delete(t)) {} else if (state.cmp.size >= CMP_MAX) return toast(`Up to ${CMP_MAX} places at a time`, false);
+  else { state.cmp.add(t); if (state.cmp.size === 1) toast("Pick one more with ⇄ to compare"); }
+  store.set("compare", [...state.cmp]); STATS.act("compare_pick");
+  render();
+  if ($("#cmpdlg").open) state.cmp.size ? showCompare() : $("#cmpdlg").close();
+}
+function showCompare() {
+  const chosen = [...state.cmp].map((t) => state.spaces.find((s) => s.title === t)).filter(Boolean);
+  const dlg = $("#cmpdlg");
+  dlg.querySelector(".body").innerHTML = chosen.length >= 2 ? trends.compareView(chosen, state.trMeta, state.tr)
+    : `<p class="sub">Pick at least two libraries or lounges with ⇄ to compare them.</p>`;
+  if (!dlg.open) { dlg.showModal(); dlg.focus(); STATS.act("compare_open"); }
+}
+// Hide a place everywhere (list, Trends, the map); undo in the message, or later in Settings → Hidden places
+function hide(key, on = true) {
+  if (on) state.hidden.add(key); else state.hidden.delete(key);
+  store.set("hidden", [...state.hidden]);
+  if (on) { state.cmp.delete(key.slice(key.indexOf(":") + 1)); store.set("compare", [...state.cmp]); }
+  render();
+}
+
 // Nothing usable in the list: point to the other tab, if it has something now.
 function hint(items) {
   if (!isNow() || items.some(usable)) return "";
@@ -301,6 +331,7 @@ function linksRow(x) {
     x.link && (x.uni === "uzh" ? link("info", x.link, "Info") : link("floorplan", x.link, "Floor plan")),
     x.coord && link("directions", `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${x.coord}`, "Directions"),
   ].filter(Boolean);
+  links.push(`<button type="button" class="linkbtn hidebtn" data-hide="${esc(favKey(x))}" title="Hide this place everywhere (Settings lists hidden places)">Hide</button>`);
   return `<div class="row"><span class="dist">${formatDistance(x.dist)}</span><span>${links.join(" · ")}</span></div>`;
 }
 
@@ -404,7 +435,7 @@ function spaceCard(s) {
   return `<article class="card ${s.img ? "has-img" : ""}" data-space="${esc(s.title)}">
     ${s.img ? `<img class="thumb" src="${esc(s.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     <div>
-      <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h2>
+      <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button>${cmpBtn(s)}</h2>
       <p class="sub">${esc(s.description)}${s.description ? " · " : ""}${bnamePrefix(s.building)}${esc(s.campus)}${s.seats ? ` · ${s.seats} seats` : ""}</p>
       <p class="sub hours">${hoursLine(s)}</p>
       ${arrivalLine(s)}
@@ -459,7 +490,7 @@ function roomCard(r) {
 // from the same bookings as the list (07–21; "free" means not booked). Off in Settings → Extras.
 function roomWeek() {
   if (!store.get("timetable", true)) return "";
-  const mine = state.rooms.filter((r) => ofUni(r) && isFav(r));
+  const mine = state.rooms.filter((r) => ofUni(r) && isFav(r) && notHidden(r));
   if (!mine.length) return "";
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); d.setHours(12, 0, 0, 0); return d; });
   const nowFrac = (() => { const n = new Date(); return (n.getHours() + n.getMinutes() / 60 - 7) / 14; })();
@@ -497,7 +528,8 @@ function topRooms() {
   const DAY3 = ["Mon", "Tue", "Wed", "Thu", "Fri"];
   const rows = rated.map(({ r, share, allDay }, i) => `<li><span class="rank">${i + 1}</span>
     <div class="n"><h3 class="title">${favStar(r)}${esc(r.title)}</h3>
-      <p class="sub">${bnamePrefix(r.building)}${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""} · <a href="map.html#rooms@${encodeURIComponent(r.building)}">Map</a></p>
+      <p class="sub">${bnamePrefix(r.building)}${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""} · <a href="map.html#rooms@${encodeURIComponent(r.building)}">Map</a>
+        · <button type="button" class="linkbtn hidebtn" data-hide="room:${esc(r.title)}">Hide</button></p>
       <p class="sub">${allDay.length === 5 ? "free all week, 7:00–18:00" : allDay.length ? `free all day on ${allDay.map((d) => DAY3[d]).join(", ")}` : "free between bookings"}</p></div>
     <b class="low">${Math.round(share * 100)}%</b></li>`).join("");
   return `<section class="trcard toprooms" aria-label="Most free classrooms this week"><div class="trtitle"><h2>Most free classrooms this week</h2>
@@ -511,7 +543,7 @@ const weekId = () => { const d = new Date(); d.setDate(d.getDate() - todayWd());
 const PREVIEW = new URLSearchParams(location.search).has("preview");
 function showWeek({ force = false } = {}) {
   if (!force && (!store.get("digest", true) || store.get("weekSeen", "") === weekId())) return;
-  const body = trends.weekly(state.spaces.filter(ofUni), state.trMeta, { home: state.home, minDays: force ? 1 : undefined });
+  const body = trends.weekly(state.spaces.filter(ofUni).filter(notHidden), state.trMeta, { home: state.home, minDays: force ? 1 : undefined });
   const dlg = $("#week");
   if (!body || dlg.open || document.querySelector("dialog[open]")) return;
   dlg.querySelector(".body").innerHTML = body;
@@ -544,6 +576,11 @@ function render() {
       ? `No teaching room is free ${whenLabel()}. They're closed on weekends and evenings.<br>Pick another day or time, or turn off “Free”.`
       : "Nothing matches. Try removing a filter."}</p>`);
   $("#list").setAttribute("aria-busy", "false");
+  // the floating Compare button: once a library is picked with ⇄
+  const fab = $("#cmpFab"), n = [...state.cmp].filter((t) => state.spaces.some((x) => x.title === t)).length;
+  fab.hidden = !n;
+  fab.innerHTML = `<span aria-hidden="true">⇄</span> Compare <b>${n}</b>`;
+  fab.classList.toggle("ready", n >= 2);
   // Sync on the "updated" line: once you have favourites (or sync is on); opens the sync window
   const badge = $("#syncBadge"), on = sync.syncOn();
   badge.hidden = !(sync.SYNC_URL && (state.favs.size || on));
@@ -649,6 +686,14 @@ function bind() {
   $("#list").addEventListener("click", (e) => {
     const a = e.target.closest("a[data-how]");
     if (a) return STATS.click(a.dataset.how, a.dataset.title, a.dataset.building);
+    const cb = e.target.closest("[data-cmp]");
+    if (cb) return toggleCompare(cb.dataset.cmp);
+    const hb = e.target.closest("[data-hide]");
+    if (hb) {
+      const k = hb.dataset.hide; hide(k);
+      toast(`Hidden: ${k.slice(k.indexOf(":") + 1)}`, true, { label: "Undo", fn: () => hide(k, false) });
+      return;
+    }
     const gs = e.target.closest("[data-goto-space]"); // "Try … instead": scroll to that card and open it
     if (gs) {
       const t = gs.dataset.gotoSpace; state.openSpaces.add(t); render();
@@ -694,8 +739,8 @@ function bind() {
   });
   // Trends tab: a time was picked (the invisible <select> inside each .tpick)
   $("#list").addEventListener("change", (e) => {
-    const c = e.target.dataset?.trsel; // the compare tool's two places (titles)
-    if (c) { state.tr[c] = e.target.value; store.set(c === "ca" ? "trCa" : "trCb", e.target.value); return render(); }
+    const c = e.target.dataset?.trsel; // the period dropdown
+    if (c === "period") { state.tr.period = e.target.value; store.set("trPeriod", e.target.value); return render(); }
     const k = e.target.dataset?.tp; if (!k) return;
     state.tr[k] = +e.target.value;
     if (k === "from" && state.tr.until <= state.tr.from) state.tr.until = state.tr.from + 1;
@@ -711,6 +756,19 @@ function setHome(home) {
   const key = CAMPUS.find(([, name]) => name === home)?.[0];
   state.on.trends = key ? [key] : []; store.set("filters", state.on);
   render(); toast(home ? `⌂ Home campus: ${home}` : "No home campus");
+}
+
+function setupCompare() {
+  const dlg = $("#cmpdlg");
+  $("#cmpFab").addEventListener("click", () => state.cmp.size >= 2 ? showCompare() : toast("Pick one more with ⇄ to compare"));
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close();
+    if (e.target.closest("[data-act=clear]")) { state.cmp.clear(); store.set("compare", []); render(); return dlg.close(); }
+    const d = e.target.closest("[data-trcday]");
+    if (d) { state.tr.cday = d.dataset.trcday === "week" ? "week" : +d.dataset.trcday; return showCompare(); }
+    const x = e.target.closest("[data-cmp]");
+    if (x) toggleCompare(x.dataset.cmp);
+  });
 }
 
 function setupWeek() {
@@ -754,6 +812,12 @@ function setupSettings() {
       <section><h3>Extras</h3>
         ${check("digest", "“This week” pop-up on Mondays: the go-to place, the busiest one and the calmest day", store.get("digest", true))}
         ${check("timetable", "Your favourite classrooms’ week in the Trends tab", store.get("timetable", true))}</section>
+      <section><h3>Hidden places</h3>
+        ${state.hidden.size ? `<p class="sub">Left out of the list, Trends and the map.</p><ul class="hiddenlist">${[...state.hidden].sort().map((k) =>
+          `<li><span>${esc(k.slice(k.indexOf(":") + 1))}<small>${k.startsWith("room:") ? "classroom" : "library or lounge"}</small></span>
+           <button type="button" class="chip" data-unhide="${esc(k)}">Show again</button></li>`).join("")}</ul>
+          <p><button type="button" class="chip" data-set="unhideall">Show all again</button></p>`
+        : `<p class="sub">Nothing hidden. “Hide” on any card leaves a place out of the list, Trends and the map.</p>`}</section>
       <section><h3>Tips</h3>
         <p class="sub">Bring back the hints you closed (sync, add to home screen), and show “This week” now.</p>
         <p><button type="button" class="chip" data-set="hints">Show tips again</button></p></section>
@@ -766,12 +830,15 @@ function setupSettings() {
     if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close();
     const th = e.target.closest("[data-theme-pick]");
     if (th) { const t = th.dataset.themePick; store.set("theme", t); applyTheme(t); show(); return; }
+    const uh = e.target.closest("[data-unhide]");
+    if (uh) { hide(uh.dataset.unhide, false); show(); return; }
     const b = e.target.closest("button[data-set]")?.dataset.set;
+    if (b === "unhideall") { state.hidden.clear(); store.set("hidden", []); render(); show(); return; }
     if (b === "sync") { dlg.close(); $("#syncOpen").click(); }
     else if (b === "hints") {
       for (const k of ["syncHint", "a2hs", "weekSeen"]) localStorage.removeItem(k);
       render(); dlg.close();
-      if (trends.weekly(state.spaces.filter(ofUni), state.trMeta, { home: state.home })) showWeek(); else toast("Tips will show again");
+      if (trends.weekly(state.spaces.filter(ofUni).filter(notHidden), state.trMeta, { home: state.home })) showWeek(); else toast("Tips will show again");
     }
   });
   dlg.addEventListener("change", (e) => {
@@ -858,6 +925,7 @@ async function main() {
   }
   render();
   setupWeek();
+  setupCompare();
   // Resume "near me" without a prompt if the user already granted it.
   if (store.get("locate", false)) {
     const p = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
@@ -1027,13 +1095,18 @@ function newDay() {
   }
 }
 
-function toast(text, ok = true) {
+function toast(text, ok = true, action = null) {
   let el = $("#toast");
   if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.append(el); }
   el.textContent = text;
-  el.className = ok ? "toast show" : "toast show bad";
+  if (action) { // e.g. Undo
+    const b = document.createElement("button"); b.type = "button"; b.className = "tact"; b.textContent = action.label;
+    b.addEventListener("click", () => { action.fn(); el.className = el.className.replace(" show", ""); });
+    el.append(b);
+  }
+  el.className = (ok ? "toast show" : "toast show bad") + (action ? " act" : "");
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => { el.className = el.className.replace(" show", ""); }, 2500);
+  toast.t = setTimeout(() => { el.className = el.className.replace(" show", ""); }, action ? 5000 : 2500);
 }
 
 // Pull down to refresh, for the app added to the home screen: it has no reload button, and iOS gives it no

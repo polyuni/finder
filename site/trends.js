@@ -63,15 +63,15 @@ export function updatedText(meta, ui) {
   return `Usual occupancy · ${label(p)} · ${n} day${n === 1 ? "" : "s"} of data`;
 }
 
+// The period (Semester / Lernphase) as a small dropdown at the start of the line under the main switch
 function head(meta, p) {
-  const seg = ["semester", "lernphase"].map((k) =>
-    `<button type="button" data-trp="${k}" aria-pressed="${k === p}">${label(k)}${meta?.current === k ? " <small>now</small>" : ""}</button>`).join("");
+  const opts = ["semester", "lernphase"].map((k) =>
+    `<option value="${k}"${k === p ? " selected" : ""}>${label(k)}${meta?.current === k ? " (now)" : ""}</option>`).join("");
+  const pick = `<label class="tpick period"><span>${label(p)}${meta?.current === p ? ' <small class="now">now</small>' : ""}</span>${CHEV}<select data-trsel="period" aria-label="Period">${opts}</select></label>`;
   const n = meta?.days?.[p] || 0;
   const what = p === "lernphase" ? "Lernphase" : "lecture";
-  const basis = n
-    ? `From ${n} ${what} day${n === 1 ? "" : "s"} · Mon–Fri · holidays left out${n < 10 ? " · few days so far, the numbers get steadier every week" : ""}`
-    : "";
-  return `<div class="trhead"><div class="seg trseg" role="group" aria-label="Period">${seg}</div>${basis ? `<p class="sub">${basis}</p>` : ""}</div>`;
+  const basis = n ? ` · <span title="Weekdays only; holidays, breaks and the days between periods are left out">${n} ${what} day${n === 1 ? "" : "s"} of data${n < 10 ? ", still few" : ""}</span>` : "";
+  return `<p class="sub trhead">${pick}${basis}</p>`;
 }
 
 function empty(meta, p) {
@@ -237,7 +237,9 @@ function details(s, p, ui) {
       <span class="v">${l ?? "–"} / ${m ?? "–"}%${diff ? ` <small>${diff}</small>` : ""}</span></li>`;
   }).join("");
   return `<div class="trdetail">
-    <p class="sub">${esc(subOf(s))} · ${label(p)}, usual week · <a href="${mapHref(s)}">Show on the map</a></p>
+    <p class="sub">${esc(subOf(s))} · ${label(p)}, usual week · <a href="${mapHref(s)}">Map</a>
+      · <button type="button" class="linkbtn" data-cmp="${esc(s.title)}">${ui.cmp?.has(s.title) ? "✓ In compare" : "⇄ Compare"}</button>
+      · <button type="button" class="linkbtn" data-hide="space:${esc(s.title)}">Hide</button></p>
     <div class="trweek" role="img" aria-label="How full ${esc(nameOf(s))} usually is, Monday to Friday, ${H0}:00 to ${H1}:00">${grid}</div>
     ${tips.length ? `<ul class="trtips">${tips.join("")}</ul>` : ""}
     <div class="trtitle sm"><h3>Lernphase vs semester</h3><span class="at">at ${tpick("cmp", ui.cmp, "Time for the comparison")}</span></div>
@@ -263,40 +265,37 @@ function table(places, p, ui) {
       : `<p class="sub">No data yet for these places.</p>`}</section>`;
 }
 
-// ---- Compare two places: their usual day hour by hour (one weekday, or the week's average), and Mon–Fri side by side
-function compare(places, p, ui) {
-  if (places.length < 2) return "";
-  const byName = [...places].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
-  const bySeats = [...places].sort((a, b) => (b.seats || 0) - (a.seats || 0));
-  const A = places.find((s) => s.title === ui.ca) || bySeats[0];
-  const B = places.find((s) => s.title === ui.cb && s !== A) || bySeats.find((s) => s !== A);
-  const day = ui.cday ?? "week", wds = day === "week" ? [0, 1, 2, 3, 4] : [day];
+// ---- Compare (the window behind the floating "Compare" button): 2–4 places picked with ⇄, their usual day hour by
+// hour (one weekday, or the week's average), and Mon–Fri side by side. ui.cday: "week" or 0–4.
+export const CMP_COLORS = ["#3b82f6", "#f97316", "#a855f7", "#14b8a6"];
+export function compareView(chosen, meta, ui) {
+  const p = period(meta, ui), day = ui.cday ?? "week", wds = day === "week" ? [0, 1, 2, 3, 4] : [day];
   const at = (s, h) => mean(wds.map((wd) => usual(s, p, wd, h)));
   const hours = []; for (let h = H0; h <= H1; h++) hours.push(h);
-  const sel = (k, cur) => `<select data-trsel="${k}" aria-label="Place ${k === "ca" ? "A" : "B"}">${byName.map((s) =>
-    `<option value="${esc(s.title)}"${s === cur ? " selected" : ""}>${esc(nameOf(s))}</option>`).join("")}</select>`;
   const chips = [["week", "Week"], ...DAYS.map((d, i) => [i, d])].map(([v, l]) =>
     `<button type="button" class="chip" data-trcday="${v}" aria-pressed="${v === day}">${l}</button>`).join("");
-  const bars = hours.map((h) => { const a = at(A, h), b = at(B, h);
-    return `<span title="${h}:00: ${esc(nameOf(A))} ${a == null ? "–" : `${Math.round(a)}%`}, ${esc(nameOf(B))} ${b == null ? "–" : `${Math.round(b)}%`}"><i class="a" style="height:${Math.max(a ?? 0, 2)}%"></i><i class="b" style="height:${Math.max(b ?? 0, 2)}%"></i></span>`; }).join("");
+  const legend = chosen.map((s, i) => `<li><i style="background:${CMP_COLORS[i]}"></i><span>${esc(nameOf(s))}<small>${esc(subOf(s))}</small></span>
+    <button type="button" class="x" data-cmp="${esc(s.title)}" aria-label="Remove ${esc(nameOf(s))}">×</button></li>`).join("");
+  const bars = hours.map((h) => `<span title="${h}:00: ${chosen.map((s) => `${esc(nameOf(s))} ${at(s, h) == null ? "–" : `${Math.round(at(s, h))}%`}`).join(", ")}">${chosen.map((s, i) =>
+    `<i style="height:${Math.max(at(s, h) ?? 0, 2)}%;background:${CMP_COLORS[i]}"></i>`).join("")}</span>`).join("");
   const avg = (s) => mean(wds.flatMap((wd) => WEEK_HOURS.map((h) => usual(s, p, wd, h))));
-  const ma = avg(A), mb = avg(B);
+  const avgs = chosen.map(avg), known = avgs.filter((v) => v != null);
   const when = day === "week" ? "on weekdays" : `on ${LONG[day]}s`;
-  const verdict = ma == null || mb == null ? "Not enough data for both yet."
-    : Math.abs(ma - mb) < 5 ? `About the same ${when} (${Math.round(ma)}% vs ${Math.round(mb)}%, 7:00–18:00).`
-    : `<b>${esc(nameOf(ma < mb ? A : B))}</b> is usually emptier ${when}: ${Math.round(Math.min(ma, mb))}% vs ${Math.round(Math.max(ma, mb))}% (7:00–18:00).`;
-  const perDay = day === "week" ? `<ul class="cmpdays">${DAYS.map((d, wd) => {
-    const a = mean(WEEK_HOURS.map((h) => usual(A, p, wd, h))), b = mean(WEEK_HOURS.map((h) => usual(B, p, wd, h)));
-    const win = a == null || b == null ? "" : a < b ? "a" : b < a ? "b" : "";
-    return `<li><span class="d">${d}</span><span class="${win === "a" ? "win" : ""}">${a == null ? "–" : `${Math.round(a)}%`}</span><span class="${win === "b" ? "win" : ""}">${b == null ? "–" : `${Math.round(b)}%`}</span></li>`;
-  }).join("")}</ul>` : "";
-  return `<section class="trcard"><div class="trtitle"><h2>Compare</h2></div>
-    <div class="cmpsel"><label><i class="a"></i>${sel("ca", A)}</label><label><i class="b"></i>${sel("cb", B)}</label></div>
+  const best = known.length ? chosen[avgs.indexOf(Math.min(...known))] : null;
+  const verdict = known.length < 2 ? "Not enough data for these places yet."
+    : Math.max(...known) - Math.min(...known) < 5 ? `About the same ${when}, 7:00–18:00.`
+    : `<b>${esc(nameOf(best))}</b> is usually the emptiest ${when}: ${Math.round(Math.min(...known))}% (7:00–18:00).`;
+  const perDay = day === "week" ? `<table class="cmpdays"><thead><tr><th></th>${DAYS.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>${chosen.map((s, i) => {
+    const vals = DAYS.map((_, wd) => mean(WEEK_HOURS.map((h) => usual(s, p, wd, h))));
+    return `<tr><th><i style="background:${CMP_COLORS[i]}"></i></th>${vals.map((v, wd) => {
+      const col = chosen.map((x) => mean(WEEK_HOURS.map((h) => usual(x, p, wd, h)))).filter((x) => x != null);
+      return `<td class="${v != null && col.length > 1 && v === Math.min(...col) ? "win" : ""}">${v == null ? "–" : `${Math.round(v)}%`}</td>`;
+    }).join("")}</tr>`; }).join("")}</tbody></table>` : "";
+  return `<p class="sub">${label(p)} · usual levels</p><ul class="cmplegend">${legend}</ul>
     <div class="trdays wide" role="group" aria-label="Day">${chips}</div>
     <p class="calmline">${verdict}</p>
-    <div class="cmpbars" role="img" aria-label="Usual occupancy by hour, both places">${bars}</div>
-    <div class="ticks"><span>${H0}:00</span><span>11:00</span><span>15:00</span><span>${H1}:00</span></div>
-    ${perDay}</section>`;
+    <div class="cmpbars" role="img" aria-label="Usual occupancy by hour">${bars}</div>
+    <div class="ticks"><span>${H0}:00</span><span>11:00</span><span>15:00</span><span>${H1}:00</span></div>${perDay}`;
 }
 
 // The Trends tab. ui.kind: "all", "libraries" (usual occupancy of libraries and lounges) or "classrooms" (from the
@@ -311,11 +310,11 @@ export function view(places, meta, ui, { rooms = [], roomFree = null, roomsCard 
   const withData = hasData ? places.filter((s) => s.tr?.[p]) : [];
   // "This week" on top (the same as the Monday pop-up), once there is enough data of the current period
   const week = libs ? weekly(places, meta, { home, minDays }) : "";
-  if (week) out += `<section class="trcard weekcard" aria-label="This week"><div class="trtitle"><h2>This week</h2></div>${week}</section>`;
+  const weekCard = week ? `<section class="trcard weekcard" aria-label="This week"><div class="trtitle"><h2>This week</h2></div>${week}</section>` : "";
   if (libs) {
     if (!meta) out += `<p class="empty">Couldn't load the trends. Please reload.</p>`;
     else {
-      out += head(meta, p);
+      out += head(meta, p) + weekCard;
       if (!hasData) out += empty(meta, p);
       else if (!withData.length) out += `<p class="empty">No places with data match. Try removing a filter.</p>`;
       else out += bestPerDay(withData, p, ui) + calmestDay(withData, p);
@@ -323,7 +322,7 @@ export function view(places, meta, ui, { rooms = [], roomFree = null, roomsCard 
   }
   if (cls) out += roomsCard + topRooms;
   out += buildings(libs ? withData : [], cls ? rooms : [], cls ? roomFree : null, p, ui);
-  if (libs && withData.length) out += compare(withData, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
+  if (libs && withData.length) out += planDay(withData, p, ui) + table(withData, p, ui);
   return out;
 }
 

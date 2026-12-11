@@ -108,6 +108,11 @@ let byBuilding = new Map(), roomsBy = new Map(), trMeta = null, loadedAt = 0;
 const add = (m, b, x) => BUILDINGS[b] && (m.get(b) ?? m.set(b, []).get(b)).push(x);
 function useData([spaces, avail, roomData, uzh, tr]) {
   const live = new Map(avail.data.map((a) => [a.id, a.attributes]));
+  // places hidden in the list (Hide, "hidden" in localStorage) stay off the map too
+  const hidden = new Set(readLS("hidden", []));
+  spaces = { data: spaces.data.filter(({ attributes: a }) => !hidden.has(`space:${a.title}`)) };
+  uzh = { spaces: uzh.spaces.filter((u) => !hidden.has(`space:${u.title}`)) };
+  roomData = { rooms: roomData.rooms.filter((r) => !hidden.has(`room:${roomTitle(r)}`)) };
   const spacesBy = new Map(), rooms = new Map();
   for (const { attributes: a } of spaces.data) {
     const l = live.get(a.roomGlobalIdentifier) || {};

@@ -92,6 +92,13 @@
     <p class="err" role="alert"></p>
   </dialog>
 
+  <button type="button" class="cmpfab" id="cmpFab" hidden></button>
+  <dialog class="syncdlg cmpdlg" id="cmpdlg" aria-labelledby="cmpTitle" autofocus tabindex="-1">
+    <div class="head"><h2 id="cmpTitle">⇄ Compare</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
+    <div class="body"></div>
+    <p class="acts"><button type="button" class="chip" data-act="clear">Clear all</button></p>
+  </dialog>
+
   <dialog class="syncdlg weekdlg" id="week" aria-labelledby="weekTitle" autofocus tabindex="-1">
     <div class="head"><h2 id="weekTitle">This week</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
     <div class="body"></div>
