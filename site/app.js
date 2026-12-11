@@ -392,6 +392,7 @@ function render() {
   badge.hidden = !(sync.SYNC_URL && (state.favs.size || on));
   badge.textContent = on ? "☁ Synced" : "☁ Sync";
   badge.classList.toggle("synced", on);
+  requestAnimationFrame(fitBadge);
   // Sync hint: once you have a favourite, until sync is set up or you close it (then: footer link only)
   $("#syncHint").hidden = !(sync.SYNC_URL && !sync.syncOn() && state.favs.size && store.get("syncHint", "") !== "no");
   $("#updated").textContent = state.tab === "spaces"
@@ -566,6 +567,17 @@ async function pullFavs() {
     return changed;
   } catch (e) { console.warn(e); return false; } // offline: keep this device's favourites, try again next time
 }
+
+// "· ☁ Synced" with a dot when it sits on the same line as "updated …" (wide screens), without one when it
+// starts its own line (phones). Measured after layout: try with the dot, drop it if the badge wrapped.
+function fitBadge() {
+  const badge = $("#syncBadge"), text = $("#updated");
+  if (badge.hidden) return;
+  badge.classList.add("inline");
+  const lines = text.getClientRects(), last = lines[lines.length - 1];
+  if (last && Math.abs(badge.getBoundingClientRect().top - last.top) > 4) badge.classList.remove("inline");
+}
+addEventListener("resize", () => requestAnimationFrame(fitBadge));
 
 // "Recent changes" in the sync window: what was added or removed, when, and on which device
 function historyHtml() {
