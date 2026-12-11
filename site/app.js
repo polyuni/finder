@@ -400,6 +400,28 @@ function openSlots(s, wd) {
   return s.fc.days[wd].map((v, i) => { day.setHours(0, i * state.slot, 0, 0); return openingStatus(s.hours, s.has24h, day).open === false ? undefined : v; });
 }
 
+// When a place usually gets full (FULL % or more) on a weekday: scripts/forecast.py's "full", from the same past days.
+const minsOf = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+// On the card, for today: "Usually full by 9:40" until then, "Usually full until 16:10" while it usually is, unless the
+// live count says otherwise (live wins: under 75% it isn't worth a warning).
+function fullLine(s, now = new Date()) {
+  const f = s.fc?.full?.[todayWd()];
+  if (!f?.by || s.open?.open === false) return "";
+  const m = now.getHours() * 60 + now.getMinutes();
+  if (m < minsOf(f.by)) return `<p class="sub fullby"><b class="high">Usually full by ${f.by}</b>${f.until ? `, space again from ${f.until}` : ""}</p>`;
+  if (s.pct != null && s.pct < 75) return "";
+  if (f.until && m < minsOf(f.until)) return `<p class="sub fullby"><b class="high">Usually full until ${f.until}</b></p>`;
+  return f.until ? "" : `<p class="sub fullby"><b class="high">Usually full until closing</b></p>`;
+}
+// In Popular times, for the chosen weekday.
+function fullDay(f, wd) {
+  const day = WEEKDAYS[wd], e = f.full?.[wd];
+  if (!e || e.of < 3) return "";
+  const share = `${e.days} of the last ${e.of} ${f.basis[wd] === "weekday" ? `${day}s` : "days"}`;
+  if (e.by) return `<p class="sub"><b class="high">Usually full by ${e.by}</b>${e.until ? ` until ${e.until}` : " until closing"} (full on ${share}).</p>`;
+  return `<p class="sub">${e.days ? `Full on ${share}` : `Not full on any of the last ${e.of} ${f.basis[wd] === "weekday" ? `${day}s` : "days"}`}: usually space all day.</p>`;
+}
+
 // Predicted occupancy over one weekday (scripts/forecast.py), as bars per half hour; today also lists the next hours.
 function forecast(s) {
   const f = s.fc, wd = state.fday.get(s.title) ?? todayWd();
@@ -428,6 +450,7 @@ function forecast(s) {
   return `<div class="fc">${head}
     ${live ? `<p class="sub"><b class="${occupancyLevel(s.pct)}">Live: ${s.pct}%, ${live}</b> (usually ${vals[nowSlot]}%)</p>` : ""}
     ${next.length ? `<p class="sub">Next hours: ${next.map((i) => `${at(i)} <b class="${occupancyLevel(vals[i])}">${vals[i]}%</b>`).join(" · ")}</p>` : ""}
+    ${fullDay(f, wd)}
     <div class="fc-bars" role="img" aria-label="Predicted occupancy on ${WEEKDAYS[wd]}s from ${at(first)} to ${at(last)}">${bars}</div>
     <div class="ticks">${ticks}</div>
     <p class="sub">Usual level from the last ${basis}${nowSlot >= 0 ? ", today so far in dark blue" : ""}.</p>
@@ -483,6 +506,7 @@ function spaceCard(s) {
       <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h2>
       <p class="sub">${esc(s.description)}${s.description ? " · " : ""}${bnamePrefix(s.building)}${esc(s.campus)}${s.seats ? ` · ${s.seats} seats` : ""}</p>
       <p class="sub hours">${hoursLine(s)}</p>
+      ${fullLine(s)}
       ${arrivalLine(s)}
     </div>
     <div class="side ${lvl}">
