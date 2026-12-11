@@ -20,6 +20,8 @@ fi
 # Occupancy history and the forecast built from it: one sample every 10 minutes.
 if [ ! -f "$DIR/forecast.json" ] || [ -n "$(find "$DIR/forecast.json" -mmin +9)" ]; then
   python3 "$(dirname "$0")/forecast.py" || echo "forecast failed" >&2
+  # usual occupancy per weekday and hour, semester vs Lernphase (the Trends tab)
+  python3 "$(dirname "$0")/trends.py" || echo "trends failed" >&2
 fi
 # A one-off ETH hiccup is fine; only fail (and alert) once the live data is 15+ minutes old.
 if [ ! -f "$DIR/availability.json" ] || [ -n "$(find "$DIR/availability.json" -mmin +15)" ]; then

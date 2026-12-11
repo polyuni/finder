@@ -1,5 +1,6 @@
 import { BUILDINGS, campusOf, uniOf, roomTitle, placeOrder, distance, formatDistance, roomStatus, dayTimeline, occupancyLevel, vsUsual, hhmm, openingStatus, walkMinutes, shortStay, daySchedule, esc, getJSON } from "./logic.js";
 import * as sync from "./sync.js";
+import * as trends from "./trends.js";
 
 const ETH = "https://ethz.ch";
 const $ = (s) => document.querySelector(s);
@@ -69,6 +70,7 @@ const FILTERS = {
     ["free", "Free now", (r) => r.status.free],
     ["big", "50+ seats", (r) => r.seats >= 50],
   ],
+  trends: [...CAMPUS], // the Trends tab: campus chips (and "★ Favourites only", see render)
 };
 
 const state = {
@@ -86,7 +88,16 @@ const state = {
   fday: new Map(),       // study spaces: title → weekday shown in the forecast (0 = Mon), default today
   favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
+  // Trends tab (site/trends.js): period (null = the current one), the hour of each card, the day to plan
+  trMeta: null,
+  tr: {
+    period: store.get("trPeriod", null), best: 10, heat: 10, cmp: 10, from: 9, until: 17,
+    day: [0, 1, 2, 3, 4].includes((new Date().getDay() + 6) % 7) ? (new Date().getDay() + 6) % 7 : 0, // today, or Monday at the weekend
+    open: new Set(), favOnly: false,
+  },
 };
+state.on.trends ??= [];
+if (!["spaces", "rooms", "trends"].includes(state.tab)) state.tab = "spaces";
 
 // The moment the free-rooms tab looks at.
 function when() {
@@ -109,9 +120,12 @@ const stamp = (d) => d.toDateString() === new Date().toDateString() ? hhmm(d) : 
 
 // Spaces and rooms share one shape: title, building, campus, coord, seats, link (floor plan).
 async function loadSpaces() {
-  const [spaces, avail, uzh, fc] = await Promise.all([getJSON("data/spaces.json"), getJSON("data/availability.json"),
+  const [spaces, avail, uzh, fc, tr] = await Promise.all([getJSON("data/spaces.json"), getJSON("data/availability.json"),
     getJSON("data/uzh_spaces.json").catch(() => ({ spaces: [] })), // UZH missing: ETH still works
-    getJSON("data/forecast.json").catch(() => ({ spaces: {} }))]); // see scripts/forecast.py
+    getJSON("data/forecast.json").catch(() => ({ spaces: {} })), // see scripts/forecast.py
+    getJSON("data/trends.json").catch(() => null)]); // see scripts/trends.py
+  state.trMeta = tr;
+  const trOf = (id) => tr?.spaces?.[id];
   state.slot = fc.slot || 30;
   // today's measurements so far, unless the file is from yesterday (just after midnight)
   const measured = fc.generated && new Date(fc.generated).toDateString() === new Date().toDateString() ? fc.today || {} : {};
@@ -122,7 +136,7 @@ async function loadSpaces() {
     const ok = l.status && l.status !== "unknown" && l.occupancyPercentage != null;
     const features = a.features || [];
     return {
-      kind: "space", uni: "eth", title: a.title, fc: fc.spaces[a.roomGlobalIdentifier], today: measured[a.roomGlobalIdentifier], description: a.description, building: a.building,
+      kind: "space", uni: "eth", title: a.title, fc: fc.spaces[a.roomGlobalIdentifier], tr: trOf(a.roomGlobalIdentifier), today: measured[a.roomGlobalIdentifier], description: a.description, building: a.building,
       campus: campusOf(a.building), coord: BUILDINGS[a.building], seats: a.seats,
       link: a.locationPageUrl && ETH + a.locationPageUrl, img: a.image && ETH + a.image,
       has24h: !!a.has24HourAccess, hours: a.hours || [],
@@ -132,7 +146,7 @@ async function loadSpaces() {
     };
   }).concat(uzh.spaces.map((u) => ({
     ...u, kind: "space", uni: uniOf(u.building), campus: campusOf(u.building), coord: BUILDINGS[u.building], features: [], keys: new Set(),
-    max: u.seats, updated: u.pct != null ? uzhAt : null, fc: fc.spaces[`uzh:${u.title}`], today: measured[`uzh:${u.title}`],
+    max: u.seats, updated: u.pct != null ? uzhAt : null, fc: fc.spaces[`uzh:${u.title}`], today: measured[`uzh:${u.title}`], tr: trOf(`uzh:${u.title}`),
   })));
   const times = state.spaces.map((s) => s.updated).filter(Boolean);
   state.updated = times.length ? new Date(Math.max(...times)) : null;
@@ -150,7 +164,7 @@ async function loadRooms() {
 
 const ofUni = (x) => state.uni === "both" || x.uni === state.uni;
 // The current tab's places at the chosen university, and the campuses they are on.
-const mine = () => (state.tab === "spaces" ? state.spaces : state.rooms).filter(ofUni);
+const mine = () => (state.tab === "rooms" ? state.rooms : state.spaces).filter(ofUni);
 const campusesOf = (xs) => new Set(xs.map((x) => x.campus));
 
 // UZH's sensors only say open (a count) or closed; the Zentralbibliothek has hours instead.
@@ -374,13 +388,15 @@ function render() {
   $("#list").setAttribute("aria-labelledby", `tab-${state.tab}`);
   for (const b of document.querySelectorAll("[data-uni]")) b.setAttribute("aria-pressed", b.dataset.uni === state.uni);
   const here = campusesOf(mine());
-  $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${state.favFirst}">★ Favourites first</button>` : "")
+  const tr = state.tab === "trends";
+  $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${tr ? state.tr.favOnly : state.favFirst}">★ Favourites ${tr ? "only" : "first"}</button>` : "")
     + FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
     `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label}</button>`).join("");
   $("#when").hidden = state.tab !== "rooms";
-  $("#maplink").href = `map.html#${state.tab}`; // the map opens on the same tab
-  const items = visible();
-  $("#list").innerHTML = hint(items) + (items.length
+  $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
+  const items = tr ? [] : visible();
+  $("#list").innerHTML = tr ? trends.view(candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)), state.trMeta, state.tr)
+    : hint(items) + (items.length
     ? items.map((x) => x.kind === "room" ? roomCard(x) : spaceCard(x)).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
     : `<p class="empty">${state.tab === "rooms" && state.on.rooms.includes("free")
@@ -396,7 +412,7 @@ function render() {
   requestAnimationFrame(fitBadge);
   // Sync hint: once you have a favourite, until sync is set up or you close it (then: footer link only)
   $("#syncHint").hidden = !(sync.SYNC_URL && !sync.syncOn() && state.favs.size && store.get("syncHint", "") !== "no");
-  $("#updated").textContent = state.tab === "spaces"
+  $("#updated").textContent = tr ? trends.updatedText(state.trMeta, state.tr) : state.tab === "spaces"
     ? (state.updated ? `Live occupancy · updated ${hhmm(state.updated)}` : "Live occupancy")
     : `Room bookings${state.roomsAt ? ` · checked ${stamp(state.roomsAt)}` : ""} · ${state.rooms.filter(ofUni).filter((r) => roomStatus(r.busy, when()).free).length} free ${whenLabel()}`;
 }
@@ -443,9 +459,10 @@ function bind() {
   });
   $("#chips").addEventListener("click", (e) => {
     const c = e.target.closest("[data-k]"); if (!c) return;
+    if (c.dataset.k === "fav" && state.tab === "trends") { state.tr.favOnly = !state.tr.favOnly; return render(); }
     if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
     const on = state.on[state.tab], k = c.dataset.k;
-    if (!on.includes(k)) STATS.filter(`${state.tab === "spaces" ? "Study spaces" : "Free rooms"}: ${c.textContent}`);
+    if (!on.includes(k)) STATS.filter(`${{ spaces: "Study spaces", rooms: "Free rooms", trends: "Trends" }[state.tab]}: ${c.textContent}`);
     state.on[state.tab] = on.includes(k) ? on.filter((x) => x !== k) : [...on, k];
     store.set("filters", state.on); render();
   });
@@ -479,6 +496,14 @@ function bind() {
       sync.changed(k, state.favs.has(k)).then((ch) => { if (ch) { state.favs = new Set(store.get("favs", [])); render(); } }).catch((e) => console.warn(e));
       return render();
     }
+    // Trends tab: period, weekday to plan, a place's week
+    const trp = e.target.closest("[data-trp]");
+    if (trp) { state.tr.period = trp.dataset.trp; store.set("trPeriod", state.tr.period); return render(); }
+    const trd = e.target.closest("[data-trday]");
+    if (trd) { state.tr.day = +trd.dataset.trday; return render(); }
+    const tro = e.target.closest("[data-tropen]");
+    if (tro) { const t = tro.dataset.tropen; if (!state.tr.open.delete(t)) state.tr.open.add(t); return render(); }
+    if (e.target.closest(".tpick")) return;
     const fd = e.target.closest("[data-fday]");
     if (fd) { state.fday.set(fd.closest("[data-space]").dataset.space, +fd.dataset.fday); STATS.act("forecast_day"); return render(); }
     // The whole card opens a room's day schedule or a space's details (the title button is the keyboard way in).
@@ -487,6 +512,14 @@ function bind() {
     const room = card.dataset.room != null, t = room ? card.dataset.room : card.dataset.space, set = room ? state.opened : state.openSpaces;
     if (set.delete(t)) return render();
     set.add(t); STATS.act(room ? "schedule" : "details"); render();
+  });
+  // Trends tab: a time was picked (the invisible <select> inside each .tpick)
+  $("#list").addEventListener("change", (e) => {
+    const k = e.target.dataset?.tp; if (!k) return;
+    state.tr[k] = +e.target.value;
+    if (k === "from" && state.tr.until <= state.tr.from) state.tr.until = state.tr.from + 1;
+    if (k === "until" && state.tr.from >= state.tr.until) state.tr.from = state.tr.until - 1;
+    render();
   });
   $("#locate").addEventListener("click", () => locate(state.watch == null));
 }

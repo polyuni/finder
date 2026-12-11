@@ -74,6 +74,21 @@ The token is a fine-grained GitHub token for this repository only, with "Actions
 
 Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://polyuni.github.io/finder/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
 
+## Trends tab
+
+How full each library and lounge usually is, Monday to Friday, hour by hour: separately for lecture weeks
+("Semester") and study and exam weeks ("Lernphase"). It shows the best place for each weekday at a time you pick,
+a "plan a day" helper, and a table of all places (tap a name for its week).
+
+The numbers come from the occupancy the site already saves every 10 minutes (`site/data/.history`), averaged by
+`scripts/trends.py` into `site/data/trends.json`. Weekends, holidays and the days between periods are left out:
+- `scripts/periods.txt`: when the semester and the Lernphase run. Update it once a year (ETH changes its calendar
+  from autumn 2028).
+- `scripts/special_days.txt`: holidays and closures; `pm` means only the afternoon is left out (Sechseläuten,
+  Knabenschiessen).
+
+It starts empty and fills up by itself: the first Lernphase numbers appear once the winter Lernphase starts (4 Jan 2027).
+
 ## Favourites sync
 
 Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.
