@@ -2,7 +2,7 @@
 // ("Semester") and study/exam weeks ("Lernphase"), from data/trends.json (scripts/trends.py). Weekends, holidays and
 // the days between periods are left out there. app.js passes in the places (already narrowed by the uni switch,
 // campus chips, search and favourites) and the tab's own settings (ui), and handles the clicks.
-import { esc, occupancyLevel, openingStatus } from "./logic.js";
+import { esc, occupancyLevel, openingStatus, buildingLabel } from "./logic.js";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -118,7 +118,8 @@ function bestPerDay(places, p, ui) {
 // So a room that stays free most of the day adds the most. roomFree(r): [Mon..Fri][7..18] = free share 0–1, or null.
 const ROOM_SEATS = 40, BH = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 function buildings(places, rooms, roomFree, p, ui) {
-  if (!roomFree) return "";
+  if (!roomFree) rooms = [];
+  if (!places.length && !rooms.length) return "";
   const day = ui.bday ?? "week"; // 0–4 or "week"
   const wds = day === "week" ? [0, 1, 2, 3, 4] : [day];
   const by = new Map();
@@ -149,7 +150,7 @@ function buildings(places, rooms, roomFree, p, ui) {
     const bars = x.hourly.map((o, hi) => `<i style="height:${Math.max(3, (o.total / max) * 100)}%" title="${BH[hi]}:00: ~${Math.round(o.seats)} study seats left, ${Math.round(o.rooms)} free classrooms"></i>`).join("");
     const parts = [x.spaces.length ? `~${Math.round(x.seats)} study seats left` : "", x.rooms.length ? `about ${Math.round(x.freeRooms)} of ${x.rooms.length} classrooms free${x.allDay ? `, ${x.allDay} all day` : ""}` : ""].filter(Boolean);
     return `<li><button type="button" class="bhead expand" data-trbopen="${esc(x.b)}" aria-expanded="${open}">
-        <span class="rank">${i + 1}</span><span class="n">${esc(x.b)}<small>${esc(x.campus || "")}</small></span><b>~${Math.round(x.score)}</b></button>
+        <span class="rank">${i + 1}</span><span class="n">${buildingLabel(esc(x.b))}<small>${esc(x.campus || "")}</small></span><b>~${Math.round(x.score)}</b></button>
       <p class="sub">${parts.join(" · ")}</p>
       ${open ? `<div class="bdetail"><div class="trbars tall" role="img" aria-label="Places to sit in ${esc(x.b)} by hour, 7:00 to 18:00">${bars}</div>
         <div class="ticks"><span>7:00</span><span>10:00</span><span>13:00</span><span>16:00</span><span>18:00</span></div>
@@ -158,7 +159,9 @@ function buildings(places, rooms, roomFree, p, ui) {
   }).join("");
   return `<section class="trcard"><div class="trtitle"><h2>Best building to study</h2><span class="at">7:00–18:00</span></div>
     <div class="trdays wide" role="group" aria-label="Day">${chips}</div>
-    <p class="sub">Places to sit on average: study seats usually left plus free classrooms (one counts as up to ${ROOM_SEATS} seats while it's free, so rooms free most of the day count most). Classrooms from the bookings of the coming 7 days.</p>
+    <p class="sub">${places.length && rooms.length ? `Places to sit on average: study seats usually left plus free classrooms (one counts as up to ${ROOM_SEATS} seats while it's free, so rooms free most of the day count most). Classrooms from the bookings of the coming 7 days.`
+      : places.length ? "Study seats usually left in each building's libraries and lounges, on average."
+      : `Free classrooms on average (each counts as up to ${ROOM_SEATS} seats while it's free, so rooms free most of the day count most), from the bookings of the coming 7 days.`}</p>
     <ol class="trbuild">${rows}</ol></section>`;
 }
 
@@ -260,14 +263,68 @@ function table(places, p, ui) {
       : `<p class="sub">No data yet for these places.</p>`}</section>`;
 }
 
-// roomsCard: "Your rooms this week" (made by app.js from the bookings): shown even before there is occupancy data
-export function view(places, meta, ui, rooms = [], roomFree = null, roomsCard = "") {
+// ---- Compare two places: their usual day hour by hour (one weekday, or the week's average), and Mon–Fri side by side
+function compare(places, p, ui) {
+  if (places.length < 2) return "";
+  const byName = [...places].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  const bySeats = [...places].sort((a, b) => (b.seats || 0) - (a.seats || 0));
+  const A = places.find((s) => s.title === ui.ca) || bySeats[0];
+  const B = places.find((s) => s.title === ui.cb && s !== A) || bySeats.find((s) => s !== A);
+  const day = ui.cday ?? "week", wds = day === "week" ? [0, 1, 2, 3, 4] : [day];
+  const at = (s, h) => mean(wds.map((wd) => usual(s, p, wd, h)));
+  const hours = []; for (let h = H0; h <= H1; h++) hours.push(h);
+  const sel = (k, cur) => `<select data-trsel="${k}" aria-label="Place ${k === "ca" ? "A" : "B"}">${byName.map((s) =>
+    `<option value="${esc(s.title)}"${s === cur ? " selected" : ""}>${esc(nameOf(s))}</option>`).join("")}</select>`;
+  const chips = [["week", "Week"], ...DAYS.map((d, i) => [i, d])].map(([v, l]) =>
+    `<button type="button" class="chip" data-trcday="${v}" aria-pressed="${v === day}">${l}</button>`).join("");
+  const bars = hours.map((h) => { const a = at(A, h), b = at(B, h);
+    return `<span title="${h}:00: ${esc(nameOf(A))} ${a == null ? "–" : `${Math.round(a)}%`}, ${esc(nameOf(B))} ${b == null ? "–" : `${Math.round(b)}%`}"><i class="a" style="height:${Math.max(a ?? 0, 2)}%"></i><i class="b" style="height:${Math.max(b ?? 0, 2)}%"></i></span>`; }).join("");
+  const avg = (s) => mean(wds.flatMap((wd) => WEEK_HOURS.map((h) => usual(s, p, wd, h))));
+  const ma = avg(A), mb = avg(B);
+  const when = day === "week" ? "on weekdays" : `on ${LONG[day]}s`;
+  const verdict = ma == null || mb == null ? "Not enough data for both yet."
+    : Math.abs(ma - mb) < 5 ? `About the same ${when} (${Math.round(ma)}% vs ${Math.round(mb)}%, 7:00–18:00).`
+    : `<b>${esc(nameOf(ma < mb ? A : B))}</b> is usually emptier ${when}: ${Math.round(Math.min(ma, mb))}% vs ${Math.round(Math.max(ma, mb))}% (7:00–18:00).`;
+  const perDay = day === "week" ? `<ul class="cmpdays">${DAYS.map((d, wd) => {
+    const a = mean(WEEK_HOURS.map((h) => usual(A, p, wd, h))), b = mean(WEEK_HOURS.map((h) => usual(B, p, wd, h)));
+    const win = a == null || b == null ? "" : a < b ? "a" : b < a ? "b" : "";
+    return `<li><span class="d">${d}</span><span class="${win === "a" ? "win" : ""}">${a == null ? "–" : `${Math.round(a)}%`}</span><span class="${win === "b" ? "win" : ""}">${b == null ? "–" : `${Math.round(b)}%`}</span></li>`;
+  }).join("")}</ul>` : "";
+  return `<section class="trcard"><div class="trtitle"><h2>Compare</h2></div>
+    <div class="cmpsel"><label><i class="a"></i>${sel("ca", A)}</label><label><i class="b"></i>${sel("cb", B)}</label></div>
+    <div class="trdays wide" role="group" aria-label="Day">${chips}</div>
+    <p class="calmline">${verdict}</p>
+    <div class="cmpbars" role="img" aria-label="Usual occupancy by hour, both places">${bars}</div>
+    <div class="ticks"><span>${H0}:00</span><span>11:00</span><span>15:00</span><span>${H1}:00</span></div>
+    ${perDay}</section>`;
+}
+
+// The Trends tab. ui.kind: "all", "libraries" (usual occupancy of libraries and lounges) or "classrooms" (from the
+// bookings). extra: rooms and roomFree for the building ranking; roomsCard and topRooms (made by app.js from the
+// bookings) show even before there is occupancy data.
+export function view(places, meta, ui, { rooms = [], roomFree = null, roomsCard = "", topRooms = "", home = "", minDays } = {}) {
+  const kind = ui.kind || "all", libs = kind !== "classrooms", cls = kind !== "libraries";
   const p = period(meta, ui);
-  if (!meta) return roomsCard + `<p class="empty">Couldn't load the trends. Please reload.</p>`;
-  if (!(meta.days?.[p] > 0)) return head(meta, p) + empty(meta, p) + roomsCard;
-  const withData = places.filter((s) => s.tr?.[p]);
-  if (!withData.length) return head(meta, p) + `<p class="empty">No places with data match. Try removing a filter.</p>` + roomsCard;
-  return head(meta, p) + bestPerDay(withData, p, ui) + calmestDay(withData, p) + roomsCard + buildings(withData, rooms, roomFree, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
+  let out = `<div class="seg trseg trkind" role="group" aria-label="Show">${[["all", "All"], ["libraries", "Libraries"], ["classrooms", "Classrooms"]].map(([k, l]) =>
+    `<button type="button" data-trkind="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div>`;
+  const hasData = !!meta && meta.days?.[p] > 0;
+  const withData = hasData ? places.filter((s) => s.tr?.[p]) : [];
+  // "This week" on top (the same as the Monday pop-up), once there is enough data of the current period
+  const week = libs ? weekly(places, meta, { home, minDays }) : "";
+  if (week) out += `<section class="trcard weekcard" aria-label="This week"><div class="trtitle"><h2>This week</h2></div>${week}</section>`;
+  if (libs) {
+    if (!meta) out += `<p class="empty">Couldn't load the trends. Please reload.</p>`;
+    else {
+      out += head(meta, p);
+      if (!hasData) out += empty(meta, p);
+      else if (!withData.length) out += `<p class="empty">No places with data match. Try removing a filter.</p>`;
+      else out += bestPerDay(withData, p, ui) + calmestDay(withData, p);
+    }
+  }
+  if (cls) out += roomsCard + topRooms;
+  out += buildings(libs ? withData : [], cls ? rooms : [], cls ? roomFree : null, p, ui);
+  if (libs && withData.length) out += compare(withData, p, ui) + planDay(withData, p, ui) + table(withData, p, ui);
+  return out;
 }
 
 // ---- How full each weekday usually is, 7:00–18:00 over these places (the "Calmest day" card and "This week")

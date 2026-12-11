@@ -93,6 +93,16 @@ In the Trends tab you'll also find:
 - **Best place if you arrive at** a time **for** a number of hours: for each weekday, the place whose fullest hour while you're there is the emptiest, with roughly how many seats that leaves; the best day is marked.
 - **Best building to study**: study places and empty classrooms together, 7:00–18:00, for the whole week or one day. "Places" = seats usually left in the libraries and lounges + free classrooms (each counts as up to 40 seats for the part of an hour it's free, so a room free most of the day counts most; from the bookings of the coming 7 days). Tap a building for its hours.
 
+More in the Trends tab:
+- **All / Libraries / Classrooms** at the top: show only the cards about libraries and lounges (usual occupancy) or about classrooms (bookings).
+- **This week** on top (the same as the Monday pop-up).
+- **Most free classrooms this week**: the 3 rooms free the biggest share of 7:00–18:00, Monday to Friday (☆ adds one to "Your rooms this week").
+- **Compare**: two places side by side, hour by hour, for the week or one weekday, and which one is usually emptier.
+
+In the list: with **Near me** on, each library card says how full it will likely be **when you get there** (the live level, moved by how the usual level changes during your walk), and suggests a nearby place if it will likely be full. On wide screens (laptop, iPad) buildings also show their name or address ("HG · Main building"); phones keep the codes.
+
+**Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data always comes fresh.
+
 ## Favourites sync
 
 Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.

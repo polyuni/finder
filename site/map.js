@@ -1,7 +1,8 @@
-import { BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON } from "./logic.js";
+import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON } from "./logic.js";
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
 import { pull as pullFavs } from "./sync.js";
 import { usual, period } from "./trends.js";
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
 const VIEWS = { z: { center: [8.5487, 47.3772], zoom: 16.6 }, h: { center: [8.5085, 47.4085], zoom: 16.4 },
   i: { center: [8.5495, 47.3972], zoom: 16.4 }, o: { center: [8.5465, 47.4125], zoom: 16.2 } };
 const CAMPUS_VIEW = { Zentrum: "z", "Hönggerberg": "h", Irchel: "i", Oerlikon: "o" };
@@ -197,7 +198,7 @@ function showPins() {
     const [lat, lon] = BUILDINGS[b];
     const all = mode === "spaces" && roomsBy.has(b) ? `<button class="all" data-all="${esc(b)}">See all (+${roomsBy.get(b).length} rooms)</button>` : "";
     const popup = new maplibregl.Popup({ offset: 56, maxWidth: "min(320px, 88vw)" }).setHTML(
-      `<div class="pop"><h3>${esc(b)} · ${uniOf(b).toUpperCase()} ${campusOf(b)}</h3><ul>${rows.join("")}</ul>
+      `<div class="pop"><h3>${buildingLabel(esc(b))} · ${uniOf(b).toUpperCase()} ${campusOf(b)}</h3><ul>${rows.join("")}</ul>
        ${all}<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${lat},${lon}">Directions</a></div>`);
     // tapping a pin also brings the building to the middle, so the popup is never cut off
     el.addEventListener("click", () => map.easeTo({ center: [lon, lat], offset: [0, 120], duration: 500 }));

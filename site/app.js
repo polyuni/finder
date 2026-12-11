@@ -1,4 +1,4 @@
-import { BUILDINGS, campusOf, uniOf, roomTitle, placeOrder, distance, formatDistance, roomStatus, dayTimeline, occupancyLevel, vsUsual, hhmm, openingStatus, walkMinutes, shortStay, daySchedule, esc, getJSON } from "./logic.js";
+import { buildingLabel, bnamePrefix, BUILDINGS, campusOf, uniOf, roomTitle, placeOrder, distance, formatDistance, roomStatus, dayTimeline, occupancyLevel, vsUsual, hhmm, openingStatus, walkMinutes, shortStay, daySchedule, esc, getJSON } from "./logic.js";
 import * as sync from "./sync.js";
 import * as trends from "./trends.js";
 
@@ -93,6 +93,7 @@ const state = {
   trMeta: null,
   tr: {
     period: store.get("trPeriod", null), best: 10, stay: 2, heat: 10, cmp: 10, from: 9, until: 17, bday: "week", bopen: null,
+    kind: store.get("trKind", "all"), ca: store.get("trCa", ""), cb: store.get("trCb", ""), cday: "week",
     day: [0, 1, 2, 3, 4].includes((new Date().getDay() + 6) % 7) ? (new Date().getDay() + 6) % 7 : 0, // today, or Monday at the weekend
     open: new Set(), favOnly: false,
   },
@@ -357,6 +358,35 @@ function forecast(s) {
   </div>`;
 }
 
+// ---- Still space when I get there? With "Near me" on: the live level now, moved by how the usual level changes
+// between now and when you arrive (the forecast's half hours), for the walk there. arrival(s) → {walk, pct} or null.
+function arrival(s) {
+  if (!state.pos || !isNow() || s.pct == null || !s.fc || s.dist == null || s.open.open === false) return null;
+  const walk = walkMinutes(s.dist);
+  if (walk < 3 || walk > 45) return null; // next door: the live number says it; far away: too uncertain
+  const now = new Date(), then = new Date(now.getTime() + walk * 6e4);
+  if (then.getDate() !== now.getDate()) return null;
+  const vals = openSlots(s, todayWd()), u0 = vals[slotOf(now)], u1 = vals[slotOf(then)];
+  if (u0 == null || u1 == null) return null; // no usual level, or closed by then
+  return { walk, pct: Math.max(0, Math.min(100, Math.round(s.pct + (u1 - u0)))) };
+}
+// For places likely full on arrival: the nearest other one likely to have room (≤ 70%), not much farther away
+function alternatives(items) {
+  const fine = items.filter((x) => x.kind === "space" && x.arr && x.arr.pct <= 70);
+  for (const x of items) {
+    if (x.kind !== "space" || !x.arr || x.arr.pct < 90) continue;
+    const alt = fine.filter((y) => y.dist <= x.dist + 600).sort((a, b) => a.dist - b.dist)[0];
+    if (alt) x.alt = alt;
+  }
+}
+function arrivalLine(s) {
+  const a = s.arr;
+  if (!a) return "";
+  const lvl = occupancyLevel(a.pct), full = a.pct >= 90;
+  const alt = full && s.alt ? ` Try <button type="button" class="linkbtn" data-goto-space="${esc(s.alt.title)}">${esc(s.alt.title)}</button> instead (${walkMinutes(s.alt.dist)} min, ~${s.alt.arr.pct}% then).` : "";
+  return `<p class="sub arrive">${full ? "⚠ Likely full" : "When you get there"} (${a.walk} min): about <b class="${lvl}">${a.pct}%</b>${a.pct - s.pct >= 5 ? " (filling up)" : s.pct - a.pct >= 5 ? " (emptying)" : ""}.${alt}</p>`;
+}
+
 function spaceDetails(s, id) {
   return `<div class="more" id="${id}">
     ${s.hours.length ? `<p class="sub">${s.hours.map(esc).join("<br>")}</p>` : ""}
@@ -375,8 +405,9 @@ function spaceCard(s) {
     ${s.img ? `<img class="thumb" src="${esc(s.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     <div>
       <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h2>
-      <p class="sub">${esc(s.description)}${s.description ? " · " : ""}${esc(s.campus)}${s.seats ? ` · ${s.seats} seats` : ""}</p>
+      <p class="sub">${esc(s.description)}${s.description ? " · " : ""}${bnamePrefix(s.building)}${esc(s.campus)}${s.seats ? ` · ${s.seats} seats` : ""}</p>
       <p class="sub hours">${hoursLine(s)}</p>
+      ${arrivalLine(s)}
     </div>
     <div class="side ${lvl}">
       ${s.pct == null
@@ -410,7 +441,7 @@ function roomCard(r) {
   return `<article class="card room" data-room="${esc(r.title)}">
     <div>
       <h2 class="title">${favStar(r)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(r.title)}</button></h2>
-      <p class="sub">${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""}</p>
+      <p class="sub">${bnamePrefix(r.building)}${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""}</p>
       ${warn}
     </div>
     <div class="side ${lvl}"><div class="big"><small>${sub}</small>${label}</div></div>
@@ -452,6 +483,28 @@ function roomWeek() {
     <span class="sub">free times 07–21, from the bookings</span></div>${rooms}</section>`;
 }
 
+// ---- "Most free classrooms this week" (Trends tab): the 3 rooms free the biggest share of 7:00–18:00, Monday to
+// Friday, from the bookings of the coming 7 days (with the uni switch, campus chips and search applied)
+function topRooms() {
+  if (!state.roomFree) return "";
+  const rated = candidates("rooms").map((r) => {
+    const f = state.roomFree.get(r.title);
+    if (!f) return null;
+    const days = f.map((d) => d.reduce((a, b) => a + b, 0) / d.length);
+    return { r, share: days.reduce((a, b) => a + b, 0) / days.length, allDay: days.flatMap((v, i) => (v >= 0.95 ? [i] : [])) };
+  }).filter(Boolean).sort((a, b) => b.share - a.share || (b.r.seats || 0) - (a.r.seats || 0)).slice(0, 3);
+  if (!rated.length) return "";
+  const DAY3 = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+  const rows = rated.map(({ r, share, allDay }, i) => `<li><span class="rank">${i + 1}</span>
+    <div class="n"><h3 class="title">${favStar(r)}${esc(r.title)}</h3>
+      <p class="sub">${bnamePrefix(r.building)}${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""} · <a href="map.html#rooms@${encodeURIComponent(r.building)}">Map</a></p>
+      <p class="sub">${allDay.length === 5 ? "free all week, 7:00–18:00" : allDay.length ? `free all day on ${allDay.map((d) => DAY3[d]).join(", ")}` : "free between bookings"}</p></div>
+    <b class="low">${Math.round(share * 100)}%</b></li>`).join("");
+  return `<section class="trcard toprooms" aria-label="Most free classrooms this week"><div class="trtitle"><h2>Most free classrooms this week</h2>
+    <span class="at">share of 7:00–18:00 free</span></div><ol>${rows}</ol>
+    <p class="sub">From the bookings, Monday to Friday. “Free” means not booked, not empty. ☆ adds one to “Your rooms this week”.</p></section>`;
+}
+
 // "This week" (site/trends.js weekly): a pop-up on the first visit of each week, from Monday on, once there is
 // enough data. Settings → Extras turns it off. ?preview in the address shows it now, with whatever data there is.
 const weekId = () => { const d = new Date(); d.setDate(d.getDate() - todayWd()); return d.toDateString(); };
@@ -462,7 +515,7 @@ function showWeek({ force = false } = {}) {
   const dlg = $("#week");
   if (!body || dlg.open || document.querySelector("dialog[open]")) return;
   dlg.querySelector(".body").innerHTML = body;
-  dlg.showModal();
+  dlg.showModal(); dlg.focus(); // the window, not its first button (no focus ring on ×)
   if (!force) store.set("weekSeen", weekId());
   STATS.act("week_open");
 }
@@ -479,8 +532,11 @@ function render() {
   $("#when").hidden = state.tab !== "rooms";
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
+  if (state.pos && isNow()) { for (const x of items) if (x.kind === "space") x.arr = arrival(x); alternatives(items); }
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
-  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr, candidates("rooms"), state.roomFree && ((r) => state.roomFree.get(r.title)), roomWeek())
+  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr, { rooms: candidates("rooms"),
+      roomFree: state.roomFree && ((r) => state.roomFree.get(r.title)), roomsCard: roomWeek(), topRooms: topRooms(),
+      home: state.home, minDays: PREVIEW ? 1 : undefined })
     : hint(items) + (items.length
     ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
@@ -518,9 +574,10 @@ function renderQuietly() {
 // Too old a run means the timer stopped: a warning above the list. Problems with one part: in the footer.
 const STALE_RUN = 40 * 60e3;
 function healthHtml() {
-  const runOld = state.run && Date.now() - state.run > STALE_RUN;
-  $("#stale").hidden = !runOld;
-  if (runOld) $("#stale").textContent = `⚠ No update since ${stamp(state.run)}. The numbers may be out of date.`;
+  const runOld = state.run && Date.now() - state.run > STALE_RUN, offline = !navigator.onLine;
+  $("#stale").hidden = !runOld && !offline;
+  if (offline) $("#stale").textContent = `You're offline: showing the data saved on this device${state.run ? ` (from ${stamp(state.run)})` : ""}.`;
+  else if (runOld) $("#stale").textContent = `⚠ No update since ${stamp(state.run)}. The numbers may be out of date.`;
   const h = state.health, last = state.run ? ` · last update ${stamp(state.run)}` : "";
   $("#health").innerHTML = !h ? (last ? `Data${last}` : "")
     : h.ok && !runOld ? `<span class="low">✓</span> All data up to date${last}`
@@ -592,6 +649,12 @@ function bind() {
   $("#list").addEventListener("click", (e) => {
     const a = e.target.closest("a[data-how]");
     if (a) return STATS.click(a.dataset.how, a.dataset.title, a.dataset.building);
+    const gs = e.target.closest("[data-goto-space]"); // "Try … instead": scroll to that card and open it
+    if (gs) {
+      const t = gs.dataset.gotoSpace; state.openSpaces.add(t); render();
+      document.querySelector(`.card[data-space="${CSS.escape(t)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     const go = e.target.closest("[data-goto]");
     if (go) { STATS.act(`hint_${go.dataset.goto}`); showTab(go.dataset.goto); return scrollTo(0, 0); }
     const star = e.target.closest("[data-fav]");
@@ -607,6 +670,10 @@ function bind() {
     if (e.target.closest(".tt-card")) return; // the rooms' week: its own open/close (details)
     const trp = e.target.closest("[data-trp]");
     if (trp) { state.tr.period = trp.dataset.trp; store.set("trPeriod", state.tr.period); return render(); }
+    const tk = e.target.closest("[data-trkind]");
+    if (tk) { state.tr.kind = tk.dataset.trkind; store.set("trKind", state.tr.kind); return render(); }
+    const tcd = e.target.closest("[data-trcday]");
+    if (tcd) { state.tr.cday = tcd.dataset.trcday === "week" ? "week" : +tcd.dataset.trcday; return render(); }
     const tbd = e.target.closest("[data-trbday]");
     if (tbd) { state.tr.bday = tbd.dataset.trbday === "week" ? "week" : +tbd.dataset.trbday; return render(); }
     const tbo = e.target.closest("[data-trbopen]");
@@ -627,6 +694,8 @@ function bind() {
   });
   // Trends tab: a time was picked (the invisible <select> inside each .tpick)
   $("#list").addEventListener("change", (e) => {
+    const c = e.target.dataset?.trsel; // the compare tool's two places (titles)
+    if (c) { state.tr[c] = e.target.value; store.set(c === "ca" ? "trCa" : "trCb", e.target.value); return render(); }
     const k = e.target.dataset?.tp; if (!k) return;
     state.tr[k] = +e.target.value;
     if (k === "from" && state.tr.until <= state.tr.from) state.tr.until = state.tr.from + 1;
@@ -652,6 +721,8 @@ function setupWeek() {
     if (e.target.closest("a.n")) dlg.close(); // the go-to place on the map
   });
   showWeek({ force: PREVIEW });
+  // ?preview shows it once: taken out of the address, so a refresh doesn't show it again
+  if (PREVIEW) history.replaceState(null, "", location.pathname + location.hash);
   // the app is often left open: check again when it comes back to the front (a new week may have started)
   document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(showWeek, 1500); });
 }
@@ -688,7 +759,7 @@ function setupSettings() {
         <p><button type="button" class="chip" data-set="hints">Show tips again</button></p></section>
       <section><h3>Data</h3><p class="sub">${$("#health").innerHTML || "No status yet."}</p></section>`;
   };
-  const open = () => { show(); dlg.showModal(); STATS.act("settings_open"); };
+  const open = () => { show(); dlg.showModal(); dlg.focus(); STATS.act("settings_open"); }; // focus: the window, not its ×
   $("#gear").addEventListener("click", open);
   $("#setOpen").addEventListener("click", open);
   dlg.addEventListener("click", (e) => {
@@ -760,6 +831,10 @@ function setupInstall() {
 }
 
 async function main() {
+  // Offline mode (site/sw.js): the site and its last data stay on the device
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch((e) => console.warn(e));
+  addEventListener("offline", () => render());
+  addEventListener("online", () => refreshAll({ quiet: true }));
   setupInstall(); // first: Android fires its event early
   bind();
   setupSettings(); // before the data: Appearance etc. work even offline
@@ -886,7 +961,7 @@ function setupSync() {
         `<li><time>${verTime(v)}</time><span>${v.favs.length} favourite${v.favs.length === 1 ? "" : "s"}: ${diff(v.favs)}</span>
           <button type="button" class="chip" data-act="restore" data-i="${i}">Restore</button></li>`).join("")}</ul></details>`;
   };
-  open.addEventListener("click", () => { show(); dlg.showModal(); STATS.act("sync_open"); });
+  open.addEventListener("click", () => { show(); dlg.showModal(); dlg.focus(); STATS.act("sync_open"); }); // focus: the window, not its ×
   open.addEventListener("refresh", () => show()); // new changes arrived while the window is open
   $("#syncHintGo").addEventListener("click", () => open.click());
   $("#syncBadge").addEventListener("click", () => open.click());

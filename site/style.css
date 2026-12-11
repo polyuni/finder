@@ -369,16 +369,18 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .setdlg .tog { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 14px; cursor: pointer; }
 .setdlg .tog input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
 .setdlg .body { max-height: min(70vh, 640px); overflow: auto; }
-/* "This week" pop-up (trends.js weekly) */
+/* "This week" pop-up and Trends card (trends.js weekly). The window itself takes the focus when it opens
+   (autofocus on <dialog>), so no button gets a focus ring until you use the keyboard. */
+.syncdlg:focus { outline: none; }
 .weekdlg .body > .sub { margin: 6px 0 10px; }
-.weekdlg .wk { display: grid; gap: 1px; padding: 10px 12px; margin: 8px 0; border-radius: 12px; border: 1px solid var(--line); }
-.weekdlg .wk .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.weekdlg .wk .n { font-size: 17px; font-weight: 700; color: var(--text); text-decoration: none; }
-.weekdlg .wk a.n:hover { text-decoration: underline; }
-.weekdlg .wk .sub { margin: 0; }
-.weekdlg .go { border-color: var(--low); } .weekdlg .go .k { color: var(--low); }
-.weekdlg .busy .k { color: var(--high); }
-.weekdlg .calm .k { color: var(--accent); }
+.weekdlg .wk, .weekcard .wk { display: grid; gap: 1px; padding: 10px 12px; margin: 8px 0; border-radius: 12px; border: 1px solid var(--line); }
+.weekdlg .wk .k, .weekcard .wk .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.weekdlg .wk .n, .weekcard .wk .n { font-size: 17px; font-weight: 700; color: var(--text); text-decoration: none; }
+.weekdlg .wk a.n:hover, .weekcard .wk a.n:hover { text-decoration: underline; }
+.weekdlg .wk .sub, .weekcard .wk .sub { margin: 0; }
+.weekdlg .go, .weekcard .go { border-color: var(--low); } .weekdlg .go .k, .weekcard .go .k { color: var(--low); }
+.weekdlg .busy .k, .weekcard .busy .k { color: var(--high); }
+.weekdlg .calm .k, .weekcard .calm .k { color: var(--accent); }
 .weekdlg .acts { display: flex; gap: 8px; margin: 12px 0 0; }
 /* Trends: the calmest day, Mon–Fri as bars */
 .calmline { margin: 0; font-size: 14px; }
@@ -425,3 +427,34 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .trbuild .bdetail { margin: 6px 0 0 28px; }
 .trbars.tall { height: 56px; }
 .trbars.tall i { background: var(--accent); opacity: .8; }
+/* long building names: only where there is room (laptop, iPad); phones keep the codes */
+.bname { display: none; }
+@media (min-width: 600px) { .bname { display: inline; } }
+/* Trends: All / Libraries / Classrooms */
+.trkind { margin-bottom: 2px; }
+/* Most free classrooms */
+.toprooms ol { list-style: none; margin: 0; padding: 0; }
+.toprooms li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.toprooms li:first-child { border-top: 0; }
+.toprooms .rank { width: 18px; font-weight: 700; color: var(--muted); }
+.toprooms .n { flex: 1; min-width: 0; }
+.toprooms .title { margin: 0; font-size: 15px; }
+.toprooms li > b { font-size: 18px; font-variant-numeric: tabular-nums; }
+/* Compare */
+.cmpsel { display: grid; gap: 6px; }
+.cmpsel label { display: flex; align-items: center; gap: 8px; }
+.cmpsel select { flex: 1; min-width: 0; font-size: 16px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.cmpsel i, .cmpbars i { flex: none; }
+.cmpsel i { width: 12px; height: 12px; border-radius: 3px; }
+i.a { background: var(--accent); } i.b { background: var(--medium); }
+.cmpbars { display: flex; align-items: flex-end; gap: 3px; height: 70px; border-bottom: 1px solid var(--chip); }
+.cmpbars span { flex: 1; display: flex; align-items: flex-end; gap: 1px; height: 100%; }
+.cmpbars i { flex: 1; border-radius: 2px 2px 0 0; }
+.cmpdays { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: 12px; }
+.cmpdays li { display: grid; gap: 1px; padding: 4px 0; border-radius: 8px; background: var(--bg); font-variant-numeric: tabular-nums; }
+.cmpdays .d { font-weight: 700; color: var(--muted); }
+.cmpdays .win { font-weight: 700; color: var(--low); }
+.arrive { margin-top: 2px; }
+.arrive .linkbtn { font-size: inherit; }
+.weekcard .wk { margin: 4px 0; }
+.weekcard > .sub { margin: 0; }

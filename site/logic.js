@@ -40,6 +40,25 @@ export const BUILDINGS = {
   ML: [47.377945, 8.547755], NO: [47.378439, 8.547159], RZ: [47.380412, 8.545091],
 };
 
+// Longer names for the wider screens (phones keep the codes). Only names checked against ETH's and UZH's own pages:
+// the address where that is how the university itself names the building. Others just show their code.
+export const BUILDING_NAMES = {
+  HG: "Main building", CAB: "Universitätstrasse 6", CHN: "Universitätstrasse 16", GLC: "Gloriastrasse 37/39",
+  HCI: "Chemistry, Vladimir-Prelog-Weg", HIL: "Stefano-Franscini-Platz 5", HIT: "Wolfgang-Pauli-Strasse 27",
+  IFW: "Haldeneggsteig 4", LEE: "Leonhardstrasse 21", LFW: "Universitätstrasse 2", ML: "Sonneggstrasse 3",
+  NO: "Sonneggstrasse 5", RZ: "Clausiusstrasse 59",
+  KOL: "UZH main building", KO2: "Karl-Schmid-Strasse 4", RAI: "Rämistrasse 74", RAK: "Rämistrasse 73",
+  SOC: "Rämistrasse 69", SOD: "Schönberggasse 9", SOF: "Schönberggasse 1", TEL: "Rämistrasse 78",
+  HAH: "Häldeliweg 2", PET: "Pestalozzistrasse 50", PLM: "Plattenstrasse 14", KAB: "Kantonsschulstrasse 3",
+  KUM: "Künstlergasse 15", GLT: "Gloriastrasse 12b", AND: "Andreasstrasse 15", BIN: "Binzmühlestrasse 14",
+  AFL: "Affolternstrasse 56", ZB: "Zentralbibliothek", TFA: "Tierspital", C1R: "Careum",
+};
+// "HG" plus "· Main building" that only wide screens show (CSS .bname); esc'd by the caller's template
+export const buildingName = (b) => BUILDING_NAMES[b] ?? (/^Y\d\d$/.test(b) ? "Irchel campus" : "");
+export const buildingLabel = (b) => buildingName(b) ? `${b}<span class="bname"> · ${buildingName(b)}</span>` : b;
+// the name alone, before the campus on a card: "Main building · " (wide screens only)
+export const bnamePrefix = (b) => buildingName(b) && !/^Irchel/.test(buildingName(b)) ? `<span class="bname">${buildingName(b)} · </span>` : "";
+
 // North of the city centre: Hönggerberg (west), Oerlikon, Irchel (incl. the Tierspital).
 export const campusOf = (building) => {
   const [lat, lon] = BUILDINGS[building] ?? [0, 0];
