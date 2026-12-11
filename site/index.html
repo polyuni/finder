@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PolyUni Room Finder · study spaces & free rooms</title>
+  <meta name="description" content="PolyUni Room Finder: find a free study space or empty lecture room at ETH Zurich, nearest first, with live occupancy.">
+  <meta name="application-name" content="PolyUni Room Finder">
+  <meta property="og:title" content="PolyUni Room Finder">
+  <meta property="og:description" content="Find a free study space or empty lecture room at ETH Zurich, nearest first, with live occupancy.">
+  <meta property="og:url" content="https://rooms.polyuni.ch/">
+  <meta property="og:image" content="https://rooms.polyuni.ch/icon-512.png">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#1f407a">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Room Finder">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>PolyUni Room Finder</h1>
+      <p class="tagline">Study spaces &amp; free rooms at ETH and UZH</p>
+      <p class="updated" id="updated" aria-live="polite">Loading…</p>
+      <p class="updated" id="runinfo"></p>
+    </div>
+    <button class="locate" id="locate" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" class="dot"/></svg>
+      <span>Near me</span>
+    </button>
+  </header>
+
+  <div class="tabrow">
+    <nav class="tabs" role="tablist" aria-label="Kind of place">
+      <button role="tab" id="tab-spaces" aria-selected="true" aria-controls="list" data-tab="spaces">Libraries &amp; lounges</button>
+      <button role="tab" id="tab-rooms" aria-selected="false" aria-controls="list" data-tab="rooms">Empty classrooms</button>
+    </nav>
+    <a class="maplink" id="maplink" href="map.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg>Map
+    </a>
+  </div>
+
+  <section class="controls">
+    <div class="bar">
+      <label class="search">
+        <span class="visually-hidden">Search</span>
+        <input id="q" type="search" placeholder="Search…" autocomplete="off">
+      </label>
+      <div class="seg" id="uni" role="group" aria-label="University">
+        <button type="button" data-uni="eth" aria-pressed="false">ETH</button>
+        <button type="button" data-uni="uzh" aria-pressed="false">UZH</button>
+        <button type="button" data-uni="both" aria-pressed="true">Both</button>
+      </div>
+    </div>
+    <div class="when" id="when" hidden>
+      <label><span class="visually-hidden">Day</span><select id="day"></select></label>
+      <label><span class="visually-hidden">Time</span><select id="time"></select></label>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Filters"></div>
+  </section>
+
+  <p class="locmsg" id="locmsg" hidden></p>
+  <main id="list" class="list" role="tabpanel" aria-labelledby="tab-spaces" aria-busy="true"></main>
+
+  <div class="a2hs" id="a2hs" role="region" aria-label="Add to home screen" hidden>
+    <img src="icon-192.png" alt=""><span id="a2hsText"></span>
+    <button class="locate" type="button" id="a2hsAdd" hidden>Add</button>
+    <button class="x" type="button" id="a2hsX" aria-label="Close">×</button>
+  </div>
+
+  <footer class="foot">
+    Free-room data builds on <a href="https://github.com/ollie-sara/roominfo_checker">roominfo_checker</a>
+    by Oliver Saravanja (<a href="https://github.com/ollie-sara">@ollie-sara</a>), the original
+    <a href="https://rooms.saravanja.ch">Sick Room Finder</a>. Thank you!<br>
+    Data: ETH Zurich (study-space occupancy, room bookings), UZH (library occupancy, room bookings, building locations).
+    Unofficial, not affiliated with ETH or UZH.<br>
+    <a href="https://github.com/bquozon/ETH-room-finder">Source code on GitHub</a> · <a href="https://polyuni.ch">Poly+Uni Agenda</a>: student events in Zurich
+  </footer>
+</body>
+</html>
