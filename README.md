@@ -1,7 +1,24 @@
 # PolyUni Room Finder
 
-**Live site: https://eth-room.github.io/finder/**
+**Live site: https://polyuni.github.io/finder/**
 
+> **All credit for this project goes to [bquozon](https://github.com/bquozon), who built the original [PolyUni Room Finder](https://github.com/bquozon/ETH-room-finder).** The app, the data scripts, the map and the forecast are his work. I only made a few small changes so it can keep running.
+
+## Why this copy exists
+
+The original site was taken down by its creator. It was too good to be lost, so I brought it back here: the same app, now hosted for free on GitHub Pages instead of a server.
+
+## What I changed
+
+Small changes only. Everything else is the original code.
+
+- **Hosting:** GitHub Pages instead of the original server. A GitHub Actions workflow (`.github/workflows/update.yml`) runs the original data scripts and publishes the site; a free cron-job.org timer starts it (see [Hosting on GitHub Pages](#hosting-on-github-pages-this-repo)).
+- **Turned off** the visit statistics (they need the original server) and keep the site out of search engines.
+- **Map popups:** name and status on the first line, seats and type on the second; long names are cut with "…".
+- **Home-screen app:** pull down to refresh, and the data refreshes by itself when the app is reopened.
+- **Robustness:** UZH's library sensors are skipped quickly when UZH's server doesn't answer, and publishing is retried once when GitHub is slow.
+
+## The app
 
 Unofficial ETH Zurich room finder. It shows how full the student study spaces are right now, which lecture and seminar rooms are free (today or any day this week), and sorts everything by walking distance from you.
 
@@ -45,7 +62,7 @@ No server: `.github/workflows/update.yml` runs the same scripts on GitHub Action
 - Visit statistics (`api/`) and the Wi-Fi test's `/api/whoami` don't exist here; the site works without them.
 - The site is hidden from search engines (`robots.txt`, `noindex`), but anyone who has the URL can open it.
 
-GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron-job.org](https://cron-job.org) account starts the workflow through GitHub's API. Two jobs, both `POST https://api.github.com/repos/eth-room/finder/actions/workflows/update.yml/dispatches` with the headers `Authorization: Bearer <token>` and `Accept: application/vnd.github+json`:
+GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron-job.org](https://cron-job.org) account starts the workflow through GitHub's API. Two jobs, both `POST https://api.github.com/repos/polyuni/finder/actions/workflows/update.yml/dispatches` with the headers `Authorization: Bearer <token>` and `Accept: application/vnd.github+json`:
 
 | Job | Schedule | Body |
 |---|---|---|
@@ -54,7 +71,7 @@ GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron
 
 The token is a fine-grained GitHub token for this repository only, with "Actions: Read and write". When it expires, cron-job.org's jobs start failing: create a new token and paste it into both jobs.
 
-Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://eth-room.github.io/finder/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
+Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://polyuni.github.io/finder/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
 
 ## Run locally
 
@@ -69,9 +86,9 @@ python3 scripts/test_uzh.py              # UZH parsers
 python3 scripts/test_forecast.py         # occupancy forecast
 ```
 
-## Deploy
+## Deploy (the original server setup)
 
-Same layout as Poly+Uni Agenda on the same VPS:
+This is how the original site ran on its creator's server. It isn't used here, but it's kept for reference. Same layout as Poly+Uni Agenda on the same VPS:
 
 - The site is its own small Caddy container, `eth-room-finder-web`, on the network of the Caddy container that owns ports 80/443 (solidtime's). That front Caddy forwards the subdomain to it.
 - The data jobs are systemd timers that run as a `roomfinder` system user, which can only write `site/data/`.
@@ -131,7 +148,7 @@ Then delete the site's block from the front Caddyfile (with `nano`, not `sed -i`
 - HTTPS or 502 errors: `docker logs solidtime-caddy-1 --tail 50`
 - Stats password: `sudo grep STATS_PASSWORD /etc/eth-room-finder.env`. To change it, edit it there, delete `deploy/docker-web/stats-users.caddy` and re-run the installer.
 
-## Stats
+## Stats (original server only)
 
 The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from it). Open `https://<subdomain>/stats` and log in as `admin`.
 
@@ -148,6 +165,8 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 - **Opening hours look wrong:** they're parsed from ETH's text (`openingStatus` in `site/logic.js`), because ETH's own `isOpen` flag is unreliable. Add a case to `scripts/test_logic.mjs` when you fix one.
 
 ## Credits
+
+This project is **[PolyUni Room Finder](https://github.com/bquozon/ETH-room-finder) by [bquozon](https://github.com/bquozon)**. All credit for the code goes to him; this copy only adds the small changes listed at the top.
 
 The free-rooms feature builds on **[roominfo_checker](https://github.com/ollie-sara/roominfo_checker)** by Oliver Saravanja ([@ollie-sara](https://github.com/ollie-sara)), which powers [Sick Room Finder](https://rooms.saravanja.ch). The idea and the way of reading ETH's room-booking API come from that project. `scripts/scrape_rooms.py` is a port of its scraper, used under the MIT license ([licenses/roominfo_checker-MIT.txt](licenses/roominfo_checker-MIT.txt)).
 
