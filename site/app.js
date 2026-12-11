@@ -96,7 +96,9 @@ const state = {
     open: new Set(), favOnly: false,
   },
 };
-state.on.trends ??= [];
+// saved filters from an older version may lack a tab (or be something else entirely)
+if (!state.on || typeof state.on !== "object") state.on = {};
+for (const [k, d] of [["spaces", []], ["rooms", ["free"]], ["trends", []]]) if (!Array.isArray(state.on[k])) state.on[k] = d;
 if (!["spaces", "rooms", "trends"].includes(state.tab)) state.tab = "spaces";
 
 // The moment the free-rooms tab looks at.
@@ -264,7 +266,7 @@ function linksRow(x) {
 
 function hoursLine(s) {
   const o = s.open;
-  const badge = o.mealNow ? `<b class="medium">Mensa until ${o.mealText.split("–")[1]}</b>`
+  const badge = o.mealNow ? `<b class="medium">Mensa until ${o.mealUntil}</b>`
     : o.open === true ? `<b class="low">Open now</b>` : o.open === false ? `<b class="high">Closed now</b>` : "";
   const main = s.has24h ? "24/7 with ETH card" : o.today ? `today ${o.today}` : esc(s.hours[0] || "");
   const withoutCard = s.has24h && o.today && (o.today === "Closed" ? "card access only today" : `without card today ${o.today}`);
@@ -417,6 +419,17 @@ function render() {
     : `Room bookings${state.roomsAt ? ` · checked ${stamp(state.roomsAt)}` : ""} · ${state.rooms.filter(ofUni).filter((r) => roomStatus(r.busy, when()).free).length} free ${whenLabel()}`;
 }
 
+// For updates nobody asked for (the 60 s refresh, a GPS fix, a sync from another device): wait while a time
+// picker in the list is open, or the phone's picker would lose its <select> and the choice with it.
+function renderQuietly() {
+  const a = document.activeElement;
+  if (a?.tagName === "SELECT" && $("#list").contains(a)) {
+    if (!a.dataset.later) { a.dataset.later = "1"; a.addEventListener("blur", () => render(), { once: true }); }
+    return;
+  }
+  render();
+}
+
 function locate(on) {
   const btn = $("#locate"), msg = $("#locmsg");
   if (!on) {
@@ -433,7 +446,7 @@ function locate(on) {
       state.pos = [p.coords.latitude, p.coords.longitude];
       if (btn.getAttribute("aria-pressed") !== "true") STATS.act("locate"); // once per switch-on, not per GPS update
       btn.setAttribute("aria-pressed", "true"); store.set("locate", true);
-      msg.hidden = true; render();
+      msg.hidden = true; renderQuietly();
     },
     (e) => {
       delete btn.dataset.busy;
@@ -467,11 +480,7 @@ function bind() {
     store.set("filters", state.on); render();
   });
   const day = $("#day"), time = $("#time");
-  day.innerHTML = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(); d.setDate(d.getDate() + i);
-    const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "long" });
-    return `<option value="${i}">${name}, ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</option>`;
-  }).join("");
+  fillDays();
   const slots = Array.from({ length: 28 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
   const fillTimes = () => {
     if (state.day !== 0 && state.time === "now") state.time = "08:00";
@@ -479,6 +488,7 @@ function bind() {
       .map(([v, l]) => `<option value="${v}"${v === state.time ? " selected" : ""}>${l}</option>`).join("");
   };
   fillTimes();
+  time.addEventListener("refill", fillTimes); // the day list was rebuilt (see newDay)
   day.addEventListener("change", () => { state.day = +day.value; fillTimes(); render(); STATS.act("day"); });
   time.addEventListener("change", () => { state.time = time.value; render(); STATS.act("time"); });
   $("#q").addEventListener("input", (e) => { state.q = e.target.value; render(); STATS.search(state.q); });
@@ -524,6 +534,26 @@ function bind() {
   $("#locate").addEventListener("click", () => locate(state.watch == null));
 }
 
+// The free-rooms day picker: today and the next 6 days. Built again when the date has changed since
+// (an app left open overnight), keeping the same date selected if it is still in range.
+let daysFor = "";
+function fillDays() {
+  const today = new Date().toDateString();
+  if (daysFor === today) return;
+  if (daysFor) {
+    const was = new Date(daysFor); was.setDate(was.getDate() + state.day);
+    state.day = Math.max(0, Math.round((was - new Date(today)) / 864e5));
+    if (state.day > 6) state.day = 0;
+    if (state.day === 0 && state.time !== "now" && was < new Date(today)) state.time = "now";
+  }
+  daysFor = today;
+  $("#day").innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "long" });
+    return `<option value="${i}"${i === state.day ? " selected" : ""}>${name}, ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</option>`;
+  }).join("");
+}
+
 // "Add to home screen", as on Poly+Uni Agenda: phones only, from the first visit, until closed.
 // Android: the browser's own install dialog; iPhone: how to do it (Safari has no button for it).
 function setupInstall() {
@@ -559,12 +589,15 @@ async function main() {
   try {
     await Promise.all([loadSpaces(), loadRooms()]);
   } catch (e) {
-    $("#list").innerHTML = `<p class="empty">Couldn't load data. Please reload.</p>`;
+    $("#list").innerHTML = `<p class="empty">Couldn't load data. Check your connection.<br><button type="button" class="chip" id="retry">Try again</button></p>`;
+    $("#retry").addEventListener("click", () => location.reload());
+    addEventListener("online", () => location.reload(), { once: true });
     console.error(e);
     return;
   }
   // From a map popup (map.html → ./#space=<title>): that space alone, details open, whatever the chips say.
-  const from = decodeURIComponent(location.hash.match(/^#space=(.+)/)?.[1] ?? "");
+  let from = "";
+  try { from = decodeURIComponent(location.hash.match(/^#space=(.+)/)?.[1] ?? ""); } catch {}
   if (from) {
     Object.assign(state, { tab: "spaces", q: from, on: { ...state.on, spaces: [] } });
     $("#q").value = from; state.openSpaces.add(from);
@@ -576,11 +609,12 @@ async function main() {
     const p = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
     if (p?.state === "granted") locate(true);
   }
-  setInterval(async () => { try { await loadSpaces(); render(); } catch {} }, 60000);
+  // every minute while the page is in front (a hidden tab or app catches up when it comes back, see below)
+  setInterval(async () => { if (document.hidden) return; try { await loadSpaces(); renderQuietly(); } catch {} }, 60000);
   pullToRefresh();
   setupSync();
   // favourites starred on other devices: now, every 30 s while the page is in front, and when you come back to it
-  const syncFavs = () => { if (!document.hidden) pullFavs().then((changed) => { if (changed) { render(); if ($("#sync").open) $("#syncOpen").dispatchEvent(new Event("refresh")); } }); };
+  const syncFavs = () => { if (!document.hidden) pullFavs().then((changed) => { if (changed) { renderQuietly(); if ($("#sync").open) $("#syncOpen").dispatchEvent(new Event("refresh")); } }); };
   syncFavs();
   setInterval(syncFavs, 30000);
   document.addEventListener("visibilitychange", syncFavs);
@@ -673,7 +707,11 @@ function setupSync() {
     const code = sync.cleanCode(e.target.elements.code.value);
     if (!sync.validCode(code)) return show("That doesn't look like a sync code. It has three parts, like blue-tiger-4821.");
     try { await sync.connect(code); fav(); show(); toast("✓ Synced"); STATS.act("sync_join"); }
-    catch (err) { console.warn(err); show("Couldn't connect. Check the code and your connection, then try again."); }
+    catch (err) {
+      console.warn(err);
+      show(err.code === "unknown" ? "No device uses this code. Check it under “Sync favourites” on your other device."
+        : "Couldn't connect. Check the code and your connection, then try again.");
+    }
   });
 }
 
@@ -684,7 +722,7 @@ function refreshAll({ quiet = false } = {}) {
   if (refreshing) return refreshing;
   const t0 = Date.now();
   refreshing = Promise.all([loadSpaces(), loadRooms(), pullFavs()])
-    .then(() => { render(); return true; }, (e) => { console.error(e); return false; })
+    .then(() => { newDay(); render(); return true; }, (e) => { console.error(e); return false; })
     .then(async (ok) => {
       await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0)))); // long enough to see "Refreshing…"
       if (!quiet || !ok) toast(ok ? `✓ Updated · latest data from ${state.updated ? stamp(state.updated) : "now"}` : "Couldn't refresh. Check your connection.", ok);
@@ -692,6 +730,19 @@ function refreshAll({ quiet = false } = {}) {
       return ok;
     });
   return refreshing;
+}
+
+// After midnight: a new day list, and the Trends tab's "plan a day" moves on to today
+let trDayFor = new Date().toDateString();
+function newDay() {
+  if (!$("#day").options.length) return; // bind() not done yet
+  const before = daysFor;
+  fillDays();
+  if (before !== daysFor) $("#time").dispatchEvent(new Event("refill"));
+  if (trDayFor !== new Date().toDateString()) {
+    trDayFor = new Date().toDateString();
+    const wd = todayWd(); state.tr.day = wd < 5 ? wd : 0;
+  }
 }
 
 function toast(text, ok = true) {

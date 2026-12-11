@@ -75,6 +75,14 @@ assert.equal(openingStatus(cafe, true, at(12)).open, false); // meal time
 assert.equal(openingStatus(cafe, true, at(12)).mealNow, true);
 assert.equal(openingStatus(cafe, false, new Date(2026, 10, 8, 12)).today, "Closed");
 assert.equal(openingStatus(["Sun: 10.00 - 16.00"], false, at(12)).open, null); // no line for Monday
+// "Meal times" with lunch and dinner (Mensa Polyterrasse)
+const poly = ["Mon - Fri: 06.00 - 21.00", "Sat - Sun: Closed", "Meal times: Mon - Fri: 11.15 - 14.00 and 17.30 - 19.30"];
+assert.equal(openingStatus(poly, false, at(12)).open, false);
+assert.equal(openingStatus(poly, false, at(12)).mealUntil, "14:00");
+assert.equal(openingStatus(poly, false, at(15)).open, true);
+assert.equal(openingStatus(poly, false, at(18)).mealUntil, "19:30");
+assert.equal(openingStatus(poly, false, at(15)).mealText, "11:15–14:00, 17:30–19:30");
+assert.equal(openingStatus(poly, false, at(20)).open, true);
 // Map seasons, from the date
 const { season } = await import("../site/map-style.js");
 const on = (m, d) => season(new Date(2026, m - 1, d));

@@ -54,7 +54,7 @@ const count = (n = read("favs", []).length) => `${n} favourite${n === 1 ? "" : "
 // Fetch the shared list, apply this device's queued changes on top, upload if anything was queued.
 // Returns true if this device's favourites changed (then the caller re-reads "favs"). One at a time.
 let running = Promise.resolve(false), initial = false; // initial: the first round after connecting (logged separately)
-function sync() {
+function sync(force = false) { // force: upload even with nothing queued (a new code must exist online at once)
   running = running.catch(() => false).then(async () => {
     if (!syncOn()) return false;
     const code = syncCode(), remote = await call("GET", code);
@@ -64,7 +64,7 @@ function sync() {
       write("favsOps", read("favs", []).map((k) => [k, true]));
     const ops = read("favsOps", []);
     let list = remote.favs, rev = remote.updated;
-    if (ops.length) {
+    if (ops.length || force) {
       const s = new Set(list);
       for (const [k, on] of ops) on ? s.add(k) : s.delete(k);
       list = [...s]; rev = newRev();
@@ -108,14 +108,17 @@ export async function create() {
   write("syncCode", code); write("favsRev", null);
   write("favsOps", read("favs", []).map((k) => [k, true]));
   initial = true;
-  try { await sync(); } catch (e) { disconnect(); throw e; }
+  try { await sync(true); } catch (e) { disconnect(); throw e; }
   log({ from: "sync", note: `Created the sync code on this device (${count()})` });
   return code;
 }
 
 // Join a code made on another device: favourites from both are kept (nothing is lost by connecting).
+// A code nobody has saved (a typo, or one unused for over a year) is refused with error.code "unknown",
+// instead of quietly starting a new, empty list that the other device never sees.
 export async function connect(code) {
-  await call("GET", code); // throws on a network error or an invalid code: stay unsynced
+  const remote = await call("GET", code); // throws on a network error: stay unsynced
+  if (!remote.updated) throw Object.assign(new Error("no favourites saved under this code"), { code: "unknown" });
   write("syncCode", code); write("favsRev", null);
   write("favsOps", read("favs", []).map((k) => [k, true]));
   initial = true;

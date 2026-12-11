@@ -119,31 +119,36 @@ export function daySchedule(busy, day = new Date()) {
   return out;
 }
 
-// ETH's own `isOpen` flag is unreliable, so read the published hours instead.
-// Lines look like "Mon - Fri: 06.00 - 22.00", "Sat: Closed", "Meal time: Mon - Fri: 11.00 - 14.00".
+// ETH's own `isOpen` flag is unreliable, so read the published hours instead. Lines look like
+// "Mon - Fri: 06.00 - 22.00", "Sat: Closed", "Meal time: Mon - Fri: 11.00 - 14.00" and
+// "Meal times: Mon - Fri: 11.15 - 14.00 and 17.30 - 19.30" (a Mensa with lunch and dinner).
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const HOURS_RE = /^(Meal time:\s*)?([A-Z][a-z]{2})(?:\s*-\s*([A-Z][a-z]{2}))?:\s*(?:Closed|(\d{1,2})\.(\d{2})\s*-\s*(\d{1,2})\.(\d{2}))$/;
+const HOURS_RE = /^(Meal times?:\s*)?([A-Z][a-z]{2})(?:\s*-\s*([A-Z][a-z]{2}))?:\s*(Closed|\d{1,2}\.\d{2}\s*-\s*\d{1,2}\.\d{2}(?:\s*(?:and|,)\s*\d{1,2}\.\d{2}\s*-\s*\d{1,2}\.\d{2})*)$/;
+const SPAN_RE = /(\d{1,2})\.(\d{2})\s*-\s*(\d{1,2})\.(\d{2})/g;
 const fmtMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const fmtSpan = (s) => `${fmtMin(s[0])}–${fmtMin(s[1])}`;
 
-// Returns {open: true|false|null (unknown), today: "08:00–17:00"|"Closed"|null, mealNow, mealText: "11:00–14:00"|null}.
+// Returns {open: true|false|null (unknown), today: "08:00–17:00"|"Closed"|null, mealNow, mealText: "11:15–14:00, 17:30–19:30"|null,
+// mealUntil: "14:00" while a meal time is on}.
 export function openingStatus(hours, has24h, at = new Date()) {
   const day = at.getDay(), now = at.getHours() * 60 + at.getMinutes();
-  let today, meal = null;
+  let today, meals = [];
   for (const line of hours) {
     const x = line.trim().match(HOURS_RE);
     if (!x) continue;
     const a = DAYS.indexOf(x[2]), b = DAYS.indexOf(x[3] || x[2]);
     if (a < 0 || b < 0 || !(a <= b ? day >= a && day <= b : day >= a || day <= b)) continue;
-    const span = x[4] ? [x[4] * 60 + +x[5], x[6] * 60 + +x[7]] : null;
-    if (x[1]) meal = span; else today = span ?? "closed";
+    const spans = [...x[4].matchAll(SPAN_RE)].map((m) => [m[1] * 60 + +m[2], m[3] * 60 + +m[4]]);
+    if (x[1]) meals = spans; else today = spans[0] ?? "closed";
   }
   const within = (s) => Array.isArray(s) && now >= s[0] && now < s[1];
-  const mealNow = within(meal); // cafeteria spaces are only for studying outside meal times
-  const open = mealNow ? false : has24h ? true : today === undefined ? null : within(today);
+  const meal = meals.find(within); // cafeteria spaces are only for studying outside meal times
+  const open = meal ? false : has24h ? true : today === undefined ? null : within(today);
   return {
-    open, mealNow,
-    today: Array.isArray(today) ? `${fmtMin(today[0])}–${fmtMin(today[1])}` : today === "closed" ? "Closed" : null,
-    mealText: meal && `${fmtMin(meal[0])}–${fmtMin(meal[1])}`,
+    open, mealNow: !!meal,
+    today: Array.isArray(today) ? fmtSpan(today) : today === "closed" ? "Closed" : null,
+    mealText: meals.length ? meals.map(fmtSpan).join(", ") : null,
+    mealUntil: meal ? fmtMin(meal[1]) : null,
   };
 }
 

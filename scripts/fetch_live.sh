@@ -1,6 +1,6 @@
 #!/bin/sh
-# Copy ETH's study-space data to static files. Run every minute (eth-room-finder-live.timer):
-# ETH sees at most 2 requests/minute however many people use the site.
+# Copy ETH's study-space data to static files. Run by the GitHub workflow every 10 minutes (on the original
+# server: every minute). ETH sees a couple of requests per run however many people use the site.
 set -eu
 DIR="$(dirname "$0")/../site/data"
 mkdir -p "$DIR"
@@ -17,8 +17,10 @@ fi
 if [ ! -f "$DIR/uzh_spaces.json" ] || [ -n "$(find "$DIR/uzh_spaces.json" -mmin +4)" ]; then
   python3 "$(dirname "$0")/fetch_uzh_live.py" || echo "UZH occupancy fetch failed" >&2
 fi
-# Occupancy history and the forecast built from it: one sample every 10 minutes.
-if [ ! -f "$DIR/forecast.json" ] || [ -n "$(find "$DIR/forecast.json" -mmin +9)" ]; then
+# Occupancy history and the forecast built from it: one sample per run (every 10 minutes). Older than 7 minutes,
+# not 9: the timer's runs start a minute or two late or early, and with 9 a run often found it "too fresh" and
+# skipped its sample. Two runs close together (a push right after the timer) just skip the second.
+if [ ! -f "$DIR/forecast.json" ] || [ -n "$(find "$DIR/forecast.json" -mmin +7)" ]; then
   python3 "$(dirname "$0")/forecast.py" || echo "forecast failed" >&2
   rm -f "$DIR/trends.json"  # rebuilt just below from the new sample
 fi
