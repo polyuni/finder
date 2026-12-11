@@ -88,6 +88,7 @@ const state = {
   fday: new Map(),       // study spaces: title → weekday shown in the forecast (0 = Mon), default today
   favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
+  emptiest: store.get("emptiest", false), // the "Emptiest first" chip (libraries): by occupancy only, ignoring distance and home campus
   hidden: new Set(store.get("hidden", [])), // places you hid ("space:…" / "room:…"): left out everywhere; Settings lists them
   cmp: new Set(store.get("compare", [])),   // libraries picked with ⇄ for the compare window (titles, 2–4)
   home: store.get("home", ""), // home campus ("Hönggerberg", …, "" = none): listed first, Trends and the map start there
@@ -249,6 +250,13 @@ function sorted() {
   const items = candidates(state.tab).filter((x) => rest.every(([, , f]) => f(x)));
 
   const byDist = (a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9);
+  if (state.tab === "spaces" && state.emptiest) {
+    // Emptiest first: closed last, then lowest %, places without a count after those with one; at the same %,
+    // more free seats first, then the nearer one.
+    const key = (x) => (x.open.open === false ? 1000 : 0) + (x.pct ?? 101);
+    const free = (x) => x.pct == null ? -1 : (x.seats || 0) * (100 - x.pct);
+    return items.sort((a, b) => key(a) - key(b) || free(b) - free(a) || byDist(a, b) || placeOrder(a, b));
+  }
   if (state.tab === "spaces") {
     // Near me: closed last, then nearest building (a building's places share its point), then inside a
     // building the important places before small rooms and corridors. Otherwise: emptiest first.
@@ -565,6 +573,7 @@ function render() {
   const here = campusesOf(mine());
   const tr = state.tab === "trends";
   $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${tr ? state.tr.favOnly : state.favFirst}">★ Favourites ${tr ? "only" : "first"}</button>` : "")
+    + (state.tab === "spaces" ? `<button class="chip" type="button" data-k="emptiest" aria-pressed="${state.emptiest}">↓ Emptiest first</button>` : "")
     + FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
     `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label === state.home ? `⌂ ${label}` : label}</button>`).join("");
   $("#when").hidden = state.tab !== "rooms";
@@ -671,6 +680,7 @@ function bind() {
     const c = e.target.closest("[data-k]"); if (!c) return;
     if (c.dataset.k === "fav" && state.tab === "trends") { state.tr.favOnly = !state.tr.favOnly; return render(); }
     if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
+    if (c.dataset.k === "emptiest") { state.emptiest = !state.emptiest; store.set("emptiest", state.emptiest); return render(); }
     const on = state.on[state.tab], k = c.dataset.k;
     if (!on.includes(k)) STATS.filter(`${{ spaces: "Study spaces", rooms: "Free rooms", trends: "Trends" }[state.tab]}: ${c.textContent}`);
     state.on[state.tab] = on.includes(k) ? on.filter((x) => x !== k) : [...on, k];
