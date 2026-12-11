@@ -84,7 +84,25 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
   background: var(--card); cursor: pointer;
 }
 .hours b { font-weight: 600; }
-.chips { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-bottom: 2px; position: relative; z-index: 5; }
+/* filter dropdowns (campus, "Filters"): a chip that opens a small checklist under it */
+.dd { position: relative; }
+.ddbtn { display: inline-flex; align-items: center; gap: 5px; }
+.ddbtn .caret { font-size: 10px; opacity: .7; transition: transform .15s; }
+.ddbtn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.ddmenu {
+  position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; max-width: min(260px, 92vw); z-index: 20;
+  display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: var(--card);
+  border: 1px solid var(--line, color-mix(in srgb, currentColor 14%, transparent)); box-shadow: 0 10px 30px rgb(0 0 0 / .28);
+}
+.ddmenu.right { left: auto; right: 0; }
+@media (max-width: 420px) { .chips { gap: 5px; } .chips .chip { padding: 5px 10px; } .chips .lbl { display: none; } }
+.ddmenu button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.ddmenu button:hover, .ddmenu button:focus-visible { background: var(--chip); }
+.ddmenu .box { width: 16px; height: 16px; flex: none; border-radius: 4px; border: 1.5px solid color-mix(in srgb, currentColor 45%, transparent); display: grid; place-items: center; font-size: 11px; line-height: 1; }
+.ddmenu [aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+.ddmenu [aria-checked="true"] .box::after { content: "✓"; font-weight: 700; }
+.ddmenu .ddclear { color: var(--accent); font-size: 13px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); border-radius: 0 0 8px 8px; }
 .chip {
   flex-shrink: 0; border: 1px solid transparent; background: var(--chip); border-radius: 999px;
   padding: 5px 12px; font-size: 13px; cursor: pointer; white-space: nowrap;

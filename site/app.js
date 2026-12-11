@@ -88,6 +88,7 @@ const state = {
   fday: new Map(),       // study spaces: title → weekday shown in the forecast (0 = Mon), default today
   favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
+  dd: null, // the open filter dropdown ("campus" | "more"), kept across re-renders
   emptiest: store.get("emptiest", false), // the "Emptiest first" chip (libraries): by occupancy only, ignoring distance and home campus
   hidden: new Set(store.get("hidden", [])), // places you hid ("space:…" / "room:…"): left out everywhere; Settings lists them
   cmp: new Set(store.get("compare", [])),   // libraries picked with ⇄ for the compare window (titles, 2–4)
@@ -283,6 +284,36 @@ function sorted() {
   }
   return [...items, ...extra].sort((a, b) => last(a) - last(b) || byDist(a, b) || slot.get(a) - slot.get(b));
 }
+
+// The filter row: ★ and ↓ as toggles, campuses in a dropdown, and on the libraries tab the other filters in a
+// second one ("Filters"), so the row fits a phone. Rooms keep their two filters as chips.
+function chipsHtml(here, tr) {
+  const on = state.on[state.tab];
+  const label = (k, l) => k === "free" ? `Free ${isNow() ? "now" : "then"}` : l === state.home ? `⌂ ${l}` : l;
+  const chip = (k, l, pressed, attrs = "") => `<button class="chip" type="button" data-k="${k}" aria-pressed="${pressed}"${attrs}>${l}</button>`;
+  const dd = (id, none, opts) => {
+    const picked = opts.filter(([k]) => on.includes(k)), open = state.dd === id;
+    const text = !picked.length ? none : picked.length === 1 ? label(...picked[0]) : `${id === "campus" ? "Campuses" : "Filters"} · ${picked.length}`;
+    return `<div class="dd"><button class="chip ddbtn" type="button" data-dd="${id}" aria-haspopup="true" aria-expanded="${open}" aria-pressed="${picked.length > 0}">${text}<span class="caret" aria-hidden="true">▾</span></button>${open
+      ? `<div class="ddmenu" role="menu">${opts.map(([k, l]) => `<button type="button" role="menuitemcheckbox" data-k="${k}" aria-checked="${on.includes(k)}"><span class="box" aria-hidden="true"></span>${label(k, l)}</button>`).join("")}${
+        picked.length ? `<button type="button" class="ddclear" data-ddclear="${id}">${id === "campus" ? "All campuses" : "Clear filters"}</button>` : ""}</div>` : ""}</div>`;
+  };
+  const campuses = FILTERS[state.tab].filter((f) => isCampus(f) && here.has(f[1]));
+  const others = FILTERS[state.tab].filter((f) => !isCampus(f));
+  // phones: just ★ (the label comes back on wider screens, .lbl in style.css)
+  return (favsHere() ? (tr ? chip("fav", "★ Favourites only", state.tr.favOnly)
+    : chip("fav", `★<span class="lbl"> Favourites</span>`, state.favFirst, ` title="Favourites first" aria-label="Favourites first"`)) : "")
+    + (state.tab === "spaces" ? chip("emptiest", "↓ Emptiest", state.emptiest) : "")
+    + (state.tab === "rooms" ? others.map(([k, l]) => chip(k, label(k, l), on.includes(k))).join("") : "")
+    + (campuses.length > 1 ? dd("campus", "Campus", campuses) : "")
+    + (state.tab === "spaces" ? dd("more", "Filters", others) : "");
+}
+// keep an open menu on screen: it opens under its button, leftwards when there's no room on the right
+function placeMenu() {
+  const m = document.querySelector(".ddmenu"); if (!m) return;
+  if (m.getBoundingClientRect().right > document.documentElement.clientWidth - 8) m.classList.add("right");
+}
+function closeMenu() { if (state.dd) { state.dd = null; $("#chips").innerHTML = chipsHtml(campusesOf(mine()), state.tab === "trends"); } }
 
 // Home campus first (stable: each part keeps its order), when not sorting by distance. split: where the
 // other campuses start, for a divider (only when both parts have places).
@@ -572,10 +603,8 @@ function render() {
   for (const b of document.querySelectorAll("[data-uni]")) b.setAttribute("aria-pressed", b.dataset.uni === state.uni);
   const here = campusesOf(mine());
   const tr = state.tab === "trends";
-  $("#chips").innerHTML = (favsHere() ? `<button class="chip" type="button" data-k="fav" aria-pressed="${tr ? state.tr.favOnly : state.favFirst}">★ Favourites ${tr ? "only" : "first"}</button>` : "")
-    + (state.tab === "spaces" ? `<button class="chip" type="button" data-k="emptiest" aria-pressed="${state.emptiest}">↓ Emptiest first</button>` : "")
-    + FILTERS[state.tab].filter((f) => !isCampus(f) || here.has(f[1])).map(([k, label]) =>
-    `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.on[state.tab].includes(k)}">${k === "free" ? `Free ${isNow() ? "now" : "then"}` : label === state.home ? `⌂ ${label}` : label}</button>`).join("");
+  $("#chips").innerHTML = chipsHtml(here, tr);
+  placeMenu();
   $("#when").hidden = state.tab !== "rooms";
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
   const items = tr ? [] : visible();
@@ -677,6 +706,14 @@ function bind() {
     state.uni = b.dataset.uni; store.set("uni", state.uni); STATS.act(`uni_${state.uni}`); render();
   });
   $("#chips").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-dd]");
+    if (t) { state.dd = state.dd === t.dataset.dd ? null : t.dataset.dd; return render(); }
+    const clear = e.target.closest("[data-ddclear]");
+    if (clear) {
+      const isC = (k) => FILTERS[state.tab].some((f) => f[0] === k && isCampus(f));
+      state.on[state.tab] = state.on[state.tab].filter((k) => clear.dataset.ddclear === "campus" ? !isC(k) : isC(k));
+      state.dd = null; store.set("filters", state.on); return render();
+    }
     const c = e.target.closest("[data-k]"); if (!c) return;
     if (c.dataset.k === "fav" && state.tab === "trends") { state.tr.favOnly = !state.tr.favOnly; return render(); }
     if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
@@ -686,6 +723,8 @@ function bind() {
     state.on[state.tab] = on.includes(k) ? on.filter((x) => x !== k) : [...on, k];
     store.set("filters", state.on); render();
   });
+  document.addEventListener("click", (e) => { if (state.dd && !e.target.closest(".dd")) closeMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.dd) { closeMenu(); document.querySelector(".ddbtn")?.focus(); } });
   const day = $("#day"), time = $("#time");
   fillDays();
   const slots = Array.from({ length: 28 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
