@@ -1,5 +1,7 @@
 # PolyUni Room Finder
 
+**Live site: https://eth-room.github.io/finder/**
+
 
 Unofficial ETH Zurich room finder. It shows how full the student study spaces are right now, which lecture and seminar rooms are free (today or any day this week), and sorts everything by walking distance from you.
 
@@ -43,7 +45,7 @@ No server: `.github/workflows/update.yml` runs the same scripts on GitHub Action
 - Visit statistics (`api/`) and the Wi-Fi test's `/api/whoami` don't exist here; the site works without them.
 - The site is hidden from search engines (`robots.txt`, `noindex`), but anyone who has the URL can open it.
 
-GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron-job.org](https://cron-job.org) account starts the workflow through GitHub's API. Two jobs, both `POST https://api.github.com/repos/YOUR-USERNAME/eth-rooms/actions/workflows/update.yml/dispatches` with the headers `Authorization: Bearer <token>` and `Accept: application/vnd.github+json`:
+GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron-job.org](https://cron-job.org) account starts the workflow through GitHub's API. Two jobs, both `POST https://api.github.com/repos/eth-room/finder/actions/workflows/update.yml/dispatches` with the headers `Authorization: Bearer <token>` and `Accept: application/vnd.github+json`:
 
 | Job | Schedule | Body |
 |---|---|---|
@@ -52,7 +54,7 @@ GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron
 
 The token is a fine-grained GitHub token for this repository only, with "Actions: Read and write". When it expires, cron-job.org's jobs start failing: create a new token and paste it into both jobs.
 
-Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://<user>.github.io/eth-rooms/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
+Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://eth-room.github.io/finder/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
 
 ## Run locally
 
