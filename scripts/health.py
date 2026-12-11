@@ -53,6 +53,10 @@ def problems(now, data=DATA):
     rooms = load("rooms.json")
     if rooms is not None and age(rooms["generated"], now) > dt.timedelta(hours=20):
         out.append(f"Room bookings are {ago(age(rooms['generated'], now))} old (they should update every 8 h)")
+    if (data / "menus.json").exists():  # only once menus were fetched at all (scripts/fetch_menus.py)
+        menus = load("menus.json")
+        if menus is not None and age(menus["generated"], now) > dt.timedelta(hours=36):
+            out.append(f"Mensa menus are {ago(age(menus['generated'], now))} old")
     for name in ("forecast.json", "trends.json"):
         f = load(name)
         if f is not None and age(f["generated"], now) > dt.timedelta(minutes=40):

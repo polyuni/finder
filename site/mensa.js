@@ -1,0 +1,215 @@
+// The Mensa tab: today's dishes with photos, the whole week sorted by price, your rated dishes, and one dish's window.
+// Data: data/menus.json and data/menu_history.json (scripts/fetch_menus.py). Ratings and ♥ live on this device
+// (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}, "dishSplit": ["keyA|keyB"] for "Not the same").
+import { esc, distance, walkMinutes, BUILDINGS } from "./logic.js";
+
+const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const GROUPS = ["Student", "Staff", "External"];
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayName = (s) => WEEKDAYS[(new Date(`${s}T12:00`).getDay() + 6) % 7];
+const dateLabel = (s) => { const d = new Date(`${s}T12:00`); return `${dayName(s)} ${d.getDate()}.${d.getMonth() + 1}.`; };
+// "today", "tomorrow" or "Thu 17.12."
+const whenLabel = (s) => { const t = new Date(); const tm = new Date(t); tm.setDate(t.getDate() + 1); return s === iso(t) ? "today" : s === iso(tm) ? "tomorrow" : dateLabel(s); };
+// Monday of the week a date is in
+const mondayOf = (s) => { const d = new Date(`${s}T12:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+
+// ---- the same dish under another name: keys are sorted words (fetch_menus.py dish_key)
+const tokens = (k) => new Set(String(k || "").split(" ").filter(Boolean));
+export function similarity(a, b) {
+  const A = tokens(a), B = tokens(b);
+  if (!A.size || !B.size) return 0;
+  let both = 0;
+  for (const t of A) if (B.has(t)) both++;
+  return both / (A.size + B.size - both);
+}
+const splits = () => new Set(read("dishSplit", []));
+const apart = (a, b) => { const s = splits(); return s.has(`${a}|${b}`) || s.has(`${b}|${a}`); };
+// Same dish: the same key, or 2/3 of the words in common (or one name's words all in the other's, 2 or more), unless
+// you said "Not the same".
+export function sameDish(a, b) {
+  if (a === b) return true;
+  if (!a || !b || apart(a, b)) return false;
+  const A = tokens(a), B = tokens(b), [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  return similarity(a, b) >= 0.66 || (small.size >= 2 && [...small].every((t) => big.has(t)));
+}
+
+// ---- your ratings and favourite dishes
+export const mine = () => read("dishes", {});
+// The stored entry for a dish: its own key, else a dish it is the same as.
+export function myEntry(key) {
+  const all = mine();
+  if (all[key]) return [key, all[key]];
+  for (const [k, v] of Object.entries(all)) if (sameDish(k, key)) return [k, v];
+  return [key, null];
+}
+export function setMine(key, name, change) {
+  const all = mine(), [k] = myEntry(key), cur = all[k] || { name };
+  const next = { ...cur, ...change, name: cur.name || name };
+  if (!next.r && !next.fav) delete all[k]; else all[k] = next;
+  write("dishes", all);
+}
+export function notSame(a, b) { write("dishSplit", [...splits(), `${a}|${b}`]); }
+
+// ---- which day and meal the Today view shows
+export function showDay(data, now = new Date()) {
+  const dates = [...new Set((data?.dishes || []).map((d) => d.date))].sort();
+  const today = iso(now);
+  return dates.find((d) => d >= today) || today; // the weekend: the next day with menus (Monday)
+}
+export function autoMeal(data, day, now = new Date()) {
+  const dinner = data?.dishes?.some((d) => d.date === day && d.meal === "dinner");
+  return dinner && day === iso(now) && now.getHours() * 60 + now.getMinutes() >= 14 * 60 + 30 ? "dinner" : "lunch";
+}
+
+// The dishes after the tab's filters: uni, campus chips, vegi/vegan, search, ♥ only.
+export function filtered(data, ui, f) {
+  return (data?.dishes || []).filter((d) => {
+    const m = data.mensas[d.m];
+    if (!m || (f.uni !== "both" && m.uni !== f.uni)) return false;
+    if (f.campuses.length && !f.campuses.includes(m.campus)) return false;
+    if (f.vegan && d.veg < 2) return false;
+    if (f.vegi && d.veg < 1) return false;
+    if (f.q && ![d.name, d.desc, m.name, d.line].some((s) => s && s.toLowerCase().includes(f.q))) return false;
+    if (ui.favOnly && !myEntry(d.key)[1]?.fav) return false;
+    return true;
+  });
+}
+
+const price = (d, g) => d.p?.[g] ?? d.p?.find((x) => x != null) ?? null;
+const fmt = (v) => (v == null ? "–" : v.toFixed(2));
+const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+function mensaDist(m, pos) {
+  const c = m && BUILDINGS[m.building];
+  return pos && c ? distance(pos, c) : null;
+}
+export function sortDishes(list, data, ui, ctx) {
+  const g = ctx.group, home = ctx.home;
+  const p = (d) => price(d, g) ?? 999;
+  const r = (d) => myEntry(d.key)[1]?.r ?? 0;
+  const far = (d) => { const m = data.mensas[d.m], x = mensaDist(m, ctx.pos); return x ?? (m?.campus === home ? 0 : 1e6); };
+  const by = { price: (a, b) => p(a) - p(b), rating: (a, b) => r(b) - r(a) || p(a) - p(b), nearest: (a, b) => far(a) - far(b) || p(a) - p(b) }[ui.sort] || ((a, b) => p(a) - p(b));
+  return [...list].sort(by);
+}
+
+const FORK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2.2 0-4 2.5-4 6v5h4"/></svg>`;
+// A photo, or a plain tile with a fork when the mensa has none (or it fails to load, see app.js)
+export const photo = (d, cls) => d.img
+  ? `<img class="${cls} dishimg" src="${esc(d.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+  : `<span class="${cls} nophoto">${FORK}</span>`;
+export const noPhoto = (cls) => `<span class="${cls} nophoto">${FORK}</span>`;
+
+function vegTag(d) { return d.veg === 2 ? "vegan" : d.veg === 1 ? "vegi" : ""; }
+
+function card(d, data, ctx) {
+  const m = data.mensas[d.m], [, me] = myEntry(d.key), dist = mensaDist(m, ctx.pos);
+  const badge = me?.fav ? `<span class="dbadge fav">♥ Favourite</span>` : me?.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
+  const where = [m.name, d.line && d.line.charAt(0) + d.line.slice(1).toLowerCase(), vegTag(d), dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
+  return `<button type="button" class="dish${me?.fav ? " isfav" : ""}" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
+    <span class="dphoto">${photo(d, "dimg")}${badge}</span>
+    <span class="dbody">
+      <span class="dname">${esc(d.name)}</span>
+      ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
+      <span class="dwhere">${esc(where)}</span>
+      <span class="dfoot"><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : "Rate"}</span><b class="dprice">${fmt(price(d, ctx.group))}</b></span>
+    </span>
+  </button>`;
+}
+
+function row(d, data, ctx, withDay) {
+  const m = data.mensas[d.m], [, me] = myEntry(d.key);
+  const sub = [withDay ? dayName(d.date) : "", m.name, d.meal === "dinner" ? "dinner" : "", vegTag(d)].filter(Boolean).join(" · ");
+  return `<li><button type="button" class="drow" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
+    ${photo(d, "rimg")}
+    <span class="rtext"><b>${me?.fav ? "♥ " : ""}${esc(d.name)}</b><small>${esc(sub)}</small></span>
+    <span class="rside"><b>${fmt(price(d, ctx.group))}</b><small class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : ""}</small></span>
+  </button></li>`;
+}
+
+// The whole tab. ui: {view: "today"|"week"|"mine", sort, favOnly, meal, wday}; ctx: {group, pos, home, uni, campuses, vegi, vegan, q, history}
+export function view(data, ui, ctx) {
+  const seg = `<div class="mseg" role="group" aria-label="Menus">${[["today", "Today"], ["week", "This week"], ["mine", "My dishes"]].map(([v, l]) =>
+    `<button type="button" data-mview="${v}" aria-pressed="${ui.view === v}">${l}</button>`).join("")}</div>`;
+  if (!data) return seg + `<p class="empty">Loading menus…</p>`;
+  if (!data.dishes?.length) return seg + `<p class="empty">No menus yet. They update a few times a day.</p>`;
+  if (ctx.uni === "uzh") return seg + `<p class="empty">UZH’s mensas don’t publish their menus openly, so only ETH mensas are here for now. Switch to ETH or Both.</p>`;
+  const uzhNote = "";
+  const all = filtered(data, ui, ctx);
+  const group = GROUPS[ctx.group].toLowerCase();
+
+  if (ui.view === "today") {
+    const day = showDay(data), meal = ui.meal || autoMeal(data, day);
+    const list = sortDishes(all.filter((d) => d.date === day && d.meal === meal), data, ui, ctx);
+    const today = day === iso(new Date());
+    const head = `<p class="mhead">${today ? (meal === "dinner" ? "Dinner today" : "Lunch today") : `${meal === "dinner" ? "Dinner" : "Lunch"} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s</p>`;
+    return seg + uzhNote + head + (list.length
+      ? `<div class="dishes">${list.map((d) => card(d, data, ctx)).join("")}</div>`
+      : `<p class="empty">${ui.favOnly ? "None of your ♥ dishes is on today." : "Nothing matches. Try removing a filter."}</p>`);
+  }
+
+  if (ui.view === "week") {
+    // the week Today shows (at the weekend: the next one), from today on
+    const mon = mondayOf(showDay(data)), now = iso(new Date());
+    const week = [...new Set(all.map((d) => d.date))].sort().filter((d) => mondayOf(d) === mon && d >= now);
+    const pick = week.includes(ui.wday) ? ui.wday : "all";
+    const chips = `<div class="mdays" role="group" aria-label="Day">${[["all", "All"], ...week.map((d) => [d, dayName(d)])].map(([v, l]) =>
+      `<button type="button" class="chip" data-mday="${v}" aria-pressed="${pick === v}">${l}</button>`).join("")}</div>`;
+    const list = sortDishes(all.filter((d) => (pick === "all" ? week.includes(d.date) : d.date === pick)), data, ui, ctx);
+    return seg + uzhNote + chips + `<p class="mhead">${list.length} dishes · CHF for ${group}s · ${ui.sort === "price" ? "cheapest first" : ui.sort === "rating" ? "your best first" : "nearest first"}</p>`
+      + (list.length ? `<ul class="drows">${list.map((d) => row(d, data, ctx, pick === "all")).join("")}</ul>` : `<p class="empty">Nothing matches. Try removing a filter.</p>`);
+  }
+
+  // My dishes: everything you rated or ♥, with when it's next on (this or next week) or when you last saw it
+  const entries = Object.entries(mine()).sort(([, a], [, b]) => (b.fav - a.fav) || (b.r || 0) - (a.r || 0));
+  if (!entries.length) return seg + `<p class="empty">Rate a dish or tap ♥ in its window, and it shows up here with when it’s on next.</p>`;
+  const now = iso(new Date());
+  const upcoming = (data.dishes || []).filter((d) => d.date >= now);
+  const items = entries.map(([k, v]) => {
+    const next = upcoming.find((d) => sameDish(d.key, k));
+    const past = ctx.history?.[k]?.slice(-1)[0];
+    const when = next ? `On ${whenLabel(next.date)} at ${esc(data.mensas[next.m]?.name || "")}` : past ? `Last on ${dateLabel(past[0])}` : "Not on the menu these two weeks";
+    return `<li><button type="button" class="drow"${next ? ` data-dish="${esc(next.m)}|${esc(next.date)}|${esc(next.line)}|${esc(next.meal)}"` : " disabled"}>
+      ${next ? photo(next, "rimg") : noPhoto("rimg")}
+      <span class="rtext"><b>${v.fav ? "♥ " : ""}${esc(v.name || k)}</b><small class="${next ? "soon" : ""}">${when}</small></span>
+      <span class="rside"><small class="drate${v.r && v.r <= 2 ? " low" : ""}">${v.r ? stars(v.r) : ""}</small></span>
+    </button></li>`;
+  });
+  return seg + `<ul class="drows">${items.join("")}</ul>`;
+}
+
+// One dish's window: photo, prices, your rating and ♥, the names it came under, how often it comes back.
+export function dishHtml(d, data, ctx) {
+  const m = data.mensas[d.m], [k, me] = myEntry(d.key);
+  const hist = Object.entries(ctx.history || {}).filter(([hk]) => sameDish(hk, d.key));
+  const seen = hist.flatMap(([, v]) => v).sort((a, b) => a[0].localeCompare(b[0]));
+  const names = [...new Set([d.name, ...seen.map((e) => e[2])])];
+  const others = hist.filter(([hk]) => hk !== d.key && hk !== k);
+  const now = iso(new Date());
+  const next = (data.dishes || []).filter((x) => x.date > d.date && x.date >= now && sameDish(x.key, d.key))[0];
+  const times = new Set(seen.map((e) => e[0])).size;
+  return `<div class="dhero">${photo(d, "himg")}</div>
+    <div class="dhead">
+      <div><h2 id="dishTitle">${esc(d.name)}</h2>
+        <p class="sub">${esc(m.name)}${d.line ? ` · ${esc(d.line.charAt(0) + d.line.slice(1).toLowerCase())}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(m.hours)}</p></div>
+      <button type="button" class="dfav" data-dfav aria-pressed="${!!me?.fav}" aria-label="Favourite dish">${me?.fav ? "♥" : "♡"}</button>
+    </div>
+    ${d.desc ? `<p class="ddesc2">${esc(d.desc)}</p>` : ""}
+    <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b></span>` : "").join("")}${vegTag(d) ? `<span class="vtag">${vegTag(d)}</span>` : ""}</p>
+    <section><h3>Your rating</h3>
+      <div class="dstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) =>
+        `<button type="button" data-drate="${n}" aria-label="${n} star${n > 1 ? "s" : ""}" aria-pressed="${me?.r === n}">${n <= (me?.r || 0) ? "★" : "☆"}</button>`).join("")}</div>
+      <p class="sub">${me?.r ? ["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][me.r] + (k !== d.key ? ` · from “${esc(me.name)}”` : "") : "Tap a star. It counts for this dish under other names too."}</p></section>
+    <section><h3>When it’s on</h3>
+      <p>${next ? `<b class="soon">Next: ${whenLabel(next.date)}</b> at ${esc(data.mensas[next.m]?.name || "")}` : "Not again in this or next week’s menus."}</p>
+      ${times > 1 ? `<p class="sub">Served ${times} times, first on ${dateLabel(seen[0][0])}</p>` : `<p class="sub">First time on the menu since menus are kept (December 2026).</p>`}</section>
+    ${names.length > 1 || others.length ? `<section><h3>Counted as the same dish</h3><ul class="snames">${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+      ${others.map(([hk, v]) => `<p class="sub">“${esc(v.slice(-1)[0][2])}” <button type="button" class="linkbtn" data-split="${esc(hk)}">Not the same</button></p>`).join("")}</section>` : ""}
+    <p><a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.name)} on ethz.ch</a></p>`;
+}
+
+export const findDish = (data, id) => {
+  const [m, date, line, meal] = id.split("|");
+  return data?.dishes?.find((d) => d.m === m && d.date === date && d.line === line && d.meal === meal);
+};

@@ -21,7 +21,7 @@ Small changes only. Everything else is the original code.
 
 ## The app
 
-Unofficial ETH Zurich room finder. It shows how full the student study spaces are right now, which lecture and seminar rooms are free (today or any day this week), and sorts everything by walking distance from you. Library cards say when a place usually gets full today ("Usually full by 9:40, space again from 16:10", then "Usually full until 16:10"), from the same weekday over the last weeks (at least 3 days, full on at least half of them; the live count wins when it disagrees); Popular times shows it for each weekday. On the libraries tab, "↓ Emptiest" sorts by how full they are instead (lowest first, across all campuses; at the same %, the one with more free seats first). Campuses and the other filters (open now, live data, not noisy, sockets, food) are in two dropdowns, so the filter row fits on a phone.
+Unofficial ETH Zurich room finder. It shows how full the student study spaces are right now, which lecture and seminar rooms are free (today or any day this week), and sorts everything by walking distance from you. Library cards say when a place usually gets full today ("Usually full by 9:40, space again from 16:10", then "Usually full until 16:10"), from the same weekday over the last weeks (at least 3 days, full on at least half of them; the live count wins when it disagrees); Popular times shows it for each weekday. The **Mensa** tab shows ETH's dishes with their photos: Today (lunch, or dinner after 14:30; at the weekend Monday's), This week (cheapest first) and My dishes. Tap a dish for a big photo, all prices, your 1–5 stars and ♥, when it's on next and the names it came under: a dish that comes back with a slightly different name ("Poulet Tikka Masala mit Reis" / "Chicken Tikka Masala") counts as the same, unless you tap "Not the same". Ratings and ♥ dishes are saved on the device. Settings → Mensa prices picks student, staff or external prices. On the libraries tab, "↓ Emptiest" sorts by how full they are instead (lowest first, across all campuses; at the same %, the one with more free seats first). Campuses and the other filters (open now, live data, not noisy, sockets, food) are in two dropdowns, so the filter row fits on a phone.
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
@@ -40,6 +40,7 @@ There's no backend. The site is plain static files, and two systemd timers on th
 | Infozentrum HCI G 5.1 | its own counter (`iz-websrv01.ethz.ch:3000/api/visitors`, as on infoz01.ethz.ch), used when ETH's feed has no count for it (`scripts/fetch_eth_extra.py` → `eth_extra.json`) | every 5 minutes |
 | Occupancy history and forecast (`forecast.json`) | samples of the two files above, kept in `site/data/.history/` (not served) | every 10 minutes |
 | UZH room bookings for the next 7 days | UZH's public booking calendar (`uzh.book.3vrooms.app`, anonymous), teaching rooms only | twice a day |
+| Mensa menus with photos (ETH) | ETH's menu service (`idapps.ethz.ch/cookpit-pub-services/v1/weeklyrotas`, the one ethz.ch's mensa pages use), this week and next; `scripts/fetch_menus.py` → `menus.json`, plus `menu_history.json` for how often a dish comes back. UZH's mensas (ZFV) only publish through an API that needs a private key, so they're not in it | every 3 hours |
 
 Visitors only ever load these copies, so ETH sees the same handful of requests whether 10 or 10,000 people use the site.
 
@@ -149,6 +150,7 @@ npm test                                 # site logic (Node)
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
+python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
 ```
 
 ## Deploy (the original server setup)

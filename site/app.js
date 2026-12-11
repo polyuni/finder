@@ -1,4 +1,5 @@
 import { buildingLabel, bnamePrefix, BUILDINGS, campusOf, uniOf, roomTitle, placeOrder, distance, formatDistance, roomStatus, dayTimeline, occupancyLevel, vsUsual, hhmm, openingStatus, walkMinutes, shortStay, daySchedule, esc, getJSON, withExtra } from "./logic.js";
+import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import * as trends from "./trends.js";
 
@@ -71,6 +72,7 @@ const FILTERS = {
     ["big", "50+ seats", (r) => r.seats >= 50],
   ],
   trends: [...CAMPUS], // the Trends tab: campus chips (and "★ Favourites only", see render)
+  mensa: [...CAMPUS, ["vegi", "Vegetarian", () => true], ["vegan", "Vegan", () => true]], // applied in mensa.js
 };
 
 const state = {
@@ -88,6 +90,9 @@ const state = {
   fday: new Map(),       // study spaces: title → weekday shown in the forecast (0 = Mon), default today
   favs: new Set(store.get("favs", [])), // favourites: "space:<title>" / "room:<title>", saved on this device
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
+  // the Mensa tab (site/mensa.js): which view, sort, ♥ only, lunch/dinner (null: by the time), the week's day
+  mensa: { view: store.get("mview", "today"), sort: store.get("msort", "price"), favOnly: false, meal: null, wday: "all" },
+  menus: null, menuHist: null, group: store.get("priceGroup", 0), // group: whose prices (Student, Staff, External)
   dd: null, // the open filter dropdown ("campus" | "more"), kept across re-renders
   emptiest: store.get("emptiest", false), // the "Emptiest first" chip (libraries): by occupancy only, ignoring distance and home campus
   hidden: new Set(store.get("hidden", [])), // places you hid ("space:…" / "room:…"): left out everywhere; Settings lists them
@@ -104,8 +109,8 @@ const state = {
 };
 // saved filters from an older version may lack a tab (or be something else entirely)
 if (!state.on || typeof state.on !== "object") state.on = {};
-for (const [k, d] of [["spaces", []], ["rooms", ["free"]], ["trends", []]]) if (!Array.isArray(state.on[k])) state.on[k] = d;
-if (!["spaces", "rooms", "trends"].includes(state.tab)) state.tab = "spaces";
+for (const [k, d] of [["spaces", []], ["rooms", ["free"]], ["trends", []], ["mensa", []]]) if (!Array.isArray(state.on[k])) state.on[k] = d;
+if (!["spaces", "rooms", "trends", "mensa"].includes(state.tab)) state.tab = "spaces";
 state.tr.cmp = state.cmp;
 
 // The moment the free-rooms tab looks at.
@@ -289,6 +294,7 @@ function sorted() {
 // second one ("Filters"), so the row fits a phone. Rooms keep their two filters as chips.
 function chipsHtml(here, tr) {
   const on = state.on[state.tab];
+  if (state.tab === "mensa") return mensaChips(here);
   const label = (k, l) => k === "free" ? `Free ${isNow() ? "now" : "then"}` : l === state.home ? `⌂ ${l}` : l;
   const chip = (k, l, pressed, attrs = "") => `<button class="chip" type="button" data-k="${k}" aria-pressed="${pressed}"${attrs}>${l}</button>`;
   const dd = (id, none, opts) => {
@@ -308,12 +314,37 @@ function chipsHtml(here, tr) {
     + (campuses.length > 1 ? dd("campus", "Campus", campuses) : "")
     + (state.tab === "spaces" ? dd("more", "Filters", others) : "");
 }
+// Mensa tab: ♥ only, sort (price → rating → nearest), lunch/dinner on Today, campus and vegi/vegan dropdowns.
+function mensaChips(here) {
+  const on = state.on.mensa, m = state.mensa;
+  const chip = (k, l, pressed, attrs = "") => `<button class="chip" type="button" data-k="${k}" aria-pressed="${pressed}"${attrs}>${l}</button>`;
+  const meal = m.meal || mensa.autoMeal(state.menus, mensa.showDay(state.menus));
+  const sortL = { price: "Price", rating: "Rating", nearest: "Nearest" }[m.sort] || "Price";
+  const campuses = FILTERS.mensa.filter((f) => isCampus(f) && here.has(f[1]));
+  const others = FILTERS.mensa.filter((f) => !isCampus(f));
+  return chip("mfav", "♥", m.favOnly, ` title="Your ♥ dishes only" aria-label="Your favourite dishes only"`)
+    + chip("msort", `↕ ${sortL}`, false, ` title="Sort: price, your rating, nearest"`)
+    + (m.view === "today" && state.menus?.dishes?.some((d) => d.meal === "dinner") ? chip("mmeal", meal === "dinner" ? "Dinner" : "Lunch", false, ` title="Lunch or dinner"`) : "")
+    + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "")
+    + ddHtml("more", "Filters", others);
+}
+function ddHtml(id, none, opts) {
+  const on = state.on[state.tab], picked = opts.filter(([k]) => on.includes(k)), open = state.dd === id;
+  const label = (k, l) => l === state.home ? `⌂ ${l}` : l;
+  const text = !picked.length ? none : picked.length === 1 ? label(...picked[0]) : `${id === "campus" ? "Campuses" : "Filters"} · ${picked.length}`;
+  return `<div class="dd"><button class="chip ddbtn" type="button" data-dd="${id}" aria-haspopup="true" aria-expanded="${open}" aria-pressed="${picked.length > 0}">${text}<span class="caret" aria-hidden="true">▾</span></button>${open
+    ? `<div class="ddmenu" role="menu">${opts.map(([k, l]) => `<button type="button" role="menuitemcheckbox" data-k="${k}" aria-checked="${on.includes(k)}"><span class="box" aria-hidden="true"></span>${label(k, l)}</button>`).join("")}${
+      picked.length ? `<button type="button" class="ddclear" data-ddclear="${id}">${id === "campus" ? "All campuses" : "Clear filters"}</button>` : ""}</div>` : ""}</div>`;
+}
+// the campuses the chip row offers: the current tab's places (the Mensa tab: its mensas)
+const hereNow = () => state.tab === "mensa" ? new Set(Object.values(state.menus?.mensas || {}).map((m) => m.campus)) : campusesOf(mine());
+
 // keep an open menu on screen: it opens under its button, leftwards when there's no room on the right
 function placeMenu() {
   const m = document.querySelector(".ddmenu"); if (!m) return;
   if (m.getBoundingClientRect().right > document.documentElement.clientWidth - 8) m.classList.add("right");
 }
-function closeMenu() { if (state.dd) { state.dd = null; $("#chips").innerHTML = chipsHtml(campusesOf(mine()), state.tab === "trends"); } }
+function closeMenu() { if (state.dd) { state.dd = null; $("#chips").innerHTML = chipsHtml(hereNow(), state.tab === "trends"); } }
 
 // Home campus first (stable: each part keeps its order), when not sorting by distance. split: where the
 // other campuses start, for a divider (only when both parts have places).
@@ -627,12 +658,13 @@ function render() {
   for (const b of document.querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", b.dataset.tab === state.tab);
   $("#list").setAttribute("aria-labelledby", `tab-${state.tab}`);
   for (const b of document.querySelectorAll("[data-uni]")) b.setAttribute("aria-pressed", b.dataset.uni === state.uni);
-  const here = campusesOf(mine());
+  const here = hereNow();
   const tr = state.tab === "trends";
   $("#chips").innerHTML = chipsHtml(here, tr);
   placeMenu();
   $("#when").hidden = state.tab !== "rooms";
-  $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
+  $("#maplink").href = `map.html#${tr || state.tab === "mensa" ? "spaces" : state.tab}`; // the map opens on the same tab
+  if (state.tab === "mensa") return renderMensa();
   const items = tr ? [] : visible();
   if (state.pos && isNow()) { for (const x of items) if (x.kind === "space") x.arr = arrival(x); alternatives(items); }
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
@@ -664,6 +696,64 @@ function render() {
   $("#updated").textContent = tr ? trends.updatedText(state.trMeta, state.tr) : state.tab === "spaces"
     ? (state.updated ? `Live occupancy · updated ${hhmm(state.updated)}` : "Live occupancy")
     : `Room bookings${state.roomsAt ? ` · checked ${stamp(state.roomsAt)}` : ""} · ${state.rooms.filter(ofUni).filter((r) => roomStatus(r.busy, when()).free).length} free ${whenLabel()}`;
+}
+
+// ---- Mensa tab (site/mensa.js)
+let menusLoading = null;
+function loadMenus() {
+  menusLoading ||= Promise.all([getJSON("data/menus.json"), getJSON("data/menu_history.json").catch(() => ({}))])
+    .then(([m, h]) => { state.menus = m; state.menuHist = h; })
+    .catch((e) => { console.warn(e); state.menus = state.menus || { dishes: [], mensas: {} }; })
+    .finally(() => { menusLoading = null; if (state.tab === "mensa") render(); });
+  return menusLoading;
+}
+function mensaCtx() {
+  const on = state.on.mensa, here = hereNow();
+  return { group: state.group, pos: state.pos, home: state.home, uni: state.uni, history: state.menuHist || {},
+    campuses: CAMPUS.filter(([k, n]) => on.includes(k) && here.has(n)).map(([, n]) => n),
+    vegi: on.includes("vegi"), vegan: on.includes("vegan"), q: state.q.trim().toLowerCase() };
+}
+function renderMensa() {
+  if (!state.menus) loadMenus();
+  $("#list").innerHTML = mensa.view(state.menus, state.mensa, mensaCtx());
+  $("#list").setAttribute("aria-busy", "false");
+  $("#cmpFab").hidden = true;
+  const g = state.menus?.generated && new Date(state.menus.generated);
+  $("#updated").textContent = `Mensa menus${g ? ` · checked ${stamp(g)}` : ""}`;
+  healthHtml();
+}
+function openDish(id) {
+  const d = mensa.findDish(state.menus, id); if (!d) return;
+  const dlg = $("#dishdlg");
+  dlg.dataset.dish = id;
+  dlg.querySelector(".body").innerHTML = mensa.dishHtml(d, state.menus, mensaCtx());
+  if (!dlg.open) { dlg.showModal(); dlg.focus(); STATS.act("dish_open"); }
+}
+function setupDish() {
+  const dlg = $("#dishdlg");
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close();
+    const d = mensa.findDish(state.menus, dlg.dataset.dish || ""); if (!d) return;
+    const r = e.target.closest("[data-drate]"), f = e.target.closest("[data-dfav]"), sp = e.target.closest("[data-split]");
+    if (r) {
+      const n = +r.dataset.drate, cur = mensa.myEntry(d.key)[1]?.r;
+      mensa.setMine(d.key, d.name, { r: cur === n ? 0 : n }); STATS.act("dish_rate");
+    } else if (f) {
+      const on = !mensa.myEntry(d.key)[1]?.fav;
+      mensa.setMine(d.key, d.name, { fav: on }); STATS.act("dish_fav");
+      toast(on ? "Added to your dishes" : "Removed from your dishes");
+    } else if (sp) { mensa.notSame(d.key, sp.dataset.split); toast("Counted as a different dish from now on"); }
+    else return;
+    openDish(dlg.dataset.dish); render();
+  });
+  // a photo that doesn't load: the plain tile instead of a broken image
+  document.addEventListener("error", (e) => {
+    const t = e.target;
+    if (t instanceof HTMLImageElement && t.classList.contains("dishimg")) {
+      const cls = [...t.classList].filter((c) => c !== "dishimg").join(" ");
+      t.outerHTML = mensa.noPhoto(cls);
+    }
+  }, true);
 }
 
 // For updates nobody asked for (the 60 s refresh, a GPS fix, a sync from another device): wait while a time
@@ -741,6 +831,15 @@ function bind() {
       state.dd = null; store.set("filters", state.on); return render();
     }
     const c = e.target.closest("[data-k]"); if (!c) return;
+    if (c.dataset.k === "mfav") { state.mensa.favOnly = !state.mensa.favOnly; return render(); }
+    if (c.dataset.k === "msort") {
+      const order = ["price", "rating", "nearest"];
+      state.mensa.sort = order[(order.indexOf(state.mensa.sort) + 1) % order.length]; store.set("msort", state.mensa.sort); return render();
+    }
+    if (c.dataset.k === "mmeal") {
+      const cur = state.mensa.meal || mensa.autoMeal(state.menus, mensa.showDay(state.menus));
+      state.mensa.meal = cur === "dinner" ? "lunch" : "dinner"; return render();
+    }
     if (c.dataset.k === "fav" && state.tab === "trends") { state.tr.favOnly = !state.tr.favOnly; return render(); }
     if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
     if (c.dataset.k === "emptiest") { state.emptiest = !state.emptiest; store.set("emptiest", state.emptiest); return render(); }
@@ -765,6 +864,12 @@ function bind() {
   time.addEventListener("change", () => { state.time = time.value; render(); STATS.act("time"); });
   $("#q").addEventListener("input", (e) => { state.q = e.target.value; render(); STATS.search(state.q); });
   $("#list").addEventListener("click", (e) => {
+    const mv = e.target.closest("[data-mview]");
+    if (mv) { state.mensa.view = mv.dataset.mview; store.set("mview", mv.dataset.mview); return render(); }
+    const md = e.target.closest("[data-mday]");
+    if (md) { state.mensa.wday = md.dataset.mday; return render(); }
+    const dish = e.target.closest("[data-dish]");
+    if (dish) return openDish(dish.dataset.dish);
     const a = e.target.closest("a[data-how]");
     if (a) return STATS.click(a.dataset.how, a.dataset.title, a.dataset.building);
     const cb = e.target.closest("[data-cmp]");
@@ -889,7 +994,10 @@ function setupSettings() {
           `<button type="button" data-theme-pick="${v}" aria-pressed="${v === theme}">${l}</button>`).join("")}</div>
         <p class="sub">Auto follows your phone or computer.</p></section>
       <section><h3>Open on</h3>
-        <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("spaces", "Libraries & lounges", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}</select></section>
+        <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("spaces", "Libraries & lounges", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}${opt("mensa", "Mensa", store.get("startTab", ""))}</select></section>
+      <section><h3>Mensa prices</h3>
+        <select data-set="group" aria-label="Whose prices">${mensa.GROUPS.map((g, i) => opt(String(i), g === "Student" ? "Students" : g === "Staff" ? "Staff (Mitarbeitende)" : "External guests", String(state.group))).join("")}</select>
+        <p class="sub">The prices the Mensa tab shows and sorts by.</p></section>
       <section><h3>Extras</h3>
         ${check("digest", "“This week” pop-up on Mondays: the go-to place, the busiest one and the calmest day", store.get("digest", true))}
         ${check("timetable", "Your favourite classrooms’ week in the Trends tab", store.get("timetable", true))}</section>
@@ -927,6 +1035,7 @@ function setupSettings() {
     if (k === "home") setHome(v);
     else if (k === "start") { store.set("startTab", v); toast(v ? "Opens on that tab from now on" : "Opens on the tab you used last"); }
     else if (k === "digest" || k === "timetable") { store.set(k, v); render(); }
+    else if (k === "group") { state.group = +v; store.set("priceGroup", state.group); render(); }
   });
 }
 
@@ -1007,6 +1116,8 @@ async function main() {
   render();
   setupWeek();
   setupCompare();
+  setupDish();
+  if (!state.menus) setTimeout(loadMenus, state.tab === "mensa" ? 0 : 3000); // the Mensa tab opens without waiting
   // Resume "near me" without a prompt if the user already granted it.
   if (store.get("locate", false)) {
     const p = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
@@ -1152,7 +1263,7 @@ let refreshing = null;
 function refreshAll({ quiet = false } = {}) {
   if (refreshing) return refreshing;
   const t0 = Date.now();
-  refreshing = Promise.all([loadSpaces(), loadRooms(), pullFavs()])
+  refreshing = Promise.all([loadSpaces(), loadRooms(), pullFavs(), state.menus ? loadMenus() : null])
     .then(() => { newDay(); render(); return true; }, (e) => { console.error(e); return false; })
     .then(async (ok) => {
       await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0)))); // long enough to see "Refreshing…"

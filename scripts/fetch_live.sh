@@ -21,6 +21,10 @@ fi
 if [ ! -f "$DIR/eth_extra.json" ] || [ -n "$(find "$DIR/eth_extra.json" -mmin +4)" ]; then
   python3 "$(dirname "$0")/fetch_eth_extra.py" || echo "extra ETH occupancy fetch failed" >&2
 fi
+# Mensa menus with photos (this week and next): every 3 hours, so a menu ETH changes during the day shows up
+if [ ! -f "$DIR/menus.json" ] || [ -n "$(find "$DIR/menus.json" -mmin +180)" ]; then
+  python3 "$(dirname "$0")/fetch_menus.py" || echo "menu fetch failed" >&2
+fi
 # Occupancy history and the forecast built from it: one sample per run (every 10 minutes). Older than 7 minutes,
 # not 9: the timer's runs start a minute or two late or early, and with 9 a run often found it "too fresh" and
 # skipped its sample. Two runs close together (a push right after the timer) just skip the second.
