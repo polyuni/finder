@@ -1,4 +1,5 @@
 import { BUILDINGS, campusOf, uniOf, roomTitle, placeOrder, distance, formatDistance, roomStatus, dayTimeline, occupancyLevel, vsUsual, hhmm, openingStatus, walkMinutes, shortStay, daySchedule, esc, getJSON } from "./logic.js";
+import * as sync from "./sync.js";
 
 const ETH = "https://ethz.ch";
 const $ = (s) => document.querySelector(s);
@@ -464,7 +465,7 @@ function bind() {
     if (star) {
       const k = star.dataset.fav;
       if (!state.favs.delete(k)) state.favs.add(k);
-      store.set("favs", [...state.favs]); STATS.act("favourite");
+      store.set("favs", [...state.favs]); sync.changed(); STATS.act("favourite");
       return render();
     }
     const fd = e.target.closest("[data-fday]");
@@ -533,11 +534,62 @@ async function main() {
   }
   setInterval(async () => { try { await loadSpaces(); render(); } catch {} }, 60000);
   pullToRefresh();
+  setupSync();
+  pullFavs().then((changed) => changed && render());
   // The home-screen app is often reopened after hours: refresh at once instead of showing old numbers.
   let hidden = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) hidden = Date.now();
     else if (hidden && Date.now() - hidden > 60000) refreshAll({ quiet: true });
+  });
+}
+
+// ---- favourites sync (site/sync.js): a sync code instead of an account
+async function pullFavs() {
+  try {
+    const changed = await sync.pull();
+    if (changed) state.favs = new Set(store.get("favs", []));
+    return changed;
+  } catch (e) { console.warn(e); return false; } // offline: keep this device's favourites, try again next time
+}
+
+function setupSync() {
+  if (!sync.SYNC_URL) return; // no sync service configured: no link
+  const dlg = $("#sync"), open = $("#syncOpen");
+  open.hidden = false;
+  const fav = () => { state.favs = new Set(store.get("favs", [])); render(); };
+  const show = (err = "") => {
+    const code = sync.syncCode();
+    dlg.querySelector(".body").innerHTML = code ? `
+      <p>This device is synced with the code</p>
+      <p class="code"><b>${esc(code)}</b> <button type="button" class="chip" data-act="copy">Copy</button></p>
+      <p class="sub">To get the same favourites on another device, open “Sync favourites” there and enter this code.
+        ${sync.lastSynced() ? `Last synced ${stamp(new Date(sync.lastSynced()))}.` : ""}</p>
+      <p class="sub">Anyone who knows the code can see and change your favourites, nothing else.</p>
+      <p class="acts"><button type="button" class="chip" data-act="off">Stop syncing on this device</button></p>` : `
+      <p>Keep the same favourites on your phone and computer. No account: one code connects your devices.</p>
+      <p class="acts"><button type="button" class="chip on" data-act="new">Create a sync code</button></p>
+      <p class="sub">Already have a code from another device?</p>
+      <form class="join" data-act="join"><input name="code" placeholder="e.g. blue-tiger-4821" autocomplete="off"
+        autocapitalize="none" spellcheck="false" aria-label="Sync code"><button type="submit" class="chip">Connect</button></form>`;
+    dlg.querySelector(".err").textContent = err;
+  };
+  open.addEventListener("click", () => { show(); dlg.showModal(); STATS.act("sync_open"); });
+  dlg.addEventListener("click", async (e) => {
+    if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close(); // tap outside or ×
+    const act = e.target.closest("button[data-act]")?.dataset.act;
+    try {
+      if (act === "new") { await sync.create(); show(); STATS.act("sync_new"); }
+      else if (act === "copy") { await navigator.clipboard?.writeText(sync.syncCode()); toast("✓ Code copied"); }
+      else if (act === "off") { sync.disconnect(); show(); }
+    } catch (err) { console.warn(err); show("Couldn't reach the sync service. Check your connection and try again."); }
+  });
+  dlg.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = sync.cleanCode(e.target.elements.code.value);
+    if (!sync.validCode(code)) return show("That doesn't look like a sync code. It has three parts, like blue-tiger-4821.");
+    try { await sync.connect(code); fav(); show(); toast("✓ Synced"); STATS.act("sync_join"); }
+    catch (err) { console.warn(err); show("Couldn't connect. Check the code and your connection, then try again."); }
   });
 }
 
@@ -547,7 +599,7 @@ let refreshing = null;
 function refreshAll({ quiet = false } = {}) {
   if (refreshing) return refreshing;
   const t0 = Date.now();
-  refreshing = Promise.all([loadSpaces(), loadRooms()])
+  refreshing = Promise.all([loadSpaces(), loadRooms(), pullFavs()])
     .then(() => { render(); return true; }, (e) => { console.error(e); return false; })
     .then(async (ok) => {
       await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0)))); // long enough to see "Refreshing…"

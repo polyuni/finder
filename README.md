@@ -16,6 +16,7 @@ Small changes only. Everything else is the original code.
 - **Turned off** the visit statistics (they need the original server) and keep the site out of search engines.
 - **Map popups:** name and status on the first line, seats and type on the second; long names are cut with "…".
 - **Home-screen app:** pull down to refresh, and the data refreshes by itself when the app is reopened.
+- **Favourites:** star libraries, lounges and rooms; they come first when they have space and show as gold pins on the map. Optional sync across devices with a sync code (see [Favourites sync](#favourites-sync)).
 - **Robustness:** UZH's library sensors are skipped quickly when UZH's server doesn't answer, and publishing is retried once when GitHub is slow.
 
 ## The app
@@ -72,6 +73,23 @@ GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron
 The token is a fine-grained GitHub token for this repository only, with "Actions: Read and write". When it expires, cron-job.org's jobs start failing: create a new token and paste it into both jobs.
 
 Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://polyuni.github.io/finder/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
+
+## Favourites sync
+
+Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.
+
+- `site/sync.js`: the site's side. A star change is uploaded right away; the list is fetched when the site opens, on pull-to-refresh and when the app comes back to the foreground (and on the map). The newest change wins. Connecting a second device keeps the favourites of both.
+- `sync/worker.js`: the sync service, a free [Cloudflare Worker](https://workers.cloudflare.com) with one KV namespace. It accepts calls only from the site (`ORIGINS` at the top), checks every list, and forgets a code after ~13 months without a change.
+
+Setup once (Cloudflare dashboard, free plan):
+
+1. **Workers & Pages → Create → Create Worker** (“Hello World”), name it e.g. `polyuni-sync`, **Deploy**.
+2. **Edit code**, replace everything with `sync/worker.js`, **Deploy**.
+3. **Storage & Databases → KV → Create** a namespace, e.g. `favs`.
+4. In the Worker: **Settings → Bindings → Add → KV namespace**, variable name **`FAVS`**, namespace `favs`. Save (deploys again).
+5. Copy the Worker's address (`https://polyuni-sync.<your-subdomain>.workers.dev`) into `SYNC_URL` at the top of `site/sync.js`. The sync link appears once that is set.
+
+If the site moves to another address, add it to `ORIGINS` in `sync/worker.js` and deploy the Worker again.
 
 ## Run locally
 

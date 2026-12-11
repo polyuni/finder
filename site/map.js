@@ -1,5 +1,6 @@
 import { BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON } from "./logic.js";
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
+import { pull as pullFavs } from "./sync.js";
 const VIEWS = { z: { center: [8.5487, 47.3772], zoom: 16.6 }, h: { center: [8.5085, 47.4085], zoom: 16.4 },
   i: { center: [8.5495, 47.3972], zoom: 16.4 }, o: { center: [8.5465, 47.4125], zoom: 16.2 } };
 const STYLES = { "3D": 60, "Flat": 0 }; // name: camera pitch (same map style, so switching is instant)
@@ -215,6 +216,13 @@ bar.addEventListener("click", (e) => {
   try { localStorage.setItem("tab", JSON.stringify(mode)); } catch {}
 });
 showPins();
+// synced favourites (site/sync.js): if another device changed them, redraw the pins
+pullFavs().then((changed) => {
+  if (!changed) return;
+  favs.clear();
+  try { for (const k of JSON.parse(localStorage.getItem("favs")) || []) favs.add(k); } catch {}
+  showPins();
+}).catch(() => {});
 // "See all" in a study-spaces popup: append that building's rooms below its spaces
 map.getContainer().addEventListener("click", (e) => {
   const btn = e.target.closest("[data-all]"); if (!btn) return;
