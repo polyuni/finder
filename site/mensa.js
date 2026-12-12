@@ -106,14 +106,20 @@ export function truckVisits(ft, ui, f) {
   return ft.visits.filter((v) => {
     const p = ft.places?.[v.place], t = ft.trucks?.[v.t];
     if (!p || !t) return false;
-    if (f.uni !== "both" && p.uni !== f.uni) return false;
+    if (f.uni !== "both" && p.uni !== "both" && p.uni !== f.uni) return false; // the Zentralbibliothek: both
     if (f.campuses.length && !f.campuses.includes(p.campus)) return false;
+    // vegi/vegan: the trucks that say they have such dishes (the API's food tags)
+    if (f.vegan && !t.tags?.includes("vegan")) return false;
+    if (f.vegi && !t.tags?.some((x) => x === "vegan" || x === "vegetarian")) return false;
     if (f.q && ![t.name, t.what, t.about, p.name, v.where].some((s) => s && s.toLowerCase().includes(f.q))) return false;
     return true;
   });
 }
-// "open until 14:00", "11:30–14:00", "closed at 14:00" (today, after it left)
+// walking distance: from the truck's own position when the API gave one, else the place's building
+const visitDist = (v, p, pos) => (pos && v.pos ? distance(pos, v.pos) : mensaDist(p, pos));
+// "open until 14:00", "11:30–14:00", "was here 11:00–14:00" (today, after it left), "sold out"
 export function truckStatus(v, now = new Date()) {
+  if (v.sold) return { open: false, over: true, text: "sold out" };
   if (v.date !== iso(now)) return { open: false, over: false, text: `${v.from}–${v.to}` };
   const n = now.getHours() * 60 + now.getMinutes();
   if (n >= mins(v.to)) return { open: false, over: true, text: `was here ${v.from}–${v.to}` };
@@ -123,7 +129,7 @@ export function truckStatus(v, now = new Date()) {
 // open now first, then by start time, the ones that left already last; nearest first among the same
 function sortVisits(list, ft, ctx) {
   const rank = (v) => { const s = truckStatus(v); return s.open ? 0 : s.over ? 2 : 1; };
-  const far = (v) => mensaDist(ft.places[v.place], ctx.pos) ?? 0;
+  const far = (v) => visitDist(v, ft.places[v.place], ctx.pos) ?? 0;
   return [...list].sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || mins(a.from) - mins(b.from) || far(a) - far(b));
 }
 const TRUCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16V6h12v10M14 9h4l4 4v3h-8M2 16h1m4 0h7m4 0h1"/><circle cx="5" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg>`;
@@ -133,7 +139,7 @@ const truckImg = (t, cls) => (t.photos?.[0] || t.logo)
 const vid = (v) => `${esc(v.t)}|${esc(v.date)}|${esc(v.from)}`;
 
 function truckCard(v, ft, ctx) {
-  const t = ft.trucks[v.t], p = ft.places[v.place], st = truckStatus(v), dist = mensaDist(p, ctx.pos);
+  const t = ft.trucks[v.t], p = ft.places[v.place], st = truckStatus(v), dist = visitDist(v, p, ctx.pos);
   return `<button type="button" class="dish truck${st.over ? " over" : ""}" data-truck="${vid(v)}">
     <span class="dphoto">${truckImg(t, "dimg")}<span class="dbadge truckb">Food truck</span>${t.logo && t.photos?.length ? `<img class="tlogo dishimg" src="${esc(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>
     <span class="dbody">
@@ -184,13 +190,15 @@ export function truckHtml(v, ft, ctx) {
         <p class="sub">Food truck · ${esc(p.name)} · ${dateLabel(v.date)}, ${esc(v.from)}–${esc(v.to)}${st.open ? ` · <b class="soon">open now</b>` : ""}</p></div>
       ${t.logo ? `<img class="tlogo2 dishimg" src="${esc(t.logo)}" alt="" referrerpolicy="no-referrer">` : ""}
     </div>
-    ${t.what ? `<p class="dprices"><span class="mine">${esc(t.what)}</span></p>` : ""}
+    ${t.what || t.tags?.length ? `<p class="dprices">${t.what ? `<span class="mine">${esc(t.what)}</span>` : ""}${(t.tags || []).map((x) => `<span class="vtag">${x === "vegan" ? "vegan" : "vegi"} options</span>`).join("")}</p>` : ""}
     ${t.about ? `<p class="ddesc2">${esc(t.about)}</p>` : ""}
-    <section><h3>Where</h3><p>${esc(v.where)} · <a href="${esc(maps(v.where))}" target="_blank" rel="noopener">Map</a></p></section>
+    <section><h3>Where</h3><p>${esc(v.where)} · <a href="${esc(maps(v.pos ? v.pos.join(",") : v.where))}" target="_blank" rel="noopener">Map</a></p>
+      ${v.note ? `<p class="sub">“${esc(v.note)}”</p>` : ""}${v.sold ? `<p><b class="soldout">Sold out</b></p>` : ""}</section>
     <section><h3>On campus this week</h3><ul class="tvisits">${all.map((x) =>
       `<li${x === v ? ' class="this"' : ""}><b>${whenLabel(x.date)}</b> ${esc(x.from)}–${esc(x.to)} · ${esc(ft.places[x.place]?.name || "")}</li>`).join("")}</ul></section>
     ${photos.length ? `<section><h3>Photos</h3><div class="tphotos">${photos.map((u) => `<img class="dishimg" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("")}</div></section>` : ""}
-    <p class="sub">Menu and prices: at the truck (the plan doesn’t publish them).${v.place === "irchel" ? " At Irchel, every truck takes Lunch-Check." : ""}</p>
+    ${t.pay?.length || v.place === "irchel" ? `<section><h3>Pay with</h3><p>${esc([...new Set([...(t.pay || []), ...(v.place === "irchel" ? ["Lunch-Check (every truck at Irchel)"] : [])])].join(", "))}</p></section>` : ""}
+    <p class="sub">Menu and prices: at the truck (the plan doesn’t publish them).</p>
     <p><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.name)} plan on foodtrucks-schweiz.ch</a></p>`;
 }
 
