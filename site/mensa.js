@@ -18,9 +18,15 @@ const whenLabel = (s) => { const t = new Date(); const tm = new Date(t); tm.setD
 const mondayOf = (s) => { const d = new Date(`${s}T12:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
 
 // ---- the same dish under another name: keys are sorted words (fetch_menus.py dish_key)
+const VEG_TAGS = new Set(["vegi", "vegan", "vegetarisch"]);
 const tokens = (k) => new Set(String(k || "").split(" ").filter(Boolean));
+const nameTokens = (k) => {
+  const s = tokens(k);
+  for (const v of VEG_TAGS) s.delete(v);
+  return s;
+};
 export function similarity(a, b) {
-  const A = tokens(a), B = tokens(b);
+  const A = a instanceof Set ? a : tokens(a), B = b instanceof Set ? b : tokens(b);
   if (!A.size || !B.size) return 0;
   let both = 0;
   for (const t of A) if (B.has(t)) both++;
@@ -28,15 +34,17 @@ export function similarity(a, b) {
 }
 const splits = () => new Set(read("dishSplit", []));
 const apart = (a, b) => { const s = splits(); return s.has(`${a}|${b}`) || s.has(`${b}|${a}`); };
-// Same dish: the same key, or 2/3 of the words in common (or one name's words all in the other's, 2 or more), unless
-// you said "Not the same".
+// Same dish: the same key, or 2/3 of the dish-name words in common (or one name's words all in the other's, 2 or more
+// name words), excluding dietary tags (vegi/vegan) so a 1-word dish like "Spätzli vegi" never matches "Spinat Spätzli vegi".
 export function sameDish(a, b) {
   if (a === b) return true;
   if (!a || !b || apart(a, b)) return false;
-  const A = tokens(a), B = tokens(b), [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  const ta = tokens(a), tb = tokens(b);
   // the meat and the vegetarian version are two dishes (fetch_menus.py adds "vegi"/"vegan" to the key)
-  if (["vegi", "vegan"].some((v) => A.has(v) !== B.has(v))) return false;
-  return similarity(a, b) >= 0.66 || (small.size >= 2 && [...small].every((t) => big.has(t)));
+  if (["vegi", "vegan"].some((v) => ta.has(v) !== tb.has(v))) return false;
+  const A = nameTokens(a), B = nameTokens(b), [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  if (!small.size) return false;
+  return similarity(A, B) >= 0.66 || (small.size >= 2 && [...small].every((t) => big.has(t)));
 }
 
 // ---- your ratings and favourite dishes
@@ -209,7 +217,7 @@ export function truckHtml(v, ft, ctx) {
 }
 
 const FORK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2.2 0-4 2.5-4 6v5h4"/></svg>`;
-const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.6-9.1C.8 8 2.8 4.5 6.4 4.5c2 0 3.7 1 4.6 2.5.9-1.5 2.6-2.5 4.6-2.5 3.6 0 5.6 3.5 4 6.9-2.1 4.4-9.6 9.1-9.6 9.1z"/></svg>`;
+const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`;
 const SORT_DESC = { price: "cheapest first", price_desc: "highest price first", rating: "highest rated first", nearest: "nearest first" };
 // A photo, or a plain tile with a fork when the mensa has none (or it fails to load, see app.js)
 export const photo = (d, cls) => d.img

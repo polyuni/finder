@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
-import { sortDishes, view as mensaView, setMine } from "../site/mensa.js";
+import { sortDishes, view as mensaView, setMine, sameDish, myEntry } from "../site/mensa.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -134,6 +134,13 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.ok(html.includes('aria-pressed="true"'));
   assert.ok(html.includes("★★★★★"));
   assert.ok(html.includes("☆ Rate"));
+  // Same-dish matching excludes dietary tags: "Spinat Spätzli" must not match "Spätzli"
+  assert.equal(sameDish("spatzli spinat vegi", "spatzli vegi"), false);
+  assert.equal(sameDish("chicken masala tikka", "chicken masala rice tikka"), true);
+  assert.equal(sameDish("ramen", "ramen vegi"), false);
+  setMine("spatzli spinat vegi", "Spinat Spätzli", { r: 4, fav: true });
+  assert.equal(myEntry("spatzli spinat vegi")[1]?.fav, true);
+  assert.equal(myEntry("spatzli vegi")[1], null);
   delete globalThis.localStorage;
 }
 console.log("logic ok");
