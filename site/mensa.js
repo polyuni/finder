@@ -107,15 +107,20 @@ const MEAT = {
   beef: /rind|beef|kalb|veal|b(?:oe|œ)uf|angus|wagyu|entrec[oô]te|bolognese|con carne|hohrücken|tafelspitz|siedfleisch|carpaccio|brisket|saltimbocca|cevapcici|gehackt|hackbraten|hacktätschli|\bhack\b/i,
   pork: /schwein|pork|speck|schinken|bacon|salami|chorizo|prosciutto|porchetta|coppa|cervelat|carbonara|pancetta|wurst|wienerli|cordon.?bleu|spareribs|kassler|landjäger|saucisse|schüblig|fleischkäse|hot dog|krustenbraten|brät/i,
   poultry: /huhn|hühn|hähnchen|poulet|c(?:h)?icken|truthahn|trute|turkey|\bente\b|duck|geflügel|pollo|\bpute|nugget/i,
+  game: /lamm|lamb|\bwild\b|hirsch|\breh(?:pfeffer|rücken|ragout|schnitzel|entrecôte)?\b|gämse|gitzi|zicklein|ziege|kaninchen|pferd|venison|\bmutton\b/i,
   fish: /fisch|fish|lachs|salmon|thon|tuna|kabeljau|dorsch|\bcod\b|zander|forelle|trout|egli|pangasius|shrimp|crevett|garnel|prawn|meeresfrücht|seafood|calamar|tintenfisch|saibling|hering|sardin|makrele|dorade|wolfsbarsch|felchen|scampi|muschel|sushi(?!reis)|ceviche|seehecht|rotbarsch|tilapia|bacalao/i,
 };
 const SEA = ["Fisch", "Krebstiere", "Weichtiere", "Fish", "Crustaceans", "Molluscs"];
-export const MEATS = ["beef", "pork", "poultry", "fish"];
+export const MEATS = ["beef", "pork", "poultry", "game", "fish"];
 const meatCache = new WeakMap();
 // "beef", "pork", "poultry", "fish" in a dish with meat (none: vegetarian, vegan, or not told)
 export function meatOf(d) {
   if (d.veg) return [];
   if (meatCache.has(d)) return meatCache.get(d);
+  // the declaration ("Schwein CH", "Rind (Schweiz)", "Fisch: Zucht (Vietnam)") when it names the animal, else the
+  // name and description ("Wildschwein-Entrecôte" is game: the declaration says "Wild")
+  const decl = MEATS.filter((k) => MEAT[k].test(d.orig || ""));
+  if (decl.length) { meatCache.set(d, decl); return decl; }
   const t = `${d.name} ${d.desc || ""}`;
   let m = MEATS.filter((k) => MEAT[k].test(t));
   if (/burger/i.test(t) && !m.some((k) => k === "poultry" || k === "fish")) m = [...new Set(["beef", ...m])];
@@ -123,9 +128,9 @@ export function meatOf(d) {
   meatCache.set(d, m);
   return m;
 }
-export const TAG_LABEL = { vegan: "Vegan", vegi: "Vegetarian", beef: "Beef", pork: "Pork", poultry: "Poultry", fish: "Fish",
+export const TAG_LABEL = { vegan: "Vegan", vegi: "Vegetarian", beef: "Beef", pork: "Pork", poultry: "Poultry", game: "Lamb & game", fish: "Fish",
   soup: "Soups", dessert: "Desserts", buffet: "Buffets (per 100 g)", trucks: "Food trucks" };
-const SHORT = { vegi: "Vegi" };
+const SHORT = { vegi: "Vegi", game: "Lamb/game" };
 // the coloured labels on a dish: Vegan / Vegi, or its meats
 export const dietTags = (d) => (d.veg === 2 ? ["vegan"] : d.veg === 1 ? ["vegi"] : meatOf(d));
 const tagsHtml = (d, cls = "ftags") => { const t = dietTags(d); return t.length ? `<span class="${cls}">${t.map((k) => `<span class="ftag t-${k}">${SHORT[k] || TAG_LABEL[k]}</span>`).join("")}</span>` : ""; };
@@ -372,8 +377,8 @@ function card(d, data, ctx) {
     <div class="dphoto">${photo(d, "dimg")}${badge}${me.favScope === "here" ? `<span class="dbadge here">${HEART}only here</span>` : ""}<button type="button" class="cfav${me.favScope === "here" ? " here" : ""}" data-dish-fav="${id}" aria-pressed="${me.fav}" aria-label="${esc(favLabel)}" title="${esc(favLabel)}">${HEART}</button></div>
     <div class="dbody">
       <div class="dname"><button type="button" class="dopen">${esc(d.name)}</button></div>
-      ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
-      ${tagsHtml(d)}
+      <span class="ddesc">${esc(d.desc || "")}</span>
+      ${tagsHtml(d) || `<span class="ftags"></span>`}
       <span class="dwhere">${where}</span>
       <span class="dfoot">${starsMark(me, `<span class="drate none">☆ Rate</span>`)}<b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
     </div>
@@ -417,12 +422,9 @@ export function view(data, ui, ctx) {
 
   if (ui.view === "week") {
     // the week Today shows (at the weekend: the next one), from today on
-    const mon = mondayOf(showDay(data)), now = iso(new Date()), meals = mealsFor("week", data, null, ui.meal);
-    const dishes = all.filter((d) => meals.includes(d.meal)), visits = meals.includes("lunch") ? truckVisits(ctx.trucks, ui, ctx) : [];
-    const week = [...new Set([...dishes.map((d) => d.date), ...visits.map((v) => v.date)])].sort().filter((d) => mondayOf(d) === mon && d >= now);
+    const { week, dishes, visits } = weekOf(data, ui, ctx, all), meals = mealsFor("week", data, null, ui.meal);
     const pick = week.includes(ui.wday) ? ui.wday : "all";
-    const chips = `<div class="mdays" role="group" aria-label="Day">${[["all", "All"], ...week.map((d) => [d, dayName(d)])].map(([v, l]) =>
-      `<button type="button" class="chip" data-mday="${v}" aria-pressed="${pick === v}">${l}</button>`).join("")}</div>`;
+    const chips = weekChips(week, pick);
     const list = sortDishes(dishes.filter((d) => (pick === "all" ? week.includes(d.date) : d.date === pick)), data, ui, ctx);
     const mealL = meals.length > 1 ? "" : meals[0] === "dinner" ? " · dinner only" : " · lunch only";
     return seg + uzhNote + chips + (visits.length ? trucksWeek(ctx.trucks, ui, ctx, pick === "all" ? week : [pick]) : "")
@@ -458,6 +460,17 @@ export function view(data, ui, ctx) {
   return seg + (items.length ? `<ul class="drows">${items.join("")}</ul>` : `<p class="empty">Nothing matches. Try removing a filter.</p>`);
 }
 
+// This week's days (at the weekend: the next week's), from today on, with the dishes and truck visits of the meals shown
+export function weekOf(data, ui, ctx, all = filtered(data, ui, ctx)) {
+  const mon = mondayOf(showDay(data)), now = iso(new Date()), meals = mealsFor("week", data, null, ui.meal);
+  const dishes = all.filter((d) => meals.includes(d.meal)), visits = meals.includes("lunch") ? truckVisits(ctx.trucks, ui, ctx) : [];
+  const week = [...new Set([...dishes.map((d) => d.date), ...visits.map((v) => v.date)])].sort().filter((d) => mondayOf(d) === mon && d >= now);
+  return { week, dishes, visits };
+}
+// the day chips (All, Mon, Tue, …): above the list on phones, in the filter row on wider screens (app.js, style.css)
+export const weekChips = (week, pick, cls = "") => `<div class="mdays${cls ? ` ${cls}` : ""}" role="group" aria-label="Day">${[["all", "All"], ...week.map((d) => [d, dayName(d)])].map(([v, l]) =>
+  `<button type="button" class="chip" data-mday="${v}" aria-pressed="${pick === v}">${l}</button>`).join("")}</div>`;
+
 // One mensa (from the map, ./#mensa=<name>): its hours, how full it is now and the quietest time today, then its dishes
 function oneHead(data, ctx) {
   const ms = Object.values(data.mensas).filter((m) => m.name === ctx.one);
@@ -488,6 +501,7 @@ function factsHtml(d) {
       ${d.trace?.length ? `<p class="sub">May contain traces of ${d.trace.map(esc).join(", ")}.</p>` : ""}
       <p class="sub">Ask at the counter if it matters: recipes can change on the day.</p></section>`);
   }
+  if (d.orig) parts.push(`<section><h3>Origin</h3><p>${esc(d.orig)}</p></section>`);
   const n = d.nutri;
   if (n?.kcal) {
     parts.push(`<section><h3>Nutrition <small>per portion${n.g ? `, ${n.g} g` : ""}</small></h3><table class="nutri">${NUTRI.filter(([k]) => n[k] != null)
@@ -550,8 +564,8 @@ export const findDish = (data, id) => {
 };
 
 // ---- for the map (map.js): each mensa's ♥ dishes on the day the Mensa tab shows
-export function favsAt(data, name) {
-  const day = showDay(data);
+export function favsAt(data, name, date = null) {
+  const day = date || showDay(data);
   return (data?.dishes || []).filter((d) => d.date === day && data.mensas[d.m]?.name === name && mineFor(d, data).fav);
 }
 // A mensa's hours on a date: data/menus.json "days" (official, per day; a date that isn't there: closed), else its usual hours
@@ -564,8 +578,8 @@ export const mensaOpen = (hours, now = new Date()) => {
   return n >= +m[1] * 60 + +m[2] && n < +m[3] * 60 + +m[4];
 };
 // A mensa's dishes on the day the Mensa tab shows (the map's popup), lunch before dinner
-export function dishesAt(data, name) {
-  const day = showDay(data);
+export function dishesAt(data, name, date = null) {
+  const day = date || showDay(data);
   return (data?.dishes || []).filter((d) => d.date === day && data.mensas[d.m]?.name === name)
     .sort((a, b) => (a.meal === "dinner") - (b.meal === "dinner"));
 }

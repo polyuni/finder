@@ -38,6 +38,9 @@
   }
   .float a { color: var(--accent); }
   .float button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  /* the day picker: a small pill like the others */
+  .float .daysel { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 0; font: 600 15px system-ui, sans-serif; cursor: pointer;
+    background: var(--card); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / .2); }
   .float .back { width: 40px; padding: 0; justify-content: center; flex-shrink: 0; }
   .back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
   /* one pill holding both choices, so they read as "pick one" */
@@ -60,25 +63,23 @@
   :root[data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--muted); }
 
   .pin { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-  .pin span {
+  .pin > span {
     display: flex; align-items: center; gap: 5px; white-space: nowrap;
     padding: 6px 11px; border-radius: 999px; font: 650 14px/1.2 system-ui, sans-serif;
     background: #1d1f24; color: #fff; border: 2px solid var(--c);
     box-shadow: 0 2px 8px rgb(0 0 0 / .3);
   }
-  .pin span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .pin > span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
   .pin i { width: 2px; height: 26px; background: #1d1f24; }           /* stem: the pin "stands" on the building */
   .pin em { width: 10px; height: 4px; border-radius: 50%; background: rgb(0 0 0 / .35); }  /* ground shadow */
-  .pin.dot span { font-size: 0; padding: 2px; gap: 0; }   /* decluttered: just the coloured dot, still tappable */
+  .pin.dot > span { font-size: 0; padding: 2px; gap: 0; }   /* decluttered: just the coloured dot, still tappable */
   .pin.dot i { height: 10px; }
   .pin.mensa { --c: var(--accent); }
-  /* your ♥ dish at a mensa: its photo above the pin (pink ring), its name on hover */
-  .pin { position: relative; }
-  .pdish { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
-  .pdimg { display: block; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 3px solid #f4638c; box-shadow: 0 2px 6px rgb(0 0 0 / .3); background: var(--card); }
+  /* your ♥ dish at a mensa: its photo above the pin (pink ring); tapped, the dish's window in the list */
+  .pdish { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); display: block; border-radius: 50%; }
+  .pdish:hover .pdimg { transform: scale(1.08); }
+  .pdimg { transition: transform .12s; display: block; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 3px solid #f4638c; box-shadow: 0 2px 6px rgb(0 0 0 / .3); background: var(--card); }
   .pdimg.nophoto svg { width: 22px; }
-  .pdname { display: none; max-width: 160px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
-  .pin:hover .pdname { display: block; }
   .pin.dot .pdish { display: none; }
   /* a mensa's dishes in its popup: small cards, tap one for its window in the list */
   .pop .mcards { display: flex; gap: 6px; margin: 6px 0 2px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }

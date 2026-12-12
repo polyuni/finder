@@ -182,6 +182,8 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   const dish = (name, desc = "", veg = 0, allerg) => ({ name, desc, veg, p: [8], allerg });
   const poulet = dish("Poulet Cordon Bleu", "Pommes"), lachs = dish("Lachsfilet", "Reis"), rind = dish("Rinds-Geschnetzeltes"), thai = dish("Red Curry", "", 0, ["Fisch"]);
   assert.deepEqual([meatOf(poulet), meatOf(lachs), meatOf(rind), meatOf(thai)], [["pork", "poultry"], ["fish"], ["beef"], ["fish"]]);
+  // the declaration wins: "Paniertes Schnitzel" is pork by "Schwein CH"; "Wildschwein-Entrecôte" is game by "Wild"
+  assert.deepEqual([meatOf({ ...dish("Paniertes Schnitzel"), orig: "Schwein CH" }), meatOf({ ...dish("Wildschwein-Entrecôte"), orig: "Wild (Spanien)" }), meatOf(dish("Lammcurry"))], [["pork"], ["game"], ["game"]]);
   assert.deepEqual([meatOf(dish("Chicken Burger")), meatOf(dish("BBQ Burger")), meatOf(dish("Chicken Bowl", "Sushireis"))], [["poultry"], ["beef"], ["poultry"]]);
   assert.deepEqual([dietTags(dish("Planted Chicken", "", 2)), dietTags(soup)], [["vegan"], ["vegi"]]);
   assert.deepEqual([hide({ beef: -1 }, rind), hide({ beef: -1 }, lachs), hide({ fish: 1 }, lachs), hide({ fish: 1 }, rind)], [true, false, false, true]);

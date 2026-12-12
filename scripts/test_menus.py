@@ -1,7 +1,7 @@
 """python3 scripts/test_menus.py: the mensa menu reader in scripts/fetch_menus.py, on an answer shaped like ETH's."""
 import datetime as dt
 
-from fetch_menus import (apply_detail, by_group, carried_over, dish_key, due, mensas, nice_name, parse_eth, parse_uzh_detail,
+from fetch_menus import (apply_detail, eth_origin, by_group, carried_over, dish_key, due, mensas, nice_name, parse_eth, parse_uzh_detail,
                          parse_uzh_week, prices, update_history, uzh_hours, words)
 import json
 import rsc
@@ -176,3 +176,11 @@ assert ms["eth:9:lunch"]["hours"] == "11:15–13:30" and ms["eth:9:lunch"]["buil
 assert "2026-12-12" not in ms["uzh:mensa:lunch"]["days"] and ms["uzh:obere-mensa:lunch"]["building"] == "MEN"
 
 print("menus ok")
+
+# the meat and fish declaration: ETH's meat types and fishing methods, UZH's dish page
+assert eth_origin({"meat-type-array": [{"desc": "Schwein", "origin-array": [{"desc": "Schweiz"}]}, {"desc": "Huhn"}],
+                   "fishing-method-array": [{"desc": "Zucht", "origin-array": [{"desc": "Vietnam"}]}]}) == "Schwein (Schweiz), Huhn, Fisch: Zucht (Vietnam)"
+assert eth_origin({}) == ""
+assert parse_uzh_detail({"served": {"originDeclaration": " Schwein CH "}})["orig"] == "Schwein CH"
+assert apply_detail({"desc": "x"}, {"orig": "Schwein CH"})["orig"] == "Schwein CH"
+print("origin ok")
