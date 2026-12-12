@@ -1,8 +1,8 @@
 """python3 scripts/test_menus.py: the mensa menu reader in scripts/fetch_menus.py, on an answer shaped like ETH's."""
 import datetime as dt
 
-from fetch_menus import (apply_detail, by_group, carried_over, dish_key, due, nice_name, parse_eth, parse_uzh_detail,
-                         parse_uzh_week, prices, update_history, words)
+from fetch_menus import (apply_detail, by_group, carried_over, dish_key, due, mensas, nice_name, parse_eth, parse_uzh_detail,
+                         parse_uzh_week, prices, update_history, uzh_hours, words)
 import json
 import rsc
 
@@ -158,5 +158,21 @@ prev = [{"m": "eth:9:lunch", "date": "2026-12-08"}, {"m": "uzh:mensa:lunch", "da
         {"m": "uzh:mensa:lunch", "date": "2026-12-15"}, {"m": "uzh:platte-14:lunch", "date": "2026-12-08"}]
 assert carried_over(prev, [("uzh:mensa:lunch", dt.date(2026, 12, 7))]) == [prev[1]]
 assert carried_over(prev, [("eth", dt.date(2026, 12, 7))]) == [prev[0]]
+
+# Each day's serving times: ETH's from the menu service (per meal), UZH's from the lecture periods
+hours = {}
+parse_eth(ROOT, MON, hours)
+assert hours == {"eth:9:lunch": {"2026-12-08": "11:15–13:30"}, "eth:9:dinner": {"2026-12-08": "17:30–19:30"}}, hours
+day = lambda s: dt.date.fromisoformat(s)
+assert uzh_hours("untere-mensa", "dinner", day("2026-12-15")) == "17:00–19:00"  # lecture period
+assert uzh_hours("untere-mensa", "dinner", day("2027-01-11")) is None  # in between: no dinner
+assert uzh_hours("untere-mensa", "lunch", day("2027-01-11")) == "11:00–14:30"
+assert uzh_hours("obere-mensa", "lunch", day("2027-01-11")) is None  # closed in between
+assert uzh_hours("untere-mensa", "lunch", day("2026-12-22")) is None  # Christmas break
+assert uzh_hours("mensa", "lunch", day("2026-12-12")) is None  # Saturday
+ms = mensas([MON], hours, {"eth:9:lunch": {"days": {"2026-12-07": "11:00–14:00", "2026-11-30": "x"}}}, day("2026-12-08"))
+assert ms["eth:9:lunch"]["days"] == {"2026-12-07": "11:00–14:00", "2026-12-08": "11:15–13:30"}  # kept + new, this week only
+assert ms["eth:9:lunch"]["hours"] == "11:15–13:30" and ms["eth:9:lunch"]["building"] == "MM"
+assert "2026-12-12" not in ms["uzh:mensa:lunch"]["days"] and ms["uzh:obere-mensa:lunch"]["building"] == "MEN"
 
 print("menus ok")

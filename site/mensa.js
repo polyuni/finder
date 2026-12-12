@@ -360,8 +360,8 @@ const starsMark = (me, empty = "") => me.r
   : empty;
 
 // the mensa's name in blue: its building on the map, the mensa's popup open
-const mensaLink = (m) => m.building && BUILDINGS[m.building]
-  ? `<a class="mlink" href="map.html#mensa@${esc(encodeURIComponent(m.building))}" title="${esc(m.name)} on the map">${esc(m.name)}</a>` : esc(m.name);
+// the mensa's name in blue: a choice of its building on the map, or all its dishes (app.js openMensaChoice)
+const mensaLink = (m) => `<button type="button" class="mlink" data-mlink="${esc(m.name)}" title="${esc(m.name)}: on the map, or all its dishes">${esc(m.name)}</button>`;
 function card(d, data, ctx) {
   const m = data.mensas[d.m], me = mineFor(d, data), dist = mensaDist(m, ctx.pos);
   const id = `${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}`;
@@ -369,7 +369,7 @@ function card(d, data, ctx) {
   const where = [mensaLink(m), ...[lineName(d.line), d.meal === "dinner" ? "dinner" : "", dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).map(esc), occHtml(ctx.occ?.[m.name])].filter(Boolean).join(" · ");
   const favLabel = me.fav ? (me.favScope === "here" ? `♥ only at ${m.name}: change` : "♥ at every mensa: change") : "Add to favourites";
   return `<article class="dish${me.fav ? " isfav" : ""}${me.favScope === "here" ? " favhere" : ""}" data-dish="${id}">
-    <div class="dphoto">${photo(d, "dimg")}${badge}${me.favScope === "here" ? `<span class="dbadge here">♥ only here</span>` : ""}<button type="button" class="cfav${me.favScope === "here" ? " here" : ""}" data-dish-fav="${id}" aria-pressed="${me.fav}" aria-label="${esc(favLabel)}" title="${esc(favLabel)}">${HEART}</button></div>
+    <div class="dphoto">${photo(d, "dimg")}${badge}${me.favScope === "here" ? `<span class="dbadge here">${HEART}only here</span>` : ""}<button type="button" class="cfav${me.favScope === "here" ? " here" : ""}" data-dish-fav="${id}" aria-pressed="${me.fav}" aria-label="${esc(favLabel)}" title="${esc(favLabel)}">${HEART}</button></div>
     <div class="dbody">
       <div class="dname"><button type="button" class="dopen">${esc(d.name)}</button></div>
       ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
@@ -463,7 +463,8 @@ function oneHead(data, ctx) {
   const ms = Object.values(data.mensas).filter((m) => m.name === ctx.one);
   if (!ms.length) return "";
   const m = ms[0], o = ctx.occ?.[m.name];
-  const hours = ms.map((x) => `${x.meal === "dinner" ? "dinner" : "lunch"} ${esc(x.hours || "")}`).join(" · ");
+  const hrs = ms.map((x) => [x.meal, hoursToday(x)]), hours = hrs.some(([, h]) => h)
+    ? hrs.filter(([, h]) => h).map(([meal, h]) => `${meal === "dinner" ? "dinner" : "lunch"} ${esc(h)}`).join(" · ") : "closed today";
   const occ = o ? `<p class="monow">${o.pct != null ? `Now ${occHtml(o)}` : "No live count right now"}${o.best ? ` · <span>quietest today around <b>${esc(o.best)}</b> (usually ${o.bestPct}%)</span>` : ""}</p>`
     : `<p class="sub">No occupancy data for this mensa.</p>`;
   return `<section class="monehead"><div class="mone1"><div><h2>${esc(m.name)}</h2>
@@ -507,7 +508,7 @@ export function dishHtml(d, data, ctx) {
   return `<div class="dhero">${photo(d, "himg")}</div>
     <div class="dhead">
       <div><h2 id="dishTitle">${esc(d.name)}</h2>
-        <p class="sub">${mensaLink(m)}${d.line ? ` · ${esc(lineName(d.line))}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(m.hours)}${ctx.occ?.[m.name]?.pct != null ? ` · ${occHtml(ctx.occ[m.name])}` : ""}</p></div>
+        <p class="sub">${mensaLink(m)}${d.line ? ` · ${esc(lineName(d.line))}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(hoursOn(m, d.date) || m.hours)}${ctx.occ?.[m.name]?.pct != null ? ` · ${occHtml(ctx.occ[m.name])}` : ""}</p></div>
       <button type="button" class="dfav${me.favScope === "here" ? " here" : ""}" data-dfav aria-pressed="${me.fav}" aria-label="Favourite dish">${me.fav ? "♥" : "♡"}</button>
     </div>
     ${d.desc ? `<p class="ddesc2">${esc(d.desc)}</p>` : ""}
@@ -531,13 +532,14 @@ export function scopeHtml(d, data, field, value) {
   const me = mineFor(d, data), cur = field === "fav" ? me.favScope : me.rScope, set = field === "fav" ? me.fav : me.r;
   const what = field === "fav" ? "♥" : stars(value);
   const on = (sc) => cur === sc && (field === "fav" || me.r === value);
+  const icon = field === "fav" ? HEART : "★";
   return `<p class="scopekick">${field === "fav" ? (me.fav ? "Your ♥" : "♥ this dish") : `Rate it <span class="drate">${what}</span>`}</p>
     <h2 id="scopeTitle">${esc(d.name)}</h2>
     <div class="scopebtns">
       <button type="button" class="scopebtn here" data-scope="here" aria-pressed="${on("here")}">
-        <b>${what} only at ${esc(me.at)}</b><small>Just here. Violet, marked “here”.</small></button>
+        <span class="scopeic">${icon}</span><span><b>Only at ${esc(me.at)}</b><small>This dish here, nowhere else</small></span></button>
       <button type="button" class="scopebtn all" data-scope="all" aria-pressed="${on("all")}">
-        <b>${what} at every mensa</b><small>Wherever it’s on, also under a similar name. ${field === "fav" ? "Pink" : "Gold"}.</small></button>
+        <span class="scopeic">${icon}</span><span><b>At every mensa</b><small>Wherever it’s on, also under a similar name</small></span></button>
     </div>
     ${set ? `<p class="scopefoot"><button type="button" class="rmbtn" data-scope="remove">${field === "fav" ? "Remove ♥" : "Remove rating"}</button></p>` : ""}`;
 }
@@ -552,9 +554,26 @@ export function favsAt(data, name) {
   const day = showDay(data);
   return (data?.dishes || []).filter((d) => d.date === day && data.mensas[d.m]?.name === name && mineFor(d, data).fav);
 }
+// A mensa's hours on a date: data/menus.json "days" (official, per day; a date that isn't there: closed), else its usual hours
+export const hoursOn = (m, date) => (m?.days ? m.days[date] ?? null : m?.hours ?? null);
+export const hoursToday = (m, now = new Date()) => hoursOn(m, iso(now));
 export const mensaOpen = (hours, now = new Date()) => {
   const m = String(hours || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
   if (!m) return null;
   const n = now.getHours() * 60 + now.getMinutes();
   return n >= +m[1] * 60 + +m[2] && n < +m[3] * 60 + +m[4];
 };
+// A mensa's dishes on the day the Mensa tab shows (the map's popup), lunch before dinner
+export function dishesAt(data, name) {
+  const day = showDay(data);
+  return (data?.dishes || []).filter((d) => d.date === day && data.mensas[d.m]?.name === name)
+    .sort((a, b) => (a.meal === "dinner") - (b.meal === "dinner"));
+}
+export const dishId = (d) => `${d.m}|${d.date}|${d.line}|${d.meal}`;
+// a small card for the map: photo, name, price; it opens the dish's window in the list (./#dish=<id>)
+export function miniCard(d, data, group) {
+  const me = mineFor(d, data);
+  return `<a class="mcard${me.fav ? " isfav" : ""}${me.favScope === "here" ? " here" : ""}" href="./#dish=${esc(encodeURIComponent(dishId(d)))}" title="${esc(d.name)}">
+    ${photo(d, "mcimg")}<span class="mcname">${esc(d.name)}</span>
+    <span class="mcfoot">${d.meal === "dinner" ? "<small>dinner</small>" : ""}<b>${fmt(price(d, group))}</b></span></a>`;
+}

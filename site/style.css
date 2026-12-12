@@ -522,6 +522,7 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .mseg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
 .mhead { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
 .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .dishes { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; } .dname { font-size: 15px; } .ddesc, .dwhere { font-size: 13px; } }
 .dish { cursor: pointer; display: flex; flex-direction: column; text-align: left; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .dish:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dish.isfav { border-color: color-mix(in srgb, #d81b60 45%, var(--line)); }
@@ -643,7 +644,8 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --here: #b794f6; --fav: #f4638c; } }
 .cfav.here[aria-pressed="true"], :root .cfav.here[aria-pressed="true"] { color: var(--here); border-color: color-mix(in srgb, var(--here) 45%, var(--card)); }
 .dish.favhere { border-color: color-mix(in srgb, var(--here) 55%, var(--line)); }
-.dbadge.here { color: var(--here); }
+.dbadge.here { color: var(--here); top: 6px; height: 34px; padding: 0 11px 0 9px; gap: 4px; }
+.dbadge svg { width: 13px; height: 13px; flex: none; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .drate.here, :root .drate.here:not(.low) { color: var(--here); }
 .scopetag { margin-left: 4px; padding: 0 5px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0; vertical-align: 2px; color: var(--here); background: color-mix(in srgb, var(--here) 14%, transparent); }
 .hrt { color: var(--fav); } .hrt.here { color: var(--here); }
@@ -659,11 +661,19 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 .scopekick .drate { font-size: 14px; }
 .scopedlg h2 { margin: 0 36px 0 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
 .scopebtns { display: grid; gap: 8px; margin: 12px 0 0; }
-.scopebtn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 11px 14px; border-radius: 12px; border: 1.5px solid var(--line); border-left-width: 5px; background: var(--card); }
+.scopebtn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--card); color: var(--text); --c: var(--accent); transition: background .15s, border-color .15s; }
+.scopebtn > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .scopebtn b { font-size: 15px; } .scopebtn small { color: var(--muted); font-size: 12.5px; }
-.scopebtn.here { border-left-color: var(--here); } .scopebtn.here b { color: var(--here); }
-.scopebtn.all { border-left-color: var(--fav); } .scopebtn.all b { color: var(--fav); }
-.scopebtn[aria-pressed="true"] { background: color-mix(in srgb, var(--chip) 70%, var(--card)); border-color: currentColor; }
+.scopebtn.here { --c: var(--here); } .scopebtn.all { --c: var(--fav); }
+.scopeic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; line-height: 1;
+  color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.scopeic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.scopebtn:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
+.scopebtn[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--card)); }
+.scopebtn[aria-pressed="true"] .scopeic { color: var(--card); background: var(--c); }
+.scopebtn[aria-pressed="true"] .scopeic svg { fill: currentColor; }
+.scopebtn.go { text-decoration: none; }
 .scopebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .scopefoot { display: flex; justify-content: flex-end; margin: 12px 0 0 !important; }
 .rmbtn { cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; padding: 9px 18px; border-radius: 10px; color: var(--high);
@@ -712,7 +722,7 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 .tchip .xm { font-weight: 800; }
 .mfilters .fnote { margin: 0 10px 4px; font-size: 11.5px; color: var(--muted); }
 /* the price range: two handles on one track */
-.frange { position: relative; height: 28px; margin: 2px 14px 0; }
+.frange { position: relative; height: 28px; margin: 4px 16px 10px; }
 .frange::before, .frange::after { content: ""; position: absolute; top: 12px; height: 4px; border-radius: 2px; }
 .frange::before { left: 0; right: 0; background: var(--line); }
 .frange::after { left: var(--a); right: calc(100% - var(--b)); background: var(--accent); }
@@ -722,7 +732,7 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 .frange input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 22px; height: 22px; margin-top: 3px; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / .25); cursor: grab; }
 .frange input::-moz-range-thumb { pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / .25); cursor: grab; }
 .frange input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mfilters .frangev { margin: 0 10px 4px; font-size: 13px; display: flex; justify-content: space-between; }
+.mfilters .frangev { margin: 0 10px; font-size: 13px; display: flex; justify-content: space-between; }
 
 /* Wider screens: a wider page (not the whole screen); libraries and classrooms in two columns */
 @media (min-width: 1000px) {
@@ -733,7 +743,8 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 @media (min-width: 1300px) { :root { --page: 1200px; } }
 
 /* Mensa: the mensa's name in blue (to the map), how full it is, one mensa's head (from the map) */
-.mlink { color: var(--accent); font-weight: 600; text-decoration: none; }
+.mlink { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: none; }
+.mlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .mlink:hover { text-decoration: underline; }
 .occ { font-weight: 700; } .occ.low { color: var(--low); } .occ.medium { color: var(--medium); } .occ.high { color: var(--high); }
 .monehead { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 4px; }
@@ -749,3 +760,26 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 .mfilters .padd { color: var(--accent); background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent) 50%, transparent); }
 .mfilters .fprof { margin: 2px 10px 6px; }
 .mfilters .fnote .linkbtn { font-size: 11.5px; margin-left: 4px; }
+
+/* Filters panel (every tab): scrolls, with a footer that stays at its bottom (Save / Delete, or Clear filters) */
+.ddmenu.mfilters { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.mfilters .fscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 6px 10px; }
+.mfilters .ffoot { flex: none; display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--card); }
+.mfilters .fbtn { all: unset; box-sizing: border-box; cursor: pointer; padding: 9px 16px; border-radius: 10px; font-size: 14px; font-weight: 650; color: var(--accent);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.mfilters .fbtn.save:not([disabled]) { color: var(--accent-ink, #fff); background: var(--accent); border-color: var(--accent); }
+.mfilters .fbtn[disabled] { cursor: default; opacity: .55; }
+.mfilters .fbtn.del { margin-left: auto; color: var(--high); border-color: color-mix(in srgb, var(--high) 50%, var(--line)); background: color-mix(in srgb, var(--high) 8%, var(--card)); }
+.mfilters .fbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mfilters .fwhen { display: flex; gap: 6px; margin: 4px 10px 6px; }
+.mfilters .fwhen select { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.mfilters .fone { margin: 2px 10px 8px; }
+.mfilters .fone .frangev { margin: 0 0 2px; display: block; }
+/* a one-handle slider: the filled part up to the handle */
+.fslider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 0; padding: 0 !important; border: 0 !important; background: none !important; cursor: pointer; }
+.fslider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--p), var(--line) var(--p)); }
+.fslider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--p), var(--line) var(--p)); }
+.fslider::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+.fslider::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+.fslider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.mfilters .fsub { margin: 6px 10px 0; font-size: 12px; font-weight: 600; color: var(--muted); }

@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
-import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml } from "../site/mensa.js";
+import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -159,7 +159,7 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   const sv = mensaView(data, { view: "today", sort: "price", favOnly: false, meal: "lunch", wday: "all", day: isoToday }, ctx);
   assert.ok(sv.includes('class="scopetag">here<'), "a rating only for this mensa is marked");
   const pop = scopeHtml(curryA, data, "r", 3);
-  assert.ok(pop.includes('data-scope="here"') && pop.includes("only at Mensa A") && pop.includes('data-scope="remove"'));
+  assert.ok(pop.includes('data-scope="here"') && pop.includes("Only at Mensa A") && pop.includes('data-scope="remove"'));
   data.dishes.pop();
 
   // Hide filters and the meal
@@ -199,6 +199,12 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.deepEqual(favsAt(data, "Mensa B").map((d) => d.key), ["burger"]);
   const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d; };
   assert.deepEqual([mensaOpen("11:15–13:30", at(12, 0)), mensaOpen("11:15–13:30", at(13, 30)), mensaOpen(null)], [true, false, null]);
+  // official hours per day: a date that isn't listed is closed; no "days" (an older file): the usual hours
+  const mm = { hours: "11:00–14:00", days: { "2026-12-14": "11:15–14:00" } };
+  assert.deepEqual([hoursOn(mm, "2026-12-14"), hoursOn(mm, "2026-12-13"), hoursOn({ hours: "11:00–14:00" }, "2026-12-13")], ["11:15–14:00", null, "11:00–14:00"]);
+  const day = dishesAt(data, "Mensa B");
+  assert.ok(day.every((d) => data.mensas[d.m].name === "Mensa B"));
+  if (day[0]) assert.ok(miniCard(day[0], data, 0).includes(`href="./#dish=`));
   assert.ok(occHtml({ pct: 30 }).includes("30% · quiet") && occHtml({ pct: 90 }).includes("full") && occHtml({ pct: null }) === "");
   const ft = { places: { p: { uni: "eth", campus: "Zentrum" } }, trucks: { a: { name: "A", tags: ["vegan"] }, b: { name: "B", tags: [] } },
     visits: [{ t: "a", place: "p" }, { t: "b", place: "p" }] };

@@ -2,7 +2,8 @@
 
 The ETH part is a port of the scraper in roominfo_checker by Oliver Saravanja (github.com/ollie-sara/roominfo_checker),
 MIT licensed, see licenses/roominfo_checker-MIT.txt. Writes site/data/rooms.json:
-{"generated": iso, "rooms": [{"building", "floor", "room", "seats", "busy": [[from, to], ...], "uni"?: "uzh"}]}
+{"generated": iso, "rooms": [{"building", "floor", "room", "seats", "busy": [[from, to], ...], "uni"?: "uzh",
+  "type"?: "lecture" | "seminar", "flex"?: true when the tables can be moved}]}
 Stdlib only, so it runs on the server without a virtualenv.
 """
 import datetime as dt
@@ -74,6 +75,15 @@ def uzh_rooms(start, end):
     return out
 
 
+def room_kind(r):
+    """The room's type and whether its tables move (ETH's /rooms: "Hörsaal" / "Seminare / Kurse", seating "variabel")."""
+    kind = {"Hörsaal": "lecture", "Seminare / Kurse": "seminar"}.get(r.get("type") or "")
+    out = {"type": kind} if kind else {}
+    if r.get("seating") in ("variabel", "fest"):
+        out["flex"] = r["seating"] == "variabel"
+    return out
+
+
 def main():
     today = dt.date.today()
     start, end = today.isoformat(), (today + dt.timedelta(days=7)).isoformat()
@@ -98,7 +108,7 @@ def main():
                 continue
             allocs = get(f"/rooms/{name}/allocations", **{"from": start, "to": end})
             busy = sorted([a["date_from"], a["date_to"]] for a in allocs)
-            out.append({"building": b, "floor": f, "room": n, "seats": r.get("seats"), "busy": busy})
+            out.append({"building": b, "floor": f, "room": n, "seats": r.get("seats"), "busy": busy, **room_kind(r)})
         except Exception as e:  # one broken room must not kill the whole run
             print(f"skip {name}: {e}", file=sys.stderr)
     if not out:
