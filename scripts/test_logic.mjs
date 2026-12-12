@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
-import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits } from "../site/mensa.js";
+import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml } from "../site/mensa.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -189,6 +189,17 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.deepEqual([hide({ soup: 1, vegi: 1 }, soup), hide({ soup: 1 }, rind), hide({ trucks: 1 }, rind)], [false, true, true]);
   assert.equal(hide({ soup: -1, beef: true }, rind), true); // older true: hide
   assert.equal(hideCount({ beef: 1, fish: -1, vegi: 0 }), 2);
+  // Filters → Mensas (1 only, -1 hide), one mensa from the map, the price slider's ends, the map's ♥ dishes
+  const names = (f) => filtered(data, {}, { ...ctx, ...f }).map((d) => data.mensas[d.m].name);
+  assert.deepEqual([...new Set(names({ hide: { mx: { "Mensa B": -1 } } }))], ["Mensa A"]);
+  assert.deepEqual([...new Set(names({ hide: { mx: { "Mensa B": 1 } } }))], ["Mensa B"]);
+  assert.deepEqual([...new Set(names({ one: "Mensa B", hide: { mx: { "Mensa B": -1 } } }))], ["Mensa B"]);
+  assert.equal(hideCount({ mx: { "Mensa A": 1, "Mensa B": -1 } }), 2);
+  assert.deepEqual([priceRange(data, 0), priceRange(data, 2)], [[7.5, 12.5], [14.5, 18.5]]);
+  assert.deepEqual(favsAt(data, "Mensa B").map((d) => d.key), ["burger"]);
+  const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d; };
+  assert.deepEqual([mensaOpen("11:15–13:30", at(12, 0)), mensaOpen("11:15–13:30", at(13, 30)), mensaOpen(null)], [true, false, null]);
+  assert.ok(occHtml({ pct: 30 }).includes("30% · quiet") && occHtml({ pct: 90 }).includes("full") && occHtml({ pct: null }) === "");
   const ft = { places: { p: { uni: "eth", campus: "Zentrum" } }, trucks: { a: { name: "A", tags: ["vegan"] }, b: { name: "B", tags: [] } },
     visits: [{ t: "a", place: "p" }, { t: "b", place: "p" }] };
   const tv = (h) => truckVisits(ft, {}, { uni: "both", campuses: [], hide: h }).map((v) => v.t).join("");

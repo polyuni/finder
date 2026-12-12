@@ -2,6 +2,7 @@ import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, o
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
 import { pull as pullFavs } from "./sync.js";
 import { usual, period } from "./trends.js";
+import { favsAt, mensaOpen, MENSA_SPACE, busyWord, photo } from "./mensa.js";
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
 const VIEWS = { z: { center: [8.5487, 47.3772], zoom: 16.6 }, h: { center: [8.5085, 47.4085], zoom: 16.4 },
   i: { center: [8.5495, 47.3972], zoom: 16.4 }, o: { center: [8.5465, 47.4125], zoom: 16.2 } };
@@ -105,7 +106,7 @@ map.on("sourcedata", (e) => {
 });
 setTimeout(showBuildings, 3000); // no ETH building in sight: show the rest anyway
 
-let byBuilding = new Map(), roomsBy = new Map(), trMeta = null, loadedAt = 0;
+let byBuilding = new Map(), roomsBy = new Map(), trMeta = null, loadedAt = 0, menus = null;
 const add = (m, b, x) => BUILDINGS[b] && (m.get(b) ?? m.set(b, []).get(b)).push(x);
 function useData([spaces, avail, roomData, uzh, tr, extra]) {
   const live = withExtra(new Map(avail.data.map((a) => [a.id, a.attributes])), extra);
@@ -162,6 +163,37 @@ function spacesPin(xs) {
     seatsText(s.seats, usualNow(s)), s.description ? `<small title="${esc(s.description)}">${esc(s.description)}</small>` : "")),
     xs.some((s) => spaceFav(s) && spaceHasSpace(s))];
 }
+// ---- mensas (data/menus.json), one pin per building: open now or not, how full (where ETH counts it, mensa.js
+// MENSA_SPACE), your ♥ dishes on the day the Mensa tab shows; a mensa's name opens its dishes (./#mensa=<name>)
+function mensasBy() {
+  const out = new Map();
+  for (const m of Object.values(menus?.mensas || {})) {
+    if (!BUILDINGS[m.building]) continue;
+    const list = out.get(m.building) ?? out.set(m.building, []).get(m.building);
+    const e = list.find((x) => x.name === m.name) ?? (list.push({ name: m.name, uni: m.uni, hours: [] }), list[list.length - 1]);
+    e.hours.push([m.meal, m.hours]);
+  }
+  return out;
+}
+const spaceByTitle = (t) => { for (const xs of byBuilding.values()) for (const s of xs) if (s.title === t) return s; return null; };
+const dayShort = (s) => new Date(`${s}T12:00`).toLocaleDateString("en-GB", { weekday: "short" });
+function mensaPin(xs) {
+  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  let anyOpen = false, best = null;
+  const rows = xs.map((m) => {
+    const open = m.hours.some(([, h]) => mensaOpen(h)), s = MENSA_SPACE[m.name] && spaceByTitle(MENSA_SPACE[m.name]);
+    const pct = open && s?.pct != null ? s.pct : null;
+    anyOpen ||= open; if (pct != null) best = best == null ? pct : Math.min(best, pct);
+    const favs = favsAt(menus, m.name);
+    const status = pct != null ? `<b class="${occupancyLevel(pct)}">${pct}% · ${busyWord(pct)}</b>` : `<b class="${open ? "low" : "unknown"}">${open ? "Open" : "Closed"}</b>`;
+    return `<li><div class="r1"><a href="./#mensa=${esc(encodeURIComponent(m.name))}" title="Today's dishes at ${esc(m.name)}">${esc(m.name)}</a>${status}</div>
+      <div class="r2"><small>${m.hours.map(([meal, h]) => `${meal === "dinner" ? "dinner" : "lunch"} ${esc(h || "")}`).join(" · ")}</small></div>
+      ${favs.map((d) => `<a class="mfav" href="./#mensa=${esc(encodeURIComponent(m.name))}">${photo(d, "mimg")}<span><b class="heart">♥</b> ${esc(d.name)}${d.date !== today ? ` <small class="when">${dayShort(d.date)}</small>` : ""}</span></a>`).join("")}</li>`;
+  });
+  const fav = xs.some((m) => favsAt(menus, m.name).length);
+  return [best != null ? occupancyLevel(best) : anyOpen ? "mensa" : "unknown", best != null ? ` · ${best}%` : anyOpen ? " · open" : "",
+    (anyOpen ? 100 : 0) + xs.length, rows, fav];
+}
 function roomsPin(xs) {
   const free = xs.filter((r) => r.status.free).length, closed = xs.every((r) => r.status.closed);
   const label = (st) => st.closed ? ["Closed", "unknown"] : st.free ? [`free until ${hhmm(st.until)}`, "low"]
@@ -189,18 +221,20 @@ function declutter() {
 const queueDeclutter = () => { if (!queued) { queued = true; requestAnimationFrame(declutter); } };
 
 // opens on the list's tab (map.html#rooms), and the list follows a switch made here
-let mode = hashMode === "rooms" ? "rooms" : "spaces", markers = [];
+let mode = ["rooms", "mensa"].includes(hashMode) ? hashMode : "spaces", markers = [];
 // ETH / UZH / Both: the same choice as the list ("uni" in localStorage, JSON like the list's store)
 let uni = (() => { try { return JSON.parse(localStorage.getItem("uni")) || "both"; } catch { return "both"; } })();
 function showPins() {
   // a popup that is open stays open over a refresh (its building's new pin opens it again)
   const was = markers.find((m) => m.getPopup()?.isOpen())?.b;
   for (const m of markers) m.remove();
-  markers = [...(mode === "spaces" ? byBuilding : roomsBy)].filter(([b]) => uni === "both" || uniOf(b) === uni).map(([b, xs]) => {
-    const [level, text, prio, rows, gold] = (mode === "spaces" ? spacesPin : roomsPin)(xs);
+  const src = mode === "mensa" ? [...mensasBy()].map(([b, xs]) => [b, xs.filter((m) => uni === "both" || m.uni === uni)]).filter(([, xs]) => xs.length)
+    : [...(mode === "spaces" ? byBuilding : roomsBy)].filter(([b]) => uni === "both" || uniOf(b) === uni);
+  markers = src.map(([b, xs]) => {
+    const [level, text, prio, rows, gold] = (mode === "spaces" ? spacesPin : mode === "mensa" ? mensaPin : roomsPin)(xs);
     const el = document.createElement("div");
     el.className = `pin ${level}${gold ? " gold" : ""}`; // not "fav": style.css (loaded here too) styles .fav for the list's star button
-    el.innerHTML = `<span>${gold ? '<b class="star">★</b>' : ""}${esc(b)}${text}</span><i></i><em></em>`;
+    el.innerHTML = `<span>${gold ? (mode === "mensa" ? '<b class="heart">♥</b>' : '<b class="star">★</b>') : ""}${esc(b)}${text}</span><i></i><em></em>`;
     const [lat, lon] = BUILDINGS[b];
     const all = mode === "spaces" && roomsBy.has(b) ? `<button class="all" data-all="${esc(b)}">See all (+${roomsBy.get(b).length} rooms)</button>` : "";
     const popup = new maplibregl.Popup({ offset: 56, maxWidth: "min(320px, 88vw)" }).setHTML(
@@ -230,7 +264,7 @@ map.on("move", queueDeclutter);
 
 const bar = document.getElementById("styles");
 bar.innerHTML = `<a href="./" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
-  <div class="seg" role="group" aria-label="Show"><button data-mode="spaces">Libraries &amp; lounges</button><button data-mode="rooms">Empty classrooms</button></div>
+  <div class="seg" role="group" aria-label="Show"><button data-mode="spaces"><span class="lg">Libraries &amp; lounges</span><span class="sm">Libraries</span></button><button data-mode="rooms"><span class="lg">Empty classrooms</span><span class="sm">Rooms</span></button><button data-mode="mensa">Mensas</button></div>
   <div class="seg" role="group" aria-label="University"><button data-uni="eth">ETH</button><button data-uni="uzh">UZH</button><button data-uni="both">Both</button></div>`;
 bar.addEventListener("click", (e) => {
   const u = e.target.closest("[data-uni]");
@@ -247,6 +281,13 @@ bar.addEventListener("click", (e) => {
 showPins();
 // opened on one building (map.html#spaces@HG): its popup open (it may hold no pin for this mode: then nothing)
 if (focus) markers.find((m) => m.b === focus)?.togglePopup();
+// the mensas come with the menus (the Mensa tab's file)
+getJSON("data/menus.json").then((m) => {
+  menus = m;
+  if (mode !== "mensa") return;
+  showPins();
+  if (focus) markers.find((x) => x.b === focus)?.togglePopup();
+}).catch(() => {});
 // favourites: starred in the list (maybe in another tab since) or on another device (site/sync.js)
 const readFavs = () => { favs.clear(); for (const k of readLS("favs", [])) favs.add(k); };
 pullFavs().then((changed) => { if (changed) { readFavs(); showPins(); } }).catch(() => {});

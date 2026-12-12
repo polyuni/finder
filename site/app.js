@@ -92,9 +92,9 @@ const state = {
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
   // the Mensa tab (site/mensa.js): which view, sort, ♥ only, meal (null: by the time on Today, both on the others;
   // "lunch" | "dinner" | "both"), the week's day
-  mensa: { view: store.get("mview", "today"), sort: store.get("msort", "price"), favOnly: false, meal: null, wday: "all", day: null },
+  mensa: { view: store.get("mview", "today"), sort: store.get("msort", "price"), favOnly: false, meal: null, wday: "all", day: null, one: null },
   // Mensa → Filters: {vegan, vegi, beef, pork, poultry, fish, soup, dessert, buffet, trucks: 1 only these / -1 hide, words: "Tagessuppe, Curry", min, max (CHF)}
-  mensaHide: store.get("mensaHide", {}),
+  mensaHide: store.get("mensaHide", {}), mprof: store.get("mProfile", null), profNew: false,
   menus: null, menuHist: null, trucks: null, group: store.get("priceGroup", 0), // group: whose prices (Student, Staff, External)
   dd: null, // the open filter dropdown ("campus" | "more"), kept across re-renders
   emptiest: store.get("emptiest", false), // the "Emptiest first" chip (libraries): by occupancy only, ignoring distance and home campus
@@ -118,6 +118,7 @@ if (!state.mensaHide || typeof state.mensaHide !== "object") state.mensaHide = {
 for (const [k, v] of Object.entries(state.mensaHide)) if (v === true) state.mensaHide[k] = -1;
 for (const k of ["vegi", "vegan"]) if (state.on.mensa.includes(k)) { state.mensaHide[k] = 1; state.on.mensa = state.on.mensa.filter((x) => x !== k); }
 store.set("mensaHide", state.mensaHide); store.set("filters", state.on);
+if (state.mprof) state.mensa.meal = store.get("mProfiles", []).find((p) => p.name === state.mprof)?.meal ?? null; // the profile on: its meal too
 if (!["spaces", "rooms", "trends", "mensa"].includes(state.tab)) state.tab = "spaces";
 state.tr.cmp = state.cmp;
 
@@ -334,8 +335,8 @@ function mensaChips(here) {
       `<button type="button" role="menuitemradio" data-msort="${k}" aria-checked="${activeSort[0] === k}"><span class="radio" aria-hidden="true"></span><span>${esc(long)}</span></button>`).join("")}</div>` : ""}</div>`;
   const campuses = FILTERS.mensa.filter((f) => isCampus(f) && here.has(f[1]));
   return chip("mfav", "♥", m.favOnly, ` title="Your ♥ dishes only" aria-label="Your favourite dishes only"`)
+    + (m.one ? `<button class="chip" type="button" data-mone="" aria-pressed="true" title="Show every mensa">${esc(m.one)} ✕</button>` : "")
     + sortDd
-    + (m.view === "today" && state.menus?.dishes?.some((d) => d.meal === "dinner") ? chip("mmeal", meals.length > 1 ? "Lunch & dinner" : meals[0] === "dinner" ? "Dinner" : "Lunch", false, ` title="Lunch or dinner (more in Filters)"`) : "")
     + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "")
     + mensaFilters();
 }
@@ -344,7 +345,15 @@ function mensaChips(here) {
 // Applies to Today, This week and My dishes.
 function mensaFilters() {
   const h = state.mensaHide, m = state.mensa, open = state.dd === "more";
-  const n = mensa.hideCount(h) + (m.meal ? 1 : 0);
+  const n = mensa.hideCount(h) + (m.meal ? 1 : 0), prof = state.mprof, profs = store.get("mProfiles", []);
+  // Filters → Mensas: this university's (ETH / UZH / Both), by campus
+  const names = [...new Map(Object.values(state.menus?.mensas || {}).filter((x) => state.uni === "both" || x.uni === state.uni)
+    .sort((a, b) => a.campus.localeCompare(b.campus) || a.name.localeCompare(b.name)).map((x) => [x.name, x])).keys()];
+  const mchip = (name) => {
+    const st = h.mx?.[name] || 0;
+    return `<button type="button" class="tchip" data-mmx="${esc(name)}" data-st="${st === 1 ? "in" : st === -1 ? "out" : ""}" aria-label="${esc(name)}: ${st === 1 ? "only these" : st === -1 ? "hidden" : "off"}">${
+      st === -1 ? `<span class="xm" aria-hidden="true">✕</span>` : ""}${esc(name)}</button>`;
+  };
   const meals = [[null, m.view === "today" ? "Auto" : "Both"], ["lunch", "Lunch"], ["dinner", "Dinner"], ...(m.view === "today" ? [["both", "Both"]] : [])];
   const group = mensa.GROUPS[state.group].toLowerCase();
   const tchip = (k) => {
@@ -352,29 +361,64 @@ function mensaFilters() {
     return `<button type="button" class="tchip t-${k}" data-mtag="${k}" data-st="${st === 1 ? "in" : st === -1 ? "out" : ""}" aria-label="${esc(l)}: ${st === 1 ? "only these" : st === -1 ? "hidden" : "off"}">${
       st === -1 ? `<span class="xm" aria-hidden="true">✕</span>` : mensa.DIET.includes(k) ? `<span class="dot" aria-hidden="true"></span>` : ""}${esc(l)}</button>`;
   };
-  const top = mensa.priceTop(state.menus, state.group), lo = Math.min(+h.min || 0, top), hi = h.max == null || h.max === "" ? top : Math.min(+h.max, top);
-  return `<div class="dd"><button class="chip ddbtn" type="button" data-dd="more" aria-haspopup="true" aria-expanded="${open}" aria-pressed="${n > 0}">${n ? `Filters · ${n}` : "Filters"}<span class="caret" aria-hidden="true">▾</span></button>${open
+  const [bot, top] = mensa.priceRange(state.menus, state.group);
+  const lo = h.min == null || h.min === "" ? bot : Math.min(Math.max(+h.min, bot), top), hi = h.max == null || h.max === "" ? top : Math.min(Math.max(+h.max, bot), top);
+  const at = (v) => (top > bot ? (v - bot) / (top - bot) * 100 : 0);
+  return `<div class="dd"><button class="chip ddbtn" type="button" data-dd="more" aria-haspopup="true" aria-expanded="${open}" aria-pressed="${n > 0 || !!prof}">${esc(prof || "Filters")}${n ? ` · ${n}` : ""}<span class="caret" aria-hidden="true">▾</span></button>${open
     ? `<div class="ddmenu mfilters" role="menu">
+      <p class="fh">Profiles</p>
+      <div class="tchips">${profs.map((p) => `<button type="button" class="tchip pchip" data-mprof="${esc(p.name)}" aria-pressed="${p.name === prof}">${esc(p.name)}</button>`).join("")}${
+        state.profNew ? "" : `<button type="button" class="tchip padd" data-mprof-new>+ Save as profile</button>`}</div>
+      ${state.profNew ? `<div class="fin fprof"><input type="text" data-mprof-name maxlength="24" placeholder="Name, e.g. Veggie lunch" autocomplete="off"><button type="button" class="tchip pchip" data-mprof-save aria-pressed="true">Save</button></div>` : ""}
+      ${prof ? `<p class="fnote">On: changes save to “${esc(prof)}”. Tap it again to turn it off. <button type="button" class="linkbtn danger" data-mprof-del>Delete</button></p>` : ""}
       <p class="fh">Meal</p>
       <div class="fseg" role="group" aria-label="Meal">${meals.map(([v, l]) => `<button type="button" data-mmeal="${v || ""}" aria-pressed="${(m.meal || null) === v}">${l}</button>`).join("")}</div>
       <p class="fh">Food</p>
       <div class="tchips">${mensa.DIET.map(tchip).join("")}</div>
       <p class="fh">Dishes</p>
       <div class="tchips">${[...mensa.KIND, "trucks"].map(tchip).join("")}</div>
+      ${names.length > 1 ? `<p class="fh">Mensas</p><div class="tchips">${names.map(mchip).join("")}</div>` : ""}
       <p class="fnote">Tap: only these · again: hide · again: off</p>
       <label class="fin">Hide dishes with <input type="text" data-mhide-words value="${esc(h.words || "")}" placeholder="e.g. Tagessuppe, Curry" autocomplete="off"></label>
       <p class="fh">Price (CHF, ${esc(group)}s)</p>
-      <div class="frange" data-top="${top}" style="--a:${lo / top * 100}%;--b:${hi / top * 100}%">
-        <input type="range" min="0" max="${top}" step="0.5" value="${lo}" data-mrange="min" aria-label="Lowest price">
-        <input type="range" min="0" max="${top}" step="0.5" value="${hi}" data-mrange="max" aria-label="Highest price"></div>
-      <p class="frangev"><span>${priceL(lo, top, "min")}</span><span>${priceL(hi, top, "max")}</span></p>
+      <div class="frange" data-bot="${bot}" data-top="${top}" style="--a:${at(lo)}%;--b:${at(hi)}%">
+        <input type="range" min="${bot}" max="${top}" step="0.5" value="${lo}" data-mrange="min" aria-label="Lowest price">
+        <input type="range" min="${bot}" max="${top}" step="0.5" value="${hi}" data-mrange="max" aria-label="Highest price"></div>
+      <p class="frangev"><span>${priceL(lo, bot, top, "min")}</span><span>${priceL(hi, bot, top, "max")}</span></p>
       ${n ? `<button type="button" class="ddclear" data-ddclear="more">Clear filters</button>` : ""}</div>` : ""}</div>`;
 }
-const priceL = (v, top, end) => end === "min" ? (v > 0 ? `from <b>${v.toFixed(2)}</b>` : "any") : (v < top ? `to <b>${v.toFixed(2)}</b>` : "any");
+const priceL = (v, bot, top, end) => end === "min" ? `from <b>${v.toFixed(2)}</b>` : `to <b>${v.toFixed(2)}</b>`;
 function setHide(change) {
   state.mensaHide = { ...state.mensaHide, ...change };
   for (const [k, v] of Object.entries(state.mensaHide)) if (v === false || v === 0 || v === "" || v == null) delete state.mensaHide[k];
+  if (state.mensaHide.mx && !Object.keys(state.mensaHide.mx).length) delete state.mensaHide.mx;
   store.set("mensaHide", state.mensaHide);
+  saveProfile();
+}
+// ---- filter profiles ("mProfiles": [{name, hide, meal}], "mProfile": the one on). While one is on, changes save to it;
+// turning it off brings back the filters from before ("mLoose").
+function saveProfile() {
+  if (!state.mprof) return;
+  store.set("mProfiles", store.get("mProfiles", []).map((p) => p.name === state.mprof ? { ...p, hide: state.mensaHide, meal: state.mensa.meal } : p));
+}
+function useProfile(name) {
+  const p = store.get("mProfiles", []).find((x) => x.name === name);
+  if (!p || state.mprof === name) { // off
+    const l = store.get("mLoose", { hide: {}, meal: null });
+    state.mprof = null; state.mensaHide = l.hide || {}; state.mensa.meal = l.meal || null;
+  } else {
+    if (!state.mprof) store.set("mLoose", { hide: state.mensaHide, meal: state.mensa.meal });
+    state.mprof = name; state.mensaHide = structuredClone(p.hide || {}); state.mensa.meal = p.meal || null;
+  }
+  store.set("mProfile", state.mprof); store.set("mensaHide", state.mensaHide);
+}
+function newProfile(name) {
+  name = name.trim().slice(0, 24); if (!name) return;
+  const all = store.get("mProfiles", []).filter((p) => p.name !== name);
+  if (!state.mprof) store.set("mLoose", { hide: {}, meal: null }); // turning it off: no filters
+  store.set("mProfiles", [...all, { name, hide: state.mensaHide, meal: state.mensa.meal }]);
+  state.mprof = name; store.set("mProfile", name); state.profNew = false;
+  toast(`Saved “${name}”`);
 }
 function ddHtml(id, none, opts) {
   const on = state.on[state.tab], picked = opts.filter(([k]) => on.includes(k)), open = state.dd === id;
@@ -395,7 +439,9 @@ const hereNow = () => state.tab === "mensa" ? new Set(Object.values(state.menus?
 // keep an open menu on screen: it opens under its button, leftwards when there's no room on the right
 function placeMenu() {
   const m = document.querySelector(".ddmenu"); if (!m) return;
-  if (m.getBoundingClientRect().right > document.documentElement.clientWidth - 8) m.classList.add("right");
+  const r = m.getBoundingClientRect();
+  if (r.right > document.documentElement.clientWidth - 8) m.classList.add("right");
+  if (m.classList.contains("mfilters")) m.style.maxHeight = `${Math.max(240, innerHeight - r.top - 12)}px`; // long: it scrolls
 }
 function closeMenu() { if (state.dd) { state.dd = null; $("#chips").innerHTML = chipsHtml(hereNow(), state.tab === "trends"); } }
 
@@ -716,8 +762,9 @@ function render() {
   $("#chips").innerHTML = chipsHtml(here, tr);
   placeMenu();
   $("#when").hidden = state.tab !== "rooms";
-  $("#maplink").href = `map.html#${tr || state.tab === "mensa" ? "spaces" : state.tab}`; // the map opens on the same tab
-  if (state.tab === "mensa") return renderMensa();
+  $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
+  if (state.tab === "mensa") { $("#list").classList.remove("two"); return renderMensa(); }
+  $("#list").classList.toggle("two", !tr); // two columns of cards on wide screens (style.css)
   const items = tr ? [] : visible();
   if (state.pos && isNow()) { for (const x of items) if (x.kind === "space") x.arr = arrival(x); alternatives(items); }
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
@@ -765,7 +812,26 @@ function mensaCtx() {
   const on = state.on.mensa, here = hereNow();
   return { group: state.group, pos: state.pos, home: state.home, uni: state.uni, history: state.menuHist || {}, trucks: state.trucks,
     campuses: CAMPUS.filter(([k, n]) => on.includes(k) && here.has(n)).map(([, n]) => n),
-    hide: state.mensaHide, q: state.q.trim().toLowerCase() };
+    hide: state.mensaHide, q: state.q.trim().toLowerCase(), one: state.mensa.one || null, occ: mensaOcc() };
+}
+// How full the mensas that ETH counts are now (mensa.MENSA_SPACE), and the quietest half hour left in today's lunch
+// hours from the usual levels (scripts/forecast.py): {name: {pct, best: "13:15", bestPct}}
+function mensaOcc() {
+  const out = {}, now = new Date(), wd = todayWd(), n = now.getHours() * 60 + now.getMinutes();
+  for (const [name, title] of Object.entries(mensa.MENSA_SPACE)) {
+    const s = state.spaces?.find((x) => x.title === title), m = Object.values(state.menus?.mensas || {}).find((x) => x.name === name);
+    if (!s) continue;
+    const e = { pct: s.pct ?? null };
+    const h = String(m?.hours || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/), vals = s.fc?.days?.[wd];
+    if (h && vals) {
+      const from = Math.max(+h[1] * 60 + +h[2], n - (n % state.slot)), to = +h[3] * 60 + +h[4];
+      let best = null;
+      for (let t = from; t < to; t += state.slot) { const v = vals[Math.floor(t / state.slot)]; if (v != null && (best == null || v < best[1])) best = [t, v]; }
+      if (best) Object.assign(e, { best: `${Math.floor(best[0] / 60)}:${String(best[0] % 60).padStart(2, "0")}`, bestPct: best[1] });
+    }
+    out[name] = e;
+  }
+  return out;
 }
 function renderMensa() {
   if (!state.menus) loadMenus();
@@ -911,7 +977,9 @@ function bind() {
     if (clear) {
       const isC = (k) => FILTERS[state.tab].some((f) => f[0] === k && isCampus(f));
       state.on[state.tab] = state.on[state.tab].filter((k) => clear.dataset.ddclear === "campus" ? !isC(k) : isC(k));
-      if (state.tab === "mensa" && clear.dataset.ddclear === "more") { state.mensaHide = {}; store.set("mensaHide", {}); state.mensa.meal = null; }
+      if (state.tab === "mensa" && clear.dataset.ddclear === "more") {
+        state.mprof = null; store.set("mProfile", null); state.mensaHide = {}; store.set("mensaHide", {}); state.mensa.meal = null;
+      }
       state.dd = null; store.set("filters", state.on); return render();
     }
     const ms = e.target.closest("[data-msort]");
@@ -920,7 +988,22 @@ function bind() {
       state.dd = null; return render();
     }
     const mm = e.target.closest("[data-mmeal]");
-    if (mm) { state.mensa.meal = mm.dataset.mmeal || null; return render(); }
+    if (mm) { state.mensa.meal = mm.dataset.mmeal || null; saveProfile(); return render(); }
+    const mx = e.target.closest("[data-mmx]");
+    if (mx) {
+      const k = mx.dataset.mmx, cur = state.mensaHide.mx?.[k] || 0, next = { 0: 1, 1: -1, "-1": 0 }[cur];
+      const all = { ...state.mensaHide.mx }; if (next) all[k] = next; else delete all[k];
+      setHide({ mx: all }); render();
+      return $(`#chips [data-mmx="${CSS.escape(k)}"]`)?.focus();
+    }
+    const pf = e.target.closest("[data-mprof]");
+    if (pf) { useProfile(pf.dataset.mprof); STATS.act("mprofile"); return render(); }
+    if (e.target.closest("[data-mprof-new]")) { state.profNew = true; render(); return $("#chips [data-mprof-name]")?.focus(); }
+    if (e.target.closest("[data-mprof-save]")) { newProfile($("#chips [data-mprof-name]")?.value || ""); return render(); }
+    if (e.target.closest("[data-mprof-del]")) {
+      const name = state.mprof; useProfile(name); store.set("mProfiles", store.get("mProfiles", []).filter((p) => p.name !== name));
+      toast(`Deleted “${name}”`); return render();
+    }
     const mt = e.target.closest("[data-mtag]");
     if (mt) { // off → only these → hide → off
       const k = mt.dataset.mtag, next = { 0: 1, 1: -1, "-1": 0 }[mensa.tri(state.mensaHide[k])];
@@ -929,10 +1012,6 @@ function bind() {
     }
     const c = e.target.closest("[data-k]"); if (!c) return;
     if (c.dataset.k === "mfav") { state.mensa.favOnly = !state.mensa.favOnly; return render(); }
-    if (c.dataset.k === "mmeal") { // the quick chip on Today: lunch ↔ dinner (Filters → Meal has "Both" too)
-      const cur = mensa.mealsFor("today", state.menus, state.mensa.day || mensa.showDay(state.menus), state.mensa.meal);
-      state.mensa.meal = cur.length === 1 && cur[0] === "lunch" ? "dinner" : "lunch"; return render();
-    }
     if (c.dataset.k === "fav" && state.tab === "trends") { state.tr.favOnly = !state.tr.favOnly; return render(); }
     if (c.dataset.k === "fav") { state.favFirst = !state.favFirst; store.set("favFirst", state.favFirst); return render(); }
     if (c.dataset.k === "emptiest") { state.emptiest = !state.emptiest; store.set("emptiest", state.emptiest); return render(); }
@@ -944,27 +1023,30 @@ function bind() {
   // Filters → Hide: the words and the price range, once typed (on change, so typing isn't cut by a re-render)
   // the price range while dragging: keep the handles apart, move the bar and the labels (no re-render mid-drag)
   const rangeOf = (r) => {
-    const box = r.closest(".frange"), top = +box.dataset.top, [a, b] = box.querySelectorAll("input");
+    const box = r.closest(".frange"), bot = +box.dataset.bot, top = +box.dataset.top, [a, b] = box.querySelectorAll("input");
     if (+a.value > +b.value) (r === a ? a : b).value = r === a ? b.value : a.value;
-    return { box, top, lo: +a.value, hi: +b.value };
+    return { box, bot, top, lo: +a.value, hi: +b.value };
   };
   $("#chips").addEventListener("input", (e) => {
     const r = e.target.closest("[data-mrange]"); if (!r) return;
-    const { box, top, lo, hi } = rangeOf(r);
-    box.style.setProperty("--a", `${lo / top * 100}%`); box.style.setProperty("--b", `${hi / top * 100}%`);
+    const { box, bot, top, lo, hi } = rangeOf(r), at = (v) => (top > bot ? (v - bot) / (top - bot) * 100 : 0);
+    box.style.setProperty("--a", `${at(lo)}%`); box.style.setProperty("--b", `${at(hi)}%`);
     const [l1, l2] = box.nextElementSibling.children;
-    l1.innerHTML = priceL(lo, top, "min"); l2.innerHTML = priceL(hi, top, "max");
+    l1.innerHTML = priceL(lo, bot, top, "min"); l2.innerHTML = priceL(hi, bot, top, "max");
   });
   $("#chips").addEventListener("change", (e) => {
     const w = e.target.closest("[data-mhide-words]"), r = e.target.closest("[data-mrange]");
     if (w) { setHide({ words: w.value.trim() }); return render(); }
     if (r) {
-      const { top, lo, hi } = rangeOf(r), which = r.dataset.mrange;
-      setHide({ min: lo > 0 ? lo : "", max: hi < top ? hi : "" }); render();
+      const { bot, top, lo, hi } = rangeOf(r), which = r.dataset.mrange;
+      setHide({ min: lo > bot ? lo : "", max: hi < top ? hi : "" }); render();
       return $(`#chips [data-mrange="${which}"]`)?.focus();
     }
   });
-  $("#chips").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-mhide-words]")) e.target.blur(); });
+  $("#chips").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches("[data-mhide-words]")) e.target.blur();
+    if (e.key === "Enter" && e.target.matches("[data-mprof-name]")) { newProfile(e.target.value); render(); }
+  });
   document.addEventListener("click", (e) => { if (state.dd && !e.target.closest(".dd")) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.dd) { closeMenu(); document.querySelector(".ddbtn")?.focus(); } });
   const day = $("#day"), time = $("#time");
@@ -985,6 +1067,9 @@ function bind() {
     if (mv) { state.mensa.view = mv.dataset.mview; store.set("mview", mv.dataset.mview); return render(); }
     const md = e.target.closest("[data-mday]");
     if (md) { state.mensa.wday = md.dataset.mday; return render(); }
+    if (e.target.closest("a.mlink")) return STATS.act("mensa_map"); // the mensa's name: to the map, not the dish
+    const one = e.target.closest("[data-mone]");
+    if (one) { state.mensa.one = one.dataset.mone || null; return render(); }
     const dishFav = e.target.closest("[data-dish-fav]");
     if (dishFav) {
       e.stopPropagation();
@@ -1134,9 +1219,6 @@ function setupSettings() {
            <button type="button" class="chip" data-unhide="${esc(k)}">Show again</button></li>`).join("")}</ul>
           <p><button type="button" class="chip" data-set="unhideall">Show all again</button></p>`
         : `<p class="sub">Nothing hidden. “Hide” on any card leaves a place out of the list, Trends and the map.</p>`}</section>
-      <section><h3>Tips</h3>
-        <p class="sub">Bring back the hints you closed (sync, add to home screen), and show “This week” now.</p>
-        <p><button type="button" class="chip" data-set="hints">Show tips again</button></p></section>
       <section><h3>Data</h3><p class="sub">${$("#health").innerHTML || "No status yet."}</p></section>`;
   };
   const open = () => { show(); dlg.showModal(); dlg.focus(); STATS.act("settings_open"); }; // focus: the window, not its ×
@@ -1153,11 +1235,6 @@ function setupSettings() {
     const b = e.target.closest("button[data-set]")?.dataset.set;
     if (b === "unhideall") { state.hidden.clear(); store.set("hidden", []); render(); show(); return; }
     if (b === "sync") { dlg.close(); $("#syncOpen").click(); }
-    else if (b === "hints") {
-      for (const k of ["syncHint", "a2hs", "weekSeen"]) localStorage.removeItem(k);
-      render(); dlg.close();
-      if (trends.weekly(state.spaces.filter(ofUni).filter(notHidden), state.trMeta, { home: state.home })) showWeek(); else toast("Tips will show again");
-    }
   });
   dlg.addEventListener("change", (e) => {
     const k = e.target.dataset.set, v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
@@ -1240,6 +1317,17 @@ async function main() {
     state.mensa.view = "today"; state.mensa.day = dayParam;
     if (!state.menus) await loadMenus();
   }
+  // From the map's mensa popup (./#mensa=<name>): that mensa's dishes today
+  const oneFromHash = () => {
+    let one = "";
+    try { one = decodeURIComponent(location.hash.match(/^#mensa=(.+)/)?.[1] ?? ""); } catch {}
+    if (!one) return false;
+    Object.assign(state, { tab: "mensa" }); Object.assign(state.mensa, { view: "today", one, day: null });
+    history.replaceState(null, "", location.pathname);
+    return true;
+  };
+  oneFromHash();
+  addEventListener("hashchange", () => { if (oneFromHash()) render(); });
   // From a map popup (map.html → ./#space=<title>): that space alone, details open, whatever the chips say.
   let from = "";
   try { from = decodeURIComponent(location.hash.match(/^#space=(.+)/)?.[1] ?? ""); } catch {}
