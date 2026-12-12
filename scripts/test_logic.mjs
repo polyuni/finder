@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
-import { sortDishes, view as mensaView, setMine, sameDish, myEntry } from "../site/mensa.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
+import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor } from "../site/mensa.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -103,7 +103,8 @@ assert.equal(vsUsual(29, 40), "less busy than usual"); assert.equal(vsUsual(50, 
 }
 // Campus display labels and SVG home icon
 assert.deepEqual(["Zentrum", "Hönggerberg", "Irchel", "Oerlikon"].map(campusLabel),
-  ["ETH Zentrum", "ETH Hönggerberg", "UZH Irchel", "UZH Oerlikon"]);
+  ["ETH & UZH Zentrum", "ETH Hönggerberg", "UZH Irchel", "ETH & UZH Oerlikon"]);
+assert.equal(campusLabelHtml("Zentrum"), `<span class="cl-pre">ETH &#38; UZH </span>Zentrum`); // the prefix hides on phones
 assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
 
 // Mensa sorting (including price_desc) and small-card heart button + rating rendering
@@ -141,6 +142,41 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   setMine("spatzli spinat vegi", "Spinat Spätzli", { r: 4, fav: true });
   assert.equal(myEntry("spatzli spinat vegi")[1]?.fav, true);
   assert.equal(myEntry("spatzli vegi")[1], null);
+
+  // ♥ and stars only at one mensa, or at every mensa: the one kept for the mensa wins; choosing one scope clears the other
+  const curryA = data.dishes[0], curryB = { ...curryA, m: "b" };
+  data.dishes.push(curryB);
+  setFor(curryA, data, "fav", true, "here");
+  assert.deepEqual([mineFor(curryA, data).favScope, mineFor(curryB, data).fav], ["here", false]);
+  setFor(curryA, data, "r", 4, "all");
+  assert.deepEqual([mineFor(curryA, data).rScope, mineFor(curryB, data).r], ["all", 4]); // every mensa: B too
+  setFor(curryA, data, "r", 2, "here");
+  assert.deepEqual([mineFor(curryA, data).r, mineFor(curryA, data).rScope, mineFor(curryB, data).r], [2, "here", 0]);
+  setFor(curryA, data, "fav", true, "all");
+  assert.deepEqual([mineFor(curryA, data).favScope, mineFor(curryB, data).favScope], ["all", "all"]);
+  setFor(curryA, data, "fav", null);
+  assert.equal(mineFor(curryB, data).fav, false);
+  const sv = mensaView(data, { view: "today", sort: "price", favOnly: false, meal: "lunch", wday: "all", day: isoToday }, ctx);
+  assert.ok(sv.includes('class="scopetag">here<'), "a rating only for this mensa is marked");
+  const pop = scopeHtml(curryA, data, "r", 3);
+  assert.ok(pop.includes('data-scope="here"') && pop.includes("only at Mensa A") && pop.includes('data-scope="remove"'));
+  data.dishes.pop();
+
+  // Hide filters and the meal
+  const hide = (h, d) => hiddenDish(d, { ...ctx, hide: h });
+  const soup = { name: "Tagessuppe", line: "TAGESSUPPE", p: [3.5], veg: 1 }, buffet = { name: "Salat Buffet", line: "FRESH", p: [2.5], per: "100 g", veg: 2 };
+  assert.deepEqual([hide({ soup: true }, soup), hide({ soup: true }, data.dishes[1])], [true, false]);
+  assert.deepEqual([hide({ vegi: true }, soup), hide({ vegan: true }, soup), hide({ vegan: true }, curryA)], [true, false, true]);
+  assert.equal(hide({ buffet: true }, buffet), true);
+  assert.equal(hide({ dessert: true }, { name: "Schokoladenmousse", line: "Tagesdessert", p: [1.8] }), true);
+  assert.equal(hide({ words: "burger, foo" }, data.dishes[1]), true);
+  assert.deepEqual([hide({ min: 7 }, curryA), hide({ min: 8 }, curryA), hide({ max: 10 }, data.dishes[1]), hide({ min: 7 }, data.dishes[2])], [false, true, true, true]);
+  assert.equal(hideCount({ soup: true, words: " ", min: 7, max: "" }), 2);
+  assert.deepEqual(mealsFor("week", data, null, null), ["lunch", "dinner"]);
+  assert.deepEqual(mealsFor("today", data, isoToday, "both"), ["lunch", "dinner"]);
+  assert.deepEqual(mealsFor("mine", data, null, "dinner"), ["dinner"]);
+  const hv = mensaView(data, { view: "week", sort: "price", favOnly: false, meal: null, wday: "all" }, { ...ctx, hide: { min: 10 } });
+  assert.ok(hv.includes("Beef Burger") && !hv.includes("Veg Curry"), "the price range applies to This week");
   delete globalThis.localStorage;
 }
 console.log("logic ok");

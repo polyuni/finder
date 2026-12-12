@@ -1,7 +1,9 @@
 // The Mensa tab: today's dishes with photos, the whole week sorted by price, your rated dishes, and one dish's window.
 // Data: data/menus.json and data/menu_history.json (scripts/fetch_menus.py); the food trucks on campus from
-// data/foodtrucks.json (scripts/fetch_foodtrucks.py). Ratings and ♥ live on this device
-// (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}, "dishSplit": ["keyA|keyB"] for "Not the same").
+// data/foodtrucks.json (scripts/fetch_foodtrucks.py). Ratings and ♥ live on this device, for the dish at every mensa
+// (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}) or only at one ("dishesAt": {"key@Mensa name":
+// {r, fav, name, at}}); "dishSplit": ["keyA|keyB"] for "Not the same". The tab's hide filters are app.js's
+// "mensaHide" ({vegi, vegan, soup, dessert, buffet, trucks, words, min, max}), passed in as ctx.hide.
 import { esc, distance, walkMinutes, BUILDINGS } from "./logic.js";
 
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -64,6 +66,67 @@ export function setMine(key, name, change) {
 }
 export function notSame(a, b) { write("dishSplit", [...splits(), `${a}|${b}`]); }
 
+// ---- ♥ and stars for one mensa only: kept under "key@Mensa name", found under other names too (at that mensa)
+const mineAt = () => read("dishesAt", {});
+const atOf = (d, data) => data?.mensas?.[d.m]?.name || d.m;
+function myEntryAt(key, at) {
+  const all = mineAt(), id = `${key}@${at}`;
+  if (all[id]) return [id, all[id]];
+  for (const [k, v] of Object.entries(all)) if (v.at === at && sameDish(k.slice(0, k.lastIndexOf("@")), key)) return [k, v];
+  return [id, null];
+}
+// What you said about this dish at its mensa: ♥ and stars, each with its scope, "here" (only this mensa) or "all"
+// (every mensa, also under similar names). The one kept for this mensa wins.
+export function mineFor(d, data) {
+  const at = atOf(d, data), [gk, g] = myEntry(d.key), [, l] = myEntryAt(d.key, at);
+  return {
+    at, fav: !!(l?.fav || g?.fav), favScope: l?.fav ? "here" : g?.fav ? "all" : null,
+    r: l?.r || g?.r || 0, rScope: l?.r ? "here" : g?.r ? "all" : null,
+    from: !l?.r && g?.r && gk !== d.key ? g.name : null, // the rating came from the dish under another name
+  };
+}
+// Set ♥ (true) or stars (1–5) for this mensa only ("here") or every mensa ("all"), and take it away from the other
+// scope; value null takes it away from both.
+export function setFor(d, data, field, value, scope) {
+  const at = atOf(d, data), all = mineAt(), [lk, l] = myEntryAt(d.key, at);
+  const local = { ...(l || { name: d.name, at }) };
+  if (value && scope === "here") local[field] = value; else delete local[field];
+  if (local.fav || local.r) all[lk] = local; else delete all[lk];
+  write("dishesAt", all);
+  setMine(d.key, d.name, { [field]: value && scope === "all" ? value : field === "fav" ? false : 0 });
+}
+
+// ---- hide filters (Filters → Hide) and the meal
+const SOUP = /supp|soup|5uppe/i;
+const DESSERT = /dessert|mousse|flan|chöpfli|smoothie|pudding|tiramisu|panna cotta|glace|gelato|muffin|kuchen/i;
+const num = (v) => (v === "" || v == null || Number.isNaN(+v) ? null : +v);
+export const hideWords = (s) => String(s || "").toLowerCase().split(/[,;\n]+/).map((w) => w.trim()).filter(Boolean);
+// A dish the hide filters take out: vegetarian, vegan, soups, desserts, buffets by weight, words, outside the price range
+export function hiddenDish(d, ctx) {
+  const h = ctx.hide || {};
+  if (h.vegi && d.veg === 1) return true;
+  if (h.vegan && d.veg === 2) return true;
+  if (h.soup && (SOUP.test(d.name) || SOUP.test(d.line || ""))) return true;
+  if (h.dessert && (DESSERT.test(d.name) || DESSERT.test(d.line || ""))) return true;
+  if (h.buffet && d.per) return true;
+  const words = hideWords(h.words);
+  if (words.length && [d.name, d.desc, d.line].some((x) => x && words.some((w) => x.toLowerCase().includes(w)))) return true;
+  const p = price(d, ctx.group), min = num(h.min), max = num(h.max);
+  if (min != null && (p == null || p < min)) return true;
+  if (max != null && (p == null || p > max)) return true;
+  return false;
+}
+// How many hide filters are on (the Filters button's count)
+export const hideCount = (h = {}) => ["vegi", "vegan", "soup", "dessert", "buffet", "trucks"].filter((k) => h[k]).length
+  + (hideWords(h.words).length ? 1 : 0) + (num(h.min) != null || num(h.max) != null ? 1 : 0);
+// The meals a view shows. pick: null (auto: Today lunch, or dinner after 14:30; the other views both), "lunch",
+// "dinner" or "both".
+export function mealsFor(view, data, day, pick) {
+  if (pick === "lunch" || pick === "dinner") return [pick];
+  if (pick === "both") return ["lunch", "dinner"];
+  return view === "today" ? [autoMeal(data, day)] : ["lunch", "dinner"];
+}
+
 // ---- which day and meal the Today view shows
 export function showDay(data, now = new Date()) {
   const dates = [...new Set((data?.dishes || []).map((d) => d.date))].sort();
@@ -75,7 +138,7 @@ export function autoMeal(data, day, now = new Date()) {
   return dinner && day === iso(now) && now.getHours() * 60 + now.getMinutes() >= 14 * 60 + 30 ? "dinner" : "lunch";
 }
 
-// The dishes after the tab's filters: uni, campus chips, vegi/vegan, search, ♥ only.
+// The dishes after the tab's filters: uni, campus chips, vegi/vegan only, the hide filters, search, ♥ only.
 export function filtered(data, ui, f) {
   return (data?.dishes || []).filter((d) => {
     const m = data.mensas[d.m];
@@ -84,7 +147,8 @@ export function filtered(data, ui, f) {
     if (f.vegan && d.veg < 2) return false;
     if (f.vegi && d.veg < 1) return false;
     if (f.q && ![d.name, d.desc, m.name, d.line].some((s) => s && s.toLowerCase().includes(f.q))) return false;
-    if (ui.favOnly && !myEntry(d.key)[1]?.fav) return false;
+    if (hiddenDish(d, f)) return false;
+    if (ui.favOnly && !mineFor(d, data).fav) return false;
     return true;
   });
 }
@@ -101,7 +165,7 @@ export function sortDishes(list, data, ui, ctx) {
   // a buffet by weight, or anything under CHF 4 (a side, a soup: a plate costs more), after the full meals
   const p = (d) => { const v = price(d, g) ?? 999; return v + (d.per || v < 4 ? 1000 : 0); };
   const pDesc = (d) => price(d, g) ?? -1;
-  const r = (d) => myEntry(d.key)[1]?.r ?? 0;
+  const r = (d) => mineFor(d, data).r;
   const far = (d) => { const m = data.mensas[d.m], x = mensaDist(m, ctx.pos); return x ?? (m?.campus === home ? 0 : 1e6); };
   const by = {
     price: (a, b) => p(a) - p(b),
@@ -116,7 +180,8 @@ export function sortDishes(list, data, ui, ctx) {
 const mins = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
 // The visits after the tab's filters: uni, campus chips, search (♥ only: none, trucks can't be ♥ yet)
 export function truckVisits(ft, ui, f) {
-  if (!ft?.visits || ui.favOnly) return [];
+  if (!ft?.visits || ui.favOnly || f.hide?.trucks) return [];
+  const words = hideWords(f.hide?.words);
   return ft.visits.filter((v) => {
     const p = ft.places?.[v.place], t = ft.trucks?.[v.t];
     if (!p || !t) return false;
@@ -126,6 +191,7 @@ export function truckVisits(ft, ui, f) {
     if (f.vegan && !t.tags?.includes("vegan")) return false;
     if (f.vegi && !t.tags?.some((x) => x === "vegan" || x === "vegetarian")) return false;
     if (f.q && ![t.name, t.what, t.about, p.name, v.where].some((s) => s && s.toLowerCase().includes(f.q))) return false;
+    if (words.length && [t.name, t.what].some((s) => s && words.some((w) => s.toLowerCase().includes(w)))) return false;
     return true;
   });
 }
@@ -172,7 +238,7 @@ function truckRow(v, ft, withDay) {
     <span class="rside"><b class="ttime">${esc(v.from)}–${esc(v.to)}</b><small>food truck</small></span>
   </button></li>`;
 }
-// Today: a row of cards above the mensas' dishes. This week: a list, folded away so the dishes stay first.
+// Today: a row of cards above the mensas' dishes. This week: a list above the dishes (it folds away, and stays so).
 function trucksToday(ft, ui, ctx, day) {
   const list = sortVisits(truckVisits(ft, ui, ctx).filter((v) => v.date === day), ft, ctx);
   if (!list.length) return "";
@@ -182,10 +248,9 @@ function trucksToday(ft, ui, ctx, day) {
 function trucksWeek(ft, ui, ctx, days) {
   const list = sortVisits(truckVisits(ft, ui, ctx).filter((v) => days.includes(v.date)), ft, ctx);
   if (!list.length) return "";
-  return `<details class="trucksweek"${store("truckOpen") ? " open" : ""}><summary>Food trucks · ${list.length}</summary>
+  return `<details class="trucksweek"${read("truckOpen", true) ? " open" : ""}><summary>Food trucks · ${list.length}</summary>
     <ul class="drows">${list.map((v) => truckRow(v, ft, days.length > 1)).join("")}</ul></details>`;
 }
-const store = (k) => read(k, false);
 export const setTrucksOpen = (on) => write("truckOpen", on);
 
 export const findTruck = (ft, id) => {
@@ -229,34 +294,41 @@ export const noPhoto = (cls, truck) => `<span class="${cls} nophoto">${truck ? T
 const lineName = (l) => !l ? "" : l.charAt(0).toUpperCase() + (l === l.toUpperCase() ? l.slice(1).toLowerCase() : l.slice(1));
 function vegTag(d) { return d.veg === 2 ? "vegan" : d.veg === 1 ? "vegi" : ""; }
 
+// ♥ and stars: pink/gold for every mensa, violet with "here" for only this mensa
+const heartMark = (me) => me.fav ? `<span class="hrt${me.favScope === "here" ? " here" : ""}" title="${me.favScope === "here" ? `♥ only at ${esc(me.at)}` : "♥ at every mensa"}">♥</span> ` : "";
+const starsMark = (me, empty = "") => me.r
+  ? `<span class="drate${me.r <= 2 ? " low" : ""}${me.rScope === "here" ? " here" : ""}" title="${me.rScope === "here" ? `Your rating only at ${esc(me.at)}` : "Your rating at every mensa"}">${stars(me.r)}${me.rScope === "here" ? `<small class="scopetag">here</small>` : ""}</span>`
+  : empty;
+
 function card(d, data, ctx) {
-  const m = data.mensas[d.m], [, me] = myEntry(d.key), dist = mensaDist(m, ctx.pos);
+  const m = data.mensas[d.m], me = mineFor(d, data), dist = mensaDist(m, ctx.pos);
   const id = `${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}`;
-  const badge = me?.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
-  const where = [m.name, lineName(d.line), vegTag(d), dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
-  const favLabel = me?.fav ? "Remove from favourites" : "Add to favourites";
-  return `<article class="dish${me?.fav ? " isfav" : ""}" data-dish="${id}">
-    <div class="dphoto">${photo(d, "dimg")}${badge}<button type="button" class="cfav" data-dish-fav="${id}" aria-pressed="${!!me?.fav}" aria-label="${favLabel}" title="${favLabel}">${HEART}</button></div>
+  const badge = me.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
+  const where = [m.name, lineName(d.line), d.meal === "dinner" ? "dinner" : "", vegTag(d), dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
+  const favLabel = me.fav ? (me.favScope === "here" ? `♥ only at ${m.name}: change` : "♥ at every mensa: change") : "Add to favourites";
+  return `<article class="dish${me.fav ? " isfav" : ""}${me.favScope === "here" ? " favhere" : ""}" data-dish="${id}">
+    <div class="dphoto">${photo(d, "dimg")}${badge}${me.favScope === "here" ? `<span class="dbadge here">♥ only here</span>` : ""}<button type="button" class="cfav${me.favScope === "here" ? " here" : ""}" data-dish-fav="${id}" aria-pressed="${me.fav}" aria-label="${esc(favLabel)}" title="${esc(favLabel)}">${HEART}</button></div>
     <div class="dbody">
       <div class="dname"><button type="button" class="dopen">${esc(d.name)}</button></div>
       ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
       <span class="dwhere">${esc(where)}</span>
-      <span class="dfoot"><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : "☆ Rate"}</span><b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
+      <span class="dfoot">${starsMark(me, `<span class="drate none">☆ Rate</span>`)}<b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
     </div>
   </article>`;
 }
 
 function row(d, data, ctx, withDay) {
-  const m = data.mensas[d.m], [, me] = myEntry(d.key);
+  const m = data.mensas[d.m], me = mineFor(d, data);
   const sub = [withDay ? dayName(d.date) : "", m.name, d.meal === "dinner" ? "dinner" : "", vegTag(d)].filter(Boolean).join(" · ");
   return `<li><button type="button" class="drow" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
     ${photo(d, "rimg")}
-    <span class="rtext"><b>${me?.fav ? "♥ " : ""}${esc(d.name)}</b><small>${esc(sub)}</small></span>
-    <span class="rside"><b>${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : ""}</span></span>
+    <span class="rtext"><b>${heartMark(me)}${esc(d.name)}</b><small>${esc(sub)}</small></span>
+    <span class="rside"><b>${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b>${starsMark(me)}</span>
   </button></li>`;
 }
 
-// The whole tab. ui: {view: "today"|"week"|"mine", sort, favOnly, meal, wday}; ctx: {group, pos, home, uni, campuses, vegi, vegan, q, history, trucks}
+// The whole tab. ui: {view: "today"|"week"|"mine", sort, favOnly, meal (null|"lunch"|"dinner"|"both"), wday};
+// ctx: {group, pos, home, uni, campuses, vegi, vegan, hide, q, history, trucks}
 export function view(data, ui, ctx) {
   const seg = `<div class="mseg" role="group" aria-label="Menus">${[["today", "Today"], ["week", "This week"], ["mine", "My dishes"]].map(([v, l]) =>
     `<button type="button" data-mview="${v}" aria-pressed="${ui.view === v}">${l}</button>`).join("")}</div>`;
@@ -269,11 +341,12 @@ export function view(data, ui, ctx) {
   const sortNote = SORT_DESC[ui.sort] || SORT_DESC.price;
 
   if (ui.view === "today") {
-    const day = ui.day && data.dishes.some((d) => d.date === ui.day) ? ui.day : showDay(data), meal = ui.meal || autoMeal(data, day);
-    const list = sortDishes(all.filter((d) => d.date === day && d.meal === meal), data, ui, ctx);
+    const day = ui.day && data.dishes.some((d) => d.date === ui.day) ? ui.day : showDay(data), meals = mealsFor("today", data, day, ui.meal);
+    const list = sortDishes(all.filter((d) => d.date === day && meals.includes(d.meal)), data, ui, ctx);
     const today = day === iso(new Date());
-    const head = `<p class="mhead">${today ? (meal === "dinner" ? "Dinner today" : "Lunch today") : `${meal === "dinner" ? "Dinner" : "Lunch"} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s · ${sortNote}</p>`;
-    const trucks = meal === "lunch" ? trucksToday(ctx.trucks, ui, ctx, day) : "";
+    const mealL = meals.length > 1 ? "Lunch & dinner" : meals[0] === "dinner" ? "Dinner" : "Lunch";
+    const head = `<p class="mhead">${today ? `${mealL} today` : `${mealL} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s · ${sortNote}</p>`;
+    const trucks = meals.includes("lunch") ? trucksToday(ctx.trucks, ui, ctx, day) : "";
     return seg + uzhNote + trucks + head + (list.length
       ? `<div class="dishes">${list.map((d) => card(d, data, ctx)).join("")}</div>`
       : `<p class="empty">${ui.favOnly ? "None of your ♥ dishes is on today." : "Nothing matches. Try removing a filter."}</p>`);
@@ -281,32 +354,45 @@ export function view(data, ui, ctx) {
 
   if (ui.view === "week") {
     // the week Today shows (at the weekend: the next one), from today on
-    const mon = mondayOf(showDay(data)), now = iso(new Date());
-    const week = [...new Set([...all.map((d) => d.date), ...truckVisits(ctx.trucks, ui, ctx).map((v) => v.date)])].sort().filter((d) => mondayOf(d) === mon && d >= now);
+    const mon = mondayOf(showDay(data)), now = iso(new Date()), meals = mealsFor("week", data, null, ui.meal);
+    const dishes = all.filter((d) => meals.includes(d.meal)), visits = meals.includes("lunch") ? truckVisits(ctx.trucks, ui, ctx) : [];
+    const week = [...new Set([...dishes.map((d) => d.date), ...visits.map((v) => v.date)])].sort().filter((d) => mondayOf(d) === mon && d >= now);
     const pick = week.includes(ui.wday) ? ui.wday : "all";
     const chips = `<div class="mdays" role="group" aria-label="Day">${[["all", "All"], ...week.map((d) => [d, dayName(d)])].map(([v, l]) =>
       `<button type="button" class="chip" data-mday="${v}" aria-pressed="${pick === v}">${l}</button>`).join("")}</div>`;
-    const list = sortDishes(all.filter((d) => (pick === "all" ? week.includes(d.date) : d.date === pick)), data, ui, ctx);
-    return seg + uzhNote + chips + trucksWeek(ctx.trucks, ui, ctx, pick === "all" ? week : [pick]) + `<p class="mhead">${list.length} dishes · CHF for ${group}s · ${sortNote}</p>`
+    const list = sortDishes(dishes.filter((d) => (pick === "all" ? week.includes(d.date) : d.date === pick)), data, ui, ctx);
+    const mealL = meals.length > 1 ? "" : meals[0] === "dinner" ? " · dinner only" : " · lunch only";
+    return seg + uzhNote + chips + (visits.length ? trucksWeek(ctx.trucks, ui, ctx, pick === "all" ? week : [pick]) : "")
+      + `<p class="mhead">${list.length} dishes${mealL} · CHF for ${group}s · ${sortNote}</p>`
       + (list.length ? `<ul class="drows">${list.map((d) => row(d, data, ctx, pick === "all")).join("")}</ul>` : `<p class="empty">Nothing matches. Try removing a filter.</p>`);
   }
 
-  // My dishes: everything you rated or ♥, with when it's next on (this or next week) or when you last saw it
-  const entries = Object.entries(mine()).sort(([, a], [, b]) => (b.fav - a.fav) || (b.r || 0) - (a.r || 0));
-  if (!entries.length) return seg + `<p class="empty">Rate a dish or tap ♥ in its window, and it shows up here with when it’s on next.</p>`;
-  const now = iso(new Date());
+  // My dishes: everything you rated or ♥ (at every mensa, or at one), with when it's next on (this or next week) or
+  // when you last saw it. The filters hide a dish whose next time is filtered out; one not on these two weeks stays.
+  const entries = [
+    ...Object.entries(mine()).map(([k, v]) => ({ k, v, at: null })),
+    ...Object.entries(mineAt()).map(([k, v]) => ({ k: k.slice(0, k.lastIndexOf("@")), v, at: v.at })),
+  ].sort((a, b) => (!!b.v.fav - !!a.v.fav) || (b.v.r || 0) - (a.v.r || 0));
+  if (!entries.length) return seg + `<p class="empty">Tap ♥ on a dish or rate it in its window, and it shows up here with when it’s on next.</p>`;
+  const now = iso(new Date()), meals = mealsFor("mine", data, null, ui.meal);
   const upcoming = (data.dishes || []).filter((d) => d.date >= now);
-  const items = entries.map(([k, v]) => {
-    const next = upcoming.find((d) => sameDish(d.key, k));
-    const past = Array.isArray(ctx.history?.[k]) ? ctx.history[k].slice(-1)[0] : null;
+  const ok = new Set(all.filter((d) => meals.includes(d.meal)));
+  const items = entries.flatMap(({ k, v, at }) => {
+    const mine = upcoming.filter((d) => sameDish(d.key, k) && (!at || data.mensas[d.m]?.name === at));
+    const next = mine.find((d) => ok.has(d));
+    if (mine.length && !next) return []; // on again, but not with these filters
+    if (!mine.length && hideWords(ctx.hide?.words).some((w) => (v.name || k).toLowerCase().includes(w))) return [];
+    const past = Array.isArray(ctx.history?.[k]) ? ctx.history[k].filter((e) => !at || data.mensas[e[1]]?.name === at).slice(-1)[0] : null;
     const when = next ? `On ${whenLabel(next.date)} at ${esc(data.mensas[next.m]?.name || "")}` : past ? `Last on ${dateLabel(past[0])}` : "Not on the menu these two weeks";
-    return `<li><button type="button" class="drow"${next ? ` data-dish="${esc(next.m)}|${esc(next.date)}|${esc(next.line)}|${esc(next.meal)}"` : " disabled"}>
+    const scope = at ? `<span class="scopelbl here">only at ${esc(at)}</span>` : `<span class="scopelbl">every mensa</span>`;
+    const me = { at, fav: !!v.fav, favScope: v.fav ? (at ? "here" : "all") : null, r: v.r || 0, rScope: v.r ? (at ? "here" : "all") : null };
+    return [`<li><button type="button" class="drow"${next ? ` data-dish="${esc(next.m)}|${esc(next.date)}|${esc(next.line)}|${esc(next.meal)}"` : " disabled"}>
       ${next ? photo(next, "rimg") : noPhoto("rimg")}
-      <span class="rtext"><b>${v.fav ? "♥ " : ""}${esc(v.name || k)}</b><small class="${next ? "soon" : ""}">${when}</small></span>
-      <span class="rside"><span class="drate${v.r && v.r <= 2 ? " low" : ""}">${v.r ? stars(v.r) : ""}</span></span>
-    </button></li>`;
+      <span class="rtext"><b>${heartMark(me)}${esc(v.name || k)}</b><small class="${next ? "soon" : ""}">${when}</small><small>${scope}</small></span>
+      <span class="rside">${starsMark(me)}</span>
+    </button></li>`];
   });
-  return seg + `<ul class="drows">${items.join("")}</ul>`;
+  return seg + (items.length ? `<ul class="drows">${items.join("")}</ul>` : `<p class="empty">Nothing matches. Try removing a filter.</p>`);
 }
 
 // One dish's window: photo, prices, your rating and ♥, the names it came under, how often it comes back.
@@ -333,7 +419,7 @@ function factsHtml(d) {
 }
 
 export function dishHtml(d, data, ctx) {
-  const m = data.mensas[d.m], [k, me] = myEntry(d.key);
+  const m = data.mensas[d.m], [k] = myEntry(d.key), me = mineFor(d, data);
   const hist = Object.entries(ctx.history || {}).filter(([hk, v]) => hk !== "_v" && Array.isArray(v) && sameDish(hk, d.key));
   const seen = hist.flatMap(([, v]) => v).sort((a, b) => a[0].localeCompare(b[0]));
   const names = [...new Set([d.name, ...seen.map((e) => e[2])])];
@@ -345,21 +431,38 @@ export function dishHtml(d, data, ctx) {
     <div class="dhead">
       <div><h2 id="dishTitle">${esc(d.name)}</h2>
         <p class="sub">${esc(m.name)}${d.line ? ` · ${esc(lineName(d.line))}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(m.hours)}</p></div>
-      <button type="button" class="dfav" data-dfav aria-pressed="${!!me?.fav}" aria-label="Favourite dish">${me?.fav ? "♥" : "♡"}</button>
+      <button type="button" class="dfav${me.favScope === "here" ? " here" : ""}" data-dfav aria-pressed="${me.fav}" aria-label="Favourite dish">${me.fav ? "♥" : "♡"}</button>
     </div>
     ${d.desc ? `<p class="ddesc2">${esc(d.desc)}</p>` : ""}
     <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b>${d.per ? ` /${d.per}` : ""}</span>` : "").join("")}${vegTag(d) ? `<span class="vtag">${vegTag(d)}</span>` : ""}${climateTag(d)}${d.bal ? `<span class="btag">balanced</span>` : ""}</p>
     ${factsHtml(d)}
     <section><h3>Your rating</h3>
-      <div class="dstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) =>
-        `<button type="button" data-drate="${n}" aria-label="${n} star${n > 1 ? "s" : ""}" aria-pressed="${me?.r === n}">${n <= (me?.r || 0) ? "★" : "☆"}</button>`).join("")}</div>
-      <p class="sub">${me?.r ? ["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][me.r] + (k !== d.key ? ` · from “${esc(me.name)}”` : "") : "Tap a star. It counts for this dish under other names too."}</p></section>
+      <div class="dstars${me.rScope === "here" ? " here" : ""}" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) =>
+        `<button type="button" data-drate="${n}" aria-label="${n} star${n > 1 ? "s" : ""}" aria-pressed="${me.r === n}">${n <= me.r ? "★" : "☆"}</button>`).join("")}</div>
+      <p class="sub">${me.r ? ["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][me.r] + (me.from ? ` · from “${esc(me.from)}”` : "") : "Tap a star, then choose: only at this mensa, or at every mensa."}</p>
+      ${me.fav || me.r ? `<p class="scopes">${me.fav ? `<span class="scopelbl${me.favScope === "here" ? " here" : ""}">♥ ${me.favScope === "here" ? `only at ${esc(m.name)}` : "at every mensa"}</span>` : ""}${me.r ? `<span class="scopelbl${me.rScope === "here" ? " here" : ""}">★ ${me.rScope === "here" ? `only at ${esc(m.name)}` : "at every mensa"}</span>` : ""}</p>` : ""}</section>
     <section><h3>When it’s on</h3>
       <p>${next ? `<b class="soon">Next: ${whenLabel(next.date)}</b> at ${esc(data.mensas[next.m]?.name || "")}` : "Not again in this or next week’s menus."}</p>
       ${times > 1 ? `<p class="sub">Served ${times} times, first on ${dateLabel(seen[0][0])}</p>` : `<p class="sub">First time on the menu since menus are kept (December 2026).</p>`}</section>
     ${names.length > 1 || others.length ? `<section><h3>Counted as the same dish</h3><ul class="snames">${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
       ${others.map(([hk, v]) => `<p class="sub">“${esc(v.slice(-1)[0][2])}” <button type="button" class="linkbtn" data-split="${esc(hk)}">Not the same</button></p>`).join("")}</section>` : ""}
     <p><a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.name)} on ${esc(hostOf(m.link))}</a></p>`;
+}
+
+// The popup after tapping ♥ or a star: for this dish only at this mensa, or at every mensa (also under similar names)
+export function scopeHtml(d, data, field, value) {
+  const me = mineFor(d, data), cur = field === "fav" ? me.favScope : me.rScope, set = field === "fav" ? me.fav : me.r;
+  const what = field === "fav" ? "♥" : stars(value);
+  return `<h2 id="scopeTitle">${field === "fav" ? (me.fav ? "Your ♥" : "♥ this dish") : `Rate it <span class="drate">${what}</span>`}</h2>
+    <p class="sub">${esc(d.name)}</p>
+    <div class="scopebtns">
+      <button type="button" class="scopebtn here" data-scope="here" aria-pressed="${cur === "here" && (field === "fav" || me.r === value)}">
+        <b>${what} only at ${esc(me.at)}</b><small>Just this dish at this mensa. Shown in violet, marked “here”.</small></button>
+      <button type="button" class="scopebtn all" data-scope="all" aria-pressed="${cur === "all" && (field === "fav" || me.r === value)}">
+        <b>${what} at every mensa</b><small>This dish wherever it’s on, also under a similar name. Shown in ${field === "fav" ? "pink" : "gold"}.</small></button>
+    </div>
+    <p class="scopefoot">${set ? `<button type="button" class="linkbtn danger" data-scope="remove">${field === "fav" ? "Remove ♥" : "Remove rating"}</button>` : ""}
+      <button type="button" class="linkbtn" data-act="close">Cancel</button></p>`;
 }
 
 export const findDish = (data, id) => {

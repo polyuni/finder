@@ -268,7 +268,7 @@ map.getContainer().addEventListener("click", (e) => {
 });
 
 // the home campus (set in the list's footer) gets a house icon
-for (const c of document.querySelectorAll("[data-go]")) if (CAMPUS_VIEW[home] === c.dataset.go) c.innerHTML = `${HOME_ICON}<span>${esc(c.textContent)}</span>`;
+for (const c of document.querySelectorAll("[data-go]")) if (CAMPUS_VIEW[home] === c.dataset.go) c.insertAdjacentHTML("afterbegin", HOME_ICON);
 document.getElementById("campus").addEventListener("click", (e) => {
   if (e.target.closest("#tilt")) return setStyle(current === "3D" ? "Flat" : "3D");
   // minZoom 14: the flight stays on the z14 tiles every campus view uses, instead of zooming out to a

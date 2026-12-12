@@ -78,13 +78,18 @@ export const campusOf = (building) => {
   const [lat, lon] = BUILDINGS[building] ?? [0, 0];
   return lat > 47.405 ? (lon < 8.52 ? "Hönggerberg" : "Oerlikon") : lat > 47.39 ? "Irchel" : "Zentrum";
 };
+// Campus names with their universities: Zentrum and Oerlikon have both (UZH's main building and mensas, ETH's
+// main building; UZH Binzmühle, ETH's Octavo). [prefix, name]: the prefix is left out where there's no room.
 export const CAMPUS_LABELS = {
-  Zentrum: "ETH Zentrum",
-  "Hönggerberg": "ETH Hönggerberg",
-  Irchel: "UZH Irchel",
-  Oerlikon: "UZH Oerlikon",
+  Zentrum: ["ETH & UZH", "Zentrum"],
+  "Hönggerberg": ["ETH", "Hönggerberg"],
+  Irchel: ["UZH", "Irchel"],
+  Oerlikon: ["ETH & UZH", "Oerlikon"],
 };
-export const campusLabel = (c) => CAMPUS_LABELS[c] || c;
+export const campusLabel = (c) => (CAMPUS_LABELS[c] ? CAMPUS_LABELS[c].join(" ") : c);
+// The same as HTML for a tight spot (a chip, a map button): the prefix in .cl-pre, which style.css hides on phones
+export const campusLabelHtml = (c) => CAMPUS_LABELS[c]
+  ? `<span class="cl-pre">${esc(CAMPUS_LABELS[c][0])} </span>${esc(CAMPUS_LABELS[c][1])}` : esc(c);
 // Crisp home icon instead of the "⌂" character, which renders tiny and misaligned in system fonts.
 export const HOME_ICON = `<svg class="home-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>`;
 

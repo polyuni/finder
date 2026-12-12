@@ -636,3 +636,50 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .tphotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to load */
 .soldout { color: var(--high); }
+
+/* ♥ and stars only at one mensa ("here", violet) vs at every mensa (pink ♥, gold ★): site/mensa.js mineFor */
+:root { --here: #7c3aed; --fav: #c2185b; }
+:root[data-theme="dark"] { --here: #b794f6; --fav: #f4638c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --here: #b794f6; --fav: #f4638c; } }
+.cfav.here[aria-pressed="true"], :root .cfav.here[aria-pressed="true"] { color: var(--here); border-color: color-mix(in srgb, var(--here) 45%, var(--card)); }
+.dish.favhere { border-color: color-mix(in srgb, var(--here) 55%, var(--line)); }
+.dbadge.here { color: var(--here); }
+.drate.here, :root .drate.here:not(.low) { color: var(--here); }
+.scopetag { margin-left: 4px; padding: 0 5px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0; vertical-align: 2px; color: var(--here); background: color-mix(in srgb, var(--here) 14%, transparent); }
+.hrt { color: var(--fav); } .hrt.here { color: var(--here); }
+.scopelbl { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--fav); background: color-mix(in srgb, var(--fav) 12%, transparent); }
+.scopelbl.here { color: var(--here); background: color-mix(in srgb, var(--here) 14%, transparent); }
+.rtext small .scopelbl { margin-top: 2px; }
+.scopes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dstars.here button { color: var(--here); }
+.dfav.here[aria-pressed="true"] { color: var(--here); border-color: color-mix(in srgb, var(--here) 40%, var(--line)); background: color-mix(in srgb, var(--here) 8%, var(--card)); }
+.scopedlg { max-width: 420px; }
+.scopedlg h2 { margin: 0; font-size: 19px; }
+.scopedlg h2 .drate { font-size: 19px; }
+.scopebtns { display: grid; gap: 8px; margin: 12px 0 6px; }
+.scopebtn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 11px 14px; border-radius: 12px; border: 1.5px solid var(--line); border-left-width: 5px; background: var(--card); }
+.scopebtn b { font-size: 15px; } .scopebtn small { color: var(--muted); font-size: 12.5px; }
+.scopebtn.here { border-left-color: var(--here); } .scopebtn.here b { color: var(--here); }
+.scopebtn.all { border-left-color: var(--fav); } .scopebtn.all b { color: var(--fav); }
+.scopebtn[aria-pressed="true"] { background: color-mix(in srgb, var(--chip) 70%, var(--card)); border-color: currentColor; }
+.scopebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scopefoot { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 0; }
+.linkbtn.danger { color: var(--high); }
+
+/* Mensa → Filters: meal, only, hide, words, price */
+.ddmenu.mfilters { width: min(300px, calc(100vw - 24px)); max-width: none; white-space: normal; }
+.mfilters .fh { margin: 8px 10px 2px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.mfilters .fh:first-child { margin-top: 2px; }
+.mfilters .fseg { display: flex; margin: 2px 6px 4px; padding: 3px; border-radius: 10px; background: var(--chip); }
+.mfilters .fseg button { flex: 1; justify-content: center; padding: 6px 4px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.mfilters .fseg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.mfilters .fin, .mfilters .fprice label { display: flex; align-items: center; gap: 8px; margin: 4px 10px; font-size: 14px; }
+.mfilters .fprice { display: flex; gap: 4px; }
+.mfilters .fprice label { flex: 1; min-width: 0; margin-right: 4px; }
+.mfilters input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+
+/* "ETH & UZH Zentrum" where there's room, "Zentrum" on phones (logic.js campusLabelHtml) */
+@media (max-width: 520px) { .cl-pre { display: none; } }
+/* a card's ♥ button (z-index 2) stays inside its card, under the sticky filter bar and its menus */
+.dphoto { isolation: isolate; }
+#list > * { min-width: 0; } /* #list is a grid: a long unbreakable line (nowrap names) must not widen the column past the screen */
