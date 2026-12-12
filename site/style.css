@@ -585,3 +585,22 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .nutri td { text-align: right; font-variant-numeric: tabular-nums; padding: 3px 0; }
 .nutri tr + tr { border-top: 1px solid var(--line); }
 .dishdlg h3 small { font-weight: 400; color: var(--muted); font-size: 12px; }
+
+/* Food trucks in the Mensa tab (site/mensa.js): a row of cards on Today, a folded list on This week */
+.trucks { margin-bottom: 14px; min-width: 0; } /* #list is a grid: without it the row widens the page */
+.truckrow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(158px, 190px); gap: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.truckrow .dish { scroll-snap-align: start; }
+.dish.truck.over { opacity: .6; }
+.dbadge.truckb { color: var(--accent); }
+.tlogo { position: absolute; right: 6px; bottom: 6px; width: 34px; height: 34px; border-radius: 8px; object-fit: contain; background: #fff; box-shadow: var(--shadow); }
+.tlogo2 { width: 52px; height: 52px; flex: none; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+.ttime { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ttime.soon { color: var(--low); }
+.rside .ttime { font-size: 13px; }
+.trucksweek { margin-bottom: 12px; min-width: 0; }
+.trucksweek summary { cursor: pointer; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.tvisits { margin: 0; padding-left: 18px; }
+.tvisits li.this { font-weight: 600; }
+.tphotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.tphotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to load */
