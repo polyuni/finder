@@ -28,7 +28,9 @@
   .float.bottom { bottom: max(28px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); white-space: nowrap;
     max-width: calc(100vw - 20px); overflow-x: auto; scrollbar-width: none; padding: 4px 2px 10px; }
   .float button[hidden] { display: none; }
-  @media (max-width: 520px) { .cl-pre { display: none; } } /* "Zentrum" on phones, "ETH & UZH Zentrum" where there's room */
+  @media (max-width: 520px) { .cl-pre { display: none; } }
+  .float .sm { display: none; }
+  @media (max-width: 560px) { .float .lg { display: none; } .float .sm { display: inline; } } /* "Zentrum" on phones, "ETH & UZH Zentrum" where there's room */
   .float button, .float a {
     display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-size: 15px;
     min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer;
@@ -69,6 +71,13 @@
   .pin em { width: 10px; height: 4px; border-radius: 50%; background: rgb(0 0 0 / .35); }  /* ground shadow */
   .pin.dot span { font-size: 0; padding: 2px; gap: 0; }   /* decluttered: just the coloured dot, still tappable */
   .pin.dot i { height: 10px; }
+  .pin.mensa { --c: var(--accent); }
+  .pin .heart, .pop .heart { color: #f4638c; font-weight: inherit; }
+  .pop .mfav { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: inherit; text-decoration: none; font-size: 13px; }
+  .pop .mfav span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pop .mimg { width: 40px; height: 40px; flex: none; border-radius: 8px; object-fit: cover; }
+  .pop .mimg svg { width: 20px; }
+  .pop .mfav .when { display: inline; color: var(--muted); }
   .pin.low { --c: var(--low); } .pin.medium { --c: var(--medium); } .pin.high { --c: var(--high); } .pin.unknown { --c: var(--unknown); }
   /* a favourite with space in this building: gold border and a gold star; the dot keeps the building's own colour */
   .pin.gold span { border-color: #f2b705; }

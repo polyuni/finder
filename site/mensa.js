@@ -4,7 +4,7 @@
 // (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}) or only at one ("dishesAt": {"key@Mensa name":
 // {r, fav, name, at}}); "dishSplit": ["keyA|keyB"] for "Not the same". The tab's hide filters are app.js's
 // "mensaHide" (TAGS each 1 = only these, -1 = hide them; words, min, max), passed in as ctx.hide.
-import { esc, distance, walkMinutes, BUILDINGS } from "./logic.js";
+import { esc, distance, walkMinutes, BUILDINGS, occupancyLevel } from "./logic.js";
 
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -96,6 +96,12 @@ export function setFor(d, data, field, value, scope) {
   setMine(d.key, d.name, { [field]: value && scope === "all" ? value : field === "fav" ? false : 0 });
 }
 
+// ---- how full a mensa is: the mensas whose seating is one of ETH's counted study spaces (the same live feed)
+export const MENSA_SPACE = { "FUSION meal": "HCI F 5", "food market": "HPR D 70.2" };
+export const busyWord = (p) => ({ low: "quiet", medium: "busy", high: "full" })[occupancyLevel(p)] || "";
+// "35% · quiet", coloured; ctx.occ: {mensa name: {pct, best, bestPct}} (app.js)
+export const occHtml = (o) => o?.pct != null ? `<b class="occ ${occupancyLevel(o.pct)}">${o.pct}% · ${busyWord(o.pct)}</b>` : "";
+
 // ---- what a dish is: vegan, vegetarian, or which meat (from its name and description; fish also from allergens)
 const MEAT = {
   beef: /rind|beef|kalb|veal|b(?:oe|œ)uf|angus|wagyu|entrec[oô]te|bolognese|con carne|hohrücken|tafelspitz|siedfleisch|carpaccio|brisket|saltimbocca|cevapcici|gehackt|hackbraten|hacktätschli|\bhack\b/i,
@@ -156,14 +162,21 @@ export function hiddenDish(d, ctx) {
   if (max != null && (p == null || p > max)) return true;
   return false;
 }
+// Filters → Mensas: {name: 1 only these, -1 hide}
+const mensaOut = (name, mx) => { const v = mx || {}, only = Object.keys(v).filter((k) => v[k] === 1);
+  return v[name] === -1 || (only.length > 0 && !only.includes(name)); };
 // How many filters are on (the Filters button's count)
-export const hideCount = (h = {}) => TAGS.filter((k) => tri(h[k])).length
+export const hideCount = (h = {}) => TAGS.filter((k) => tri(h[k])).length + Object.values(h.mx || {}).filter(Boolean).length
   + (hideWords(h.words).length ? 1 : 0) + (num(h.min) != null || num(h.max) != null ? 1 : 0);
-// the price slider's top: the dearest plate for this group, rounded up
-export function priceTop(data, g) {
-  let top = 0;
-  for (const d of data?.dishes || []) if (!d.per) top = Math.max(top, price(d, g) ?? 0);
-  return Math.max(10, Math.ceil(top));
+// the price slider's ends: the cheapest and the dearest plate for this group (buffets by weight left out)
+export function priceRange(data, g) {
+  let lo = Infinity, hi = 0;
+  // only the group's own price: a mensa with one price for all (the Dozentenfoyer) doesn't stretch the others' range
+  for (const d of data?.dishes || []) {
+    const v = d.per || d.p?.filter((x) => x != null).length < 2 ? null : d.p?.[g];
+    if (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  }
+  return hi ? [Math.floor(lo * 2) / 2, Math.ceil(hi * 2) / 2] : [0, 20];
 }
 // The meals a view shows. pick: null (auto: Today lunch, or dinner after 14:30; the other views both), "lunch",
 // "dinner" or "both".
@@ -190,6 +203,7 @@ export function filtered(data, ui, f) {
     const m = data.mensas[d.m];
     if (!m || (f.uni !== "both" && m.uni !== f.uni)) return false;
     if (f.campuses.length && !f.campuses.includes(m.campus)) return false;
+    if (f.one ? m.name !== f.one : mensaOut(m.name, f.hide?.mx)) return false;
     if (f.q && ![d.name, d.desc, m.name, d.line].some((s) => s && s.toLowerCase().includes(f.q))) return false;
     if (hiddenDish(d, f)) return false;
     if (ui.favOnly && !mineFor(d, data).fav) return false;
@@ -225,7 +239,8 @@ const mins = (t) => { const [h, m] = String(t).split(":").map(Number); return h 
 // The visits after the tab's filters: uni, campus chips, search (♥ only: none, trucks can't be ♥ yet)
 export function truckVisits(ft, ui, f) {
   const h = f.hide || {};
-  if (!ft?.visits || ui.favOnly || tri(h.trucks) === -1 || KIND.some((k) => tri(h[k]) === 1)) return [];
+  if (!ft?.visits || ui.favOnly || f.one || tri(h.trucks) === -1 || KIND.some((k) => tri(h[k]) === 1)
+    || (tri(h.trucks) !== 1 && Object.values(h.mx || {}).includes(1))) return []; // only some mensas: no trucks
   const words = hideWords(h.words), only = DIET.filter((k) => tri(h[k]) === 1);
   const veg = only.length && only.every((k) => k === "vegan" || k === "vegi"); // meat: trucks don't say
   return ft.visits.filter((v) => {
@@ -344,11 +359,14 @@ const starsMark = (me, empty = "") => me.r
   ? `<span class="drate${me.r <= 2 ? " low" : ""}${me.rScope === "here" ? " here" : ""}" title="${me.rScope === "here" ? `Your rating only at ${esc(me.at)}` : "Your rating at every mensa"}">${stars(me.r)}${me.rScope === "here" ? `<small class="scopetag">here</small>` : ""}</span>`
   : empty;
 
+// the mensa's name in blue: its building on the map, the mensa's popup open
+const mensaLink = (m) => m.building && BUILDINGS[m.building]
+  ? `<a class="mlink" href="map.html#mensa@${esc(encodeURIComponent(m.building))}" title="${esc(m.name)} on the map">${esc(m.name)}</a>` : esc(m.name);
 function card(d, data, ctx) {
   const m = data.mensas[d.m], me = mineFor(d, data), dist = mensaDist(m, ctx.pos);
   const id = `${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}`;
   const badge = me.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
-  const where = [m.name, lineName(d.line), d.meal === "dinner" ? "dinner" : "", dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
+  const where = [mensaLink(m), ...[lineName(d.line), d.meal === "dinner" ? "dinner" : "", dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).map(esc), occHtml(ctx.occ?.[m.name])].filter(Boolean).join(" · ");
   const favLabel = me.fav ? (me.favScope === "here" ? `♥ only at ${m.name}: change` : "♥ at every mensa: change") : "Add to favourites";
   return `<article class="dish${me.fav ? " isfav" : ""}${me.favScope === "here" ? " favhere" : ""}" data-dish="${id}">
     <div class="dphoto">${photo(d, "dimg")}${badge}${me.favScope === "here" ? `<span class="dbadge here">♥ only here</span>` : ""}<button type="button" class="cfav${me.favScope === "here" ? " here" : ""}" data-dish-fav="${id}" aria-pressed="${me.fav}" aria-label="${esc(favLabel)}" title="${esc(favLabel)}">${HEART}</button></div>
@@ -356,7 +374,7 @@ function card(d, data, ctx) {
       <div class="dname"><button type="button" class="dopen">${esc(d.name)}</button></div>
       ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
       ${tagsHtml(d)}
-      <span class="dwhere">${esc(where)}</span>
+      <span class="dwhere">${where}</span>
       <span class="dfoot">${starsMark(me, `<span class="drate none">☆ Rate</span>`)}<b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
     </div>
   </article>`;
@@ -392,7 +410,7 @@ export function view(data, ui, ctx) {
     const mealL = meals.length > 1 ? "Lunch & dinner" : meals[0] === "dinner" ? "Dinner" : "Lunch";
     const head = `<p class="mhead">${today ? `${mealL} today` : `${mealL} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s · ${sortNote}</p>`;
     const trucks = meals.includes("lunch") ? trucksToday(ctx.trucks, ui, ctx, day) : "";
-    return seg + uzhNote + trucks + head + (list.length
+    return seg + uzhNote + (ctx.one ? oneHead(data, ctx) : trucks) + head + (list.length
       ? `<div class="dishes">${list.map((d) => card(d, data, ctx)).join("")}</div>`
       : `<p class="empty">${ui.favOnly ? "None of your ♥ dishes is on today." : "Nothing matches. Try removing a filter."}</p>`);
   }
@@ -440,6 +458,20 @@ export function view(data, ui, ctx) {
   return seg + (items.length ? `<ul class="drows">${items.join("")}</ul>` : `<p class="empty">Nothing matches. Try removing a filter.</p>`);
 }
 
+// One mensa (from the map, ./#mensa=<name>): its hours, how full it is now and the quietest time today, then its dishes
+function oneHead(data, ctx) {
+  const ms = Object.values(data.mensas).filter((m) => m.name === ctx.one);
+  if (!ms.length) return "";
+  const m = ms[0], o = ctx.occ?.[m.name];
+  const hours = ms.map((x) => `${x.meal === "dinner" ? "dinner" : "lunch"} ${esc(x.hours || "")}`).join(" · ");
+  const occ = o ? `<p class="monow">${o.pct != null ? `Now ${occHtml(o)}` : "No live count right now"}${o.best ? ` · <span>quietest today around <b>${esc(o.best)}</b> (usually ${o.bestPct}%)</span>` : ""}</p>`
+    : `<p class="sub">No occupancy data for this mensa.</p>`;
+  return `<section class="monehead"><div class="mone1"><div><h2>${esc(m.name)}</h2>
+      <p class="sub">${esc([m.uni?.toUpperCase(), m.campus, m.building].filter(Boolean).join(" · "))} · ${hours}</p></div>
+      <div class="mone2">${m.building && BUILDINGS[m.building] ? `<a class="chip" href="map.html#mensa@${esc(encodeURIComponent(m.building))}">Map</a>` : ""}
+      <button type="button" class="chip" data-mone="">✕ All mensas</button></div></div>${occ}</section>`;
+}
+
 // One dish's window: photo, prices, your rating and ♥, the names it came under, how often it comes back.
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "the web"; } };
 // FOOD2050's climate rating (UZH): its three colours, low / medium / high warming
@@ -475,7 +507,7 @@ export function dishHtml(d, data, ctx) {
   return `<div class="dhero">${photo(d, "himg")}</div>
     <div class="dhead">
       <div><h2 id="dishTitle">${esc(d.name)}</h2>
-        <p class="sub">${esc(m.name)}${d.line ? ` · ${esc(lineName(d.line))}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(m.hours)}</p></div>
+        <p class="sub">${mensaLink(m)}${d.line ? ` · ${esc(lineName(d.line))}` : ""} · ${dateLabel(d.date)}, ${d.meal === "dinner" ? "dinner" : "lunch"} ${esc(m.hours)}${ctx.occ?.[m.name]?.pct != null ? ` · ${occHtml(ctx.occ[m.name])}` : ""}</p></div>
       <button type="button" class="dfav${me.favScope === "here" ? " here" : ""}" data-dfav aria-pressed="${me.fav}" aria-label="Favourite dish">${me.fav ? "♥" : "♡"}</button>
     </div>
     ${d.desc ? `<p class="ddesc2">${esc(d.desc)}</p>` : ""}
@@ -513,4 +545,16 @@ export function scopeHtml(d, data, field, value) {
 export const findDish = (data, id) => {
   const [m, date, line, meal] = id.split("|");
   return data?.dishes?.find((d) => d.m === m && d.date === date && d.line === line && d.meal === meal);
+};
+
+// ---- for the map (map.js): each mensa's ♥ dishes on the day the Mensa tab shows
+export function favsAt(data, name) {
+  const day = showDay(data);
+  return (data?.dishes || []).filter((d) => d.date === day && data.mensas[d.m]?.name === name && mineFor(d, data).fav);
+}
+export const mensaOpen = (hours, now = new Date()) => {
+  const m = String(hours || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const n = now.getHours() * 60 + now.getMinutes();
+  return n >= +m[1] * 60 + +m[2] && n < +m[3] * 60 + +m[4];
 };
