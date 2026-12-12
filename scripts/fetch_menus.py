@@ -26,7 +26,7 @@ data they render is in the page as React server component records (rsc.py reads 
   still has no photo).
 
 Writes {"v", "generated", "weeks": [monday, …], "mensas": {id: {"name", "campus", "building", "meal", "hours", "link",
-"uni"}}, "dishes": [{"m": mensa id, "date", "meal": "lunch"|"dinner", "line", "name", "desc", "p": [student, staff,
+"uni", "days": {date: "11:15–14:00"} (the days of the two weeks it serves this meal; a missing date: closed)}}, "dishes": [{"m": mensa id, "date", "meal": "lunch"|"dinner", "line", "name", "desc", "p": [student, staff,
 external] (CHF, null where not sold to that group), "per": "100 g" for a buffet priced by weight | null, "veg": 0 | 1
 vegetarian | 2 vegan, "img": url|null, "key": dish key, and where known "allerg": [allergen], "trace": [may contain],
 "ingr": ingredients (when not the same as desc), "nutri": {"g", "kcal", "protein", "carbs", "fat", "sugar", "salt",
@@ -57,41 +57,64 @@ API = ("https://idapps.ethz.ch/cookpit-pub-services/v1/weeklyrotas?client-id=eth
        "&valid-after={monday}")
 HISTORY_DAYS = 400
 HISTORY_VERSION = 2  # raise when dish_key changes
-FORMAT = 3  # menus.json's "v": raise when the output changes, and fetch_live.sh's check with it, to fetch again at once
+FORMAT = 4  # menus.json's "v": raise when the output changes, and fetch_live.sh's check with it, to fetch again at once
 ETH_PAGE = "https://ethz.ch/de/campus/erleben/gastronomie-und-einkaufen/gastronomie/restaurants-und-cafeterias/"
 UA = "Mozilla/5.0 (compatible; eth-room-finder; +https://polyuni.github.io/finder/)"
 
-# (facility id, meal) → name, campus, building for distances (the building it is in or next to), opening times, page.
-# From MensaZH's eth/locations.json.
+# (facility id, meal) → name, campus, building (ETH's own: cookpit-pub-services/v1/facilities "building"), usual opening
+# times (shown only for a day the menu service gives none: it gives each day's own, see parse_eth), page.
 ETH = {
-    (8, "lunch"): ("Archimedes", "Zentrum", "CAB", "11:00–14:00", "zentrum/archimedes"),
-    (3, "lunch"): ("Clausiusbar", "Zentrum", "CAB", "11:00–14:00", "zentrum/clausiusbar"),
+    (8, "lunch"): ("Archimedes", "Zentrum", "GLC", "11:00–14:00", "zentrum/archimedes"),
+    (3, "lunch"): ("Clausiusbar", "Zentrum", "CLA", "11:00–14:00", "zentrum/clausiusbar"),
     (5, "lunch"): ("Dozentenfoyer", "Zentrum", "HG", "11:30–13:30", "zentrum/dozentenfoyer"),
     (7, "lunch"): ("food&lab", "Zentrum", "CAB", "11:30–13:30", "zentrum/food-lab"),
-    (9, "lunch"): ("Polyterrasse", "Zentrum", "HG", "11:15–13:30", "zentrum/mensa-polyterrasse"),
-    (9, "dinner"): ("Polyterrasse", "Zentrum", "HG", "17:30–19:30", "zentrum/mensa-polyterrasse"),
+    (9, "lunch"): ("Polyterrasse", "Zentrum", "MM", "11:15–14:00", "zentrum/mensa-polyterrasse"),
+    (9, "dinner"): ("Polyterrasse", "Zentrum", "MM", "17:30–19:30", "zentrum/mensa-polyterrasse"),
     (10, "lunch"): ("Polysnack", "Zentrum", "HG", "11:00–13:30", "zentrum/polysnack"),
-    (11, "lunch"): ("Tannenbar", "Zentrum", "CHN", "11:30–13:30", "zentrum/tannenbar"),
+    (11, "lunch"): ("Tannenbar", "Zentrum", "ML", "11:30–13:30", "zentrum/tannenbar"),
     (14, "lunch"): ("Alumni quattro Lounge", "Hönggerberg", "HIL", "11:00–16:00", "hoenggerberg/alumni-quattro-lounge"),
     (14, "dinner"): ("Alumni quattro Lounge", "Hönggerberg", "HIL", "16:00–20:00", "hoenggerberg/alumni-quattro-lounge"),
-    (16, "lunch"): ("Mendokoro", "Hönggerberg", "HPH", "11:15–14:00", "hoenggerberg/mendokoro"),
-    (19, "lunch"): ("food market", "Hönggerberg", "HPH", "11:15–13:45", "hoenggerberg/food-market-pizza-pasta"),
-    (20, "lunch"): ("FUSION meal", "Hönggerberg", "HPH", "11:00–14:00", "hoenggerberg/fusion-meal"),
-    (22, "lunch"): ("Rice Up!", "Hönggerberg", "HPH", "10:30–14:30", "hoenggerberg/rice-up"),
-    (23, "lunch"): ("Octavo", "Oerlikon", None, "11:30–13:30", "oerlikon/octavo"),
+    (16, "lunch"): ("Mendokoro", "Hönggerberg", "HPI", "11:15–14:00", "hoenggerberg/mendokoro"),
+    (19, "lunch"): ("food market", "Hönggerberg", "HPR", "11:15–13:45", "hoenggerberg/food-market-pizza-pasta"),
+    (20, "lunch"): ("FUSION meal", "Hönggerberg", "HCI", "11:00–14:00", "hoenggerberg/fusion-meal"),
+    (22, "lunch"): ("Rice Up!", "Hönggerberg", "HIT", "10:30–14:30", "hoenggerberg/rice-up"),
+    (23, "lunch"): ("Octavo", "Oerlikon", "OCT", "11:30–13:30", "oerlikon/octavo"),
 }
 
-# UZH: (FOOD2050 location, outlet, meal) → name, campus, building (site/logic.js UZH_BUILDINGS; Platte 14's own isn't
-# there, PLM is the nearest on Plattenstrasse), opening times (as in MensaZH/ethmensa's ZFV list).
+# UZH: (FOOD2050 location, outlet, meal) → name, campus, building (site/logic.js UZH_BUILDINGS: MEN is Künstlergasse 10,
+# PLM Plattenstrasse 14, Y23 Winterthurerstrasse 190), serving times in the lecture period (uzh_hours: the rest).
 F2050 = "https://app.food2050.ch/de/zfv/{loc}/{outlet}/menu/week/{meal}"
 F2050_MEAL = {"lunch": "mittagsverpflegung", "dinner": "abendverpflegung"}
 UZH = {
-    ("universitat-zurich~campus-zentrum", "obere-mensa", "lunch"): ("Obere Mensa", "Zentrum", "KOL", "11:00–14:30"),
-    ("universitat-zurich~campus-zentrum", "untere-mensa", "lunch"): ("Untere Mensa", "Zentrum", "KOL", "11:00–14:30"),
-    ("universitat-zurich~campus-zentrum", "untere-mensa", "dinner"): ("Untere Mensa", "Zentrum", "KOL", "17:00–19:00"),
+    ("universitat-zurich~campus-zentrum", "obere-mensa", "lunch"): ("Obere Mensa", "Zentrum", "MEN", "11:00–14:30"),
+    ("universitat-zurich~campus-zentrum", "untere-mensa", "lunch"): ("Untere Mensa", "Zentrum", "MEN", "11:00–14:30"),
+    ("universitat-zurich~campus-zentrum", "untere-mensa", "dinner"): ("Untere Mensa", "Zentrum", "MEN", "17:00–19:00"),
     ("universitat-zurich~platte-14", "platte-14", "lunch"): ("Platte 14", "Zentrum", "PLM", "11:00–13:30"),
     ("universitat-zurich~campus-irchel", "mensa", "lunch"): ("Mensa Irchel", "Irchel", "Y23", "11:00–14:00"),
 }
+# UZH's lecture periods ("Hauptsemester", uzh.ch/de/studies/dates/dates.html); the rest is "Zwischensemester".
+# ZFV's pages (zfv.ch/de/essen-gehen/obere-mensa-uzh, untere-mensa-uzh, platte-14, mensa-uzh-irchel), Mon–Fri:
+#   Obere Mensa: lecture period 11:00–14:30, closed in between; Untere Mensa: 11:00–14:30 and, in the lecture period
+#   only, 17:00–19:00; both closed for the Christmas break (Betriebsferien). Platte 14 11:00–13:30, Irchel 11:00–14:00.
+# Check each year.
+UZH_LECTURES = [("2026-09-14", "2026-12-19"), ("2027-02-22", "2027-06-04"), ("2027-09-20", "2027-12-23"),
+                ("2028-02-21", "2028-06-02"), ("2028-09-18", "2028-12-22"), ("2029-02-19", "2029-06-01")]
+UZH_BREAKS = [("2026-12-21", "2027-01-03")]  # Obere and Untere Mensa: Betriebsferien
+
+
+def uzh_hours(outlet, meal, day):
+    """A UZH mensa's serving hours for this meal on this day, or None (closed)."""
+    if day.weekday() >= 5:
+        return None
+    d = day.isoformat()
+    lectures = any(a <= d <= b for a, b in UZH_LECTURES)
+    if outlet in ("obere-mensa", "untere-mensa") and any(a <= d <= b for a, b in UZH_BREAKS):
+        return None
+    if outlet == "obere-mensa" or (outlet == "untere-mensa" and meal == "dinner"):
+        return UZH[next(k for k in UZH if k[1] == outlet and k[2] == meal)][3] if lectures else None
+    return UZH[next(k for k in UZH if k[1] == outlet and k[2] == meal)][3]
+
+
 UZH_CACHE = DATA / "uzh_dishes.json"
 MAX_DETAILS = 240  # dish pages one run loads at most (two weeks are ~170); the rest follow in the next runs
 # Names of the 14 declared allergens, for a dish whose own page didn't load (its week only gives the codes)
@@ -209,8 +232,9 @@ def veg(classes):
     return 2 if "vegan" in d else 1 if "vegetari" in d else 0
 
 
-def parse_eth(root, monday):
-    """One week's answer → [dish]. Days of rotas that don't cover this week, unknown mensas, and "closed" lines are skipped."""
+def parse_eth(root, monday, hours=None):
+    """One week's answer → [dish]. Days of rotas that don't cover this week, unknown mensas, and "closed" lines are skipped.
+    hours: filled with each mensa's serving times per day, {mensa id: {date: "11:15–14:00"}} (the meal's time-from/to)."""
     out = []
     for rota in root.get("weekly-rota-array") or []:
         try:
@@ -229,6 +253,8 @@ def parse_eth(root, monday):
                     meal = meal_of(mt.get("name"))
                     if (fid, meal) not in ETH:
                         continue
+                    if hours is not None and mt.get("time-from") and mt.get("time-to"):
+                        hours.setdefault(f"eth:{fid}:{meal}", {})[date] = f"{mt['time-from']}–{mt['time-to']}"
                     for line in mt.get("line-array") or []:
                         m = line.get("meal")
                         if not m or not (m.get("name") or "").strip():
@@ -463,23 +489,37 @@ def update_history(history, dishes, today):
     return history
 
 
-def mensas():
+def mensas(weeks=(), eth_hours=None, previous=None, today=None):
+    """Every mensa, with "days": the dates of these weeks it serves this meal and when (ETH: the menu service's own
+    times, kept from the previous file for a week that didn't load; UZH: uzh_hours), and "hours": today's (or the next
+    day's) times, else the usual ones."""
+    dates = [m + dt.timedelta(i) for m in weeks for i in range(7)]
     out = {f"eth:{fid}:{meal}": {"name": n, "campus": c, "building": b, "meal": meal, "hours": h, "link": ETH_PAGE + slug,
-                                 "uni": "eth"}
+                                 "uni": "eth", "days": dict((previous or {}).get(f"eth:{fid}:{meal}", {}).get("days") or {})}
            for (fid, meal), (n, c, b, h, slug) in ETH.items()}
+    for mid, days in (eth_hours or {}).items():
+        if mid in out:
+            out[mid]["days"].update(days)
+    for m in out.values():  # only these weeks
+        m["days"] = {d: h for d, h in sorted(m["days"].items()) if d in {x.isoformat() for x in dates}}
     out.update({uzh_id(outlet, meal): {"name": n, "campus": c, "building": b, "meal": meal, "hours": h, "uni": "uzh",
-                                       "link": F2050.format(loc=loc, outlet=outlet, meal=F2050_MEAL[meal])}
+                                       "link": F2050.format(loc=loc, outlet=outlet, meal=F2050_MEAL[meal]),
+                                       "days": {d.isoformat(): x for d in dates if (x := uzh_hours(outlet, meal, d))}}
                 for (loc, outlet, meal), (n, c, b, h) in UZH.items()})
+    if today:
+        for m in out.values():
+            nxt = next((h for d, h in sorted(m["days"].items()) if d >= today.isoformat()), None)
+            m["hours"] = nxt or m["hours"]
     return out
 
 
 def main():
     now = dt.datetime.now(ZH)
     today = now.date()
-    weeks, dishes, failed = mondays(today), [], []
+    weeks, dishes, failed, eth_hours = mondays(today), [], [], {}
     for mon in weeks:
         try:
-            dishes += parse_eth(fetch(API.format(monday=mon)), mon)
+            dishes += parse_eth(fetch(API.format(monday=mon)), mon, eth_hours)
         except Exception as e:  # one week or source failing keeps the rest
             print(f"ETH menus for the week of {mon}: {e}", file=sys.stderr)
             failed.append(("eth", mon))
@@ -487,13 +527,14 @@ def main():
     dishes += uzh
     failed += uzh_failed
     try:
-        previous = json.loads((DATA / "menus.json").read_text()).get("dishes") or []
+        prev_file = json.loads((DATA / "menus.json").read_text())
+        previous, prev_mensas = prev_file.get("dishes") or [], prev_file.get("mensas") or {}
     except (OSError, ValueError, AttributeError):
-        previous = []
+        previous, prev_mensas = [], {}
     dishes += carried_over(previous, failed)
     if not dishes:
         sys.exit("no menus answered, keeping the previous file")
-    out = {"v": FORMAT, "generated": now.isoformat(), "weeks": [m.isoformat() for m in weeks], "mensas": mensas(),
+    out = {"v": FORMAT, "generated": now.isoformat(), "weeks": [m.isoformat() for m in weeks], "mensas": mensas(weeks, eth_hours, prev_mensas, today),
            "dishes": sorted(dishes, key=lambda d: (d["date"], d["m"], d["line"]))}
     tmp = DATA / "menus.json.tmp"
     tmp.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))

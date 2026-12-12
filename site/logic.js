@@ -35,6 +35,7 @@ export const UZH_BUILDINGS = {
   WIL: [47.370101, 8.554034], Y01: [47.397469, 8.548099], Y25: [47.396494, 8.549288], ZOA: [47.357767, 8.559665],
   ZUB: [47.372504, 8.551153],
   ZB: [47.3742527, 8.5453412],
+  MEN: [47.374003, 8.548252], // Künstlergasse 10, the Obere and Untere Mensa (OSM)
 };
 export const uniOf = (building) => (building in UZH_BUILDINGS ? "uzh" : "eth");
 // "HG E 5" at ETH, "KOL-F-101" at UZH: each the way its own university writes it
@@ -46,6 +47,7 @@ export const BUILDINGS = {
   CAB: [47.37837, 8.548801], CHN: [47.379377, 8.548462], CLA: [47.377575, 8.546827],
   ETA: [47.377951, 8.553109], ETF: [47.377433, 8.552293], ETZ: [47.377666, 8.552768],
   GLC: [47.3775467, 8.5534081], HCI: [47.407528, 8.507715], HCP: [47.40629, 8.50745],
+  MM: [47.376303, 8.546537], HPI: [47.408341, 8.508015], OCT: [47.413218, 8.537491], // mensas: Polyterrasse, Mendokoro, Octavo (OSM)
   HG: [47.37642, 8.547995], HIL: [47.408739, 8.506854], HIT: [47.410381, 8.508163],
   HPH: [47.407615, 8.50919], HPK: [47.409216, 8.510883], HPL: [47.409096, 8.5114],
   HPR: [47.408014, 8.509737], HPT: [47.408777, 8.508579], HPV: [47.407398, 8.510144],
@@ -57,6 +59,7 @@ export const BUILDINGS = {
 // Longer names for the wider screens (phones keep the codes). Only names checked against ETH's and UZH's own pages:
 // the address where that is how the university itself names the building. Others just show their code.
 export const BUILDING_NAMES = {
+  MM: "Polyterrasse", HPI: "Wolfgang-Pauli-Strasse 14", OCT: "Binzmühlestrasse 130", MEN: "UZH Mensa, Künstlergasse 10",
   HG: "Main building", CAB: "Universitätstrasse 6", CHN: "Universitätstrasse 16", GLC: "Gloriastrasse 37/39",
   HCI: "Chemistry, Vladimir-Prelog-Weg", HIL: "Stefano-Franscini-Platz 5", HIT: "Wolfgang-Pauli-Strasse 27",
   IFW: "Haldeneggsteig 4", LEE: "Leonhardstrasse 21", LFW: "Universitätstrasse 2", ML: "Sonneggstrasse 3",

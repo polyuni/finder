@@ -72,12 +72,25 @@
   .pin.dot span { font-size: 0; padding: 2px; gap: 0; }   /* decluttered: just the coloured dot, still tappable */
   .pin.dot i { height: 10px; }
   .pin.mensa { --c: var(--accent); }
-  .pin .heart, .pop .heart { color: #f4638c; font-weight: inherit; }
-  .pop .mfav { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: inherit; text-decoration: none; font-size: 13px; }
-  .pop .mfav span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pop .mimg { width: 40px; height: 40px; flex: none; border-radius: 8px; object-fit: cover; }
-  .pop .mimg svg { width: 20px; }
-  .pop .mfav .when { display: inline; color: var(--muted); }
+  /* your ♥ dish at a mensa: its photo above the pin (pink ring), its name on hover */
+  .pin { position: relative; }
+  .pdish { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+  .pdimg { display: block; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 3px solid #f4638c; box-shadow: 0 2px 6px rgb(0 0 0 / .3); background: var(--card); }
+  .pdimg.nophoto svg { width: 22px; }
+  .pdname { display: none; max-width: 160px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+  .pin:hover .pdname { display: block; }
+  .pin.dot .pdish { display: none; }
+  /* a mensa's dishes in its popup: small cards, tap one for its window in the list */
+  .pop .mcards { display: flex; gap: 6px; margin: 6px 0 2px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+  .pop .mcard { flex: none; width: 108px; display: flex; flex-direction: column; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; color: inherit; text-decoration: none; background: var(--card); scroll-snap-align: start; }
+  .pop .mcard.isfav { border-color: #f4638c; } .pop .mcard.here { border-color: #b794f6; }
+  .pop .mcimg { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .pop .mcimg.nophoto svg { width: 26px; }
+  .pop .mcname { padding: 4px 6px 0; font-size: 12px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pop .mcfoot { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 6px 5px; margin-top: auto; font-size: 12px; }
+  .pop .mcfoot small { display: inline; }
+  .pop .mcfoot b { margin-left: auto; }
+  .pop .when { margin-top: 2px; }
   .pin.low { --c: var(--low); } .pin.medium { --c: var(--medium); } .pin.high { --c: var(--high); } .pin.unknown { --c: var(--unknown); }
   /* a favourite with space in this building: gold border and a gold star; the dot keeps the building's own colour */
   .pin.gold span { border-color: #f2b705; }

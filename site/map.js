@@ -2,7 +2,7 @@ import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, o
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
 import { pull as pullFavs } from "./sync.js";
 import { usual, period } from "./trends.js";
-import { favsAt, mensaOpen, MENSA_SPACE, busyWord, photo } from "./mensa.js";
+import { favsAt, mensaOpen, hoursToday, dishesAt, miniCard, MENSA_SPACE, busyWord, photo, noPhoto } from "./mensa.js";
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
 const VIEWS = { z: { center: [8.5487, 47.3772], zoom: 16.6 }, h: { center: [8.5085, 47.4085], zoom: 16.4 },
   i: { center: [8.5495, 47.3972], zoom: 16.4 }, o: { center: [8.5465, 47.4125], zoom: 16.2 } };
@@ -171,28 +171,30 @@ function mensasBy() {
     if (!BUILDINGS[m.building]) continue;
     const list = out.get(m.building) ?? out.set(m.building, []).get(m.building);
     const e = list.find((x) => x.name === m.name) ?? (list.push({ name: m.name, uni: m.uni, hours: [] }), list[list.length - 1]);
-    e.hours.push([m.meal, m.hours]);
+    e.hours.push([m.meal, hoursToday(m)]);
   }
   return out;
 }
 const spaceByTitle = (t) => { for (const xs of byBuilding.values()) for (const s of xs) if (s.title === t) return s; return null; };
 const dayShort = (s) => new Date(`${s}T12:00`).toLocaleDateString("en-GB", { weekday: "short" });
+const group = readLS("priceGroup", 0);
 function mensaPin(xs) {
   const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
   let anyOpen = false, best = null;
   const rows = xs.map((m) => {
-    const open = m.hours.some(([, h]) => mensaOpen(h)), s = MENSA_SPACE[m.name] && spaceByTitle(MENSA_SPACE[m.name]);
+    const open = m.hours.some(([, h]) => h && mensaOpen(h)), s = MENSA_SPACE[m.name] && spaceByTitle(MENSA_SPACE[m.name]);
     const pct = open && s?.pct != null ? s.pct : null;
     anyOpen ||= open; if (pct != null) best = best == null ? pct : Math.min(best, pct);
-    const favs = favsAt(menus, m.name);
+    const dishes = dishesAt(menus, m.name);
     const status = pct != null ? `<b class="${occupancyLevel(pct)}">${pct}% · ${busyWord(pct)}</b>` : `<b class="${open ? "low" : "unknown"}">${open ? "Open" : "Closed"}</b>`;
     return `<li><div class="r1"><a href="./#mensa=${esc(encodeURIComponent(m.name))}" title="Today's dishes at ${esc(m.name)}">${esc(m.name)}</a>${status}</div>
-      <div class="r2"><small>${m.hours.map(([meal, h]) => `${meal === "dinner" ? "dinner" : "lunch"} ${esc(h || "")}`).join(" · ")}</small></div>
-      ${favs.map((d) => `<a class="mfav" href="./#mensa=${esc(encodeURIComponent(m.name))}">${photo(d, "mimg")}<span><b class="heart">♥</b> ${esc(d.name)}${d.date !== today ? ` <small class="when">${dayShort(d.date)}</small>` : ""}</span></a>`).join("")}</li>`;
+      <div class="r2"><small>${m.hours.some(([, h]) => h) ? m.hours.filter(([, h]) => h).map(([meal, h]) => `${meal === "dinner" ? "dinner" : "lunch"} ${esc(h)}`).join(" · ") : "closed today"}</small></div>
+      ${dishes.length ? `<div class="mcards">${dishes.map((d) => miniCard(d, menus, group)).join("")}</div>${dishes[0].date !== today ? `<small class="when">Dishes of ${dayShort(dishes[0].date)}</small>` : ""}` : ""}</li>`;
   });
-  const fav = xs.some((m) => favsAt(menus, m.name).length);
+  // your ♥ dish here (the first): its photo above the pin, its name on hover
+  const fav = xs.flatMap((m) => favsAt(menus, m.name))[0];
   return [best != null ? occupancyLevel(best) : anyOpen ? "mensa" : "unknown", best != null ? ` · ${best}%` : anyOpen ? " · open" : "",
-    (anyOpen ? 100 : 0) + xs.length, rows, fav];
+    (anyOpen ? 100 : 0) + xs.length, rows, false, fav];
 }
 function roomsPin(xs) {
   const free = xs.filter((r) => r.status.free).length, closed = xs.every((r) => r.status.closed);
@@ -212,7 +214,7 @@ function declutter() {
   queued = false;
   const placed = [];
   for (const m of [...markers].sort((a, b) => b.prio - a.prio)) {
-    const p = map.project(m.getLngLat()), box = [p.x - m.w / 2 - 4, p.y - 70, p.x + m.w / 2 + 4, p.y - 28];
+    const p = map.project(m.getLngLat()), box = [p.x - m.w / 2 - 4, p.y - (m.dish ? 124 : 70), p.x + m.w / 2 + 4, p.y - 28];
     const hit = placed.some((o) => box[0] < o[2] && o[0] < box[2] && box[1] < o[3] && o[1] < box[3]);
     m.getElement().classList.toggle("dot", hit);
     if (!hit) placed.push(box);
@@ -231,19 +233,20 @@ function showPins() {
   const src = mode === "mensa" ? [...mensasBy()].map(([b, xs]) => [b, xs.filter((m) => uni === "both" || m.uni === uni)]).filter(([, xs]) => xs.length)
     : [...(mode === "spaces" ? byBuilding : roomsBy)].filter(([b]) => uni === "both" || uniOf(b) === uni);
   markers = src.map(([b, xs]) => {
-    const [level, text, prio, rows, gold] = (mode === "spaces" ? spacesPin : mode === "mensa" ? mensaPin : roomsPin)(xs);
+    const [level, text, prio, rows, gold, dish] = (mode === "spaces" ? spacesPin : mode === "mensa" ? mensaPin : roomsPin)(xs);
     const el = document.createElement("div");
-    el.className = `pin ${level}${gold ? " gold" : ""}`; // not "fav": style.css (loaded here too) styles .fav for the list's star button
-    el.innerHTML = `<span>${gold ? (mode === "mensa" ? '<b class="heart">♥</b>' : '<b class="star">★</b>') : ""}${esc(b)}${text}</span><i></i><em></em>`;
+    el.className = `pin ${level}${gold ? " gold" : ""}${dish ? " hasdish" : ""}`; // not "fav": style.css (loaded here too) styles .fav for the list's star button
+    el.innerHTML = `<span>${gold ? '<b class="star">★</b>' : ""}${esc(b)}${text}</span><i></i><em></em>${dish
+      ? `<div class="pdish" title="${esc(dish.name)}">${photo(dish, "pdimg")}<span class="pdname">${esc(dish.name)}</span></div>` : ""}`;
     const [lat, lon] = BUILDINGS[b];
     const all = mode === "spaces" && roomsBy.has(b) ? `<button class="all" data-all="${esc(b)}">See all (+${roomsBy.get(b).length} rooms)</button>` : "";
-    const popup = new maplibregl.Popup({ offset: 56, maxWidth: "min(320px, 88vw)" }).setHTML(
+    const popup = new maplibregl.Popup({ offset: dish ? 112 : 56, maxWidth: mode === "mensa" ? "min(350px, 92vw)" : "min(320px, 88vw)" }).setHTML(
       `<div class="pop"><h3>${buildingLabel(esc(b))} · ${uniOf(b).toUpperCase()} ${campusOf(b)}</h3><ul>${rows.join("")}</ul>
        ${all}<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${lat},${lon}">Directions</a></div>`);
     // tapping a pin also brings the building to the middle, so the popup is never cut off
     el.addEventListener("click", () => map.easeTo({ center: [lon, lat], offset: [0, 120], duration: 500 }));
     const m = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([lon, lat]).setPopup(popup).addTo(map);
-    return Object.assign(m, { b, prio: gold ? 1000 + prio : prio, w: el.firstChild.offsetWidth }); // gold pins keep their label first
+    return Object.assign(m, { b, dish: !!dish, prio: gold || dish ? 1000 + prio : prio, w: el.firstChild.offsetWidth }); // gold pins keep their label first
   });
   declutter();
   if (was) markers.find((m) => m.b === was)?.togglePopup();
@@ -280,13 +283,14 @@ bar.addEventListener("click", (e) => {
 });
 showPins();
 // opened on one building (map.html#spaces@HG): its popup open (it may hold no pin for this mode: then nothing)
-if (focus) markers.find((m) => m.b === focus)?.togglePopup();
+const openFocus = () => { const m = markers.find((x) => x.b === focus); if (!m) return; map.jumpTo({ center: m.getLngLat(), offset: [0, 170] }); m.togglePopup(); };
+if (focus) openFocus();
 // the mensas come with the menus (the Mensa tab's file)
 getJSON("data/menus.json").then((m) => {
   menus = m;
   if (mode !== "mensa") return;
   showPins();
-  if (focus) markers.find((x) => x.b === focus)?.togglePopup();
+  if (focus) openFocus();
 }).catch(() => {});
 // favourites: starred in the list (maybe in another tab since) or on another device (site/sync.js)
 const readFavs = () => { favs.clear(); for (const k of readLS("favs", [])) favs.add(k); };
@@ -317,3 +321,8 @@ document.getElementById("campus").addEventListener("click", (e) => {
   const c = e.target.closest("[data-go]"); if (c) map.flyTo({ ...VIEWS[c.dataset.go], minZoom: 14, pitch: STYLES[current], bearing: STYLES[current] ? -25 : 0 });
 });
 
+// a dish photo that doesn't load: the plain tile instead of a broken image
+document.addEventListener("error", (e) => {
+  const t = e.target;
+  if (t instanceof HTMLImageElement && t.classList.contains("dishimg")) t.outerHTML = noPhoto([...t.classList].filter((c) => c !== "dishimg").join(" "));
+}, true);
