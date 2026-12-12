@@ -1,5 +1,6 @@
 // The Mensa tab: today's dishes with photos, the whole week sorted by price, your rated dishes, and one dish's window.
-// Data: data/menus.json and data/menu_history.json (scripts/fetch_menus.py). Ratings and ♥ live on this device
+// Data: data/menus.json and data/menu_history.json (scripts/fetch_menus.py); the food trucks on campus from
+// data/foodtrucks.json (scripts/fetch_foodtrucks.py). Ratings and ♥ live on this device
 // (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}, "dishSplit": ["keyA|keyB"] for "Not the same").
 import { esc, distance, walkMinutes, BUILDINGS } from "./logic.js";
 
@@ -97,12 +98,108 @@ export function sortDishes(list, data, ui, ctx) {
   return [...list].sort(by);
 }
 
+// ---- food trucks (data/foodtrucks.json): what they serve, where and when; no menus or prices are published
+const mins = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
+// The visits after the tab's filters: uni, campus chips, search (♥ only: none, trucks can't be ♥ yet)
+export function truckVisits(ft, ui, f) {
+  if (!ft?.visits || ui.favOnly) return [];
+  return ft.visits.filter((v) => {
+    const p = ft.places?.[v.place], t = ft.trucks?.[v.t];
+    if (!p || !t) return false;
+    if (f.uni !== "both" && p.uni !== f.uni) return false;
+    if (f.campuses.length && !f.campuses.includes(p.campus)) return false;
+    if (f.q && ![t.name, t.what, t.about, p.name, v.where].some((s) => s && s.toLowerCase().includes(f.q))) return false;
+    return true;
+  });
+}
+// "open until 14:00", "11:30–14:00", "closed at 14:00" (today, after it left)
+export function truckStatus(v, now = new Date()) {
+  if (v.date !== iso(now)) return { open: false, over: false, text: `${v.from}–${v.to}` };
+  const n = now.getHours() * 60 + now.getMinutes();
+  if (n >= mins(v.to)) return { open: false, over: true, text: `was here ${v.from}–${v.to}` };
+  if (n >= mins(v.from)) return { open: true, over: false, text: `open until ${v.to}` };
+  return { open: false, over: false, text: `${v.from}–${v.to}` };
+}
+// open now first, then by start time, the ones that left already last; nearest first among the same
+function sortVisits(list, ft, ctx) {
+  const rank = (v) => { const s = truckStatus(v); return s.open ? 0 : s.over ? 2 : 1; };
+  const far = (v) => mensaDist(ft.places[v.place], ctx.pos) ?? 0;
+  return [...list].sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || mins(a.from) - mins(b.from) || far(a) - far(b));
+}
+const TRUCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16V6h12v10M14 9h4l4 4v3h-8M2 16h1m4 0h7m4 0h1"/><circle cx="5" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg>`;
+const truckImg = (t, cls) => (t.photos?.[0] || t.logo)
+  ? `<img class="${cls} dishimg" src="${esc(t.photos?.[0] || t.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+  : `<span class="${cls} nophoto">${TRUCK}</span>`;
+const vid = (v) => `${esc(v.t)}|${esc(v.date)}|${esc(v.from)}`;
+
+function truckCard(v, ft, ctx) {
+  const t = ft.trucks[v.t], p = ft.places[v.place], st = truckStatus(v), dist = mensaDist(p, ctx.pos);
+  return `<button type="button" class="dish truck${st.over ? " over" : ""}" data-truck="${vid(v)}">
+    <span class="dphoto">${truckImg(t, "dimg")}<span class="dbadge truckb">Food truck</span>${t.logo && t.photos?.length ? `<img class="tlogo dishimg" src="${esc(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>
+    <span class="dbody">
+      <span class="dname">${esc(t.name)}</span>
+      ${t.what ? `<span class="ddesc">${esc(t.what)}</span>` : ""}
+      <span class="dwhere">${esc([p.name, dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · "))}</span>
+      <span class="dfoot"><span class="ttime${st.open ? " soon" : ""}">${esc(st.text)}</span></span>
+    </span>
+  </button>`;
+}
+function truckRow(v, ft, withDay) {
+  const t = ft.trucks[v.t], p = ft.places[v.place];
+  return `<li><button type="button" class="drow" data-truck="${vid(v)}">
+    ${truckImg(t, "rimg")}
+    <span class="rtext"><b>${esc(t.name)}</b><small>${esc([withDay ? dayName(v.date) : "", p.name, t.what].filter(Boolean).join(" · "))}</small></span>
+    <span class="rside"><b class="ttime">${esc(v.from)}–${esc(v.to)}</b><small>food truck</small></span>
+  </button></li>`;
+}
+// Today: a row of cards above the mensas' dishes. This week: a list, folded away so the dishes stay first.
+function trucksToday(ft, ui, ctx, day) {
+  const list = sortVisits(truckVisits(ft, ui, ctx).filter((v) => v.date === day), ft, ctx);
+  if (!list.length) return "";
+  return `<section class="trucks"><p class="mhead">Food trucks · ${list.length} ${day === iso(new Date()) ? "today" : `on ${dateLabel(day)}`}</p>
+    <div class="truckrow">${list.map((v) => truckCard(v, ft, ctx)).join("")}</div></section>`;
+}
+function trucksWeek(ft, ui, ctx, days) {
+  const list = sortVisits(truckVisits(ft, ui, ctx).filter((v) => days.includes(v.date)), ft, ctx);
+  if (!list.length) return "";
+  return `<details class="trucksweek"${store("truckOpen") ? " open" : ""}><summary>Food trucks · ${list.length}</summary>
+    <ul class="drows">${list.map((v) => truckRow(v, ft, days.length > 1)).join("")}</ul></details>`;
+}
+const store = (k) => read(k, false);
+export const setTrucksOpen = (on) => write("truckOpen", on);
+
+export const findTruck = (ft, id) => {
+  const [t, date, from] = String(id).split("|");
+  return ft?.visits?.find((v) => v.t === t && v.date === date && v.from === from);
+};
+// One truck's window: photos, what it serves, about it, this week's visits on campus, the address on a map.
+export function truckHtml(v, ft, ctx) {
+  const t = ft.trucks[v.t], p = ft.places[v.place], st = truckStatus(v), now = iso(new Date());
+  const all = ft.visits.filter((x) => x.t === v.t && x.date >= now);
+  const maps = (a) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`;
+  const photos = (t.photos || []).slice(1);
+  return `<div class="dhero truckhero">${truckImg(t, "himg")}</div>
+    <div class="dhead">
+      <div><h2 id="dishTitle">${esc(t.name)}</h2>
+        <p class="sub">Food truck · ${esc(p.name)} · ${dateLabel(v.date)}, ${esc(v.from)}–${esc(v.to)}${st.open ? ` · <b class="soon">open now</b>` : ""}</p></div>
+      ${t.logo ? `<img class="tlogo2 dishimg" src="${esc(t.logo)}" alt="" referrerpolicy="no-referrer">` : ""}
+    </div>
+    ${t.what ? `<p class="dprices"><span class="mine">${esc(t.what)}</span></p>` : ""}
+    ${t.about ? `<p class="ddesc2">${esc(t.about)}</p>` : ""}
+    <section><h3>Where</h3><p>${esc(v.where)} · <a href="${esc(maps(v.where))}" target="_blank" rel="noopener">Map</a></p></section>
+    <section><h3>On campus this week</h3><ul class="tvisits">${all.map((x) =>
+      `<li${x === v ? ' class="this"' : ""}><b>${whenLabel(x.date)}</b> ${esc(x.from)}–${esc(x.to)} · ${esc(ft.places[x.place]?.name || "")}</li>`).join("")}</ul></section>
+    ${photos.length ? `<section><h3>Photos</h3><div class="tphotos">${photos.map((u) => `<img class="dishimg" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("")}</div></section>` : ""}
+    <p class="sub">Menu and prices: at the truck (the plan doesn’t publish them).${v.place === "irchel" ? " At Irchel, every truck takes Lunch-Check." : ""}</p>
+    <p><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.name)} plan on foodtrucks-schweiz.ch</a></p>`;
+}
+
 const FORK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2.2 0-4 2.5-4 6v5h4"/></svg>`;
 // A photo, or a plain tile with a fork when the mensa has none (or it fails to load, see app.js)
 export const photo = (d, cls) => d.img
   ? `<img class="${cls} dishimg" src="${esc(d.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
   : `<span class="${cls} nophoto">${FORK}</span>`;
-export const noPhoto = (cls) => `<span class="${cls} nophoto">${FORK}</span>`;
+export const noPhoto = (cls, truck) => `<span class="${cls} nophoto">${truck ? TRUCK : FORK}</span>`;
 
 // counter names: "Green", "Classic Pot Abend" as they come; "STREET" (all caps) as "Street"
 const lineName = (l) => !l ? "" : l.charAt(0).toUpperCase() + (l === l.toUpperCase() ? l.slice(1).toLowerCase() : l.slice(1));
@@ -133,12 +230,12 @@ function row(d, data, ctx, withDay) {
   </button></li>`;
 }
 
-// The whole tab. ui: {view: "today"|"week"|"mine", sort, favOnly, meal, wday}; ctx: {group, pos, home, uni, campuses, vegi, vegan, q, history}
+// The whole tab. ui: {view: "today"|"week"|"mine", sort, favOnly, meal, wday}; ctx: {group, pos, home, uni, campuses, vegi, vegan, q, history, trucks}
 export function view(data, ui, ctx) {
   const seg = `<div class="mseg" role="group" aria-label="Menus">${[["today", "Today"], ["week", "This week"], ["mine", "My dishes"]].map(([v, l]) =>
     `<button type="button" data-mview="${v}" aria-pressed="${ui.view === v}">${l}</button>`).join("")}</div>`;
   if (!data) return seg + `<p class="empty">Loading menus…</p>`;
-  if (!data.dishes?.length) return seg + `<p class="empty">No menus yet. They update a few times a day.</p>`;
+  if (!data.dishes?.length && !ctx.trucks?.visits?.length) return seg + `<p class="empty">No menus yet. They update a few times a day.</p>`;
   const uzhNote = "";
   const all = filtered(data, ui, ctx);
   const group = GROUPS[ctx.group].toLowerCase();
@@ -148,7 +245,8 @@ export function view(data, ui, ctx) {
     const list = sortDishes(all.filter((d) => d.date === day && d.meal === meal), data, ui, ctx);
     const today = day === iso(new Date());
     const head = `<p class="mhead">${today ? (meal === "dinner" ? "Dinner today" : "Lunch today") : `${meal === "dinner" ? "Dinner" : "Lunch"} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s</p>`;
-    return seg + uzhNote + head + (list.length
+    const trucks = meal === "lunch" ? trucksToday(ctx.trucks, ui, ctx, day) : "";
+    return seg + uzhNote + trucks + head + (list.length
       ? `<div class="dishes">${list.map((d) => card(d, data, ctx)).join("")}</div>`
       : `<p class="empty">${ui.favOnly ? "None of your ♥ dishes is on today." : "Nothing matches. Try removing a filter."}</p>`);
   }
@@ -156,12 +254,12 @@ export function view(data, ui, ctx) {
   if (ui.view === "week") {
     // the week Today shows (at the weekend: the next one), from today on
     const mon = mondayOf(showDay(data)), now = iso(new Date());
-    const week = [...new Set(all.map((d) => d.date))].sort().filter((d) => mondayOf(d) === mon && d >= now);
+    const week = [...new Set([...all.map((d) => d.date), ...truckVisits(ctx.trucks, ui, ctx).map((v) => v.date)])].sort().filter((d) => mondayOf(d) === mon && d >= now);
     const pick = week.includes(ui.wday) ? ui.wday : "all";
     const chips = `<div class="mdays" role="group" aria-label="Day">${[["all", "All"], ...week.map((d) => [d, dayName(d)])].map(([v, l]) =>
       `<button type="button" class="chip" data-mday="${v}" aria-pressed="${pick === v}">${l}</button>`).join("")}</div>`;
     const list = sortDishes(all.filter((d) => (pick === "all" ? week.includes(d.date) : d.date === pick)), data, ui, ctx);
-    return seg + uzhNote + chips + `<p class="mhead">${list.length} dishes · CHF for ${group}s · ${ui.sort === "price" ? "cheapest first" : ui.sort === "rating" ? "your best first" : "nearest first"}</p>`
+    return seg + uzhNote + chips + trucksWeek(ctx.trucks, ui, ctx, pick === "all" ? week : [pick]) + `<p class="mhead">${list.length} dishes · CHF for ${group}s · ${ui.sort === "price" ? "cheapest first" : ui.sort === "rating" ? "your best first" : "nearest first"}</p>`
       + (list.length ? `<ul class="drows">${list.map((d) => row(d, data, ctx, pick === "all")).join("")}</ul>` : `<p class="empty">Nothing matches. Try removing a filter.</p>`);
   }
 

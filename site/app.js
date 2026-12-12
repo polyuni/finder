@@ -92,7 +92,7 @@ const state = {
   favFirst: store.get("favFirst", true), // the "★ Favourites first" chip
   // the Mensa tab (site/mensa.js): which view, sort, ♥ only, lunch/dinner (null: by the time), the week's day
   mensa: { view: store.get("mview", "today"), sort: store.get("msort", "price"), favOnly: false, meal: null, wday: "all", day: null },
-  menus: null, menuHist: null, group: store.get("priceGroup", 0), // group: whose prices (Student, Staff, External)
+  menus: null, menuHist: null, trucks: null, group: store.get("priceGroup", 0), // group: whose prices (Student, Staff, External)
   dd: null, // the open filter dropdown ("campus" | "more"), kept across re-renders
   emptiest: store.get("emptiest", false), // the "Emptiest first" chip (libraries): by occupancy only, ignoring distance and home campus
   hidden: new Set(store.get("hidden", [])), // places you hid ("space:…" / "room:…"): left out everywhere; Settings lists them
@@ -701,15 +701,16 @@ function render() {
 // ---- Mensa tab (site/mensa.js)
 let menusLoading = null;
 function loadMenus() {
-  menusLoading ||= Promise.all([getJSON("data/menus.json"), getJSON("data/menu_history.json").catch(() => ({}))])
-    .then(([m, h]) => { state.menus = m; state.menuHist = h; })
+  menusLoading ||= Promise.all([getJSON("data/menus.json"), getJSON("data/menu_history.json").catch(() => ({})),
+    getJSON("data/foodtrucks.json").catch(() => null)])
+    .then(([m, h, t]) => { state.menus = m; state.menuHist = h; state.trucks = t || state.trucks; })
     .catch((e) => { console.warn(e); state.menus = state.menus || { dishes: [], mensas: {} }; })
     .finally(() => { menusLoading = null; if (state.tab === "mensa") render(); });
   return menusLoading;
 }
 function mensaCtx() {
   const on = state.on.mensa, here = hereNow();
-  return { group: state.group, pos: state.pos, home: state.home, uni: state.uni, history: state.menuHist || {},
+  return { group: state.group, pos: state.pos, home: state.home, uni: state.uni, history: state.menuHist || {}, trucks: state.trucks,
     campuses: CAMPUS.filter(([k, n]) => on.includes(k) && here.has(n)).map(([, n]) => n),
     vegi: on.includes("vegi"), vegan: on.includes("vegan"), q: state.q.trim().toLowerCase() };
 }
@@ -721,6 +722,13 @@ function renderMensa() {
   const g = state.menus?.generated && new Date(state.menus.generated);
   $("#updated").textContent = `Mensa menus${g ? ` · checked ${stamp(g)}` : ""}`;
   healthHtml();
+}
+function openTruck(id) {
+  const v = mensa.findTruck(state.trucks, id); if (!v) return;
+  const dlg = $("#dishdlg");
+  dlg.dataset.dish = "";
+  dlg.querySelector(".body").innerHTML = mensa.truckHtml(v, state.trucks, mensaCtx());
+  if (!dlg.open) { dlg.showModal(); dlg.focus(); STATS.act("truck_open"); }
 }
 function openDish(id) {
   const d = mensa.findDish(state.menus, id); if (!d) return;
@@ -750,8 +758,9 @@ function setupDish() {
   document.addEventListener("error", (e) => {
     const t = e.target;
     if (t instanceof HTMLImageElement && t.classList.contains("dishimg")) {
+      if (t.matches(".tlogo, .tlogo2, .tphotos img")) return t.remove(); // a food truck's logo or extra photo: just leave it out
       const cls = [...t.classList].filter((c) => c !== "dishimg").join(" ");
-      t.outerHTML = mensa.noPhoto(cls);
+      t.outerHTML = mensa.noPhoto(cls, !!t.closest("[data-truck], .truckhero"));
     }
   }, true);
 }
@@ -870,6 +879,8 @@ function bind() {
     if (md) { state.mensa.wday = md.dataset.mday; return render(); }
     const dish = e.target.closest("[data-dish]");
     if (dish) return openDish(dish.dataset.dish);
+    const truck = e.target.closest("[data-truck]");
+    if (truck) return openTruck(truck.dataset.truck);
     const a = e.target.closest("a[data-how]");
     if (a) return STATS.click(a.dataset.how, a.dataset.title, a.dataset.building);
     const cb = e.target.closest("[data-cmp]");
@@ -924,6 +935,8 @@ function bind() {
     set.add(t); STATS.act(room ? "schedule" : "details"); render();
   });
   // Trends tab: a time was picked (the invisible <select> inside each .tpick)
+  // the week's food trucks, folded or open: kept for next time (toggle doesn't bubble, so listen while capturing)
+  $("#list").addEventListener("toggle", (e) => { if (e.target.matches?.("details.trucksweek")) mensa.setTrucksOpen(e.target.open); }, true);
   $("#list").addEventListener("change", (e) => {
     const c = e.target.dataset?.trsel; // the period dropdown
     if (c === "period") { state.tr.period = e.target.value; store.set("trPeriod", e.target.value); return render(); }
