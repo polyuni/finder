@@ -72,7 +72,7 @@ const FILTERS = {
     ["big", "50+ seats", (r) => r.seats >= 50],
   ],
   trends: [...CAMPUS], // the Trends tab: campus chips (and "★ Favourites only", see render)
-  mensa: [...CAMPUS, ["vegi", "Vegetarian", () => true], ["vegan", "Vegan", () => true]], // applied in mensa.js
+  mensa: [...CAMPUS], // the rest is in Filters (state.mensaHide, mensa.js hiddenDish)
 };
 
 const state = {
@@ -93,7 +93,7 @@ const state = {
   // the Mensa tab (site/mensa.js): which view, sort, ♥ only, meal (null: by the time on Today, both on the others;
   // "lunch" | "dinner" | "both"), the week's day
   mensa: { view: store.get("mview", "today"), sort: store.get("msort", "price"), favOnly: false, meal: null, wday: "all", day: null },
-  // Mensa → Filters → Hide: {vegi, vegan, soup, dessert, buffet, trucks: true, words: "Tagessuppe, Curry", min, max (CHF)}
+  // Mensa → Filters: {vegan, vegi, beef, pork, poultry, fish, soup, dessert, buffet, trucks: 1 only these / -1 hide, words: "Tagessuppe, Curry", min, max (CHF)}
   mensaHide: store.get("mensaHide", {}),
   menus: null, menuHist: null, trucks: null, group: store.get("priceGroup", 0), // group: whose prices (Student, Staff, External)
   dd: null, // the open filter dropdown ("campus" | "more"), kept across re-renders
@@ -113,6 +113,11 @@ const state = {
 // saved filters from an older version may lack a tab (or be something else entirely)
 if (!state.on || typeof state.on !== "object") state.on = {};
 for (const [k, d] of [["spaces", []], ["rooms", ["free"]], ["trends", []], ["mensa", []]]) if (!Array.isArray(state.on[k])) state.on[k] = d;
+// older filters: "only vegetarian/vegan" chips and true for "hide" → the Filters' tags (1 only, -1 hide)
+if (!state.mensaHide || typeof state.mensaHide !== "object") state.mensaHide = {};
+for (const [k, v] of Object.entries(state.mensaHide)) if (v === true) state.mensaHide[k] = -1;
+for (const k of ["vegi", "vegan"]) if (state.on.mensa.includes(k)) { state.mensaHide[k] = 1; state.on.mensa = state.on.mensa.filter((x) => x !== k); }
+store.set("mensaHide", state.mensaHide); store.set("filters", state.on);
 if (!["spaces", "rooms", "trends", "mensa"].includes(state.tab)) state.tab = "spaces";
 state.tr.cmp = state.cmp;
 
@@ -317,7 +322,7 @@ function chipsHtml(here, tr) {
     + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "")
     + (state.tab === "spaces" ? ddHtml("more", "Filters", others) : "");
 }
-// Mensa tab: ♥ only, sort dropdown (price low-high / high-low / rating / nearest), lunch/dinner on Today, campus and vegi/vegan dropdowns.
+// Mensa tab: ♥ only, sort dropdown (price low-high / high-low / rating / nearest), lunch/dinner on Today, campus dropdown, Filters.
 function mensaChips(here) {
   const m = state.mensa;
   const chip = (k, l, pressed, attrs = "") => `<button class="chip" type="button" data-k="${k}" aria-pressed="${pressed}"${attrs}>${l}</button>`;
@@ -328,40 +333,47 @@ function mensaChips(here) {
     ? `<div class="ddmenu" role="menu">${MENSA_SORTS.map(([k, , long]) =>
       `<button type="button" role="menuitemradio" data-msort="${k}" aria-checked="${activeSort[0] === k}"><span class="radio" aria-hidden="true"></span><span>${esc(long)}</span></button>`).join("")}</div>` : ""}</div>`;
   const campuses = FILTERS.mensa.filter((f) => isCampus(f) && here.has(f[1]));
-  const others = FILTERS.mensa.filter((f) => !isCampus(f));
   return chip("mfav", "♥", m.favOnly, ` title="Your ♥ dishes only" aria-label="Your favourite dishes only"`)
     + sortDd
     + (m.view === "today" && state.menus?.dishes?.some((d) => d.meal === "dinner") ? chip("mmeal", meals.length > 1 ? "Lunch & dinner" : meals[0] === "dinner" ? "Dinner" : "Lunch", false, ` title="Lunch or dinner (more in Filters)"`) : "")
     + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "")
-    + mensaFilters(others);
+    + mensaFilters();
 }
-// The Mensa tab's Filters: the meal, only vegetarian/vegan, hide (vegetarian, vegan, soups, desserts, buffets, food
-// trucks, dishes with these words) and a price range. Applies to Today, This week and My dishes.
-const MENSA_HIDE = [["vegi", "Vegetarian dishes"], ["vegan", "Vegan dishes"], ["soup", "Soups (Tagessuppe…)"],
-  ["dessert", "Desserts & smoothies"], ["buffet", "Buffets by weight (per 100 g)"], ["trucks", "Food trucks"]];
-function mensaFilters(only) {
-  const on = state.on.mensa, h = state.mensaHide, m = state.mensa, open = state.dd === "more";
-  const n = only.filter(([k]) => on.includes(k)).length + mensa.hideCount(h) + (m.meal ? 1 : 0);
-  const box = (attr, checked, label) => `<button type="button" role="menuitemcheckbox" ${attr} aria-checked="${checked}"><span class="box" aria-hidden="true"></span><span>${esc(label)}</span></button>`;
+// The Mensa tab's Filters: the meal; tags that cycle on each tap (only these → hide them → off) for vegan,
+// vegetarian, the meats, soups, desserts, buffets and food trucks; words to hide; a price range (two handles).
+// Applies to Today, This week and My dishes.
+function mensaFilters() {
+  const h = state.mensaHide, m = state.mensa, open = state.dd === "more";
+  const n = mensa.hideCount(h) + (m.meal ? 1 : 0);
   const meals = [[null, m.view === "today" ? "Auto" : "Both"], ["lunch", "Lunch"], ["dinner", "Dinner"], ...(m.view === "today" ? [["both", "Both"]] : [])];
   const group = mensa.GROUPS[state.group].toLowerCase();
+  const tchip = (k) => {
+    const st = mensa.tri(h[k]), l = mensa.TAG_LABEL[k];
+    return `<button type="button" class="tchip t-${k}" data-mtag="${k}" data-st="${st === 1 ? "in" : st === -1 ? "out" : ""}" aria-label="${esc(l)}: ${st === 1 ? "only these" : st === -1 ? "hidden" : "off"}">${
+      st === -1 ? `<span class="xm" aria-hidden="true">✕</span>` : mensa.DIET.includes(k) ? `<span class="dot" aria-hidden="true"></span>` : ""}${esc(l)}</button>`;
+  };
+  const top = mensa.priceTop(state.menus, state.group), lo = Math.min(+h.min || 0, top), hi = h.max == null || h.max === "" ? top : Math.min(+h.max, top);
   return `<div class="dd"><button class="chip ddbtn" type="button" data-dd="more" aria-haspopup="true" aria-expanded="${open}" aria-pressed="${n > 0}">${n ? `Filters · ${n}` : "Filters"}<span class="caret" aria-hidden="true">▾</span></button>${open
     ? `<div class="ddmenu mfilters" role="menu">
       <p class="fh">Meal</p>
       <div class="fseg" role="group" aria-label="Meal">${meals.map(([v, l]) => `<button type="button" data-mmeal="${v || ""}" aria-pressed="${(m.meal || null) === v}">${l}</button>`).join("")}</div>
-      <p class="fh">Only</p>
-      ${only.map(([k, l]) => box(`data-k="${k}"`, on.includes(k), l)).join("")}
-      <p class="fh">Hide</p>
-      ${MENSA_HIDE.map(([k, l]) => box(`data-mhide="${k}"`, !!h[k], l)).join("")}
-      <label class="fin">Dishes with <input type="text" data-mhide-words value="${esc(h.words || "")}" placeholder="e.g. Tagessuppe, Curry" autocomplete="off"></label>
+      <p class="fh">Food</p>
+      <div class="tchips">${mensa.DIET.map(tchip).join("")}</div>
+      <p class="fh">Dishes</p>
+      <div class="tchips">${[...mensa.KIND, "trucks"].map(tchip).join("")}</div>
+      <p class="fnote">Tap: only these · again: hide · again: off</p>
+      <label class="fin">Hide dishes with <input type="text" data-mhide-words value="${esc(h.words || "")}" placeholder="e.g. Tagessuppe, Curry" autocomplete="off"></label>
       <p class="fh">Price (CHF, ${esc(group)}s)</p>
-      <div class="fprice"><label>from <input type="number" inputmode="decimal" min="0" step="0.5" data-mprice="min" value="${esc(h.min ?? "")}" placeholder="0"></label>
-        <label>to <input type="number" inputmode="decimal" min="0" step="0.5" data-mprice="max" value="${esc(h.max ?? "")}" placeholder="any"></label></div>
+      <div class="frange" data-top="${top}" style="--a:${lo / top * 100}%;--b:${hi / top * 100}%">
+        <input type="range" min="0" max="${top}" step="0.5" value="${lo}" data-mrange="min" aria-label="Lowest price">
+        <input type="range" min="0" max="${top}" step="0.5" value="${hi}" data-mrange="max" aria-label="Highest price"></div>
+      <p class="frangev"><span>${priceL(lo, top, "min")}</span><span>${priceL(hi, top, "max")}</span></p>
       ${n ? `<button type="button" class="ddclear" data-ddclear="more">Clear filters</button>` : ""}</div>` : ""}</div>`;
 }
+const priceL = (v, top, end) => end === "min" ? (v > 0 ? `from <b>${v.toFixed(2)}</b>` : "any") : (v < top ? `to <b>${v.toFixed(2)}</b>` : "any");
 function setHide(change) {
   state.mensaHide = { ...state.mensaHide, ...change };
-  for (const [k, v] of Object.entries(state.mensaHide)) if (v === false || v === "" || v == null) delete state.mensaHide[k];
+  for (const [k, v] of Object.entries(state.mensaHide)) if (v === false || v === 0 || v === "" || v == null) delete state.mensaHide[k];
   store.set("mensaHide", state.mensaHide);
 }
 function ddHtml(id, none, opts) {
@@ -753,7 +765,7 @@ function mensaCtx() {
   const on = state.on.mensa, here = hereNow();
   return { group: state.group, pos: state.pos, home: state.home, uni: state.uni, history: state.menuHist || {}, trucks: state.trucks,
     campuses: CAMPUS.filter(([k, n]) => on.includes(k) && here.has(n)).map(([, n]) => n),
-    vegi: on.includes("vegi"), vegan: on.includes("vegan"), hide: state.mensaHide, q: state.q.trim().toLowerCase() };
+    hide: state.mensaHide, q: state.q.trim().toLowerCase() };
 }
 function renderMensa() {
   if (!state.menus) loadMenus();
@@ -909,8 +921,12 @@ function bind() {
     }
     const mm = e.target.closest("[data-mmeal]");
     if (mm) { state.mensa.meal = mm.dataset.mmeal || null; return render(); }
-    const mh = e.target.closest("[data-mhide]");
-    if (mh) { setHide({ [mh.dataset.mhide]: !state.mensaHide[mh.dataset.mhide] }); STATS.act(`mhide_${mh.dataset.mhide}`); return render(); }
+    const mt = e.target.closest("[data-mtag]");
+    if (mt) { // off → only these → hide → off
+      const k = mt.dataset.mtag, next = { 0: 1, 1: -1, "-1": 0 }[mensa.tri(state.mensaHide[k])];
+      setHide({ [k]: next }); STATS.act(`mtag_${k}_${next}`); render();
+      return $(`#chips [data-mtag="${k}"]`)?.focus();
+    }
     const c = e.target.closest("[data-k]"); if (!c) return;
     if (c.dataset.k === "mfav") { state.mensa.favOnly = !state.mensa.favOnly; return render(); }
     if (c.dataset.k === "mmeal") { // the quick chip on Today: lunch ↔ dinner (Filters → Meal has "Both" too)
@@ -926,12 +942,29 @@ function bind() {
     store.set("filters", state.on); render();
   });
   // Filters → Hide: the words and the price range, once typed (on change, so typing isn't cut by a re-render)
-  $("#chips").addEventListener("change", (e) => {
-    const w = e.target.closest("[data-mhide-words]"), p = e.target.closest("[data-mprice]");
-    if (w) { setHide({ words: w.value.trim() }); return render(); }
-    if (p) { const v = p.value.trim(); setHide({ [p.dataset.mprice]: v === "" || Number.isNaN(+v) ? "" : +v }); return render(); }
+  // the price range while dragging: keep the handles apart, move the bar and the labels (no re-render mid-drag)
+  const rangeOf = (r) => {
+    const box = r.closest(".frange"), top = +box.dataset.top, [a, b] = box.querySelectorAll("input");
+    if (+a.value > +b.value) (r === a ? a : b).value = r === a ? b.value : a.value;
+    return { box, top, lo: +a.value, hi: +b.value };
+  };
+  $("#chips").addEventListener("input", (e) => {
+    const r = e.target.closest("[data-mrange]"); if (!r) return;
+    const { box, top, lo, hi } = rangeOf(r);
+    box.style.setProperty("--a", `${lo / top * 100}%`); box.style.setProperty("--b", `${hi / top * 100}%`);
+    const [l1, l2] = box.nextElementSibling.children;
+    l1.innerHTML = priceL(lo, top, "min"); l2.innerHTML = priceL(hi, top, "max");
   });
-  $("#chips").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-mhide-words], [data-mprice]")) e.target.blur(); });
+  $("#chips").addEventListener("change", (e) => {
+    const w = e.target.closest("[data-mhide-words]"), r = e.target.closest("[data-mrange]");
+    if (w) { setHide({ words: w.value.trim() }); return render(); }
+    if (r) {
+      const { top, lo, hi } = rangeOf(r), which = r.dataset.mrange;
+      setHide({ min: lo > 0 ? lo : "", max: hi < top ? hi : "" }); render();
+      return $(`#chips [data-mrange="${which}"]`)?.focus();
+    }
+  });
+  $("#chips").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-mhide-words]")) e.target.blur(); });
   document.addEventListener("click", (e) => { if (state.dd && !e.target.closest(".dd")) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.dd) { closeMenu(); document.querySelector(".ddbtn")?.focus(); } });
   const day = $("#day"), time = $("#time");
@@ -1088,9 +1121,10 @@ function setupSettings() {
         <p class="sub">Auto follows your phone or computer.</p></section>
       <section><h3>Open on</h3>
         <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("spaces", "Libraries & lounges", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}${opt("mensa", "Mensa", store.get("startTab", ""))}</select></section>
-      <section><h3>Mensa prices</h3>
-        <select data-set="group" aria-label="Whose prices">${mensa.GROUPS.map((g, i) => opt(String(i), g === "Student" ? "Students" : g === "Staff" ? "Staff (Mitarbeitende)" : "External guests", String(state.group))).join("")}</select>
-        <p class="sub">The prices the Mensa tab shows and sorts by.</p></section>
+      <section><h3>Mensa price</h3>
+        <div class="seg" role="group" aria-label="Mensa price">${mensa.GROUPS.map((g, i) =>
+          `<button type="button" data-group-pick="${i}" aria-pressed="${i === state.group}">${g}</button>`).join("")}</div>
+        <p class="sub">The prices the Mensa tab shows, sorts and filters by. Staff: Mitarbeitende.</p></section>
       <section><h3>Extras</h3>
         ${check("digest", "“This week” pop-up on Mondays: the go-to place, the busiest one and the calmest day", store.get("digest", true))}
         ${check("timetable", "Your favourite classrooms’ week in the Trends tab", store.get("timetable", true))}</section>
@@ -1112,6 +1146,8 @@ function setupSettings() {
     if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close();
     const th = e.target.closest("[data-theme-pick]");
     if (th) { const t = th.dataset.themePick; store.set("theme", t); applyTheme(t); show(); return; }
+    const gp = e.target.closest("[data-group-pick]");
+    if (gp) { state.group = +gp.dataset.groupPick; store.set("priceGroup", state.group); render(); show(); return; }
     const uh = e.target.closest("[data-unhide]");
     if (uh) { hide(uh.dataset.unhide, false); show(); return; }
     const b = e.target.closest("button[data-set]")?.dataset.set;
@@ -1128,7 +1164,6 @@ function setupSettings() {
     if (k === "home") setHome(v);
     else if (k === "start") { store.set("startTab", v); toast(v ? "Opens on that tab from now on" : "Opens on the tab you used last"); }
     else if (k === "digest" || k === "timetable") { store.set(k, v); render(); }
-    else if (k === "group") { state.group = +v; store.set("priceGroup", state.group); render(); }
   });
 }
 

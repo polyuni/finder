@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
-import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor } from "../site/mensa.js";
+import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits } from "../site/mensa.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -177,6 +177,22 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.deepEqual(mealsFor("mine", data, null, "dinner"), ["dinner"]);
   const hv = mensaView(data, { view: "week", sort: "price", favOnly: false, meal: null, wday: "all" }, { ...ctx, hide: { min: 10 } });
   assert.ok(hv.includes("Beef Burger") && !hv.includes("Veg Curry"), "the price range applies to This week");
+
+  // What a dish is, and the Filters' tags: 1 only these (within food, or within soup/dessert/buffet), -1 hide
+  const dish = (name, desc = "", veg = 0, allerg) => ({ name, desc, veg, p: [8], allerg });
+  const poulet = dish("Poulet Cordon Bleu", "Pommes"), lachs = dish("Lachsfilet", "Reis"), rind = dish("Rinds-Geschnetzeltes"), thai = dish("Red Curry", "", 0, ["Fisch"]);
+  assert.deepEqual([meatOf(poulet), meatOf(lachs), meatOf(rind), meatOf(thai)], [["pork", "poultry"], ["fish"], ["beef"], ["fish"]]);
+  assert.deepEqual([meatOf(dish("Chicken Burger")), meatOf(dish("BBQ Burger")), meatOf(dish("Chicken Bowl", "Sushireis"))], [["poultry"], ["beef"], ["poultry"]]);
+  assert.deepEqual([dietTags(dish("Planted Chicken", "", 2)), dietTags(soup)], [["vegan"], ["vegi"]]);
+  assert.deepEqual([hide({ beef: -1 }, rind), hide({ beef: -1 }, lachs), hide({ fish: 1 }, lachs), hide({ fish: 1 }, rind)], [true, false, false, true]);
+  assert.deepEqual([hide({ fish: 1, vegan: 1 }, buffet), hide({ vegi: 1 }, buffet), hide({ vegi: -1 }, buffet)], [false, false, false]); // vegan is vegetarian too
+  assert.deepEqual([hide({ soup: 1, vegi: 1 }, soup), hide({ soup: 1 }, rind), hide({ trucks: 1 }, rind)], [false, true, true]);
+  assert.equal(hide({ soup: -1, beef: true }, rind), true); // older true: hide
+  assert.equal(hideCount({ beef: 1, fish: -1, vegi: 0 }), 2);
+  const ft = { places: { p: { uni: "eth", campus: "Zentrum" } }, trucks: { a: { name: "A", tags: ["vegan"] }, b: { name: "B", tags: [] } },
+    visits: [{ t: "a", place: "p" }, { t: "b", place: "p" }] };
+  const tv = (h) => truckVisits(ft, {}, { uni: "both", campuses: [], hide: h }).map((v) => v.t).join("");
+  assert.deepEqual([tv({}), tv({ vegan: 1 }), tv({ beef: 1 }), tv({ trucks: -1 }), tv({ soup: 1 }), tv({ trucks: 1 })], ["ab", "a", "ab", "", "", "ab"]);
   delete globalThis.localStorage;
 }
 console.log("logic ok");
