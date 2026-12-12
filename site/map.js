@@ -1,4 +1,4 @@
-import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON, withExtra } from "./logic.js";
+import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, openingStatus, roomStatus, shortStay, hhmm, esc, getJSON, withExtra, HOME_ICON } from "./logic.js";
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
 import { pull as pullFavs } from "./sync.js";
 import { usual, period } from "./trends.js";
@@ -267,8 +267,8 @@ map.getContainer().addEventListener("click", (e) => {
   btn.remove();
 });
 
-// the home campus (set in the list's footer) gets a little house
-for (const c of document.querySelectorAll("[data-go]")) if (CAMPUS_VIEW[home] === c.dataset.go) c.textContent = `⌂ ${c.textContent}`;
+// the home campus (set in the list's footer) gets a house icon
+for (const c of document.querySelectorAll("[data-go]")) if (CAMPUS_VIEW[home] === c.dataset.go) c.innerHTML = `${HOME_ICON}<span>${esc(c.textContent)}</span>`;
 document.getElementById("campus").addEventListener("click", (e) => {
   if (e.target.closest("#tilt")) return setStyle(current === "3D" ? "Flat" : "3D");
   // minZoom 14: the flight stays on the z14 tiles every campus view uses, instead of zooming out to a

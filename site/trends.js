@@ -2,7 +2,7 @@
 // ("Semester") and study/exam weeks ("Lernphase"), from data/trends.json (scripts/trends.py). Weekends, holidays and
 // the days between periods are left out there. app.js passes in the places (already narrowed by the uni switch,
 // campus chips, search and favourites) and the tab's own settings (ui), and handles the clicks.
-import { esc, occupancyLevel, openingStatus, buildingLabel } from "./logic.js";
+import { esc, occupancyLevel, openingStatus, buildingLabel, campusLabel } from "./logic.js";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -368,7 +368,7 @@ export function weekly(places, meta, { home = "", minDays = MIN_DAYS } = {}) {
   if (!rated.length) return "";
   const known2 = (r) => r.calm && rated.length && DAYS.filter((_, wd) => usual(r.s, p, wd, 12) != null).length > 1 ? ` · calmest on ${LONG[r.calm[1]]}s (${Math.round(r.calm[0])}%)` : "";
   const go = rated[0], busy = rated.length > 1 ? rated[rated.length - 1] : null, cb = calmBusy(dayLevels(pool, p));
-  const where = pool === all ? "all campuses" : home;
+  const where = pool === all ? "all campuses" : campusLabel(home);
   const soon = (meta.periods || []).find((x) => { const d = (new Date(`${x.from}T00:00`) - new Date()) / 864e5; return d > 0 && d <= 7; });
   return `<p class="sub">${label(p)} · usual levels 7:00–18:00 · ${esc(where)}</p>
     <div class="wk go"><span class="k">Go-to place this week</span>

@@ -92,9 +92,15 @@ export function sortDishes(list, data, ui, ctx) {
   const g = ctx.group, home = ctx.home;
   // a buffet by weight, or anything under CHF 4 (a side, a soup: a plate costs more), after the full meals
   const p = (d) => { const v = price(d, g) ?? 999; return v + (d.per || v < 4 ? 1000 : 0); };
+  const pDesc = (d) => price(d, g) ?? -1;
   const r = (d) => myEntry(d.key)[1]?.r ?? 0;
   const far = (d) => { const m = data.mensas[d.m], x = mensaDist(m, ctx.pos); return x ?? (m?.campus === home ? 0 : 1e6); };
-  const by = { price: (a, b) => p(a) - p(b), rating: (a, b) => r(b) - r(a) || p(a) - p(b), nearest: (a, b) => far(a) - far(b) || p(a) - p(b) }[ui.sort] || ((a, b) => p(a) - p(b));
+  const by = {
+    price: (a, b) => p(a) - p(b),
+    price_desc: (a, b) => pDesc(b) - pDesc(a),
+    rating: (a, b) => r(b) - r(a) || p(a) - p(b),
+    nearest: (a, b) => far(a) - far(b) || p(a) - p(b),
+  }[ui.sort] || ((a, b) => p(a) - p(b));
   return [...list].sort(by);
 }
 
@@ -203,6 +209,8 @@ export function truckHtml(v, ft, ctx) {
 }
 
 const FORK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2.2 0-4 2.5-4 6v5h4"/></svg>`;
+const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.6-9.1C.8 8 2.8 4.5 6.4 4.5c2 0 3.7 1 4.6 2.5.9-1.5 2.6-2.5 4.6-2.5 3.6 0 5.6 3.5 4 6.9-2.1 4.4-9.6 9.1-9.6 9.1z"/></svg>`;
+const SORT_DESC = { price: "cheapest first", price_desc: "highest price first", rating: "highest rated first", nearest: "nearest first" };
 // A photo, or a plain tile with a fork when the mensa has none (or it fails to load, see app.js)
 export const photo = (d, cls) => d.img
   ? `<img class="${cls} dishimg" src="${esc(d.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
@@ -215,17 +223,19 @@ function vegTag(d) { return d.veg === 2 ? "vegan" : d.veg === 1 ? "vegi" : ""; }
 
 function card(d, data, ctx) {
   const m = data.mensas[d.m], [, me] = myEntry(d.key), dist = mensaDist(m, ctx.pos);
-  const badge = me?.fav ? `<span class="dbadge fav">♥ Favourite</span>` : me?.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
+  const id = `${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}`;
+  const badge = me?.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
   const where = [m.name, lineName(d.line), vegTag(d), dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
-  return `<button type="button" class="dish${me?.fav ? " isfav" : ""}" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
-    <span class="dphoto">${photo(d, "dimg")}${badge}</span>
-    <span class="dbody">
-      <span class="dname">${esc(d.name)}</span>
+  const favLabel = me?.fav ? "Remove from favourites" : "Add to favourites";
+  return `<article class="dish${me?.fav ? " isfav" : ""}" data-dish="${id}">
+    <div class="dphoto">${photo(d, "dimg")}${badge}<button type="button" class="cfav" data-dish-fav="${id}" aria-pressed="${!!me?.fav}" aria-label="${favLabel}" title="${favLabel}">${HEART}</button></div>
+    <div class="dbody">
+      <div class="dname"><button type="button" class="dopen">${esc(d.name)}</button></div>
       ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
       <span class="dwhere">${esc(where)}</span>
-      <span class="dfoot"><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : "Rate"}</span><b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
-    </span>
-  </button>`;
+      <span class="dfoot"><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : "☆ Rate"}</span><b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
+    </div>
+  </article>`;
 }
 
 function row(d, data, ctx, withDay) {
@@ -234,7 +244,7 @@ function row(d, data, ctx, withDay) {
   return `<li><button type="button" class="drow" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
     ${photo(d, "rimg")}
     <span class="rtext"><b>${me?.fav ? "♥ " : ""}${esc(d.name)}</b><small>${esc(sub)}</small></span>
-    <span class="rside"><b>${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b><small class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : ""}</small></span>
+    <span class="rside"><b>${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b><span class="drate ${me?.r ? (me.r <= 2 ? "low" : "") : "none"}">${me?.r ? stars(me.r) : ""}</span></span>
   </button></li>`;
 }
 
@@ -248,11 +258,13 @@ export function view(data, ui, ctx) {
   const all = filtered(data, ui, ctx);
   const group = GROUPS[ctx.group].toLowerCase();
 
+  const sortNote = SORT_DESC[ui.sort] || SORT_DESC.price;
+
   if (ui.view === "today") {
     const day = ui.day && data.dishes.some((d) => d.date === ui.day) ? ui.day : showDay(data), meal = ui.meal || autoMeal(data, day);
     const list = sortDishes(all.filter((d) => d.date === day && d.meal === meal), data, ui, ctx);
     const today = day === iso(new Date());
-    const head = `<p class="mhead">${today ? (meal === "dinner" ? "Dinner today" : "Lunch today") : `${meal === "dinner" ? "Dinner" : "Lunch"} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s</p>`;
+    const head = `<p class="mhead">${today ? (meal === "dinner" ? "Dinner today" : "Lunch today") : `${meal === "dinner" ? "Dinner" : "Lunch"} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s · ${sortNote}</p>`;
     const trucks = meal === "lunch" ? trucksToday(ctx.trucks, ui, ctx, day) : "";
     return seg + uzhNote + trucks + head + (list.length
       ? `<div class="dishes">${list.map((d) => card(d, data, ctx)).join("")}</div>`
@@ -267,7 +279,7 @@ export function view(data, ui, ctx) {
     const chips = `<div class="mdays" role="group" aria-label="Day">${[["all", "All"], ...week.map((d) => [d, dayName(d)])].map(([v, l]) =>
       `<button type="button" class="chip" data-mday="${v}" aria-pressed="${pick === v}">${l}</button>`).join("")}</div>`;
     const list = sortDishes(all.filter((d) => (pick === "all" ? week.includes(d.date) : d.date === pick)), data, ui, ctx);
-    return seg + uzhNote + chips + trucksWeek(ctx.trucks, ui, ctx, pick === "all" ? week : [pick]) + `<p class="mhead">${list.length} dishes · CHF for ${group}s · ${ui.sort === "price" ? "cheapest first" : ui.sort === "rating" ? "your best first" : "nearest first"}</p>`
+    return seg + uzhNote + chips + trucksWeek(ctx.trucks, ui, ctx, pick === "all" ? week : [pick]) + `<p class="mhead">${list.length} dishes · CHF for ${group}s · ${sortNote}</p>`
       + (list.length ? `<ul class="drows">${list.map((d) => row(d, data, ctx, pick === "all")).join("")}</ul>` : `<p class="empty">Nothing matches. Try removing a filter.</p>`);
   }
 
@@ -283,7 +295,7 @@ export function view(data, ui, ctx) {
     return `<li><button type="button" class="drow"${next ? ` data-dish="${esc(next.m)}|${esc(next.date)}|${esc(next.line)}|${esc(next.meal)}"` : " disabled"}>
       ${next ? photo(next, "rimg") : noPhoto("rimg")}
       <span class="rtext"><b>${v.fav ? "♥ " : ""}${esc(v.name || k)}</b><small class="${next ? "soon" : ""}">${when}</small></span>
-      <span class="rside"><small class="drate${v.r && v.r <= 2 ? " low" : ""}">${v.r ? stars(v.r) : ""}</small></span>
+      <span class="rside"><span class="drate${v.r && v.r <= 2 ? " low" : ""}">${v.r ? stars(v.r) : ""}</span></span>
     </button></li>`;
   });
   return seg + `<ul class="drows">${items.join("")}</ul>`;

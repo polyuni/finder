@@ -78,6 +78,15 @@ export const campusOf = (building) => {
   const [lat, lon] = BUILDINGS[building] ?? [0, 0];
   return lat > 47.405 ? (lon < 8.52 ? "Hönggerberg" : "Oerlikon") : lat > 47.39 ? "Irchel" : "Zentrum";
 };
+export const CAMPUS_LABELS = {
+  Zentrum: "ETH Zentrum",
+  "Hönggerberg": "ETH Hönggerberg",
+  Irchel: "UZH Irchel",
+  Oerlikon: "UZH Oerlikon",
+};
+export const campusLabel = (c) => CAMPUS_LABELS[c] || c;
+// Crisp home icon instead of the "⌂" character, which renders tiny and misaligned in system fonts.
+export const HOME_ICON = `<svg class="home-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>`;
 
 // Haversine distance in metres.
 export function distance([lat1, lon1], [lat2, lon2]) {

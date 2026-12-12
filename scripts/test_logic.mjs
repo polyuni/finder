@@ -1,6 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
+import { sortDishes, view as mensaView, setMine } from "../site/mensa.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -99,5 +100,40 @@ assert.equal(vsUsual(29, 40), "less busy than usual"); assert.equal(vsUsual(50, 
   assert.equal(live.get("CABF31").occupancyPercentage, 70);
   assert.equal(withExtra(new Map(), extra, now + 3600e3).size, 0);
   assert.equal(withExtra(new Map(), null, now).size, 0);
+}
+// Campus display labels and SVG home icon
+assert.deepEqual(["Zentrum", "Hönggerberg", "Irchel", "Oerlikon"].map(campusLabel),
+  ["ETH Zentrum", "ETH Hönggerberg", "UZH Irchel", "UZH Oerlikon"]);
+assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
+
+// Mensa sorting (including price_desc) and small-card heart button + rating rendering
+{
+  const mem = new Map();
+  globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const today = new Date();
+  const isoToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const data = {
+    mensas: {
+      a: { name: "Mensa A", uni: "eth", campus: "Zentrum", building: "HG", hours: "11:00–13:30", link: "https://ethz.ch" },
+      b: { name: "Mensa B", uni: "eth", campus: "Hönggerberg", building: "HCI", hours: "11:00–13:30", link: "https://ethz.ch" },
+    },
+    dishes: [
+      { m: "a", date: isoToday, meal: "lunch", line: "Garden", key: "curry", name: "Veg Curry", p: [7.5, 11.5, 14.5], veg: 2 },
+      { m: "b", date: isoToday, meal: "lunch", line: "Street", key: "burger", name: "Beef Burger", p: [12.5, 15.5, 18.5], veg: 0 },
+      { m: "a", date: isoToday, meal: "lunch", line: "Buffet", key: "salad", name: "Salad", p: null, veg: 2 },
+    ],
+  };
+  const ctx = { group: 0, pos: null, home: "Hönggerberg", uni: "both", campuses: [], vegi: false, vegan: false, q: "", history: {}, trucks: null };
+  assert.deepEqual(sortDishes(data.dishes, data, { sort: "price" }, ctx).map((d) => d.key), ["curry", "burger", "salad"]);
+  assert.deepEqual(sortDishes(data.dishes, data, { sort: "price_desc" }, ctx).map((d) => d.key), ["burger", "curry", "salad"]);
+  setMine("burger", "Beef Burger", { r: 5, fav: true });
+  assert.deepEqual(sortDishes(data.dishes, data, { sort: "rating" }, ctx).map((d) => d.key), ["burger", "curry", "salad"]);
+  const html = mensaView(data, { view: "today", sort: "price_desc", favOnly: false, meal: "lunch", wday: "all", day: isoToday }, ctx);
+  assert.ok(html.includes("highest price first"));
+  assert.ok(html.includes('data-dish-fav="b|'));
+  assert.ok(html.includes('aria-pressed="true"'));
+  assert.ok(html.includes("★★★★★"));
+  assert.ok(html.includes("☆ Rate"));
+  delete globalThis.localStorage;
 }
 console.log("logic ok");
