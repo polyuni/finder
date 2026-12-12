@@ -29,7 +29,7 @@ Writes {"v", "generated", "weeks": [monday, …], "mensas": {id: {"name", "campu
 "uni", "days": {date: "11:15–14:00"} (the days of the two weeks it serves this meal; a missing date: closed)}}, "dishes": [{"m": mensa id, "date", "meal": "lunch"|"dinner", "line", "name", "desc", "p": [student, staff,
 external] (CHF, null where not sold to that group), "per": "100 g" for a buffet priced by weight | null, "veg": 0 | 1
 vegetarian | 2 vegan, "img": url|null, "key": dish key, and where known "allerg": [allergen], "trace": [may contain],
-"ingr": ingredients (when not the same as desc), "nutri": {"g", "kcal", "protein", "carbs", "fat", "sugar", "salt",
+"ingr": ingredients (when not the same as desc), "orig": the meat and fish declaration ("Schwein CH"), "nutri": {"g", "kcal", "protein", "carbs", "fat", "sugar", "salt",
 "fibre"} per portion, "climate": "low"|"medium"|"high", "bal": balanced meal}]}. Sold-out and closed lines are left
 out. A source that doesn't answer keeps its dishes from the previous file.
 It keeps site/data/menu_history.json {key: [[date, mensa id, name], …]} (the last 400 days): how often a dish comes
@@ -82,7 +82,7 @@ ETH = {
 }
 
 # UZH: (FOOD2050 location, outlet, meal) → name, campus, building (site/logic.js UZH_BUILDINGS: MEN is Künstlergasse 10,
-# PLM Plattenstrasse 14, Y23 Winterthurerstrasse 190), serving times in the lecture period (uzh_hours: the rest).
+# PLM Plattenstrasse 14, Y21 Winterthurerstrasse 190 (OSM puts the mensa there)), serving times in the lecture period (uzh_hours: the rest).
 F2050 = "https://app.food2050.ch/de/zfv/{loc}/{outlet}/menu/week/{meal}"
 F2050_MEAL = {"lunch": "mittagsverpflegung", "dinner": "abendverpflegung"}
 UZH = {
@@ -90,7 +90,7 @@ UZH = {
     ("universitat-zurich~campus-zentrum", "untere-mensa", "lunch"): ("Untere Mensa", "Zentrum", "MEN", "11:00–14:30"),
     ("universitat-zurich~campus-zentrum", "untere-mensa", "dinner"): ("Untere Mensa", "Zentrum", "MEN", "17:00–19:00"),
     ("universitat-zurich~platte-14", "platte-14", "lunch"): ("Platte 14", "Zentrum", "PLM", "11:00–13:30"),
-    ("universitat-zurich~campus-irchel", "mensa", "lunch"): ("Mensa Irchel", "Irchel", "Y23", "11:00–14:00"),
+    ("universitat-zurich~campus-irchel", "mensa", "lunch"): ("Mensa Irchel", "Irchel", "Y21", "11:00–14:00"),
 }
 # UZH's lecture periods ("Hauptsemester", uzh.ch/de/studies/dates/dates.html); the rest is "Zwischensemester".
 # ZFV's pages (zfv.ch/de/essen-gehen/obere-mensa-uzh, untere-mensa-uzh, platte-14, mensa-uzh-irchel), Mon–Fri:
@@ -232,6 +232,18 @@ def veg(classes):
     return 2 if "vegan" in d else 1 if "vegetari" in d else 0
 
 
+def eth_origin(m):
+    """The meat and fish declaration: "Schwein (Schweiz), Fisch: Zucht (Vietnam)"; "" when there is none."""
+    parts = []
+    for key, label in (("meat-type-array", ""), ("fishing-method-array", "Fisch: ")):
+        for t in m.get(key) or []:
+            kind = norm((t or {}).get("desc"))
+            where = ", ".join(norm(o.get("desc")) for o in t.get("origin-array") or [] if isinstance(o, dict) and norm(o.get("desc")))
+            if kind:
+                parts.append(f"{label}{kind}{f' ({where})' if where else ''}")
+    return ", ".join(dict.fromkeys(parts))
+
+
 def parse_eth(root, monday, hours=None):
     """One week's answer → [dish]. Days of rotas that don't cover this week, unknown mensas, and "closed" lines are skipped.
     hours: filled with each mensa's serving times per day, {mensa id: {date: "11:15–14:00"}} (the meal's time-from/to)."""
@@ -275,6 +287,8 @@ def parse_eth(root, monday, hours=None):
                         allerg = [norm(a.get("desc")) for a in m.get("allergen-array") or [] if norm(a.get("desc"))]
                         if allerg:
                             dish["allerg"] = allerg
+                        if eth_origin(m):
+                            dish["orig"] = eth_origin(m)
                         out.append(dish)
     return out
 
@@ -349,6 +363,8 @@ def parse_uzh_detail(item):
             out[key] = names
     if norm(s.get("ingredientList")):
         out["ingr"] = norm(s.get("ingredientList"))
+    if norm(s.get("originDeclaration")):
+        out["orig"] = norm(s.get("originDeclaration"))  # "Schwein CH"
     st = s.get("stats") if isinstance(s.get("stats"), dict) else {}
     weight = (st.get("servingWeight") or {}).get("amount") if isinstance(st.get("servingWeight"), dict) else None
     nutri = {"g": num(weight, 0), "kcal": num(st.get("energy"), 0), "protein": num(st.get("protein")),
@@ -362,7 +378,7 @@ def parse_uzh_detail(item):
 
 def apply_detail(dish, det):
     """The dish with its page's data; the description stays the week's, ingredients only when they say more."""
-    for k in ("img", "allerg", "trace", "nutri"):
+    for k in ("img", "allerg", "trace", "nutri", "orig"):
         if det.get(k):
             dish[k] = det[k]
     if any(v is not None for v in det.get("p") or []):

@@ -2,7 +2,7 @@ import { buildingLabel, BUILDINGS, campusOf, uniOf, roomTitle, occupancyLevel, o
 import { campusStyle, systemPalette, applyPalette, plantTrees, onTiles, polys, inPoly } from "./map-style.js";
 import { pull as pullFavs } from "./sync.js";
 import { usual, period } from "./trends.js";
-import { favsAt, mensaOpen, hoursToday, dishesAt, miniCard, MENSA_SPACE, busyWord, photo, noPhoto } from "./mensa.js";
+import { favsAt, mensaOpen, hoursOn, dishesAt, miniCard, dishId, MENSA_SPACE, busyWord, photo, noPhoto } from "./mensa.js";
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
 const VIEWS = { z: { center: [8.5487, 47.3772], zoom: 16.6 }, h: { center: [8.5085, 47.4085], zoom: 16.4 },
   i: { center: [8.5495, 47.3972], zoom: 16.4 }, o: { center: [8.5465, 47.4125], zoom: 16.2 } };
@@ -119,23 +119,43 @@ function useData([spaces, avail, roomData, uzh, tr, extra]) {
   for (const { attributes: a } of spaces.data) {
     const l = live.get(a.roomGlobalIdentifier) || {};
     const pct = l.status && l.status !== "unknown" ? l.occupancyPercentage ?? null : null;
-    add(spacesBy, a.building, { ...a, pct, open: openingStatus(a.hours || [], a.has24HourAccess).open,
+    add(spacesBy, a.building, { ...a, pct, livePct: pct, liveOpen: openingStatus(a.hours || [], a.has24HourAccess).open,
       hours: a.hours || [], has24h: !!a.has24HourAccess, tr: tr?.spaces?.[a.roomGlobalIdentifier] });
   }
   // UZH sensors say open (a count) or closed; the Zentralbibliothek's hours decide (as in the list)
-  for (const u of uzh.spaces) add(spacesBy, u.building, { ...u, open: u.closed ? false : (u.pct != null && !u.hours?.length) || openingStatus(u.hours, false).open, tr: tr?.spaces?.[`uzh:${u.title}`] });
+  for (const u of uzh.spaces) add(spacesBy, u.building, { ...u, livePct: u.pct, liveOpen: u.closed ? false : (u.pct != null && !u.hours?.length) || openingStatus(u.hours, false).open,
+    hours: u.hours || [], has24h: false, tr: tr?.spaces?.[`uzh:${u.title}`] });
   // ---- free rooms, same rules as the list (roomStatus: free until / free from, closed outside 07–21)
-  for (const r of roomData.rooms) add(rooms, r.building, { ...r, status: roomStatus(r.busy) });
+  for (const r of roomData.rooms) add(rooms, r.building, { ...r });
   byBuilding = spacesBy; roomsBy = rooms; trMeta = tr; loadedAt = Date.now();
 }
 try {
   useData(await loading);
 } catch (e) { fail("Couldn't load the data. Please reload."); throw e; }
 
+// ---- the day the map shows (the day picker): today, or one of the next 6 days at the same time of day
+// (outside 8:00–18:00 then: at 10:00). Today: live numbers; another day: the usual level then, and that day's bookings.
+let dayOff = 0;
+function dayAt() {
+  const d = new Date();
+  if (!dayOff) return d;
+  d.setDate(d.getDate() + dayOff);
+  if (d.getHours() < 8 || d.getHours() >= 18) d.setHours(10, 0, 0, 0);
+  return d;
+}
+const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function applyDay() {
+  const at = dayAt();
+  for (const xs of byBuilding.values()) for (const s of xs) {
+    s.open = dayOff ? (s.hours?.length || s.has24h ? openingStatus(s.hours, s.has24h, at).open : null) : s.liveOpen;
+    s.pct = dayOff ? (s.open === false ? null : usualNow(s)) : s.livePct;
+  }
+  for (const xs of roomsBy.values()) for (const r of xs) r.status = roomStatus(r.busy, at);
+}
 // How full a space usually is at this hour on this weekday (the Trends tab's numbers), for the popups
 function usualNow(s) {
   if (!trMeta?.current) return null; // between periods: no fair comparison
-  const d = new Date(), wd = (d.getDay() + 6) % 7;
+  const d = dayAt(), wd = (d.getDay() + 6) % 7;
   return wd < 5 && d.getHours() >= 7 && d.getHours() <= 21 ? usual(s, period(trMeta, {}), wd, d.getHours()) : null;
 }
 
@@ -159,8 +179,8 @@ function spacesPin(xs) {
   const best = known.length ? Math.min(...known) : null;
   return [occupancyLevel(best), best != null ? ` · ${best}%` : "", best != null ? 100 - best : -1, favsFirst(xs, spaceFav, spaceHasSpace).map((s) => row(
     `<a href="./#space=${esc(encodeURIComponent(s.title))}" title="${esc(s.title)}">${star(spaceFav(s))}${esc(s.title)}</a>`,
-    `<b class="${s.open === false ? "high" : occupancyLevel(s.pct)}">${s.open === false ? "Closed" : s.pct == null ? "? unknown" : s.pct + "%"}</b>`,
-    seatsText(s.seats, usualNow(s)), s.description ? `<small title="${esc(s.description)}">${esc(s.description)}</small>` : "")),
+    `<b class="${s.open === false ? "high" : occupancyLevel(s.pct)}">${s.open === false ? "Closed" : s.pct == null ? "? unknown" : `${dayOff ? "~" : ""}${s.pct}%`}</b>`,
+    seatsText(s.seats, dayOff ? null : usualNow(s)), s.description ? `<small title="${esc(s.description)}">${esc(s.description)}</small>` : "")),
     xs.some((s) => spaceFav(s) && spaceHasSpace(s))];
 }
 // ---- mensas (data/menus.json), one pin per building: open now or not, how full (where ETH counts it, mensa.js
@@ -170,8 +190,8 @@ function mensasBy() {
   for (const m of Object.values(menus?.mensas || {})) {
     if (!BUILDINGS[m.building]) continue;
     const list = out.get(m.building) ?? out.set(m.building, []).get(m.building);
-    const e = list.find((x) => x.name === m.name) ?? (list.push({ name: m.name, uni: m.uni, hours: [] }), list[list.length - 1]);
-    e.hours.push([m.meal, hoursToday(m)]);
+    const e = list.find((x) => x.name === m.name) ?? (list.push({ name: m.name, uni: m.uni, ms: [] }), list[list.length - 1]);
+    e.ms.push(m);
   }
   return out;
 }
@@ -179,29 +199,32 @@ const spaceByTitle = (t) => { for (const xs of byBuilding.values()) for (const s
 const dayShort = (s) => new Date(`${s}T12:00`).toLocaleDateString("en-GB", { weekday: "short" });
 const group = readLS("priceGroup", 0);
 function mensaPin(xs) {
-  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const at = dayAt(), day = isoOf(at), date = dayOff ? day : null;
   let anyOpen = false, best = null;
   const rows = xs.map((m) => {
-    const open = m.hours.some(([, h]) => h && mensaOpen(h)), s = MENSA_SPACE[m.name] && spaceByTitle(MENSA_SPACE[m.name]);
+    m.hours = m.ms.map((x) => [x.meal, hoursOn(x, day)]);
+    // today: open right now; another day: open that day
+    const open = m.hours.some(([, h]) => h && (dayOff ? true : mensaOpen(h))), s = MENSA_SPACE[m.name] && spaceByTitle(MENSA_SPACE[m.name]);
     const pct = open && s?.pct != null ? s.pct : null;
     anyOpen ||= open; if (pct != null) best = best == null ? pct : Math.min(best, pct);
-    const dishes = dishesAt(menus, m.name);
+    const dishes = dishesAt(menus, m.name, date);
     const status = pct != null ? `<b class="${occupancyLevel(pct)}">${pct}% · ${busyWord(pct)}</b>` : `<b class="${open ? "low" : "unknown"}">${open ? "Open" : "Closed"}</b>`;
     return `<li><div class="r1"><a href="./#mensa=${esc(encodeURIComponent(m.name))}" title="Today's dishes at ${esc(m.name)}">${esc(m.name)}</a>${status}</div>
-      <div class="r2"><small>${m.hours.some(([, h]) => h) ? m.hours.filter(([, h]) => h).map(([meal, h]) => `${meal === "dinner" ? "dinner" : "lunch"} ${esc(h)}`).join(" · ") : "closed today"}</small></div>
-      ${dishes.length ? `<div class="mcards">${dishes.map((d) => miniCard(d, menus, group)).join("")}</div>${dishes[0].date !== today ? `<small class="when">Dishes of ${dayShort(dishes[0].date)}</small>` : ""}` : ""}</li>`;
+      <div class="r2"><small>${m.hours.some(([, h]) => h) ? m.hours.filter(([, h]) => h).map(([meal, h]) => `${meal === "dinner" ? "dinner" : "lunch"} ${esc(h)}`).join(" · ") : `closed ${dayOff ? dayShort(day) : "today"}`}</small></div>
+      ${dishes.length ? `<div class="mcards">${dishes.map((d) => miniCard(d, menus, group)).join("")}</div>${dishes[0].date !== day ? `<small class="when">Dishes of ${dayShort(dishes[0].date)}</small>` : ""}` : ""}</li>`;
   });
-  // your ♥ dish here (the first): its photo above the pin, its name on hover
-  const fav = xs.flatMap((m) => favsAt(menus, m.name))[0];
-  return [best != null ? occupancyLevel(best) : anyOpen ? "mensa" : "unknown", best != null ? ` · ${best}%` : anyOpen ? " · open" : "",
-    (anyOpen ? 100 : 0) + xs.length, rows, false, fav];
+  // your ♥ dish here (the first): its photo above the pin; tapped, its window in the list
+  const fav = xs.flatMap((m) => favsAt(menus, m.name, date))[0];
+  // the label: the mensa's name when the building has just one ("Clausiusbar"), else the building ("HG")
+  return [best != null ? occupancyLevel(best) : anyOpen ? "mensa" : "unknown", best != null ? ` · ${best}%` : anyOpen && !dayOff ? " · open" : "",
+    (anyOpen ? 100 : 0) + xs.length, rows, false, fav, xs.length === 1 ? xs[0].name : null];
 }
 function roomsPin(xs) {
   const free = xs.filter((r) => r.status.free).length, closed = xs.every((r) => r.status.closed);
   const label = (st) => st.closed ? ["Closed", "unknown"] : st.free ? [`free until ${hhmm(st.until)}`, "low"]
     : st.nextFree ? [`free from ${hhmm(st.nextFree)}`, "high"] : ["busy all day", "high"];
   const rows = favsFirst([...xs].sort((a, b) => b.status.free - a.status.free), roomFav, roomHasSpace).map((r) => {
-    const [text, lvl] = label(r.status), left = shortStay(r.status, new Date());
+    const [text, lvl] = label(r.status), left = shortStay(r.status, dayAt());
     const warn = left == null ? "" : `<small class="warn">⚠ only ${left} min left</small>`;
     return row(`<span title="${esc(roomTitle(r))}">${star(roomFav(r))}${esc(roomTitle(r))}</span>`, `<b class="${lvl}">${text}</b>`, seatsText(r.seats), warn);
   });
@@ -230,14 +253,16 @@ function showPins() {
   // a popup that is open stays open over a refresh (its building's new pin opens it again)
   const was = markers.find((m) => m.getPopup()?.isOpen())?.b;
   for (const m of markers) m.remove();
+  applyDay();
   const src = mode === "mensa" ? [...mensasBy()].map(([b, xs]) => [b, xs.filter((m) => uni === "both" || m.uni === uni)]).filter(([, xs]) => xs.length)
     : [...(mode === "spaces" ? byBuilding : roomsBy)].filter(([b]) => uni === "both" || uniOf(b) === uni);
   markers = src.map(([b, xs]) => {
-    const [level, text, prio, rows, gold, dish] = (mode === "spaces" ? spacesPin : mode === "mensa" ? mensaPin : roomsPin)(xs);
+    const [level, text, prio, rows, gold, dish, label] = (mode === "spaces" ? spacesPin : mode === "mensa" ? mensaPin : roomsPin)(xs);
     const el = document.createElement("div");
     el.className = `pin ${level}${gold ? " gold" : ""}${dish ? " hasdish" : ""}`; // not "fav": style.css (loaded here too) styles .fav for the list's star button
-    el.innerHTML = `<span>${gold ? '<b class="star">★</b>' : ""}${esc(b)}${text}</span><i></i><em></em>${dish
-      ? `<div class="pdish" title="${esc(dish.name)}">${photo(dish, "pdimg")}<span class="pdname">${esc(dish.name)}</span></div>` : ""}`;
+    el.innerHTML = `<span>${gold ? '<b class="star">★</b>' : ""}${esc(label || b)}${text}</span><i></i><em></em>${dish
+      ? `<a class="pdish" href="./#dish=${esc(encodeURIComponent(dishId(dish)))}" title="♥ ${esc(dish.name)}" aria-label="♥ ${esc(dish.name)}">${photo(dish, "pdimg")}</a>` : ""}`;
+    el.querySelector(".pdish")?.addEventListener("click", (e) => e.stopPropagation()); // the dish, not the popup
     const [lat, lon] = BUILDINGS[b];
     const all = mode === "spaces" && roomsBy.has(b) ? `<button class="all" data-all="${esc(b)}">See all (+${roomsBy.get(b).length} rooms)</button>` : "";
     const popup = new maplibregl.Popup({ offset: dish ? 112 : 56, maxWidth: mode === "mensa" ? "min(350px, 92vw)" : "min(320px, 88vw)" }).setHTML(
@@ -268,7 +293,13 @@ map.on("move", queueDeclutter);
 const bar = document.getElementById("styles");
 bar.innerHTML = `<a href="./" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
   <div class="seg" role="group" aria-label="Show"><button data-mode="spaces"><span class="lg">Libraries &amp; lounges</span><span class="sm">Libraries</span></button><button data-mode="rooms"><span class="lg">Empty classrooms</span><span class="sm">Rooms</span></button><button data-mode="mensa">Mensas</button></div>
-  <div class="seg" role="group" aria-label="University"><button data-uni="eth">ETH</button><button data-uni="uzh">UZH</button><button data-uni="both">Both</button></div>`;
+  <div class="seg" role="group" aria-label="University"><button data-uni="eth">ETH</button><button data-uni="uzh">UZH</button><button data-uni="both">Both</button></div>
+  <select id="mapday" class="daysel" aria-label="Day">${Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    return `<option value="${i}">${i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" })}</option>`;
+  }).join("")}</select>`;
+// the day picker: another day shows that day's bookings, usual levels and menus (see dayAt)
+document.getElementById("mapday").addEventListener("change", (e) => { dayOff = +e.target.value; showPins(); });
 bar.addEventListener("click", (e) => {
   const u = e.target.closest("[data-uni]");
   if (u) {

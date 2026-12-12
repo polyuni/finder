@@ -333,9 +333,15 @@ function mensaChips(here) {
     + (m.one ? `<button class="chip" type="button" data-mone="" aria-pressed="true" title="Show every mensa">${esc(m.one)} ✕</button>` : "")
     + sortDd
     + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "")
-    + panelHtml("mensa");
+    + panelHtml("mensa")
+    + (m.view === "week" && state.menus?.dishes ? weekRow() : "");
 }
 
+// This week's day chips in the filter row (wider screens only: phones keep them above the list)
+function weekRow() {
+  const { week } = mensa.weekOf(state.menus, state.mensa, mensaCtx());
+  return mensa.weekChips(week, week.includes(state.mensa.wday) ? state.mensa.wday : "all", "deskdays");
+}
 // ---- the Filters of each tab
 const plainB = (b) => buildingLabel(b).replace(/<[^>]+>/g, "");
 const triNext = (v) => ({ 0: 1, 1: -1, "-1": 0 })[mensa.tri(v)];
@@ -504,7 +510,7 @@ function mensaPanel() {
     <p class="fh">Food</p>
     <div class="tchips">${mensa.DIET.map(tchip).join("")}</div>
     <p class="fh">Dishes</p>
-    <div class="tchips">${[...mensa.KIND, "trucks"].map(tchip).join("")}</div>
+    <div class="tchips">${[...mensa.KIND, ...(showTrucks() ? ["trucks"] : [])].map(tchip).join("")}</div>
     ${names.length > 1 ? `<p class="fh">Mensas</p><div class="tchips">${names.map((name) => tchipHtml(`data-mmx="${esc(name)}"`, name, h.mx?.[name] || 0)).join("")}</div>` : ""}
     <p class="fnote">Tap: only these · again: hide · again: off</p>
     <label class="fin">Hide dishes with <input type="text" data-mhide-words value="${esc(h.words || "")}" placeholder="e.g. Tagessuppe, Curry" autocomplete="off"></label>
@@ -910,9 +916,11 @@ function loadMenus() {
     .finally(() => { menusLoading = null; if (state.tab === "mensa") render(); });
   return menusLoading;
 }
+// Settings → Mensa → "Show food trucks" (off by default)
+const showTrucks = () => store.get("showTrucks", false);
 function mensaCtx() {
   const on = state.on.mensa, here = hereNow();
-  return { group: state.group, pos: state.pos, home: state.home, uni: state.uni, history: state.menuHist || {}, trucks: state.trucks,
+  return { group: state.group, pos: state.pos, home: state.home, uni: state.uni, history: state.menuHist || {}, trucks: showTrucks() ? state.trucks : null,
     campuses: CAMPUS.filter(([k, n]) => on.includes(k) && here.has(n)).map(([, n]) => n),
     hide: state.mensaHide, q: state.q.trim().toLowerCase(), one: state.mensa.one || null, occ: mensaOcc() };
 }
@@ -1118,6 +1126,8 @@ function bind() {
       else state.dd = null;
       store.set("filters", state.on); return render();
     }
+    const wd = e.target.closest("[data-mday]");
+    if (wd) { state.mensa.wday = wd.dataset.mday; return render(); }
     const ms = e.target.closest("[data-msort]");
     if (ms) {
       state.mensa.sort = ms.dataset.msort; store.set("msort", state.mensa.sort);
@@ -1364,7 +1374,8 @@ function setupSettings() {
       <section><h3>Mensa price</h3>
         <div class="seg" role="group" aria-label="Mensa price">${mensa.GROUPS.map((g, i) =>
           `<button type="button" data-group-pick="${i}" aria-pressed="${i === state.group}">${g}</button>`).join("")}</div>
-        <p class="sub">The prices the Mensa tab shows, sorts and filters by. Staff: Mitarbeitende.</p></section>
+        <p class="sub">The prices the Mensa tab shows, sorts and filters by. Staff: Mitarbeitende.</p>
+        ${check("showTrucks", "Show food trucks on Today and This week", showTrucks())}</section>
       <section><h3>Extras</h3>
         ${check("digest", "“This week” pop-up on Mondays: the go-to place, the busiest one and the calmest day", store.get("digest", true))}
         ${check("timetable", "Your favourite classrooms’ week in the Trends tab", store.get("timetable", true))}</section>
@@ -1395,7 +1406,7 @@ function setupSettings() {
     const k = e.target.dataset.set, v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     if (k === "home") setHome(v);
     else if (k === "start") { store.set("startTab", v); toast(v ? "Opens on that tab from now on" : "Opens on the tab you used last"); }
-    else if (k === "digest" || k === "timetable") { store.set(k, v); render(); }
+    else if (k === "digest" || k === "timetable" || k === "showTrucks") { store.set(k, v); render(); }
   });
 }
 
