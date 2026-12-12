@@ -22,7 +22,7 @@ if [ ! -f "$DIR/eth_extra.json" ] || [ -n "$(find "$DIR/eth_extra.json" -mmin +4
   python3 "$(dirname "$0")/fetch_eth_extra.py" || echo "extra ETH occupancy fetch failed" >&2
 fi
 # Mensa menus with photos (this week and next): every 3 hours, so a menu ETH changes during the day shows up
-if [ ! -f "$DIR/menus.json" ] || [ -n "$(find "$DIR/menus.json" -mmin +180)" ] || ! grep -q '"v":2,' "$DIR/menus.json"; then
+if [ ! -f "$DIR/menus.json" ] || [ -n "$(find "$DIR/menus.json" -mmin +180)" ] || ! grep -q '"v":3,' "$DIR/menus.json"; then
   python3 "$(dirname "$0")/fetch_menus.py" || echo "menu fetch failed" >&2
 fi
 # Occupancy history and the forecast built from it: one sample per run (every 10 minutes). Older than 7 minutes,

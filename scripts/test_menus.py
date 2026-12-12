@@ -1,7 +1,10 @@
 """python3 scripts/test_menus.py: the mensa menu reader in scripts/fetch_menus.py, on an answer shaped like ETH's."""
 import datetime as dt
 
-from fetch_menus import dish_key, parse_eth, prices, update_history, words
+from fetch_menus import (apply_detail, by_group, carried_over, dish_key, due, nice_name, parse_eth, parse_uzh_detail,
+                         parse_uzh_week, prices, update_history, words)
+import json
+import rsc
 
 MON = dt.date(2026, 12, 7)
 
@@ -82,4 +85,78 @@ assert h[d[0]["key"]] == [["2026-12-08", "eth:9:lunch", "Chicken Tikka Masala"]]
 h = update_history(h, d, dt.date(2026, 12, 8))
 assert len(h[d[0]["key"]]) == 1
 assert update_history({}, d, dt.date(2026, 12, 7)) == {}  # all in the future
+
+# ETH allergens
+root = {"weekly-rota-array": [{"facility-id": 9, "valid-from": "2026-12-07", "valid-to": "2026-12-13", "day-of-week-array": [
+    {"day-of-week-code": 1, "opening-hour-array": [{"meal-time-array": [{"name": "Mittag", "line-array": [
+        {"name": "STREET", "meal": {**line("STREET", "QINGZHENG YU")["meal"],
+                                    "allergen-array": [{"code": 1, "desc": "Fisch"}, {"code": 2, "desc": " Soja "}]}}]}]}]}]}]}
+e = parse_eth(root, MON)[0]
+assert e["allerg"] == ["Fisch", "Soja"] and e["name"] == "Qingzheng Yu", e
+
+# names in capitals → usual case; mixed case untouched
+assert nice_name("TOFU RAGOUT MIT BBQ-SAUCE") == "Tofu Ragout mit BBQ-Sauce"
+assert nice_name("PAD THAI") == "Pad Thai" and nice_name("Pad Thai mit Tofu") == "Pad Thai mit Tofu"
+assert nice_name("  ") == "" and nice_name("HIT") == "Hit"
+assert by_group([("Studierende", 6.1), ("Mitarbeitende", 9.0), ("Externe", 13.0)]) == [6.1, 9.0, 13.0]
+assert by_group([("Externe", 13.0), ("Alle", 7.0)]) == [7.0, None, 13.0]
+
+
+# UZH: a FOOD2050 page, React server component records with both kinds of reference, split over two pushes
+def page(records):
+    stream = "".join(f"{k}:{json.dumps(v, ensure_ascii=False, separators=(',', ':'))}\n" for k, v in records)
+    half = len(stream) // 2
+    return "".join(f"<script>self.__next_f.push({json.dumps([1, part])})</script>" for part in (stream[:half], stream[half:]))
+
+
+cat = {"__typename": "OutletMenuChannel", "id": "c1", "name": "garden"}
+items = [{"__typename": "OutletMenuItemDish", "category": "$5", "detailUrl": "https://x/items/a/2026-12-07",
+          "served": {"name": "TOFU RAGOUT", "description": "Marroni,  Polenta", "isVegan": True, "isVegetarian": True,
+                     "allergens": [{"externalId": "celery"}, {"externalId": "somethingNew"}],
+                     "stats": {"legacyClimateImpact": {"rating": "LOW"}, "legacyHealthRating": {"isBalanced": True}}}},
+         {"__typename": "OutletMenuItemDish", "category": "$25:props:outlet:menuChannel:calendar:week:daily:0:menuItems:0:category",
+          "detailUrl": "https://x/items/b/2026-12-07", "served": {"name": "Geschlossen"}},
+         {"__typename": "OutletMenuItemDish", "category": "$25:props:outlet:menuChannel:calendar:week:daily:0:menuItems:0:category",
+          "detailUrl": "https://x/items/c/2026-12-07", "served": "$7"}]
+week_html = page([("1", "$Sreact.fragment"), ("5", cat),
+                  ("7", {"name": "POULET MEATBALLS", "description": "Curry", "isVegan": False, "isVegetarian": False}),
+                  ("25", ["$", "$L38", None, {"outlet": {"__typename": "Outlet", "menuChannel": {"calendar": {"week": {"daily": [
+                      {"from": {"dateLocal": "2026-12-07T00:00:00+01:00"}, "menuItems": items},
+                      {"from": {"dateLocal": "2026-12-12T00:00:00+01:00"}, "menuItems": []}]}}}}}])])
+o = rsc.find(rsc.records(week_html), "outlet")
+w = parse_uzh_week(o, "uzh:mensa:lunch", "lunch")
+assert [(d["name"], d["line"], d["veg"], d["date"]) for d in w] == [
+    ("Tofu Ragout", "garden", 2, "2026-12-07"), ("Poulet Meatballs", "garden", 0, "2026-12-07")], w
+assert w[0]["allerg"] == ["Sellerie"] and w[0]["climate"] == "low" and w[0]["bal"] is True  # unknown code left out
+assert w[0]["desc"] == "Marroni, Polenta" and w[0]["_detail"] == "https://x/items/a/2026-12-07" and w[0]["p"] == [None] * 3
+assert parse_uzh_week({}, "m", "lunch") == [] and rsc.find(rsc.records("<html></html>"), "outlet") is None
+
+detail_html = page([("2b", ["$", "$L3c", None, {"menuItem": {
+    "served": {"imageUrl": "https://storage.googleapis.com/dish-images-prod/a%2Fb", "ingredientList": "Marroni, Polenta, Tomate",
+               "allergens": [{"externalId": "celery", "name": "Sellerie"}], "traceAllergens": [{"name": "Senf"}],
+               "stats": {"servingWeight": {"amount": "670", "unit": "g"}, "energy": {"amountTotal": "568.86"},
+                         "protein": {"amountTotal": "23.11"}, "fibers": {"amountTotal": "9.566"}}},
+    "prices": [{"amount": "6.1", "priceCategory": {"name": "Studierende"}}, {"amount": "9", "priceCategory": {"name": "Mitarbeitende"}},
+               {"amount": "13", "priceCategory": {"name": "Externe"}}, {"amount": "x", "priceCategory": {"name": "Gäste"}}]}}])])
+det = parse_uzh_detail(rsc.find(rsc.records(detail_html), "menuItem"))
+assert det["img"].endswith("a%2Fb") and det["p"] == [6.1, 9.0, 13.0] and det["trace"] == ["Senf"], det
+assert det["nutri"] == {"g": 670, "kcal": 569, "protein": 23.1, "fibre": 9.6}, det["nutri"]
+d = apply_detail(dict(w[0]), det)
+assert d["img"] and d["p"] == [6.1, 9.0, 13.0] and d["ingr"] == "Marroni, Polenta, Tomate"
+assert "ingr" not in apply_detail(dict(w[0]), {**det, "ingr": "marroni, polenta"})  # says no more than the description
+
+# when a dish page is loaded again
+now, today = dt.datetime(2026, 12, 9, 12, tzinfo=dt.timezone.utc), dt.date(2026, 12, 9)
+ago = lambda h, img=True: {"t": (now - dt.timedelta(hours=h)).isoformat(), "d": {"img": "x" if img else None}}
+assert due(None, "2026-12-01", today, now)  # never seen
+assert not due(ago(99), "2026-12-08", today, now)  # an earlier day stays
+assert due(ago(21), "2026-12-15", today, now) and not due(ago(5), "2026-12-15", today, now)
+assert due(ago(5, img=False), "2026-12-10", today, now) and not due(ago(5, img=False), "2026-12-16", today, now)
+
+# a source that didn't answer keeps last time's dishes of that week
+prev = [{"m": "eth:9:lunch", "date": "2026-12-08"}, {"m": "uzh:mensa:lunch", "date": "2026-12-08"},
+        {"m": "uzh:mensa:lunch", "date": "2026-12-15"}, {"m": "uzh:platte-14:lunch", "date": "2026-12-08"}]
+assert carried_over(prev, [("uzh:mensa:lunch", dt.date(2026, 12, 7))]) == [prev[1]]
+assert carried_over(prev, [("eth", dt.date(2026, 12, 7))]) == [prev[0]]
+
 print("menus ok")

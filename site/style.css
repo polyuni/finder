@@ -571,3 +571,17 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .dstars button { border: 0; background: none; width: 44px; height: 44px; padding: 0; font-size: 30px; line-height: 1; color: #d18a00; cursor: pointer; }
 .snames { margin: 4px 0; padding-left: 18px; font-size: 14px; }
 @media (max-width: 420px) { .dishes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .dbody { padding: 7px 8px 8px; } .dname { font-size: 13.5px; } }
+
+/* dish window: climate and balance tags (FOOD2050's colours), allergens, nutrition */
+.dprices .ctag { font-weight: 600; }
+.dprices .ctag.low { background: color-mix(in srgb, #00b8d9 18%, transparent); color: color-mix(in srgb, #0089a3 85%, var(--text)); }
+.dprices .ctag.medium { background: color-mix(in srgb, #f2c200 22%, transparent); color: color-mix(in srgb, #8a6d00 85%, var(--text)); }
+.dprices .ctag.high { background: color-mix(in srgb, #e5484d 18%, transparent); color: color-mix(in srgb, #b4232a 85%, var(--text)); }
+.dprices .btag { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+.allerg { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+.allerg span { padding: 2px 9px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, var(--medium) 18%, transparent); }
+.nutri { border-collapse: collapse; width: 100%; max-width: 320px; font-size: 14px; margin: 4px 0; }
+.nutri th { text-align: left; font-weight: 400; color: var(--muted); padding: 3px 0; }
+.nutri td { text-align: right; font-variant-numeric: tabular-nums; padding: 3px 0; }
+.nutri tr + tr { border-top: 1px solid var(--line); }
+.dishdlg h3 small { font-weight: 400; color: var(--muted); font-size: 12px; }

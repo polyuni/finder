@@ -105,7 +105,7 @@ export const photo = (d, cls) => d.img
 export const noPhoto = (cls) => `<span class="${cls} nophoto">${FORK}</span>`;
 
 // counter names: "Green", "Classic Pot Abend" as they come; "STREET" (all caps) as "Street"
-const lineName = (l) => !l ? "" : l === l.toUpperCase() ? l.charAt(0) + l.slice(1).toLowerCase() : l;
+const lineName = (l) => !l ? "" : l.charAt(0).toUpperCase() + (l === l.toUpperCase() ? l.slice(1).toLowerCase() : l.slice(1));
 function vegTag(d) { return d.veg === 2 ? "vegan" : d.veg === 1 ? "vegi" : ""; }
 
 function card(d, data, ctx) {
@@ -139,7 +139,6 @@ export function view(data, ui, ctx) {
     `<button type="button" data-mview="${v}" aria-pressed="${ui.view === v}">${l}</button>`).join("")}</div>`;
   if (!data) return seg + `<p class="empty">Loading menus…</p>`;
   if (!data.dishes?.length) return seg + `<p class="empty">No menus yet. They update a few times a day.</p>`;
-  if (ctx.uni === "uzh") return seg + `<p class="empty">UZH’s mensas don’t publish their menus openly, so only ETH mensas are here for now. Switch to ETH or Both.</p>`;
   const uzhNote = "";
   const all = filtered(data, ui, ctx);
   const group = GROUPS[ctx.group].toLowerCase();
@@ -185,6 +184,28 @@ export function view(data, ui, ctx) {
 }
 
 // One dish's window: photo, prices, your rating and ♥, the names it came under, how often it comes back.
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "the web"; } };
+// FOOD2050's climate rating (UZH): its three colours, low / medium / high warming
+const climateTag = (d) => d.climate ? `<span class="ctag ${esc(d.climate)}" title="Climate impact (FOOD2050)">climate: ${esc(d.climate)}</span>` : "";
+const NUTRI = [["kcal", "Energy", "kcal"], ["protein", "Protein", "g"], ["carbs", "Carbohydrates", "g"], ["sugar", "of which sugar", "g"],
+  ["fat", "Fat", "g"], ["fibre", "Fibre", "g"], ["salt", "Salt", "g"]];
+// Ingredients, allergens (and traces) and nutrition per portion, where the mensa gives them
+function factsHtml(d) {
+  const parts = [];
+  if (d.ingr) parts.push(`<section><h3>Ingredients</h3><p>${esc(d.ingr)}</p></section>`);
+  if (d.allerg?.length || d.trace?.length) {
+    parts.push(`<section><h3>Allergens</h3>${d.allerg?.length ? `<p class="allerg">${d.allerg.map((a) => `<span>${esc(a)}</span>`).join("")}</p>` : `<p class="sub">None declared.</p>`}
+      ${d.trace?.length ? `<p class="sub">May contain traces of ${d.trace.map(esc).join(", ")}.</p>` : ""}
+      <p class="sub">Ask at the counter if it matters: recipes can change on the day.</p></section>`);
+  }
+  const n = d.nutri;
+  if (n?.kcal) {
+    parts.push(`<section><h3>Nutrition <small>per portion${n.g ? `, ${n.g} g` : ""}</small></h3><table class="nutri">${NUTRI.filter(([k]) => n[k] != null)
+      .map(([k, label, unit]) => `<tr><th scope="row">${label}</th><td>${k === "kcal" ? Math.round(n[k]) : n[k].toFixed(1)} ${unit}</td></tr>`).join("")}</table></section>`);
+  }
+  return parts.join("");
+}
+
 export function dishHtml(d, data, ctx) {
   const m = data.mensas[d.m], [k, me] = myEntry(d.key);
   const hist = Object.entries(ctx.history || {}).filter(([hk, v]) => hk !== "_v" && Array.isArray(v) && sameDish(hk, d.key));
@@ -201,7 +222,8 @@ export function dishHtml(d, data, ctx) {
       <button type="button" class="dfav" data-dfav aria-pressed="${!!me?.fav}" aria-label="Favourite dish">${me?.fav ? "♥" : "♡"}</button>
     </div>
     ${d.desc ? `<p class="ddesc2">${esc(d.desc)}</p>` : ""}
-    <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b>${d.per ? ` /${d.per}` : ""}</span>` : "").join("")}${vegTag(d) ? `<span class="vtag">${vegTag(d)}</span>` : ""}</p>
+    <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b>${d.per ? ` /${d.per}` : ""}</span>` : "").join("")}${vegTag(d) ? `<span class="vtag">${vegTag(d)}</span>` : ""}${climateTag(d)}${d.bal ? `<span class="btag">balanced</span>` : ""}</p>
+    ${factsHtml(d)}
     <section><h3>Your rating</h3>
       <div class="dstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) =>
         `<button type="button" data-drate="${n}" aria-label="${n} star${n > 1 ? "s" : ""}" aria-pressed="${me?.r === n}">${n <= (me?.r || 0) ? "★" : "☆"}</button>`).join("")}</div>
@@ -211,7 +233,7 @@ export function dishHtml(d, data, ctx) {
       ${times > 1 ? `<p class="sub">Served ${times} times, first on ${dateLabel(seen[0][0])}</p>` : `<p class="sub">First time on the menu since menus are kept (December 2026).</p>`}</section>
     ${names.length > 1 || others.length ? `<section><h3>Counted as the same dish</h3><ul class="snames">${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
       ${others.map(([hk, v]) => `<p class="sub">“${esc(v.slice(-1)[0][2])}” <button type="button" class="linkbtn" data-split="${esc(hk)}">Not the same</button></p>`).join("")}</section>` : ""}
-    <p><a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.name)} on ethz.ch</a></p>`;
+    <p><a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.name)} on ${esc(hostOf(m.link))}</a></p>`;
 }
 
 export const findDish = (data, id) => {
