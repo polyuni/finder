@@ -61,6 +61,10 @@ jobs:
           fi
 
       - name: Live occupancy, UZH libraries, forecast
+        env:
+          # Craftplaces' food truck API keys, "polyterrasse=<key>,hoenggerberg=<key>,irchel=<key>" (scripts/fetch_foodtrucks.py);
+          # without it the trucks' schedule comes from foodtrucks-schweiz.ch's pages
+          CRAFTPLACES_DIPS: ${{ secrets.CRAFTPLACES_DIPS }}
         run: sh ./scripts/fetch_live.sh || echo "::warning::live data fetch had problems, see the log above"
 
       - name: Room bookings (when asked for, or if there are none yet)

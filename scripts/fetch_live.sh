@@ -26,7 +26,7 @@ if [ ! -f "$DIR/menus.json" ] || [ -n "$(find "$DIR/menus.json" -mmin +180)" ] |
   python3 "$(dirname "$0")/fetch_menus.py" || echo "menu fetch failed" >&2
 fi
 # The food trucks at the Polyterrasse, on the Hönggerberg and at Irchel (the next 7 days): every 3 hours too
-if [ ! -f "$DIR/foodtrucks.json" ] || [ -n "$(find "$DIR/foodtrucks.json" -mmin +180)" ] || ! grep -q '"v":1,' "$DIR/foodtrucks.json"; then
+if [ ! -f "$DIR/foodtrucks.json" ] || [ -n "$(find "$DIR/foodtrucks.json" -mmin +180)" ] || ! grep -q '"v":2,' "$DIR/foodtrucks.json"; then
   python3 "$(dirname "$0")/fetch_foodtrucks.py" || echo "food truck fetch failed" >&2
 fi
 # Occupancy history and the forecast built from it: one sample per run (every 10 minutes). Older than 7 minutes,
