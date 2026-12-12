@@ -529,7 +529,7 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .dimg, .himg, .rimg { display: block; width: 100%; height: 100%; object-fit: cover; }
 .nophoto { display: grid !important; place-items: center; color: color-mix(in srgb, var(--medium) 55%, var(--muted)); background: color-mix(in srgb, var(--medium) 12%, var(--chip)); }
 .nophoto svg { width: 34%; max-width: 40px; height: auto; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.dbadge { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--card); }
+.dbadge { position: absolute; left: 6px; top: 10px; height: 26px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 3px; padding: 0 10px; border-radius: 999px; font-size: 12px; line-height: 1; font-weight: 700; background: var(--card); box-shadow: 0 1px 4px rgb(0 0 0 / .16); }
 .dbadge.fav { color: #c2185b; } .dbadge.low { color: var(--high); }
 .cfav {
   position: absolute; top: 6px; right: 6px; z-index: 2;
@@ -653,17 +653,23 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 .scopes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .dstars.here button { color: var(--here); }
 .dfav.here[aria-pressed="true"] { color: var(--here); border-color: color-mix(in srgb, var(--here) 40%, var(--line)); background: color-mix(in srgb, var(--here) 8%, var(--card)); }
-.scopedlg { max-width: 420px; }
-.scopedlg h2 { margin: 0; font-size: 19px; }
-.scopedlg h2 .drate { font-size: 19px; }
-.scopebtns { display: grid; gap: 8px; margin: 12px 0 6px; }
+.scopedlg { max-width: 400px; padding: 14px 16px; }
+.scopedlg .head { position: absolute; top: 6px; right: 6px; }
+.scopekick { margin: 0 36px 2px 0 !important; font-size: 13px !important; font-weight: 600; color: var(--muted); }
+.scopekick .drate { font-size: 14px; }
+.scopedlg h2 { margin: 0 36px 0 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.scopebtns { display: grid; gap: 8px; margin: 12px 0 0; }
 .scopebtn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 11px 14px; border-radius: 12px; border: 1.5px solid var(--line); border-left-width: 5px; background: var(--card); }
 .scopebtn b { font-size: 15px; } .scopebtn small { color: var(--muted); font-size: 12.5px; }
 .scopebtn.here { border-left-color: var(--here); } .scopebtn.here b { color: var(--here); }
 .scopebtn.all { border-left-color: var(--fav); } .scopebtn.all b { color: var(--fav); }
 .scopebtn[aria-pressed="true"] { background: color-mix(in srgb, var(--chip) 70%, var(--card)); border-color: currentColor; }
 .scopebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.scopefoot { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 0; }
+.scopefoot { display: flex; justify-content: flex-end; margin: 12px 0 0 !important; }
+.rmbtn { cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; padding: 9px 18px; border-radius: 10px; color: var(--high);
+  border: 1.5px solid color-mix(in srgb, var(--high) 55%, var(--line)); background: color-mix(in srgb, var(--high) 8%, var(--card)); }
+.rmbtn:hover { background: color-mix(in srgb, var(--high) 15%, var(--card)); }
+.rmbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .linkbtn.danger { color: var(--high); }
 
 /* Mensa → Filters: meal, only, hide, words, price */
@@ -683,3 +689,37 @@ section:has(> .tphotos:empty) { display: none; } /* every extra photo failed to 
 /* a card's ♥ button (z-index 2) stays inside its card, under the sticky filter bar and its menus */
 .dphoto { isolation: isolate; }
 #list > * { min-width: 0; } /* #list is a grid: a long unbreakable line (nowrap names) must not widen the column past the screen */
+
+/* Diet labels on dishes, and the Filters' tag chips: tap once = only these (green), twice = hide (red ✕), again = off */
+:root { --t-vegan: #15803d; --t-vegi: #65a30d; --t-beef: #b91c1c; --t-pork: #db2777; --t-poultry: #d97706; --t-fish: #0369a1; --t-in: #16a34a; --t-out: #dc2626; }
+:root[data-theme="dark"] { --t-vegan: #4ade80; --t-vegi: #a3e635; --t-beef: #f87171; --t-pork: #f472b6; --t-poultry: #fbbf24; --t-fish: #38bdf8; --t-in: #4ade80; --t-out: #f87171; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --t-vegan: #4ade80; --t-vegi: #a3e635; --t-beef: #f87171; --t-pork: #f472b6; --t-poultry: #fbbf24; --t-fish: #38bdf8; --t-in: #4ade80; --t-out: #f87171; } }
+.t-vegan { --t: var(--t-vegan); } .t-vegi { --t: var(--t-vegi); } .t-beef { --t: var(--t-beef); } .t-pork { --t: var(--t-pork); }
+.t-poultry { --t: var(--t-poultry); } .t-fish { --t: var(--t-fish); }
+.ftags { display: flex; flex-wrap: wrap; gap: 4px; }
+.ftags.inl { display: inline-flex; margin-left: 6px; vertical-align: 1px; }
+.ftag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.5;
+  color: var(--t, var(--muted)); background: color-mix(in srgb, var(--t, var(--muted)) 15%, transparent); }
+.dprices .ftag { font-size: 12px; padding: 4px 10px; }
+.mfilters .tchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 10px 6px; }
+.mfilters .tchip { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--muted); background: var(--chip); border: 1.5px solid transparent; }
+.mfilters .tchip:hover { background: color-mix(in srgb, var(--text) 8%, var(--chip)); }
+.mfilters .tchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tchip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--t); flex: none; }
+.mfilters .tchip[data-st="in"] { color: var(--t-in); border-color: color-mix(in srgb, var(--t-in) 60%, transparent); background: color-mix(in srgb, var(--t-in) 14%, var(--card)); }
+.mfilters .tchip[data-st="out"] { color: var(--t-out); border-color: color-mix(in srgb, var(--t-out) 60%, transparent); background: color-mix(in srgb, var(--t-out) 14%, var(--card)); }
+.tchip .xm { font-weight: 800; }
+.mfilters .fnote { margin: 0 10px 4px; font-size: 11.5px; color: var(--muted); }
+/* the price range: two handles on one track */
+.frange { position: relative; height: 28px; margin: 2px 14px 0; }
+.frange::before, .frange::after { content: ""; position: absolute; top: 12px; height: 4px; border-radius: 2px; }
+.frange::before { left: 0; right: 0; background: var(--line); }
+.frange::after { left: var(--a); right: calc(100% - var(--b)); background: var(--accent); }
+.frange input { all: unset; position: absolute; inset: 0; width: 100%; height: 28px; margin: 0; padding: 0; pointer-events: none; -webkit-appearance: none; appearance: none; background: none; z-index: 1; }
+.frange input::-webkit-slider-runnable-track { height: 28px; background: none; }
+.frange input::-moz-range-track { height: 28px; background: none; }
+.frange input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 22px; height: 22px; margin-top: 3px; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / .25); cursor: grab; }
+.frange input::-moz-range-thumb { pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / .25); cursor: grab; }
+.frange input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mfilters .frangev { margin: 0 10px 4px; font-size: 13px; display: flex; justify-content: space-between; }

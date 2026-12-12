@@ -3,7 +3,7 @@
 // data/foodtrucks.json (scripts/fetch_foodtrucks.py). Ratings and ♥ live on this device, for the dish at every mensa
 // (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}) or only at one ("dishesAt": {"key@Mensa name":
 // {r, fav, name, at}}); "dishSplit": ["keyA|keyB"] for "Not the same". The tab's hide filters are app.js's
-// "mensaHide" ({vegi, vegan, soup, dessert, buffet, trucks, words, min, max}), passed in as ctx.hide.
+// "mensaHide" (TAGS each 1 = only these, -1 = hide them; words, min, max), passed in as ctx.hide.
 import { esc, distance, walkMinutes, BUILDINGS } from "./logic.js";
 
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -96,19 +96,59 @@ export function setFor(d, data, field, value, scope) {
   setMine(d.key, d.name, { [field]: value && scope === "all" ? value : field === "fav" ? false : 0 });
 }
 
-// ---- hide filters (Filters → Hide) and the meal
+// ---- what a dish is: vegan, vegetarian, or which meat (from its name and description; fish also from allergens)
+const MEAT = {
+  beef: /rind|beef|kalb|veal|b(?:oe|œ)uf|angus|wagyu|entrec[oô]te|bolognese|con carne|hohrücken|tafelspitz|siedfleisch|carpaccio|brisket|saltimbocca|cevapcici|gehackt|hackbraten|hacktätschli|\bhack\b/i,
+  pork: /schwein|pork|speck|schinken|bacon|salami|chorizo|prosciutto|porchetta|coppa|cervelat|carbonara|pancetta|wurst|wienerli|cordon.?bleu|spareribs|kassler|landjäger|saucisse|schüblig|fleischkäse|hot dog|krustenbraten|brät/i,
+  poultry: /huhn|hühn|hähnchen|poulet|c(?:h)?icken|truthahn|trute|turkey|\bente\b|duck|geflügel|pollo|\bpute|nugget/i,
+  fish: /fisch|fish|lachs|salmon|thon|tuna|kabeljau|dorsch|\bcod\b|zander|forelle|trout|egli|pangasius|shrimp|crevett|garnel|prawn|meeresfrücht|seafood|calamar|tintenfisch|saibling|hering|sardin|makrele|dorade|wolfsbarsch|felchen|scampi|muschel|sushi(?!reis)|ceviche|seehecht|rotbarsch|tilapia|bacalao/i,
+};
+const SEA = ["Fisch", "Krebstiere", "Weichtiere", "Fish", "Crustaceans", "Molluscs"];
+export const MEATS = ["beef", "pork", "poultry", "fish"];
+const meatCache = new WeakMap();
+// "beef", "pork", "poultry", "fish" in a dish with meat (none: vegetarian, vegan, or not told)
+export function meatOf(d) {
+  if (d.veg) return [];
+  if (meatCache.has(d)) return meatCache.get(d);
+  const t = `${d.name} ${d.desc || ""}`;
+  let m = MEATS.filter((k) => MEAT[k].test(t));
+  if (/burger/i.test(t) && !m.some((k) => k === "poultry" || k === "fish")) m = [...new Set(["beef", ...m])];
+  if (!m.length && d.allerg?.some((a) => SEA.includes(a))) m = ["fish"];
+  meatCache.set(d, m);
+  return m;
+}
+export const TAG_LABEL = { vegan: "Vegan", vegi: "Vegetarian", beef: "Beef", pork: "Pork", poultry: "Poultry", fish: "Fish",
+  soup: "Soups", dessert: "Desserts", buffet: "Buffets (per 100 g)", trucks: "Food trucks" };
+const SHORT = { vegi: "Vegi" };
+// the coloured labels on a dish: Vegan / Vegi, or its meats
+export const dietTags = (d) => (d.veg === 2 ? ["vegan"] : d.veg === 1 ? ["vegi"] : meatOf(d));
+const tagsHtml = (d, cls = "ftags") => { const t = dietTags(d); return t.length ? `<span class="${cls}">${t.map((k) => `<span class="ftag t-${k}">${SHORT[k] || TAG_LABEL[k]}</span>`).join("")}</span>` : ""; };
+
+// ---- the filters (Filters): each tag 1 (only these) or -1 (hide them); words to hide, a price range; and the meal
+export const DIET = ["vegan", "vegi", ...MEATS], KIND = ["soup", "dessert", "buffet"], TAGS = [...DIET, ...KIND, "trucks"];
 const SOUP = /supp|soup|5uppe/i;
 const DESSERT = /dessert|mousse|flan|chöpfli|smoothie|pudding|tiramisu|panna cotta|glace|gelato|muffin|kuchen/i;
 const num = (v) => (v === "" || v == null || Number.isNaN(+v) ? null : +v);
+export const tri = (v) => (v === true || v === -1 ? -1 : v === 1 ? 1 : 0); // true: an older "hide"
 export const hideWords = (s) => String(s || "").toLowerCase().split(/[,;\n]+/).map((w) => w.trim()).filter(Boolean);
-// A dish the hide filters take out: vegetarian, vegan, soups, desserts, buffets by weight, words, outside the price range
+function is(d, k, out) {
+  if (k === "vegan") return d.veg === 2;
+  if (k === "vegi") return out ? d.veg === 1 : d.veg >= 1; // only vegetarian: vegan too; hide vegetarian: vegan stays
+  if (k === "soup") return SOUP.test(d.name) || SOUP.test(d.line || "");
+  if (k === "dessert") return DESSERT.test(d.name) || DESSERT.test(d.line || "");
+  if (k === "buffet") return !!d.per;
+  return meatOf(d).includes(k);
+}
+// A dish the filters take out: a tag hidden, not one of the "only" tags (of its kind: food, or soup/dessert/buffet),
+// "only food trucks", words, outside the price range
 export function hiddenDish(d, ctx) {
   const h = ctx.hide || {};
-  if (h.vegi && d.veg === 1) return true;
-  if (h.vegan && d.veg === 2) return true;
-  if (h.soup && (SOUP.test(d.name) || SOUP.test(d.line || ""))) return true;
-  if (h.dessert && (DESSERT.test(d.name) || DESSERT.test(d.line || ""))) return true;
-  if (h.buffet && d.per) return true;
+  if (tri(h.trucks) === 1) return true;
+  for (const k of [...DIET, ...KIND]) if (tri(h[k]) === -1 && is(d, k, true)) return true;
+  for (const group of [DIET, KIND]) {
+    const only = group.filter((k) => tri(h[k]) === 1);
+    if (only.length && !only.some((k) => is(d, k, false))) return true;
+  }
   const words = hideWords(h.words);
   if (words.length && [d.name, d.desc, d.line].some((x) => x && words.some((w) => x.toLowerCase().includes(w)))) return true;
   const p = price(d, ctx.group), min = num(h.min), max = num(h.max);
@@ -116,9 +156,15 @@ export function hiddenDish(d, ctx) {
   if (max != null && (p == null || p > max)) return true;
   return false;
 }
-// How many hide filters are on (the Filters button's count)
-export const hideCount = (h = {}) => ["vegi", "vegan", "soup", "dessert", "buffet", "trucks"].filter((k) => h[k]).length
+// How many filters are on (the Filters button's count)
+export const hideCount = (h = {}) => TAGS.filter((k) => tri(h[k])).length
   + (hideWords(h.words).length ? 1 : 0) + (num(h.min) != null || num(h.max) != null ? 1 : 0);
+// the price slider's top: the dearest plate for this group, rounded up
+export function priceTop(data, g) {
+  let top = 0;
+  for (const d of data?.dishes || []) if (!d.per) top = Math.max(top, price(d, g) ?? 0);
+  return Math.max(10, Math.ceil(top));
+}
 // The meals a view shows. pick: null (auto: Today lunch, or dinner after 14:30; the other views both), "lunch",
 // "dinner" or "both".
 export function mealsFor(view, data, day, pick) {
@@ -144,8 +190,6 @@ export function filtered(data, ui, f) {
     const m = data.mensas[d.m];
     if (!m || (f.uni !== "both" && m.uni !== f.uni)) return false;
     if (f.campuses.length && !f.campuses.includes(m.campus)) return false;
-    if (f.vegan && d.veg < 2) return false;
-    if (f.vegi && d.veg < 1) return false;
     if (f.q && ![d.name, d.desc, m.name, d.line].some((s) => s && s.toLowerCase().includes(f.q))) return false;
     if (hiddenDish(d, f)) return false;
     if (ui.favOnly && !mineFor(d, data).fav) return false;
@@ -180,16 +224,17 @@ export function sortDishes(list, data, ui, ctx) {
 const mins = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
 // The visits after the tab's filters: uni, campus chips, search (♥ only: none, trucks can't be ♥ yet)
 export function truckVisits(ft, ui, f) {
-  if (!ft?.visits || ui.favOnly || f.hide?.trucks) return [];
-  const words = hideWords(f.hide?.words);
+  const h = f.hide || {};
+  if (!ft?.visits || ui.favOnly || tri(h.trucks) === -1 || KIND.some((k) => tri(h[k]) === 1)) return [];
+  const words = hideWords(h.words), only = DIET.filter((k) => tri(h[k]) === 1);
+  const veg = only.length && only.every((k) => k === "vegan" || k === "vegi"); // meat: trucks don't say
   return ft.visits.filter((v) => {
     const p = ft.places?.[v.place], t = ft.trucks?.[v.t];
     if (!p || !t) return false;
     if (f.uni !== "both" && p.uni !== "both" && p.uni !== f.uni) return false; // the Zentralbibliothek: both
     if (f.campuses.length && !f.campuses.includes(p.campus)) return false;
     // vegi/vegan: the trucks that say they have such dishes (the API's food tags)
-    if (f.vegan && !t.tags?.includes("vegan")) return false;
-    if (f.vegi && !t.tags?.some((x) => x === "vegan" || x === "vegetarian")) return false;
+    if (veg && !only.some((k) => t.tags?.some((x) => x === "vegan" || (k === "vegi" && x === "vegetarian")))) return false;
     if (f.q && ![t.name, t.what, t.about, p.name, v.where].some((s) => s && s.toLowerCase().includes(f.q))) return false;
     if (words.length && [t.name, t.what].some((s) => s && words.some((w) => s.toLowerCase().includes(w)))) return false;
     return true;
@@ -292,7 +337,6 @@ export const noPhoto = (cls, truck) => `<span class="${cls} nophoto">${truck ? T
 
 // counter names: "Green", "Classic Pot Abend" as they come; "STREET" (all caps) as "Street"
 const lineName = (l) => !l ? "" : l.charAt(0).toUpperCase() + (l === l.toUpperCase() ? l.slice(1).toLowerCase() : l.slice(1));
-function vegTag(d) { return d.veg === 2 ? "vegan" : d.veg === 1 ? "vegi" : ""; }
 
 // ♥ and stars: pink/gold for every mensa, violet with "here" for only this mensa
 const heartMark = (me) => me.fav ? `<span class="hrt${me.favScope === "here" ? " here" : ""}" title="${me.favScope === "here" ? `♥ only at ${esc(me.at)}` : "♥ at every mensa"}">♥</span> ` : "";
@@ -304,13 +348,14 @@ function card(d, data, ctx) {
   const m = data.mensas[d.m], me = mineFor(d, data), dist = mensaDist(m, ctx.pos);
   const id = `${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}`;
   const badge = me.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
-  const where = [m.name, lineName(d.line), d.meal === "dinner" ? "dinner" : "", vegTag(d), dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
+  const where = [m.name, lineName(d.line), d.meal === "dinner" ? "dinner" : "", dist != null ? `${walkMinutes(dist)} min` : ""].filter(Boolean).join(" · ");
   const favLabel = me.fav ? (me.favScope === "here" ? `♥ only at ${m.name}: change` : "♥ at every mensa: change") : "Add to favourites";
   return `<article class="dish${me.fav ? " isfav" : ""}${me.favScope === "here" ? " favhere" : ""}" data-dish="${id}">
     <div class="dphoto">${photo(d, "dimg")}${badge}${me.favScope === "here" ? `<span class="dbadge here">♥ only here</span>` : ""}<button type="button" class="cfav${me.favScope === "here" ? " here" : ""}" data-dish-fav="${id}" aria-pressed="${me.fav}" aria-label="${esc(favLabel)}" title="${esc(favLabel)}">${HEART}</button></div>
     <div class="dbody">
       <div class="dname"><button type="button" class="dopen">${esc(d.name)}</button></div>
       ${d.desc ? `<span class="ddesc">${esc(d.desc)}</span>` : ""}
+      ${tagsHtml(d)}
       <span class="dwhere">${esc(where)}</span>
       <span class="dfoot">${starsMark(me, `<span class="drate none">☆ Rate</span>`)}<b class="dprice">${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b></span>
     </div>
@@ -319,10 +364,10 @@ function card(d, data, ctx) {
 
 function row(d, data, ctx, withDay) {
   const m = data.mensas[d.m], me = mineFor(d, data);
-  const sub = [withDay ? dayName(d.date) : "", m.name, d.meal === "dinner" ? "dinner" : "", vegTag(d)].filter(Boolean).join(" · ");
+  const sub = [withDay ? dayName(d.date) : "", m.name, d.meal === "dinner" ? "dinner" : ""].filter(Boolean).join(" · ");
   return `<li><button type="button" class="drow" data-dish="${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}">
     ${photo(d, "rimg")}
-    <span class="rtext"><b>${heartMark(me)}${esc(d.name)}</b><small>${esc(sub)}</small></span>
+    <span class="rtext"><b>${heartMark(me)}${esc(d.name)}</b><small>${esc(sub)}${tagsHtml(d, "ftags inl")}</small></span>
     <span class="rside"><b>${fmt(price(d, ctx.group))}${d.per ? `<small>/${d.per}</small>` : ""}</b>${starsMark(me)}</span>
   </button></li>`;
 }
@@ -434,7 +479,7 @@ export function dishHtml(d, data, ctx) {
       <button type="button" class="dfav${me.favScope === "here" ? " here" : ""}" data-dfav aria-pressed="${me.fav}" aria-label="Favourite dish">${me.fav ? "♥" : "♡"}</button>
     </div>
     ${d.desc ? `<p class="ddesc2">${esc(d.desc)}</p>` : ""}
-    <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b>${d.per ? ` /${d.per}` : ""}</span>` : "").join("")}${vegTag(d) ? `<span class="vtag">${vegTag(d)}</span>` : ""}${climateTag(d)}${d.bal ? `<span class="btag">balanced</span>` : ""}</p>
+    <p class="dprices">${GROUPS.map((g, i) => d.p?.[i] != null ? `<span${i === ctx.group ? ' class="mine"' : ""}>${g} <b>${fmt(d.p[i])}</b>${d.per ? ` /${d.per}` : ""}</span>` : "").join("")}${dietTags(d).map((k) => `<span class="ftag t-${k}">${TAG_LABEL[k]}</span>`).join("")}${climateTag(d)}${d.bal ? `<span class="btag">balanced</span>` : ""}</p>
     ${factsHtml(d)}
     <section><h3>Your rating</h3>
       <div class="dstars${me.rScope === "here" ? " here" : ""}" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) =>
@@ -453,16 +498,16 @@ export function dishHtml(d, data, ctx) {
 export function scopeHtml(d, data, field, value) {
   const me = mineFor(d, data), cur = field === "fav" ? me.favScope : me.rScope, set = field === "fav" ? me.fav : me.r;
   const what = field === "fav" ? "♥" : stars(value);
-  return `<h2 id="scopeTitle">${field === "fav" ? (me.fav ? "Your ♥" : "♥ this dish") : `Rate it <span class="drate">${what}</span>`}</h2>
-    <p class="sub">${esc(d.name)}</p>
+  const on = (sc) => cur === sc && (field === "fav" || me.r === value);
+  return `<p class="scopekick">${field === "fav" ? (me.fav ? "Your ♥" : "♥ this dish") : `Rate it <span class="drate">${what}</span>`}</p>
+    <h2 id="scopeTitle">${esc(d.name)}</h2>
     <div class="scopebtns">
-      <button type="button" class="scopebtn here" data-scope="here" aria-pressed="${cur === "here" && (field === "fav" || me.r === value)}">
-        <b>${what} only at ${esc(me.at)}</b><small>Just this dish at this mensa. Shown in violet, marked “here”.</small></button>
-      <button type="button" class="scopebtn all" data-scope="all" aria-pressed="${cur === "all" && (field === "fav" || me.r === value)}">
-        <b>${what} at every mensa</b><small>This dish wherever it’s on, also under a similar name. Shown in ${field === "fav" ? "pink" : "gold"}.</small></button>
+      <button type="button" class="scopebtn here" data-scope="here" aria-pressed="${on("here")}">
+        <b>${what} only at ${esc(me.at)}</b><small>Just here. Violet, marked “here”.</small></button>
+      <button type="button" class="scopebtn all" data-scope="all" aria-pressed="${on("all")}">
+        <b>${what} at every mensa</b><small>Wherever it’s on, also under a similar name. ${field === "fav" ? "Pink" : "Gold"}.</small></button>
     </div>
-    <p class="scopefoot">${set ? `<button type="button" class="linkbtn danger" data-scope="remove">${field === "fav" ? "Remove ♥" : "Remove rating"}</button>` : ""}
-      <button type="button" class="linkbtn" data-act="close">Cancel</button></p>`;
+    ${set ? `<p class="scopefoot"><button type="button" class="rmbtn" data-scope="remove">${field === "fav" ? "Remove ♥" : "Remove rating"}</button></p>` : ""}`;
 }
 
 export const findDish = (data, id) => {
