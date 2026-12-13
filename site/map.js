@@ -169,7 +169,7 @@ const seatsText = (n, u = null) => `<small class="seats">${[Number(n) ? `${n} se
 const favs = new Set(readLS("favs", []));
 const spaceFav = (s) => favs.has(`space:${s.title}`), roomFav = (r) => favs.has(`room:${roomTitle(r)}`);
 const spaceHasSpace = (s) => s.open !== false && !(s.pct >= 100), roomHasSpace = (r) => r.status.free;
-const star = (on) => on ? `<span class="star" aria-label="favourite">★</span>` : "";
+const star = (on) => on ? `<span class="star" aria-label="saved">♥</span>` : "";
 // favourites with space first, everything else in its usual order (sort is stable)
 const favsFirst = (xs, fav, ok) => [...xs].sort((a, b) => (fav(b) && ok(b)) - (fav(a) && ok(a)));
 
@@ -260,7 +260,7 @@ function showPins() {
     const [level, text, prio, rows, gold, dish, label] = (mode === "spaces" ? spacesPin : mode === "mensa" ? mensaPin : roomsPin)(xs);
     const el = document.createElement("div");
     el.className = `pin ${level}${gold ? " gold" : ""}${dish ? " hasdish" : ""}`; // not "fav": style.css (loaded here too) styles .fav for the list's star button
-    el.innerHTML = `<span>${gold ? '<b class="star">★</b>' : ""}${esc(label || b)}${text}</span><i></i><em></em>${dish
+    el.innerHTML = `<span>${gold ? '<b class="star">♥</b>' : ""}${esc(label || b)}${text}</span><i></i><em></em>${dish
       ? `<a class="pdish" href="./#dish=${esc(encodeURIComponent(dishId(dish)))}" title="♥ ${esc(dish.name)}" aria-label="♥ ${esc(dish.name)}">${photo(dish, "pdimg")}</a>` : ""}`;
     el.querySelector(".pdish")?.addEventListener("click", (e) => e.stopPropagation()); // the dish, not the popup
     const [lat, lon] = BUILDINGS[b];
