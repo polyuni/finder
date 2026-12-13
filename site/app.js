@@ -65,7 +65,8 @@ const FILTERS = {
 };
 
 const state = {
-  tab: store.get("startTab", "") || store.get("tab", "spaces"), // Settings → "Open on", else the tab used last
+  tab: store.get("startTab", "") || store.get("tab", "home"), // Settings → "Open on", else the tab used last (first visit: the start page)
+  savedTab: null, // the Saved tab: "spaces" | "rooms" | "dishes" (null: the first that has something)
   uni: store.get("uni", "both"), // "eth" | "uzh" | "both", shared with the map
   on: store.get("filters", { spaces: [], rooms: ["free"] }),
   q: "",
@@ -117,7 +118,7 @@ if (!state.rf || typeof state.rf !== "object") state.rf = { free: state.on.rooms
 if (!state.sf || typeof state.sf !== "object") state.sf = Object.fromEntries(OLD_S.filter((k) => state.on.spaces.includes(k)).map((k) => [k, 1]));
 state.on.rooms = state.on.rooms.filter((k) => CAMPUS.some(([c]) => c === k)); state.on.spaces = state.on.spaces.filter((k) => CAMPUS.some(([c]) => c === k));
 store.set("roomF", state.rf); store.set("spaceF", state.sf); store.set("filters", state.on);
-if (!["spaces", "rooms", "trends", "mensa"].includes(state.tab)) state.tab = "spaces";
+if (!["home", "spaces", "rooms", "trends", "mensa", "saved"].includes(state.tab)) state.tab = "home";
 state.tr.cmp = state.cmp;
 
 // The moment the free-rooms tab looks at.
@@ -227,8 +228,10 @@ const isFav = (x) => state.favs.has(favKey(x));
 const notHidden = (x) => !state.hidden.has(favKey(x));
 const hasSpace = (x) => x.kind === "room" ? x.status.free : x.open.open !== false && !(x.pct >= 100);
 const favsHere = () => [...state.favs].some((k) => k.startsWith(state.tab === "rooms" ? "room:" : "space:"));
-const favStar = (x) => `<button type="button" class="fav" data-fav="${esc(favKey(x))}" aria-pressed="${isFav(x)}"
-  aria-label="${isFav(x) ? "Remove from" : "Add to"} favourites" title="Favourite">${isFav(x) ? "★" : "☆"}</button>`;
+const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
+// The heart: on a study place's picture, or (flat) at the start of a classroom's row. Synced like the stars were.
+const favStar = (x, flat = x.kind === "room") => `<button type="button" class="heart${flat ? " flat" : ""}" data-fav="${esc(favKey(x))}" aria-pressed="${isFav(x)}"
+  aria-label="${isFav(x) ? "Remove from" : "Add to"} saved" title="Save">${ic("heart")}</button>`;
 
 // One tab's places at the chosen university, with open/free status, narrowed by the current tab's
 // campus chips and the search (both apply to either kind). Other chips are per kind and left out.
@@ -307,13 +310,14 @@ const MENSA_SORTS = [
 // the campuses in a dropdown, and Filters: a panel with profiles, tag chips that cycle on each tap
 // (only these → hide them → off), sliders, and a footer (Save / Delete with a profile on, else Clear filters).
 function chipsHtml(here, tr) {
+  if (state.tab === "home" || state.tab === "saved") return "";
   if (state.tab === "mensa") return mensaChips(here);
   const chip = (k, l, pressed, attrs = "") => `<button class="chip" type="button" data-k="${k}" aria-pressed="${pressed}"${attrs}>${l}</button>`;
   const campuses = FILTERS[state.tab].filter((f) => isCampus(f) && here.has(f[1]));
-  if (tr) return (favsHere() ? chip("fav", "★ Favourites only", state.tr.favOnly) : "") + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "");
+  if (tr) return (favsHere() ? chip("fav", "♥ Saved only", state.tr.favOnly) : "") + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "");
   const rooms = state.tab === "rooms";
-  // phones: just ★ (the label comes back on wider screens, .lbl in style.css)
-  return (favsHere() ? chip("fav", `★<span class="lbl"> Favourites</span>`, state.favFirst, ` title="Favourites first" aria-label="Favourites first"`) : "")
+  // phones: just ♥ (the label comes back on wider screens, .lbl in style.css)
+  return (favsHere() ? chip("fav", `♥<span class="lbl"> Saved first</span>`, state.favFirst, ` title="Saved places first" aria-label="Saved places first"`) : "")
     + (rooms ? `<button class="chip" type="button" data-quick="free" aria-pressed="${!!state.rf.free}">Free ${esc(whenLabel())}</button>`
       : `<button class="chip" type="button" data-quick="open" aria-pressed="${state.sf.open === 1}">Open now</button>` + chip("emptiest", "↓ Emptiest", state.emptiest))
     + (campuses.length > 1 ? ddHtml("campus", "Campus", campuses) : "")
@@ -541,7 +545,7 @@ function ddHtml(id, none, opts) {
       picked.length ? `<button type="button" class="ddclear" data-ddclear="${id}">${id === "campus" ? "All campuses" : "Clear filters"}</button>` : ""}</div>` : ""}</div>`;
 }
 // the campuses the chip row offers: the current tab's places (the Mensa tab: its mensas)
-const hereNow = () => state.tab === "mensa" ? new Set(Object.values(state.menus?.mensas || {}).map((m) => m.campus)) : campusesOf(mine());
+const hereNow = () => state.tab === "home" || state.tab === "saved" ? new Set() : state.tab === "mensa" ? new Set(Object.values(state.menus?.mensas || {}).map((m) => m.campus)) : campusesOf(mine());
 
 // keep an open menu on screen: it opens under its button, leftwards when there's no room on the right
 function placeMenu() {
@@ -736,29 +740,32 @@ function spaceDetails(s, id) {
   </div>`;
 }
 
-function spaceCard(s) {
-  const lvl = occupancyLevel(s.pct);
-  const trend = s.trend?.startsWith("incr") ? " ↑" : s.trend?.startsWith("decr") ? " ↓" : "";
+// A building's tile where there is no photo: its code and campus (the 3D model's pictures come with the 3D map)
+const tile = (x) => `<span class="tile">${ic(x.kind === "room" ? "board" : "book")}<b>${esc(x.building || "")}</b><small>${esc(x.campus || "")}</small></span>`;
+// "45% full" with the bar that fills up; no count: said so, nothing made up
+function occLine(s) {
+  if (s.pct == null) return `<div class="occ unknown"><b>${s.open?.open === false ? "Closed now" : "No live count here"}</b></div>`;
+  const lvl = occupancyLevel(s.pct), trend = s.trend?.startsWith("incr") ? " ↑" : s.trend?.startsWith("decr") ? " ↓" : "";
+  return `<div class="occ ${lvl}" role="img" aria-label="${s.pct}% full"><span class="meter"><i style="--p:${(Math.min(100, s.pct) / 100).toFixed(3)}"></i></span><b>${s.pct}% full${trend}</b></div>`;
+}
+
+function spaceCard(s, { big = false } = {}) {
   const feats = s.features.filter((f) => ["aus.stromviel", "um.ruhig", "um.laut", "food.mensa", "food.cafeteria", "work.gruppe", "aus.fenster"].includes(f.key));
   const usual = vsUsual(s.pct, s.fc && openSlots(s, todayWd())[slotOf(new Date())]);
   const open = state.openSpaces.has(s.title), id = `more-${s.title.replace(/\W+/g, "-")}`;
-  return `<article class="card ${s.img ? "has-img" : ""}" data-space="${esc(s.title)}">
-    ${s.img ? `<img class="thumb" src="${esc(s.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
-    <div>
-      <h2 class="title">${favStar(s)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h2>
-      <p class="sub">${esc(s.description)}${s.description ? " · " : ""}${bnamePrefix(s.building)}${esc(s.campus)}${s.seats ? ` · ${s.seats} seats` : ""}</p>
-      <p class="sub hours">${hoursLine(s)}</p>
-      ${fullLine(s)}
-      ${arrivalLine(s)}
-    </div>
-    <div class="side ${lvl}">
-      ${s.pct == null
-        ? `<div class="big unknown">?<small>unknown how busy</small></div>`
-        : `<div class="big">${s.pct}%${trend}<small>${s.occupancy != null ? `${s.occupancy} / ${s.max ?? "?"} people` : "approx."}</small>${usual ? `<small class="vs">${usual}</small>` : ""}${s.updated ? `<small>counted ${stamp(s.updated)}</small>` : ""}</div>`}
-    </div>
-    ${s.pct == null ? "" : `<div class="meter ${lvl}" role="img" aria-label="${s.pct}% full"><i style="width:${s.pct}%"></i></div>`}
+  const dist = formatDistance(s.dist);
+  const counted = s.pct == null ? "" : [s.occupancy != null ? `${s.occupancy} / ${s.max ?? "?"} people` : "", usual, s.updated ? `counted ${stamp(s.updated)}` : ""].filter(Boolean).join(" · ");
+  return `<article class="card scard${open ? " open" : ""}${big ? " big1" : ""}" data-space="${esc(s.title)}">
+    <div class="ph">${s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : tile(s)}${favStar(s)}</div>
+    <h3 class="title"><button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(s.title)}</button></h3>
+    <p class="line"><span>${esc(s.description || "")}${s.description ? " · " : ""}${esc(plainB(s.building))}</span><span>${dist || (s.seats ? `${s.seats} seats` : esc(s.campus))}</span></p>
+    ${occLine(s)}
+    ${counted ? `<p class="sub">${counted}</p>` : ""}
+    <p class="sub hours">${hoursLine(s)}</p>
+    ${fullLine(s)}
+    ${arrivalLine(s)}
     ${open ? spaceDetails(s, id) : ""}
-    ${linksRow(s, !open && feats.length ? `<div class="feats">${feats.map((f) => `<span class="feat">${esc(f.label.replace(" | ", ": "))}</span>`).join("")}</div>` : "")}
+    ${open || big ? linksRow(s, !open && feats.length ? `<div class="feats">${feats.map((f) => `<span class="feat">${esc(f.label.replace(" | ", ": "))}</span>`).join("")}</div>` : "") : ""}
   </article>`;
 }
 
@@ -766,9 +773,9 @@ function roomCard(r) {
   const at = when();
   const st = r.status;
   const [label, sub, lvl] = st.closed ? ["Closed", "outside 07–21", "unknown"]
-    : st.free ? [`until ${hhmm(st.until)}`, isNow() ? "free" : "free then", "low"]
-    : st.nextFree ? [`from ${hhmm(st.nextFree)}`, "busy, free", "high"]
-    : ["Busy", "rest of day", "high"];
+    : st.free ? [`Until ${hhmm(st.until)}`, isNow() ? "free now" : "free then", "low"]
+    : st.nextFree ? [`From ${hhmm(st.nextFree)}`, "booked now", "high"]
+    : ["Booked", "rest of the day", "high"];
   // Nearest-first can put a room on top that gets booked minutes after you walk in: say so before you leave.
   const walk = isNow() && r.dist != null ? walkMinutes(r.dist) : 0;
   const left = shortStay(st, at, walk);
@@ -779,20 +786,20 @@ function roomCard(r) {
   const open = state.opened.has(r.title), id = `sched-${r.title.replace(/\W+/g, "-")}`;
   const sched = open ? `<ol class="sched" id="${id}">${daySchedule(r.busy, at).map(([a, b, booked]) =>
     `<li class="${booked ? "booked" : "free"}${a <= at && at < b ? " at" : ""}"><span>${hhmm(a)}–${hhmm(b)}</span><span>${booked ? "Booked" : "Free"}${a <= at && at < b ? ` <small>← ${isNow() ? "now" : hhmm(at)}</small>` : ""}</span></li>`).join("")}</ol>` : "";
+  const dist = formatDistance(r.dist);
   return `<article class="card room" data-room="${esc(r.title)}">
-    <div>
-      <h2 class="title">${favStar(r)}<button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(r.title)}</button></h2>
-      <p class="sub">${bnamePrefix(r.building)}${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""}</p>
-      ${warn}
-    </div>
-    <div class="side ${lvl}"><div class="big"><small>${sub}</small>${label}</div></div>
-    <div class="timeline" role="img" aria-label="Bookings that day, 07:00 to 21:00">
+    ${favStar(r, true)}
+    <div class="rn"><h3 class="title"><button type="button" class="expand" aria-expanded="${open}" aria-controls="${id}">${esc(r.title)}</button></h3>
+      <p class="st">${esc(plainB(r.building))}${r.seats ? ` · ${r.seats} seats` : ""}${dist ? ` · ${dist}` : ""}</p></div>
+    <div class="till ${lvl}"><b>${label}</b><small>${sub}</small></div>
+    <div class="rbar"><div class="timeline" role="img" aria-label="Bookings that day, 07:00 to 21:00: grey is booked">
       ${dayTimeline(r.busy, at).map(([a, b]) => `<i style="left:${a * 100}%;width:${(b - a) * 100}%"></i>`).join("")}
       ${nowFrac > 0 && nowFrac < 1 ? `<b style="left:${nowFrac * 100}%"></b>` : ""}
     </div>
-    <div class="ticks"><span>07</span><span>10</span><span>13</span><span>16</span><span>19</span><span>21</span></div>
+    <div class="ticks"><span>07</span><span>10</span><span>13</span><span>16</span><span>19</span><span>21</span></div></div>
+    ${warn}
     ${sched}
-    ${linksRow(r)}
+    ${open ? linksRow(r) : ""}
   </article>`;
 }
 
@@ -817,7 +824,7 @@ function roomWeek() {
         + (i === 0 && nowFrac > 0 && nowFrac < 1 ? `<b style="left:${nowFrac * 100}%"></b>` : "");
       return `<li><span class="d">${label}</span><span class="timeline tt-bar" aria-hidden="true">${bar}</span><span class="free">${text}</span></li>`;
     }).join("");
-    return `<details class="ttroom"${ri === 0 || mine.length <= 2 ? " open" : ""}><summary><span class="star-on">★</span> ${esc(r.title)}
+    return `<details class="ttroom"${ri === 0 || mine.length <= 2 ? " open" : ""}><summary><span class="star-on">♥</span> ${esc(r.title)}
       <small>${esc(r.campus)}${r.seats ? ` · ${r.seats} seats` : ""}</small></summary><ul class="tt">${rows}</ul></details>`;
   }).join("");
   return `<section class="trcard tt-card" aria-label="Your rooms this week"><div class="trtitle"><h2>Your rooms this week</h2>
@@ -844,7 +851,7 @@ function topRooms() {
     <b class="low">${Math.round(share * 100)}%</b></li>`).join("");
   return `<section class="trcard toprooms" aria-label="Most free classrooms this week"><div class="trtitle"><h2>Most free classrooms this week</h2>
     <span class="at">share of 7:00–18:00 free</span></div><ol>${rows}</ol>
-    <p class="sub">From the bookings, Monday to Friday. “Free” means not booked, not empty. ☆ adds one to “Your rooms this week”.</p></section>`;
+    <p class="sub">From the bookings, Monday to Friday. “Free” means not booked, not empty. ♡ adds one to “Your rooms this week”.</p></section>`;
 }
 
 // "This week" (site/trends.js weekly): a pop-up on the first visit of each week, from Monday on, once there is
@@ -862,25 +869,162 @@ function showWeek({ force = false } = {}) {
   STATS.act("week_open");
 }
 
+// ---- Start page: what's free right now, from the live data only. Where there is none, it says so.
+const H1 = { home: "Find your spot on campus", spaces: "Study places", rooms: "Free classrooms", mensa: "Lunch on campus", trends: "When it's quiet", saved: "Saved" };
+// home campus first, then nearest (with "near me"), then what's said in `by`
+const nearFirst = (by) => (a, b) => (b.campus === state.home) - (a.campus === state.home) || (a.dist ?? 1e9) - (b.dist ?? 1e9) || by(a, b);
+const withDist = (x) => ({ ...x, dist: state.pos && x.coord ? distance(state.pos, x.coord) : null });
+function liveSpaces() {
+  const now = new Date();
+  return state.spaces.filter(ofUni).filter(notHidden).map((x) => withDist({ ...x, open: spaceOpen(x, now) }));
+}
+function liveRooms(at = new Date()) {
+  return state.rooms.filter(ofUni).filter(notHidden).map((x) => withDist({ ...x, status: roomStatus(x.busy, at) }));
+}
+const todayDishes = () => {
+  const day = mensa.iso(new Date());
+  return (state.menus?.dishes || []).filter((d) => d.date === day && (state.uni === "both" || state.menus.mensas[d.m]?.uni === state.uni));
+};
+function homeHtml() {
+  const sp = liveSpaces(), counted = sp.filter((s) => s.pct != null && s.open.open !== false);
+  const room = counted.filter((s) => s.pct < FULL).sort(nearFirst((a, b) => a.pct - b.pct));
+  const rooms = liveRooms(), free = rooms.filter((r) => r.status.free);
+  const dishes = todayDishes(), mensas = new Set(dishes.map((d) => d.m));
+  const tile = (tab, icon, title, text) => `<button type="button" data-tab="${tab}"><span class="t">${ic(icon)}${title}</span><p>${text}</p><span class="sub">Open ${title.toLowerCase()} →</span></button>`;
+  const tiles = `<div class="now">
+    ${tile("spaces", "book", "Study places", counted.length ? `<b>${room.length}</b> of ${counted.length} counted places have room` : "No live counts right now")}
+    ${tile("rooms", "board", "Classrooms", isWeekendOrNight() ? "Closed now: open 07–21 on weekdays" : `<b>${free.length}</b> free right now`)}
+    ${tile("mensa", "fork", "Mensa", !state.menus ? "Loading today’s menus…" : mensas.size ? `<b>${dishes.length}</b> dishes at ${mensas.size} mensa${mensas.size === 1 ? "" : "s"} today` : "No menus for today")}
+  </div>`;
+  const best = room.length ? `<div class="duo">${spaceCard(room[0], { big: true })}<div class="grid">${room.slice(1, 5).map((s) => spaceCard(s)).join("")}</div></div>`
+    : `<p class="empty">${counted.length ? "Every counted place is nearly full right now." : "No place has a live count right now (closed, or the counters are off)."}</p>`;
+  const lunch = !state.menus ? `<p class="empty">Loading today’s menus…</p>` : dishes.length
+    ? `<div class="dishes">${dishes.map((d) => ({ d, m: state.menus.mensas[d.m], me: mensa.mineFor(d, state.menus) }))
+        .sort((a, b) => b.me.fav - a.me.fav || (b.m?.campus === state.home) - (a.m?.campus === state.home) || (b.me.r || 0) - (a.me.r || 0))
+        .slice(0, 4).map(({ d }) => mensa.card(d, state.menus, mensaCtx())).join("")}</div>`
+    : `<p class="empty">No mensa menus for today.</p>`;
+  const nearRooms = free.sort(nearFirst((a, b) => (b.status.until || 0) - (a.status.until || 0))).slice(0, 6);
+  return `${tiles}
+    <div class="head"><h2>Best places right now</h2><p>${counted.length ? "Open, with room, by live count" : ""}${state.home ? ` · ${esc(campusLabel(state.home))} first` : ""}</p></div>${best}
+    <a class="band" href="map.html"><div><h2>Everything on one map</h2><p>Libraries, classrooms and mensas, with how full they are right now.</p></div><span class="btn">${ic("map")} Open the map</span></a>
+    <div class="head"><h2>Lunch today</h2><button type="button" class="btn" data-tab="mensa">All menus →</button></div>${lunch}
+    <div class="head"><h2>Free classrooms</h2><button type="button" class="btn" data-tab="rooms">All classrooms →</button></div>
+    ${nearRooms.length ? `<div class="rows">${nearRooms.map(roomCard).join("")}</div><p class="note">“Free” means no class is booked, not that the room is empty.</p>`
+      : `<p class="empty">No classroom is free right now. They’re closed on weekends and evenings.</p>`}`;
+}
+const isWeekendOrNight = () => { const d = new Date(), h = d.getHours(); return d.getDay() % 6 === 0 || h < 7 || h >= 21; };
+
+// ---- Saved: your ♥ places, classrooms and dishes. A tab shows only once it has something.
+function savedHtml() {
+  const sp = liveSpaces().filter(isFav).sort(nearFirst((a, b) => a.title.localeCompare(b.title)));
+  const rm = liveRooms(when()).filter(isFav).sort(nearFirst((a, b) => a.title.localeCompare(b.title)));
+  const nd = mensa.favDishes() + Object.values(mensa.mine()).filter((v) => !v.fav && v.r).length;
+  const kinds = [["spaces", "Study places", sp.length], ["rooms", "Classrooms", rm.length], ["dishes", "Dishes", nd]].filter((k) => k[2]);
+  if (!kinds.length) return `<div class="none-yet"><h2>Nothing saved yet</h2><p>Tap ♥ on a study place, a classroom or a dish, and it shows up here, on all your synced devices.</p>
+    <button type="button" class="btn" data-tab="spaces">Find a study place</button></div>`;
+  const k = kinds.some((x) => x[0] === state.savedTab) ? state.savedTab : kinds[0][0];
+  const subs = `<div class="subs" role="group" aria-label="Saved">${kinds.map(([v, l, n]) => `<button type="button" data-saved="${v}" aria-pressed="${v === k}">${l}<span class="num">${n}</span></button>`).join("")}</div>`;
+  if (k === "dishes" && !state.menus) loadMenus();
+  const body = k === "spaces" ? `<div class="grid">${sp.map((s) => spaceCard(s)).join("")}</div>`
+    : k === "rooms" ? `<div class="rows">${rm.map(roomCard).join("")}</div>`
+    : mensa.view(state.menus, { ...state.mensa, view: "mine", noSeg: true }, { ...mensaCtx(), campuses: CAMPUS.map(([, n]) => n), hide: {}, q: "", one: null });
+  return `<div class="head">${subs}</div>${body}`;
+}
+
+// ---- Search in the hero: places, classrooms and today's dishes as you type; the list below follows too.
+function hitsHtml(q) {
+  q = q.trim().toLowerCase();
+  if (q.length < 2) return "";
+  const has = (...xs) => xs.some((s) => s && String(s).toLowerCase().includes(q));
+  const sp = liveSpaces().filter((s) => has(s.title, s.description, s.building)).slice(0, 4);
+  const rm = liveRooms().filter((r) => has(r.title, r.building)).slice(0, 4);
+  const ds = todayDishes().filter((d) => has(d.name, d.desc)).slice(0, 4);
+  const li = (hit, icon, img, title, sub, em = "") => `<li role="option" data-hit="${esc(hit)}" aria-selected="false">${img || `<span class="ic">${ic(icon)}</span>`}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${em}</li>`;
+  const all = [
+    ...sp.map((s) => li(`space|${s.title}`, "book", s.img ? `<img src="${esc(s.img)}" alt="" referrerpolicy="no-referrer">` : "", s.title, [s.description, plainB(s.building)].filter(Boolean).join(" · "),
+      s.pct != null && s.open.open !== false ? `<em>${s.pct}% full</em>` : "")),
+    ...rm.map((r) => li(`room|${r.title}`, "board", "", r.title, `Classroom · ${plainB(r.building)}`, r.status.free ? `<em>Free until ${hhmm(r.status.until)}</em>` : "")),
+    ...ds.map((d) => li(`dish|${d.m}|${d.date}|${d.line}|${d.meal}`, "fork", d.img ? `<img src="${esc(d.img)}" alt="" referrerpolicy="no-referrer">` : "", d.name, `Today · ${state.menus.mensas[d.m]?.name || ""}`)),
+  ];
+  return all.join("") || `<li class="none" role="option" aria-disabled="true">Nothing found for “${esc(q)}”</li>`;
+}
+function showHits() {
+  const ul = $("#hits"), html = document.activeElement === $("#q") ? hitsHtml($("#q").value) : "";
+  ul.innerHTML = html; ul.hidden = !html; $("#q").setAttribute("aria-expanded", !!html);
+}
+function pickHit(hit) {
+  const [kind, ...rest] = hit.split("|"), t = rest.join("|");
+  $("#hits").hidden = true; $("#q").blur();
+  if (kind === "dish") { if (!state.menus) return; return openDish(t); }
+  state.tab = kind === "room" ? "rooms" : "spaces"; store.set("tab", state.tab);
+  state.q = t; $("#q").value = t;
+  (kind === "room" ? state.opened : state.openSpaces).add(t);
+  STATS.act(`hit_${kind}`); render();
+  $("#main").scrollIntoView({ behavior: "smooth" });
+}
+function setupSearch() {
+  const q = $("#q"), ul = $("#hits");
+  q.addEventListener("focus", () => { if (!state.menus) loadMenus(); showHits(); });
+  q.addEventListener("blur", () => setTimeout(showHits, 150));
+  ul.addEventListener("mousedown", (e) => e.preventDefault()); // keep the focus in the field while picking
+  ul.addEventListener("click", (e) => { const li = e.target.closest("[data-hit]"); if (li) pickHit(li.dataset.hit); });
+  q.addEventListener("keydown", (e) => {
+    const lis = [...ul.querySelectorAll("[data-hit]")], i = lis.findIndex((l) => l.getAttribute("aria-selected") === "true");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!lis.length) return; e.preventDefault();
+      const j = (i + (e.key === "ArrowDown" ? 1 : lis.length - 1)) % lis.length;
+      lis.forEach((l, n) => l.setAttribute("aria-selected", n === j)); lis[j].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Escape") { ul.hidden = true; }
+    else if (e.key === "Enter" && i >= 0) { e.preventDefault(); pickHit(lis[i].dataset.hit); }
+  });
+  // Enter or the round button: the list below, on the places tab when you were on the start page
+  $("#ask").addEventListener("submit", (e) => {
+    e.preventDefault(); ul.hidden = true; q.blur();
+    if (state.tab === "home" || state.tab === "saved") { state.tab = "spaces"; store.set("tab", "spaces"); render(); }
+    $("#main").scrollIntoView({ behavior: "smooth" });
+  });
+  // the home campus, next to the search
+  const at = $("#at");
+  at.innerHTML = `<option value="">Not set</option>` + CAMPUS.map(([, n]) => `<option value="${esc(n)}">${esc(campusLabel(n))}</option>`).join("");
+  at.value = state.home || "";
+  at.addEventListener("change", () => setHome(at.value));
+  // light / dark in the top bar (Settings → Appearance has Auto too)
+  const look = $("#look");
+  const dark = () => document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  const icon = () => { look.innerHTML = ic(dark() ? "sun" : "moon"); look.setAttribute("aria-label", dark() ? "Light mode" : "Dark mode"); look.title = look.getAttribute("aria-label"); };
+  look.addEventListener("click", () => { const t = dark() ? "light" : "dark"; store.set("theme", t); applyTheme(t); icon(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", icon);
+  addEventListener("themechange", icon);
+  icon();
+}
+
 function render() {
   for (const b of document.querySelectorAll("[role=tab]")) b.setAttribute("aria-selected", b.dataset.tab === state.tab);
+  $("#savedBtn").toggleAttribute("aria-current", state.tab === "saved");
+  if (state.tab === "saved") $("#savedBtn").setAttribute("aria-current", "page");
+  const nsv = state.favs.size + mensa.favDishes();
+  $("#nsaved").hidden = !nsv; $("#nsaved").textContent = nsv;
   $("#list").setAttribute("aria-labelledby", `tab-${state.tab}`);
+  $("#list").className = `list wrap v-${state.tab}`;
+  $("#hero").classList.toggle("tall", state.tab === "home");
+  $("#h1").textContent = H1[state.tab];
+  const plain = state.tab === "home" || state.tab === "saved";
+  $("#controls").hidden = plain;
   for (const b of document.querySelectorAll("[data-uni]")) b.setAttribute("aria-pressed", b.dataset.uni === state.uni);
   const here = hereNow();
   const tr = state.tab === "trends";
   $("#chips").innerHTML = chipsHtml(here, tr);
   placeMenu();
   $("#maplink").href = `map.html#${tr ? "spaces" : state.tab}`; // the map opens on the same tab
-  if (state.tab === "mensa") { $("#list").classList.remove("two"); return renderMensa(); }
-  $("#list").classList.toggle("two", !tr); // two columns of cards on wide screens (style.css)
-  const items = tr ? [] : visible();
+  if (state.tab === "mensa") return renderMensa();
+  const items = tr || plain ? [] : visible();
   if (state.pos && isNow()) { for (const x of items) if (x.kind === "space") x.arr = arrival(x); alternatives(items); }
   const trPlaces = tr ? candidates("spaces").filter((s) => !state.tr.favOnly || isFav(s)) : [];
-  $("#list").innerHTML = tr ? trends.view(trPlaces, state.trMeta, state.tr, { rooms: candidates("rooms"),
+  $("#list").innerHTML = state.tab === "home" ? homeHtml() : state.tab === "saved" ? savedHtml() : tr ? trends.view(trPlaces, state.trMeta, state.tr, { rooms: candidates("rooms"),
       roomFree: state.roomFree && ((r) => state.roomFree.get(r.title)), roomsCard: roomWeek(), topRooms: topRooms(),
       home: state.home, minDays: PREVIEW ? 1 : undefined })
     : hint(items) + (items.length
-    ? items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("")
+    ? `<div class="${state.tab === "rooms" ? "rows" : "grid"}">` + items.map((x, i) => (i === items.split ? `<p class="divider">Other campuses</p>` : "") + (x.kind === "room" ? roomCard(x) : spaceCard(x))).join("") + "</div>"
       + (items.some((x) => x.kind === "room") ? `<p class="note">“Free” means no class is booked, not that the room is empty.</p>` : "")
     : `<p class="empty">${state.tab === "rooms" && state.rf.free
       ? `No teaching room is free ${whenLabel()}. They're closed on weekends and evenings.<br>Pick another day or time in Filters, or turn off “Free”.`
@@ -901,7 +1045,7 @@ function render() {
   // Sync hint: once you have a favourite, until sync is set up or you close it (then: footer link only)
   $("#syncHint").hidden = !(sync.SYNC_URL && !sync.syncOn() && state.favs.size && store.get("syncHint", "") !== "no");
   healthHtml();
-  $("#updated").textContent = tr ? trends.updatedText(state.trMeta, state.tr) : state.tab === "spaces"
+  $("#updated").textContent = plain ? (state.updated ? `Live counts · updated ${hhmm(state.updated)}` : "Live counts") : tr ? trends.updatedText(state.trMeta, state.tr) : state.tab === "spaces"
     ? (state.updated ? `Live occupancy · updated ${hhmm(state.updated)}` : "Live occupancy")
     : `Room bookings${state.roomsAt ? ` · checked ${stamp(state.roomsAt)}` : ""} · ${state.rooms.filter(ofUni).filter((r) => roomStatus(r.busy, when()).free).length} free ${whenLabel()}`;
 }
@@ -913,7 +1057,7 @@ function loadMenus() {
     getJSON("data/foodtrucks.json").catch(() => null)])
     .then(([m, h, t]) => { state.menus = m; state.menuHist = h; state.trucks = t || state.trucks; })
     .catch((e) => { console.warn(e); state.menus = state.menus || { dishes: [], mensas: {} }; })
-    .finally(() => { menusLoading = null; if (state.tab === "mensa") render(); });
+    .finally(() => { menusLoading = null; if (["mensa", "home", "saved"].includes(state.tab)) render(); });
   return menusLoading;
 }
 // Settings → Mensa → "Show food trucks" (off by default)
@@ -1016,7 +1160,10 @@ function setupScope() {
     const d = mensa.findDish(state.menus, dlg.dataset.dish || ""); if (!d) return dlg.close();
     const field = dlg.dataset.field, scope = b.dataset.scope, at = state.menus.mensas[d.m]?.name;
     const value = scope === "remove" ? null : field === "fav" ? true : +dlg.dataset.value;
+    const before = sync.dishSnapshot();
     mensa.setFor(d, state.menus, field, value, scope);
+    // ♥ and stars sync like saved places: just this change, then whatever another device changed meanwhile
+    sync.dishesChanged(before, d.name).then((ch) => { if (ch) renderQuietly(); }).catch((e) => console.warn(e));
     STATS.act(field === "fav" ? "dish_fav" : "dish_rate");
     toast(!value ? (field === "fav" ? "♥ removed" : "Rating removed")
       : `${field === "fav" ? "♥" : "Rated"} ${scope === "here" ? `only at ${at}` : "at every mensa"}`);
@@ -1042,6 +1189,11 @@ function setupDish() {
   // a photo that doesn't load: the plain tile instead of a broken image
   document.addEventListener("error", (e) => {
     const t = e.target;
+    if (t instanceof HTMLImageElement && t.parentElement?.matches(".ph")) {
+      const c = t.closest("[data-space]"), x = c && state.spaces.find((s) => s.title === c.dataset.space);
+      return x ? (t.outerHTML = tile(x)) : t.remove();
+    }
+    if (t instanceof HTMLImageElement && t.closest(".hits")) return t.replaceWith(Object.assign(document.createElement("span"), { className: "ic", innerHTML: ic("book") }));
     if (t instanceof HTMLImageElement && t.classList.contains("dishimg")) {
       if (t.matches(".tlogo, .tlogo2, .tphotos img")) return t.remove(); // a food truck's logo or extra photo: just leave it out
       const cls = [...t.classList].filter((c) => c !== "dishimg").join(" ");
@@ -1106,10 +1258,11 @@ function locate(on) {
 
 function bind() {
   const showTab = (tab) => { state.tab = tab; state.dd = null; state.profNew = false; store.set("tab", tab); render(); };
-  $(".tabs").addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab]"); if (!t) return;
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-tab]"); if (!t || t.closest("dialog")) return;
     if (state.tab !== t.dataset.tab) STATS.act(`tab_${t.dataset.tab}`);
     showTab(t.dataset.tab);
+    if (!t.closest(".nav")) scrollTo({ top: 0, behavior: "smooth" });
   });
   $("#uni").addEventListener("click", (e) => {
     const b = e.target.closest("[data-uni]"); if (!b || b.dataset.uni === state.uni) return;
@@ -1225,8 +1378,11 @@ function bind() {
   document.addEventListener("click", (e) => { if (state.dd && !e.target.closest(".dd")) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.dd) { closeMenu(); document.querySelector(".ddbtn")?.focus(); } });
   fillDays();
-  $("#q").addEventListener("input", (e) => { state.q = e.target.value; render(); STATS.search(state.q); });
+  $("#q").addEventListener("input", (e) => { state.q = e.target.value; render(); showHits(); STATS.search(state.q); });
   $("#list").addEventListener("click", (e) => {
+    if (e.target.closest("[data-tab]")) return; // handled above
+    const sv = e.target.closest("[data-saved]");
+    if (sv) { state.savedTab = sv.dataset.saved; return render(); }
     const mv = e.target.closest("[data-mview]");
     if (mv) { state.mensa.view = mv.dataset.mview; store.set("mview", mv.dataset.mview); return render(); }
     const md = e.target.closest("[data-mday]");
@@ -1359,8 +1515,8 @@ function setupSettings() {
   const show = () => {
     const code = sync.syncOn() && sync.syncCode(), theme = store.get("theme", "auto");
     dlg.querySelector(".body").innerHTML = `
-      ${sync.SYNC_URL ? `<section><h3>★ Sync favourites</h3>
-        <p class="sub">${code ? `On, with the code <b>${esc(code)}</b>.` : "Off: your favourites are only on this device."}</p>
+      ${sync.SYNC_URL ? `<section><h3>♥ Sync</h3>
+        <p class="sub">${code ? `On, with the code <b>${esc(code)}</b>.` : "Off: your saved places, ♥ and ratings are only on this device."}</p>
         <p><button type="button" class="chip" data-set="sync">${code ? "Code, undo and earlier versions" : "Set up sync"}</button></p></section>` : ""}
       <section><h3 class="home-head">${HOME_ICON} Home campus</h3>
         <p class="sub">Its places come first, and the Trends tab and the map start there.</p>
@@ -1370,7 +1526,7 @@ function setupSettings() {
           `<button type="button" data-theme-pick="${v}" aria-pressed="${v === theme}">${l}</button>`).join("")}</div>
         <p class="sub">Auto follows your phone or computer.</p></section>
       <section><h3>Open on</h3>
-        <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("spaces", "Libraries & lounges", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}${opt("mensa", "Mensa", store.get("startTab", ""))}</select></section>
+        <select data-set="start" aria-label="Tab to open on">${opt("", "The tab you used last", store.get("startTab", ""))}${opt("home", "Start page", store.get("startTab", ""))}${opt("spaces", "Study places", store.get("startTab", ""))}${opt("rooms", "Empty classrooms", store.get("startTab", ""))}${opt("trends", "Trends", store.get("startTab", ""))}${opt("mensa", "Mensa", store.get("startTab", ""))}${opt("saved", "Saved", store.get("startTab", ""))}</select></section>
       <section><h3>Mensa price</h3>
         <div class="seg" role="group" aria-label="Mensa price">${mensa.GROUPS.map((g, i) =>
           `<button type="button" data-group-pick="${i}" aria-pressed="${i === state.group}">${g}</button>`).join("")}</div>
@@ -1393,7 +1549,7 @@ function setupSettings() {
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close();
     const th = e.target.closest("[data-theme-pick]");
-    if (th) { const t = th.dataset.themePick; store.set("theme", t); applyTheme(t); show(); return; }
+    if (th) { const t = th.dataset.themePick; store.set("theme", t); applyTheme(t); dispatchEvent(new Event("themechange")); show(); return; }
     const gp = e.target.closest("[data-group-pick]");
     if (gp) { state.group = +gp.dataset.groupPick; store.set("priceGroup", state.group); render(); show(); return; }
     const uh = e.target.closest("[data-unhide]");
@@ -1506,6 +1662,7 @@ async function main() {
     $("#q").value = from; state.openSpaces.add(from);
     history.replaceState(null, "", location.pathname);
   }
+  setupSearch();
   render();
   setupWeek();
   setupCompare();
@@ -1524,7 +1681,7 @@ async function main() {
   };
   dishFromHash();
   addEventListener("hashchange", dishFromHash);
-  if (!state.menus) setTimeout(loadMenus, state.tab === "mensa" ? 0 : 3000); // the Mensa tab opens without waiting
+  if (!state.menus) setTimeout(loadMenus, ["mensa", "home", "saved"].includes(state.tab) ? 0 : 3000); // the Mensa tab opens without waiting
   // Resume "near me" without a prompt if the user already granted it.
   if (store.get("locate", false)) {
     const p = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
@@ -1575,8 +1732,8 @@ function historyHtml() {
   const name = (k) => esc(k.slice(k.indexOf(":") + 1));
   const items = h.map((e) => {
     const what = e.note ? esc(e.note) : [
-      ...e.add.map((k) => `<span class="add">★ ${name(k)}</span>`),
-      ...e.del.map((k) => `<span class="del">☆ ${name(k)}</span>`),
+      ...e.add.map((k) => `<span class="add">♥ ${name(k)}</span>`),
+      ...e.del.map((k) => `<span class="del">♡ ${name(k)}</span>`),
     ].join(", ");
     const who = e.from === "here" ? "This device" : e.from === "other" ? "Another device" : "Sync";
     return `<li><time>${stamp(new Date(e.t))}</time><span><b>${who}:</b> ${what}</span></li>`;
@@ -1593,13 +1750,13 @@ function setupSync() {
     dlg.querySelector(".body").innerHTML = code ? `
       <p>This device is synced with the code</p>
       <p class="code"><b>${esc(code)}</b> <button type="button" class="chip" data-act="copy">Copy</button></p>
-      <p class="sub">To get the same favourites on another device, open “Sync favourites” there and enter this code.
+      <p class="sub">To get the same saved places, ♥ dishes and ratings on another device, open “♥ Sync” there and enter this code.
         ${sync.lastSynced() ? `Last synced ${stamp(new Date(sync.lastSynced()))}.` : ""}</p>
-      <p class="sub">Anyone who knows the code can see and change your favourites, nothing else.</p>
+      <p class="sub">Anyone who knows the code can see and change your saved places, ♥ and ratings, nothing else.</p>
       <div class="vers" id="vers"></div>
       ${historyHtml()}
       <p class="acts"><button type="button" class="chip" data-act="off">Stop syncing on this device</button></p>` : `
-      <p>Keep the same favourites on your phone and computer. No account: one code connects your devices.</p>
+      <p>Keep the same saved places, ♥ dishes and ratings on your phone and computer. No account: one code connects your devices.</p>
       <p class="acts"><button type="button" class="chip on" data-act="new">Create a sync code</button></p>
       <p class="sub">Already have a code from another device?</p>
       <form class="join" data-act="join"><input name="code" placeholder="e.g. blue-tiger-4821" autocomplete="off"
@@ -1619,8 +1776,8 @@ function setupSync() {
     const now = state.favs, name = (k) => esc(k.slice(k.indexOf(":") + 1));
     const diff = (f) => {
       const add = f.filter((k) => !now.has(k)), del = [...now].filter((k) => !f.includes(k));
-      const list = (xs, sign) => xs.slice(0, 3).map((k) => `<span class="${sign === "★" ? "add" : "del"}">${sign} ${name(k)}</span>`).join(", ") + (xs.length > 3 ? ` +${xs.length - 3}` : "");
-      return [list(add, "★"), list(del, "☆")].filter(Boolean).join(", ") || "same as now";
+      const list = (xs, sign) => xs.slice(0, 3).map((k) => `<span class="${sign === "♥" ? "add" : "del"}">${sign} ${name(k)}</span>`).join(", ") + (xs.length > 3 ? ` +${xs.length - 3}` : "");
+      return [list(add, "♥"), list(del, "♡")].filter(Boolean).join(", ") || "same as now";
     };
     box.innerHTML = `<p class="acts"><button type="button" class="chip" data-act="undo">↶ Undo last change</button>
         <span class="sub">${diff(vers[0].favs)}</span></p>
@@ -1634,7 +1791,7 @@ function setupSync() {
   $("#syncBadge").addEventListener("click", () => open.click());
   $("#syncHintX").addEventListener("click", () => {
     store.set("syncHint", "no"); render();
-    toast("OK. “Sync favourites” stays at the bottom of the page.");
+    toast("OK. “♥ Sync” stays at the bottom of the page.");
   });
   dlg.addEventListener("click", async (e) => {
     if (e.target === dlg || e.target.closest("[data-act=close]")) return dlg.close(); // tap outside or ×
@@ -1658,7 +1815,7 @@ function setupSync() {
     try { await sync.connect(code); fav(); show(); toast("✓ Synced"); STATS.act("sync_join"); }
     catch (err) {
       console.warn(err);
-      show(err.code === "unknown" ? "No device uses this code. Check it under “Sync favourites” on your other device."
+      show(err.code === "unknown" ? "No device uses this code. Check it under “♥ Sync” on your other device."
         : "Couldn't connect. Check the code and your connection, then try again.");
     }
   });

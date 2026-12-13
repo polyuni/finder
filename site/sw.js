@@ -5,7 +5,12 @@
 // Only this site's own files: the map tiles and the sync service are left alone.
 const CACHE = "rf-v1";
 
-self.addEventListener("install", () => self.skipWaiting());
+// The font (Nunito, on this site) is saved at once, both parts, so text looks the same offline from the first visit
+const FONTS = ["fonts/nunito-latin.woff2", "fonts/nunito-latin-ext.woff2"];
+self.addEventListener("install", (e) => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FONTS)).catch(() => {}));
+});
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
   await self.clients.claim();

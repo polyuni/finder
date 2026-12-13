@@ -64,6 +64,8 @@ export function setMine(key, name, change) {
   if (!next.r && !next.fav) delete all[k]; else all[k] = next;
   write("dishes", all);
 }
+// how many dishes have a ♥ (every mensa, or only one): the Saved count in the top bar
+export const favDishes = () => Object.values(mine()).filter((v) => v.fav).length + Object.values(mineAt()).filter((v) => v.fav).length;
 export function notSame(a, b) { write("dishSplit", [...splits(), `${a}|${b}`]); }
 
 // ---- ♥ and stars for one mensa only: kept under "key@Mensa name", found under other names too (at that mensa)
@@ -367,7 +369,8 @@ const starsMark = (me, empty = "") => me.r
 // the mensa's name in blue: its building on the map, the mensa's popup open
 // the mensa's name in blue: a choice of its building on the map, or all its dishes (app.js openMensaChoice)
 const mensaLink = (m) => `<button type="button" class="mlink" data-mlink="${esc(m.name)}" title="${esc(m.name)}: on the map, or all its dishes">${esc(m.name)}</button>`;
-function card(d, data, ctx) {
+// one dish as a card (also on the start page, app.js)
+export function card(d, data, ctx) {
   const m = data.mensas[d.m], me = mineFor(d, data), dist = mensaDist(m, ctx.pos);
   const id = `${esc(d.m)}|${esc(d.date)}|${esc(d.line)}|${esc(d.meal)}`;
   const badge = me.r && me.r <= 2 ? `<span class="dbadge low">Didn’t like it</span>` : "";
@@ -398,7 +401,7 @@ function row(d, data, ctx, withDay) {
 // The whole tab. ui: {view: "today"|"week"|"mine", sort, favOnly, meal (null|"lunch"|"dinner"|"both"), wday};
 // ctx: {group, pos, home, uni, campuses, vegi, vegan, hide, q, history, trucks}
 export function view(data, ui, ctx) {
-  const seg = `<div class="mseg" role="group" aria-label="Menus">${[["today", "Today"], ["week", "This week"], ["mine", "My dishes"]].map(([v, l]) =>
+  const seg = ui.noSeg ? "" : `<div class="mseg" role="group" aria-label="Menus">${[["today", "Today"], ["week", "This week"], ["mine", "My dishes"]].map(([v, l]) =>
     `<button type="button" data-mview="${v}" aria-pressed="${ui.view === v}">${l}</button>`).join("")}</div>`;
   if (!data) return seg + `<p class="empty">Loading menus…</p>`;
   if (!data.dishes?.length && !ctx.trucks?.visits?.length) return seg + `<p class="empty">No menus yet. They update a few times a day.</p>`;
@@ -570,6 +573,7 @@ export function favsAt(data, name, date = null) {
 }
 // A mensa's hours on a date: data/menus.json "days" (official, per day; a date that isn't there: closed), else its usual hours
 export const hoursOn = (m, date) => (m?.days ? m.days[date] ?? null : m?.hours ?? null);
+export { iso };
 export const hoursToday = (m, now = new Date()) => hoursOn(m, iso(now));
 export const mensaOpen = (hours, now = new Date()) => {
   const m = String(hours || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);

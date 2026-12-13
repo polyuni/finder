@@ -16,7 +16,7 @@ Small changes only. Everything else is the original code.
 - **Turned off** the visit statistics (they need the original server) and keep the site out of search engines.
 - **Map popups:** name and status on the first line, seats and type on the second; long names are cut with "…".
 - **Home-screen app:** pull down to refresh, and the data refreshes by itself when the app is reopened.
-- **Favourites:** star libraries, lounges and rooms; they come first when they have space and show as gold pins on the map. Optional sync across devices with a sync code (see [Favourites sync](#favourites-sync)).
+- **Saved (♥):** save libraries, lounges and rooms with the heart; they come first when they have space, show as ♥ pins on the map and are listed under Saved with your ♥ dishes. Saved places, ♥ dishes and dish ratings sync across devices. Optional sync across devices with a sync code (see [Favourites sync](#favourites-sync)).
 - **Robustness:** UZH's library sensors are skipped quickly when UZH's server doesn't answer, and publishing is retried once when GitHub is slow.
 
 ## The app
@@ -118,7 +118,7 @@ In the list: with **Near me** on, each library card says how full it will likely
 Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.
 
 - `site/sync.js`: the site's side. A star change is uploaded right away; the list is fetched when the site opens, on pull-to-refresh and when the app comes back to the foreground (and on the map). The newest change wins. Connecting a second device keeps the favourites of both.
-- `sync/worker.js`: the sync service, a free [Cloudflare Worker](https://workers.cloudflare.com) with one KV namespace. It accepts calls only from the site (`ORIGINS` at the top), checks every list, and forgets a code after ~13 months without a change. It keeps the last 30 versions of each list, so the sync window offers **Undo last change** and **Earlier versions** (on every device). With an older copy of the worker the site still syncs, just without these two.
+- `sync/worker.js`: the sync service, a free [Cloudflare Worker](https://workers.cloudflare.com) with one KV namespace. It accepts calls only from the site (`ORIGINS` at the top), checks every list, and forgets a code after ~13 months without a change. It keeps the last 30 versions of each list, so the sync window offers **Undo last change** and **Earlier versions** (on every device). With an older copy of the worker the site still syncs, just without these two. Since the redesign it also keeps the ♥ and star ratings of mensa dishes; with an older copy of the worker only the saved places sync.
 
 Setup once (Cloudflare dashboard, free plan):
 
