@@ -127,8 +127,9 @@ jobs:
           # Stamp the code files with this commit, so a phone never mixes a new page with an old cached stylesheet
           # or script (GitHub Pages lets browsers keep files for 10 minutes).
           v=${GITHUB_SHA::7}
-          sed -i -E "s#(href|src)=\"(style\.css|app\.js|map\.js)\"#\1=\"\2?v=$v\"#g" _site/*.html
+          sed -i -E "s#(href|src)=\"(style\.css|legacy\.css|app\.js|map\.js)\"#\1=\"\2?v=$v\"#g" _site/*.html
           sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" _site/*.js
+          sed -i -E "s#\"map3d\.js\"#\"map3d.js?v=$v\"#g" _site/app.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
