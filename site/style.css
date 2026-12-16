@@ -164,3 +164,19 @@ html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!i
 
 .osm2.nomap{display:grid;place-items:center;background:var(--soft,#eef0f3)}.osm2.nomap .opin{position:static;transform:none}.osm2.nomap>small{position:absolute;left:10px;bottom:8px}
 .qrbox{margin-top:12px;text-align:center}.qrbox svg{display:block;width:min(240px,70vw);height:auto;margin:0 auto;padding:12px;background:#fff;border-radius:14px}
+/* ---- Design port: navigation. Floating glass bar (iPad, desktop); flat bottom bar on the phone. 5 tabs; Predictions and Lab stay in the footer. ---- */
+.tabs a[data-tab=predict],.tabs a[data-tab=lab]{display:none}
+.tabs{height:56px;padding:5px 6px;border-radius:28px;background:var(--gl);border:1px solid var(--ln);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.tabs a{height:44px;padding:0 16px;font-size:14px;font-weight:700;color:var(--tx)}
+.tabs .pill{top:5px;height:44px;background:var(--gr);box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.tabs a[aria-current]{color:var(--bg)}.tabs a:not([aria-current]):hover{color:var(--gr)}
+@media(min-width:1121px){.tabs a .i{display:block;width:18px;height:18px}}
+@media(max-width:1120px){.tabs a{padding:0 13px}}
+@media(max-width:760px){
+.tabs{left:0;right:0;bottom:0;height:calc(72px + env(safe-area-inset-bottom));padding:8px 6px calc(14px + env(safe-area-inset-bottom));border-radius:0;border:0;border-top:1px solid var(--ln);background:var(--s1);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.tabs .pill{display:none}
+.tabs a{flex:1 1 0;height:auto;justify-content:flex-start;gap:3px;padding:0;font-size:11px;font-weight:700;color:var(--mu);background:none}
+.tabs a .i{display:block;width:56px;height:30px;padding:5px 18px;border-radius:999px;transition:background .2s}
+.tabs a[aria-current]{color:var(--gr);font-weight:800}.tabs a[aria-current] .i{background:var(--grb)}
+.tabs a[data-tab=study]{order:1}.tabs a[data-tab=rooms]{order:2}.tabs a[data-tab=map]{order:3}.tabs a[data-tab=mensa]{order:4}.tabs a[data-tab=trends]{order:5}
+}
