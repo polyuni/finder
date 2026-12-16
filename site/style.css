@@ -162,3 +162,4 @@ html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!i
 .geoask{left:calc(50% + 200px)}@media(max-width:1120px){.geoask{left:calc(50% + 170px)}}@media(max-width:760px){.geoask{left:50%}}
 
 .osm2.nomap{display:grid;place-items:center;background:var(--soft,#eef0f3)}.osm2.nomap .opin{position:static;transform:none}.osm2.nomap>small{position:absolute;left:10px;bottom:8px}
+.qrbox{margin-top:12px;text-align:center}.qrbox svg{display:block;width:min(240px,70vw);height:auto;margin:0 auto;padding:12px;background:#fff;border-radius:20px}
