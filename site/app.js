@@ -559,7 +559,8 @@ const pill = () => { const a = $("#tabs a[aria-current]"), p = $(".pill"); p.sty
 const PICS = { home: "home", study: "study", rooms: "rooms", mensa: "mensa", trends: "study", predict: "home", lab: "rooms", saved: "home" };
 const pics = $("#pics"); pics.innerHTML = Object.keys(PICS).map((k) => `<img data-pic="${k}" alt="">`).join("");
 const loadPic = (k) => { const im = $(`[data-pic="${k}"]`); if (im && !im.src) im.src = `img/h/${PICS[k]}-s.webp`; };
-const bubbles = () => { const P = plates(TD()).slice(0, 3); $("#plates").innerHTML = P.map((d) => `<img src="${esc(d.pic)}" alt="" title="${esc(d.n)}">`).join(""); $("#plates").hidden = P.length < 3; };
+// the 3 plates at the top right: the meal being served now (lunch until 15:00, then dinner); a favourite dish served today comes first, with a small heart
+const bubbles = () => { const meal = NOW < 900 ? "lunch" : "dinner", F = RAW.menus ? D.dishes.filter((d) => d.i === TD() && d.pic && me(d).fav) : [], P = [...F, ...plates(TD(), meal)].filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 3); $("#plates").innerHTML = P.map((d) => `<span class="pl"><img src="${esc(d.pic)}" alt="" title="${esc(d.n)}">${me(d).fav ? `<i class="hf">${ic("heart")}</i>` : ""}</span>`).join(""); $("#plates").hidden = P.length < 3; };
 const nsaved = () => favs.size + mensa.favDishes();
 const badge = () => { const b = $("#nsaved"), n = nsaved(); b.hidden = !n; b.textContent = n; $("#savedBtn").setAttribute("aria-label", n ? `Saved, ${n}` : "Saved"); $("#savedBtn").setAttribute("aria-pressed", S.tab === "saved"); };
 const focusOn = (k) => k && (document.querySelector(`#main [data-k="${CSS.escape(k)}"]`) || $("#main")).focus({ preventScroll: true });
