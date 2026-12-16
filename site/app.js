@@ -33,8 +33,9 @@ const DATE = () => NOWD.toLocaleDateString("en-GB", { weekday: "long", day: "num
 /* ---- Pictures: ETH's own photos of its study places, else a model of the building, else a piece of the street map ---- */
 const RENDERS = new Set("AFL AND BIM BIN BOT C1R CAB CHN CLA ETA ETF ETZ FRE GLC GLT HAH HCI HCP HG HIL HIT HPH HPI HPK HPL HPR HPT HPV HWC IFW KAA KAB KO2 KOL PEA PET PLG PLK PLM RAA RAE RAG RAI RAK SOC SOD TEL TFA WIH Y01 Y15 Y27 Y63 ZB ZOA MEN ML MM OCT Y21".split(" "));
 const render3 = (b) => (RENDERS.has(b) ? `img/b/${b}.webp` : "");
-// No picture of the building: a plain tile with a pin and the building code (no street map anymore).
-const bfill = (b, cls = "") => D.b[b] ? `<div class="osm2 nomap ${cls}" role="img" aria-label="${esc(bname(b))}"><span class="opin">${ic("pin")}</span><small>${esc(b)}</small></div>` : "";
+// No model picture of this building yet: the 3D picture of its campus instead (never a flat top view or street map)
+const CAMPUS_PIC = { Zentrum: "HG", "Hönggerberg": "HPH", Irchel: "Y15", Oerlikon: "OCT" };
+const bfill = (b, cls = "") => D.b[b] ? img(render3(CAMPUS_PIC[D.b[b].c] || "HG"), "", cls) : "";
 
 /* ---- The data, in one shape (D) for every page ---- */
 let D = { days: [], b: {}, spaces: [], rooms: [], mensas: [], dishes: [] }, RAW = {}, META = { updated: null, roomsAt: null, menusAt: null, run: null, loaded: false };

@@ -182,3 +182,5 @@ html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!i
 }
 .plates .hf{position:absolute;top:6%;right:6%;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--s1);color:var(--hp);box-shadow:0 4px 12px rgba(0,0,0,.35)}.plates .hf .i{width:16px;height:16px;fill:currentColor}
 @media(max-width:760px){.mzoom{display:none}}
+img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;background:var(--s2)}img.big2{width:100%;aspect-ratio:4/3;height:auto;border-radius:18px;object-fit:cover;background:var(--s2)}
+@media(max-width:760px){img.thumb{width:76px;height:64px;border-radius:12px}}
