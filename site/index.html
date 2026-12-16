@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://polyuni.github.io/finder/icon-512.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#ffffff">
-<script>/* the design: the map is always light, every other page dark */{const r=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),f=()=>{let k="";try{k=JSON.parse(localStorage.getItem("theme"))||""}catch(e){}const v=/^#map/.test(location.hash)?"light":"dark";if(k==="dark"||k==="light")r.dataset.theme=k;else delete r.dataset.theme;if(r.dataset.mode!==v){r.dataset.mode=v;const t=document.querySelector("meta[name=theme-color]");if(t)t.content=v==="dark"?"#0e1311":"#f3f4f6"}};window.setLook=f;f();m.addEventListener("change",f)}</script>
+<script>/* the design: the map is always light, every other page dark */{const r=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),f=()=>{let k="";try{k=JSON.parse(localStorage.getItem("theme"))||""}catch(e){}const v=/^#map/.test(location.hash)?(k==="dark"?"dark":"light"):(k==="light"?"light":"dark");if(k==="dark"||k==="light")r.dataset.theme=k;else delete r.dataset.theme;if(r.dataset.mode!==v){r.dataset.mode=v;const t=document.querySelector("meta[name=theme-color]");if(t)t.content=v==="dark"?"#0e1311":"#f3f4f6"}};window.setLook=f;f();m.addEventListener("change",f)}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
