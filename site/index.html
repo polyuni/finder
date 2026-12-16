@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://polyuni.github.io/finder/icon-512.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#ffffff">
-<script>/* light or dark before anything is drawn: Settings → Look ("theme"), else the device */{const r=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),f=()=>{let k="";try{k=JSON.parse(localStorage.getItem("theme"))||""}catch(e){}const v=k==="dark"||k==="light"?k:m.matches?"dark":"light";if(k==="dark"||k==="light")r.dataset.theme=k;else delete r.dataset.theme;if(r.dataset.mode!==v){r.dataset.mode=v;const t=document.querySelector("meta[name=theme-color]");if(t)t.content=v==="dark"?"#16181c":"#ffffff"}};window.setLook=f;f();m.addEventListener("change",f)}</script>
+<script>/* the design: the map is always light, every other page dark */{const r=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),f=()=>{let k="";try{k=JSON.parse(localStorage.getItem("theme"))||""}catch(e){}const v=/^#map/.test(location.hash)?(k==="dark"?"dark":"light"):(k==="light"?"light":"dark");if(k==="dark"||k==="light")r.dataset.theme=k;else delete r.dataset.theme;if(r.dataset.mode!==v){r.dataset.mode=v;const t=document.querySelector("meta[name=theme-color]");if(t)t.content=v==="dark"?"#0e1311":"#f3f4f6"}};window.setLook=f;f();m.addEventListener("change",f)}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -63,13 +63,13 @@
 <symbol id="moon" viewBox="0 0 24 24"><path d="M19.800 14.600A8.300 8.300 0 0 1 9.400 4.200a8.300 8.300 0 1 0 10.400 10.400Z"/></symbol>
 <symbol id="dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01" stroke-width="2.600"/></symbol>
 <symbol id="flake" viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.800 4.500 12 6.700l2.200-2.200M9.800 19.500l2.200-2.200 2.200 2.200M4.300 11l3-.8-.8-3M19.700 13l-3 .8.8 3M19.700 11l-3-.8.8-3M4.300 13l3 .8-.8 3"/></symbol>
-<symbol id="logo" viewBox="0 0 40 40"><defs><clipPath id="lens"><circle cx="17.500" cy="17.500" r="7.200"/></clipPath></defs><rect width="40" height="40" rx="12.500" class="lg0"/><path d="m25.800 25.800 5 5" class="lg1"/><circle cx="17.500" cy="17.500" r="9.600" class="lg1" fill="none"/><g clip-path="url(#lens)"><rect x="9" y="17" width="17" height="10" class="lg2"/></g></symbol>
+<symbol id="logo" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="#3f7a56"/><g transform="translate(1 1)"><circle cx="19" cy="19" r="11" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M13.88 18.1A5.2 5.2 0 0 1 18.28 13.85" stroke="#bfe8cf" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M28.146 28.209L37.529 37.17" stroke="#fff" stroke-width="6" stroke-linecap="round"/></g></symbol>
 <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.3 3.3 0 0 0 7 18.5Z"/></symbol>
 <symbol id="cloudok" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.3 3.3 0 0 0 7 18.5Z"/><path d="m9.3 13.6 2 2 3.6-3.8"/></symbol>
 <symbol id="filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
 <symbol id="flask" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 18a2 2 0 0 0 1.7 3h10.2a2 2 0 0 0 1.7-3l-5.3-9.3V3.5"/><path d="M7.5 14.5h9"/></symbol>
 <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3.5 13.9 10l6.6 2-6.6 2L12 20.5 10.1 14l-6.6-2 6.6-2Z"/></symbol>
-<symbol id="dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
+<symbol id="vdots" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></symbol><symbol id="dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
 <symbol id="refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.7v4.2h-4.2"/></symbol>
 <symbol id="still" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M10 9v6M14 9v6"/></symbol>
 <symbol id="flat" viewBox="0 0 24 24"><path d="M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2Z"/></symbol>
@@ -77,7 +77,7 @@
 <header class="nav" id="nav">
   <a class="brand glass" href="#home" aria-label="Room Finder, start page"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>Room Finder</span></a>
   <nav class="tabs glass" id="tabs" aria-label="Main"></nav>
-  <div class="tools"><button class="tool glass find" type="button" data-act="find" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#find"/></svg></button><button class="tool glass" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#heart"/></svg><b id="nsaved" hidden></b></button><button class="tool glass" type="button" data-act="look" id="look"></button><button class="tool glass" type="button" data-act="prefs" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#gear"/></svg></button></div>
+  <div class="tools glass"><button class="tchip" type="button" data-act="livechip" aria-label="Live counts, update now"><svg class="i" aria-hidden="true"><use href="#live"/></svg><span>Live</span><i class="ldot"></i></button><button class="tool" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false" hidden><b id="nsaved" hidden></b></button><span class="tdiv" aria-hidden="true"></span><button class="tool" type="button" data-act="menu" id="menuBtn" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#vdots"/></svg></button></div>
 </header>
 <section class="hero" id="hero">
   <div class="pics" id="pics" aria-hidden="true"></div>
@@ -94,7 +94,7 @@
 <p class="vh" id="say" aria-live="polite"></p><div class="toast" id="toast" aria-hidden="true"></div>
 <footer id="foot"><div class="wrap">
   <div class="f1"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><h2>A place to study, a free room, lunch.</h2></div>
-  <nav aria-label="Pages"><h3>Find</h3><a href="#study">Study places</a><a href="#rooms">Classrooms</a><a href="#mensa">Mensa</a><a href="#map">Campus map</a><a href="#trends">Trends</a><a href="#predict">Predictions</a><a href="#lab">Lab</a></nav>
+  <nav aria-label="Pages"><h3>Find</h3><a href="#study">Study places</a><a href="#rooms">Classrooms</a><a href="#mensa">Mensa</a><a href="#map">Campus map</a><a href="#trends">Trends</a><a href="#predict">Prediction</a></nav>
   <nav aria-label="Campuses"><h3>Campuses</h3><a href="#map-study-HG">Zentrum</a><a href="#map-study-HPH">Hönggerberg</a><a href="#map-study-Y15">Irchel</a><a href="#map-study-BIN">Oerlikon</a></nav>
   <div class="cr"><h3>About</h3><p>All credit goes to bquozon, the original creator of PolyUni Room Finder: this website and its code are entirely their work. Thank you for building it! This copy only keeps it running after the original site was taken down. Free-room data builds on roominfo_checker by Oliver Saravanja, the original Sick Room Finder. Thank you!</p>
   <p>Data: ETH Zurich (study-space occupancy, room bookings, photos), UZH (library occupancy, room bookings, building locations), the mensas. Campus model and building pictures made from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data. Unofficial, not affiliated with ETH or UZH. Font: Nunito (SIL Open Font License).</p><p class="health" id="health"></p></div>
