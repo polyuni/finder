@@ -84,11 +84,6 @@ assert.equal(openingStatus(poly, false, at(15)).open, true);
 assert.equal(openingStatus(poly, false, at(18)).mealUntil, "19:30");
 assert.equal(openingStatus(poly, false, at(15)).mealText, "11:15–14:00, 17:30–19:30");
 assert.equal(openingStatus(poly, false, at(20)).open, true);
-// Map seasons, from the date
-const { season } = await import("../site/map-style.js");
-const on = (m, d) => season(new Date(2026, m - 1, d));
-assert.deepEqual([on(1, 15), on(2, 28), on(3, 1), on(5, 31), on(6, 1), on(9, 21), on(9, 22), on(11, 30), on(12, 1)],
-  ["winter", "winter", "spring", "spring", "summer", "summer", "autumn", "autumn", "winter"]);
 assert.equal(vsUsual(50, 40), "as busy as usual"); assert.equal(vsUsual(51, 40), "busier than usual");
 assert.equal(vsUsual(29, 40), "less busy than usual"); assert.equal(vsUsual(50, null), null); assert.equal(vsUsual(null, 40), null);
 // Infozentrum count fills in for ETH's feed (only when that has none, and only while fresh)

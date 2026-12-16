@@ -32,7 +32,7 @@ export const usual = (s, p, wd, h) => { const v = s.tr?.[p]?.v?.[wd]?.[h - H0]; 
 // ETH spaces have a code as title and the name as description; UZH libraries have the name as title.
 const nameOf = (s) => s.uni === "eth" && s.description ? s.description : s.title;
 // the building on the map, its popup open (map.html#spaces@HG)
-const mapHref = (s) => `map.html#spaces@${encodeURIComponent(s.building)}`;
+const mapHref = (s) => `./#map-study-${encodeURIComponent(s.building)}`;
 const subOf = (s) => [s.uni === "eth" && s.description ? s.title : "", s.campus, s.seats ? `${s.seats} seats` : ""].filter(Boolean).join(" · ");
 
 // A time you can change: a clock, the time and a thin arrow; the real (invisible) <select> lies on top, so the
@@ -155,7 +155,7 @@ function buildings(places, rooms, roomFree, p, ui) {
       ${open ? `<div class="bdetail"><div class="trbars tall" role="img" aria-label="Places to sit in ${esc(x.b)} by hour, 7:00 to 18:00">${bars}</div>
         <div class="ticks"><span>7:00</span><span>10:00</span><span>13:00</span><span>16:00</span><span>18:00</span></div>
         <p class="sub">${x.spaces.map((s) => esc(nameOf(s))).slice(0, 4).join(", ")}${x.spaces.length > 4 ? "…" : ""}${x.spaces.length && x.rooms.length ? " · " : ""}${x.rooms.length ? `${x.rooms.length} classroom${x.rooms.length === 1 ? "" : "s"}` : ""}
-          · <a href="map.html#spaces@${encodeURIComponent(x.b)}">Map</a></p></div>` : ""}</li>`;
+          · <a href="./#map-study-${encodeURIComponent(x.b)}">Map</a></p></div>` : ""}</li>`;
   }).join("");
   return `<section class="trcard"><div class="trtitle"><h2>Best building to study</h2><span class="at">7:00–18:00</span></div>
     <div class="trdays wide" role="group" aria-label="Day">${chips}</div>

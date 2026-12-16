@@ -485,7 +485,7 @@ function oneHead(data, ctx) {
     : `<p class="sub">No occupancy data for this mensa.</p>`;
   return `<section class="monehead"><div class="mone1"><div><h2>${esc(m.name)}</h2>
       <p class="sub">${esc([m.uni?.toUpperCase(), m.campus, m.building].filter(Boolean).join(" · "))} · ${hours}</p></div>
-      <div class="mone2">${m.building && BUILDINGS[m.building] ? `<a class="chip" href="map.html#mensa@${esc(encodeURIComponent(m.building))}">Map</a>` : ""}
+      <div class="mone2">${m.building && BUILDINGS[m.building] ? `<a class="chip" href="#map-mensa-${esc(encodeURIComponent(m.building))}">Map</a>` : ""}
       <button type="button" class="chip" data-mone="">✕ All mensas</button></div></div>${occ}</section>`;
 }
 

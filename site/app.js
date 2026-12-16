@@ -33,14 +33,8 @@ const DATE = () => NOWD.toLocaleDateString("en-GB", { weekday: "long", day: "num
 /* ---- Pictures: ETH's own photos of its study places, else a model of the building, else a piece of the street map ---- */
 const RENDERS = new Set("AFL AND BIM BIN BOT C1R CAB CHN CLA ETA ETF ETZ FRE GLC GLT HAH HCI HCP HG HIL HIT HPH HPI HPK HPL HPR HPT HPV HWC IFW KAA KAB KO2 KOL PEA PET PLG PLK PLM RAA RAE RAG RAI RAK SOC SOD TEL TFA WIH Y01 Y15 Y27 Y63 ZB ZOA MEN ML MM OCT Y21".split(" "));
 const render3 = (b) => (RENDERS.has(b) ? `img/b/${b}.webp` : "");
-// A piece of the OpenStreetMap street map around a building (2×2 tiles at zoom 17, the building in the middle).
-const osm = (b, cls = "") => {
-  const p = D.b[b]; if (!p) return "";
-  const z = 17, n = 2 ** z, X = ((p.x + 180) / 360) * n, r = (p.y * Math.PI) / 180, Y = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
-  const x0 = Math.floor(X - 0.5), y0 = Math.floor(Y - 0.5), dx = (X - x0) * 256, dy = (Y - y0) * 256;
-  const t = (i, j) => `<img src="https://tile.openstreetmap.org/${z}/${x0 + i}/${y0 + j}.png" width="256" height="256" alt="" loading="lazy" decoding="async" style="left:${i * 256}px;top:${j * 256}px" draggable="false">`;
-  return `<div class="osm2 ${cls}" role="img" aria-label="Street map around ${esc(bname(b))}"><div class="tiles" style="transform:translate(calc(-${dx.toFixed(0)}px + 50%),calc(-${dy.toFixed(0)}px + 50%))">${t(0, 0)}${t(1, 0)}${t(0, 1)}${t(1, 1)}</div><span class="opin">${ic("pin")}</span><small>© OpenStreetMap</small></div>`;
-};
+// No picture of the building: a plain tile with a pin and the building code (no street map anymore).
+const bfill = (b, cls = "") => D.b[b] ? `<div class="osm2 nomap ${cls}" role="img" aria-label="${esc(bname(b))}"><span class="opin">${ic("pin")}</span><small>${esc(b)}</small></div>` : "";
 
 /* ---- The data, in one shape (D) for every page ---- */
 let D = { days: [], b: {}, spaces: [], rooms: [], mensas: [], dishes: [] }, RAW = {}, META = { updated: null, roomsAt: null, menusAt: null, run: null, loaded: false };
@@ -177,14 +171,14 @@ const fpanel = (k) => {
 
 /* ---- Pictures with a fallback: a photo that doesn't load becomes the model of the building, then a plain tile ---- */
 const img = (src, fb, cls = "", eager = false, w = 640, h = 480) => src ? `<img${cls ? ` class="${cls}"` : ""} src="${esc(src)}"${fb && fb !== src ? ` data-fb="${esc(fb)}"` : ""} width="${w}" height="${h}" alt=""${eager ? "" : ' loading="lazy"'} decoding="async">` : "";
-const bpic = (b, cls = "") => render3(b) ? img(render3(b), "", cls) : osm(b, cls);
-const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : osm(s.b);
+const bpic = (b, cls = "") => render3(b) ? img(render3(b), "", cls) : bfill(b, cls);
+const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : bpic(s.b);
 
 /* ---- Start page ---- */
 const V = {}, R = {};
 const card = (s, eager, big, home) => {
   const t = S.tab === "study" ? S.t : T0(), p = t === T0() ? s.pct : full(s, t), f = ["Plenty of sockets", "Quiet", "Daylight", "Café", "Mensa"].filter((q) => s.q.includes(q)).slice(0, 1).map((q) => FEAT[q]), o = openAt(s, t);
-  return `<article class="card${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${home ? "" : heart(s.key, s.name)}<button class="mapflip" type="button" data-act="flip" data-b="${s.b}" aria-label="Street map of ${esc(bname(s.b))}" aria-pressed="false">${ic("flat")}</button></div>
+  return `<article class="card${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${home ? "" : heart(s.key, s.name)}</div>
     <h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span>${near(s.b)}</span></p>
     ${s.pct != null || (t !== T0() && p != null) ? occ(s, t) : `<p class="has">${o === false ? `<span class="shut">${ic("clock")}Closed${t === T0() ? " now" : ` at ${hm(t)}`}</span>` : ""}${s.s ? `<span>${ic("chair")}${s.s} seats</span>` : ""}${f.map(([i, x]) => `<span>${ic(i)}${x}</span>`).join("")}</p>`}${big ? `<div class="rest"><p>The rest of the day, usually</p>${hist(s, T0())}</div><div class="acts"><a class="btn main" href="#map-study-${s.b}">${ic("walk")}Show me the way</a></div>` : ""}</article>`;
 };
@@ -200,7 +194,7 @@ V.home = () => {
     ${one ? `<div class="head sec0"><h2>Best place right now</h2><a class="btn" href="#study">All study places</a></div><div class="duo">${card(one, 1, 1, 1)}<div class="grid">${rest.map((s) => card(s, 1, 0, 1)).join("")}</div></div>` : `<div class="none-yet"><h2>No live count right now</h2><p>${META.updated ? `The last count came in at ${hm(META.updated.getHours() * 60 + META.updated.getMinutes())}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${META.updated.toLocaleDateString("en-GB")}`}.` : "The counts couldn’t be loaded."} The places and their usual levels are still there.</p><a class="btn main" href="#study">Look at study places</a></div>`}
     <section class="band" style="--n:0"><div class="pic"><img src="img/b/HG.webp" alt="Model of the ETH main building" loading="lazy"></div><div class="tx"><h2>See the whole campus at once</h2><p>Drag the time to see which buildings still have room later today.</p><a class="btn main" href="#map">${ic("map")}Open the map</a></div></section>
     ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} near you${WEEKEND() ? " on Monday" : ""}</h2><a class="btn" href="#mensa">All menus</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : ""}
-    ${rooms.length ? `<div class="head sec0"><h2>Free classrooms close by</h2><a class="btn" href="#rooms">All free classrooms</a></div><section class="bld" style="margin-top:0"><header>${osm(hb, "thumb")}<div><h3>${esc(btitle(hb))}</h3><p>${near(hb)}, <strong>${free.filter((r) => r.b === hb).length} free</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, NOW, WD, 1)).join("")}</ul></section>` : ""}</div>`;
+    ${rooms.length ? `<div class="head sec0"><h2>Free classrooms close by</h2><a class="btn" href="#rooms">All free classrooms</a></div><section class="bld" style="margin-top:0"><header>${bpic(hb, "thumb")}<div><h3>${esc(btitle(hb))}</h3><p>${near(hb)}, <strong>${free.filter((r) => r.b === hb).length} free</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, NOW, WD, 1)).join("")}</ul></section>` : ""}</div>`;
 };
 
 /* ---- Study places ---- */
@@ -234,7 +228,7 @@ R.rooms = () => {
   const B = Object.keys(g).sort((a, b) => (RSORT[S.rsort] || RSORT.near)(a, b, g)), show = S.bmore ? B : B.slice(0, 5);
   if (!D.rooms.length) return `<div class="none-yet"><h2>The bookings couldn’t be loaded</h2><p>Try again in a moment.</p></div>`;
   return `${hits.length ? `<div class="head"><h2>${plural(hits.length, "free classroom")}</h2><div class="key"><span><i class="a0"></i>Free at ${hm(S.from)}</span><span><i class="b0"></i>Free at another time</span><span><i></i>Booked</span></div></div>` : `<div class="none-yet"><h2>No classroom fits</h2><p>Try a shorter stay, fewer seats or another time.</p><button class="btn main" type="button" data-act="clearrooms" data-k="clear">Start over</button></div>`}
-    ${show.map((b, i) => { const L = g[b].sort((x, y) => favs.has(y.key) - favs.has(x.key) || freeTo(y, S.from, S.day) - freeTo(x, S.from, S.day) || y.s - x.s), few = L.length > 5 ? 4 : 5, all = S.open.has(b) ? L : L.slice(0, few); return `<section class="bld"${i ? "" : ' style="margin-top:0"'}><header>${osm(b, "thumb")}<div><h3>${esc(btitle(b))}</h3><p>${near(b)}, <strong>${L.length} free</strong></p></div><a class="btn" href="#map-rooms-${b}">${ic("map")}On the map</a></header>
+    ${show.map((b, i) => { const L = g[b].sort((x, y) => favs.has(y.key) - favs.has(x.key) || freeTo(y, S.from, S.day) - freeTo(x, S.from, S.day) || y.s - x.s), few = L.length > 5 ? 4 : 5, all = S.open.has(b) ? L : L.slice(0, few); return `<section class="bld"${i ? "" : ' style="margin-top:0"'}><header>${bpic(b, "thumb")}<div><h3>${esc(btitle(b))}</h3><p>${near(b)}, <strong>${L.length} free</strong></p></div><a class="btn" href="#map-rooms-${b}">${ic("map")}On the map</a></header>
       <ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${all.map((r) => row(r)).join("")}</ul>${L.length > few ? `<button class="all" type="button" data-act="open" data-b="${b}" data-k="open${b}">${S.open.has(b) ? "Show fewer" : `Show all ${L.length} in ${b}`}</button>` : ""}</section>`; }).join("")}
     ${B.length > show.length ? `<p class="more"><button class="btn" type="button" data-act="bmore" data-k="bmore">Show ${B.length - show.length} more buildings</button></p>` : ""}`;
 };
@@ -349,7 +343,7 @@ V.saved = () => {
   return `<div class="wrap view"><div class="tune" style="margin:0 0 18px">${subs("Saved", "saved", T)}</div>${body}</div>`;
 };
 
-/* ---- Map: the campus as a 3D model (the 2D map, map.html, stays as the other choice in Settings) ---- */
+/* ---- Map: the campus as a 3D model ---- */
 const LAND = { Zentrum: "zentrum", "Hönggerberg": "hoenggerberg", Irchel: "irchel", Oerlikon: "oerlikon" }, C3 = { g: ["#1fb573", "#4fe39b"], a: ["#f6a93b", "#ffb84d"], r: ["#ef6a50", "#ff6a52"], n: ["#b4bac6", "#c9d2e4", null, .3] };
 const MON = () => NOWD.getMonth(), WINTER = () => [11, 0, 1].includes(MON());
 const seasonTree = () => WINTER() ? "#b9c3b6" : MON() < 5 ? "#b8dfa6" : MON() < 8 ? "#8fca88" : "#dfb07a";
@@ -382,7 +376,7 @@ const geoAsk = () => !S.geo && navigator.geolocation && !store.get("geoAsked", f
 V.map = () => `<div class="mapv" id="mv"><div class="gl" id="gl"></div><div class="pins" id="pins"></div>${geoAsk()}<div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>Building the campus</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
   <div class="mside"><div class="mtop">${subs("Show on the map", "mapk", [["study", "Study"], ["rooms", "Classrooms"], ["mensa", "Mensa"]])}${S.mapk === "mensa" ? subs("Meal", "meal", [["lunch", "Lunch"], ["dinner", "Dinner"]]) : ""}<div class="camp" role="group" aria-label="Campus">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${render3({ Zentrum: "HG", "Hönggerberg": "HPH", Irchel: "Y15", Oerlikon: "OCT" }[c]) ? `<img src="${render3({ Zentrum: "HG", "Hönggerberg": "HPH", Irchel: "Y15", Oerlikon: "OCT" }[c])}" width="240" height="170" alt="">` : ""}${c}</button>`).join("")}</div></div><h2>Nearest to you <small>${esc(bname(S.at))}${S.geo ? " (your location)" : ""}</small></h2>${only()}<div class="mlist" id="mlist">${spots().map(li).join("") || `<p class="none-yet-s">Nothing of this kind on this campus.</p>`}</div></div>
   <div class="mtime"><div class="playrow">${PLAY("mt")}${slider("mt", LEG[S.mapk].map(([k, t]) => `<span><i class="${k}"${k === "n" ? ' style="background:#b4bac6"' : ""}></i>${t}</span>`).join(""), 420, 1290, 30, S.t, [[420, "7:00"], [720, "12:00"], [960, "16:00"], [1260, "21:00"]])}</div></div>
-  <div class="mfun"><button class="lucky" type="button" data-act="lucky">${ic("dice")}<span>Surprise me</span></button><button class="more" type="button" data-act="mopts" aria-expanded="${S.opts}" aria-label="Map options">${ic("dots")}</button>${S.opts ? `<div class="mopts" role="menu"><button type="button" role="menuitemcheckbox" data-act="snow" aria-checked="${snowOn()}">${ic("flake")}Snow${WINTER() ? " (it’s winter)" : ""}</button><button type="button" role="menuitemcheckbox" data-act="still" aria-checked="${S.still}">${ic("still")}Still: no moving trams, people or camera</button><button type="button" role="menuitem" data-act="locate">${ic("me")}Use my location</button><a role="menuitem" href="map.html">${ic("flat")}Flat 2D map</a></div>` : ""}</div>
+  <div class="mfun"><button class="lucky" type="button" data-act="lucky">${ic("dice")}<span>Surprise me</span></button><button class="more" type="button" data-act="mopts" aria-expanded="${S.opts}" aria-label="Map options">${ic("dots")}</button>${S.opts ? `<div class="mopts" role="menu"><button type="button" role="menuitemcheckbox" data-act="snow" aria-checked="${snowOn()}">${ic("flake")}Snow${WINTER() ? " (it’s winter)" : ""}</button><button type="button" role="menuitemcheckbox" data-act="still" aria-checked="${S.still}">${ic("still")}Still: no moving trams, people or camera</button><button type="button" role="menuitem" data-act="locate">${ic("me")}Use my location</button></div>` : ""}</div>
   <div class="mzoom"><button type="button" data-zoom="1.5" aria-label="Zoom in">${ic("plus")}</button><button type="button" data-zoom="0.667" aria-label="Zoom out">${ic("minus")}</button><button type="button" data-zoom="turn" aria-label="Turn the map">${ic("turn")}</button><button type="button" data-zoom="me" aria-label="Go to where I am">${ic("me")}</button></div></div>`;
 let E3 = null, cv3 = null, raf3 = 0, seq3 = 0; const smallMap = () => innerWidth <= 760, jsFile = {};
 const script = (src) => jsFile[src] ??= new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { delete jsFile[src]; no(new Error(src)); }; document.head.append(s); });
@@ -411,7 +405,7 @@ const startMap = async () => {
     const first = !E3.S[key]; $("#gl").append(cv3); if (smallMap()) Object.keys(E3.S).forEach((k) => k !== key && E3.free(k)); await E3.load(key, window.MODEL[key]); if (me !== seq3 || !$("#gl")) return;
     E3.o.calm = calm.matches; sizeMap(); door3 = D.b[S.at]?.c === S.mapc ? geoDoor() || E3.door(S.at) : geoDoor(); const b = S.mapb, v = fit(spots()); E3.fly(v, true); if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: v.d * 1.5, az: v.az - 34, tilt: 32 }); } else E3.up.value = 1;
     E3.way(); E3.rings(door3, [307, 615]); E3.snowy = snowOn() ? 1 : 0; if (S.still || calm.matches) E3.snow.value = E3.snowy; paintMap(true); E3.N.value = E3.night; drawPins(); mv.classList.add("ready"); loop3(); force3 = 1; if (b) pick(b, "open");
-  } catch (e) { if (me === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works, and so does the <a href="map.html">flat 2D map</a>.</p>`; console.warn(e); }
+  } catch (e) { if (me === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; console.warn(e); }
 };
 const listHeight = () => { const L = $("#mlist"); if (L && smallMap()) { const h = Math.max(92, $(".li.on", L)?.offsetHeight || 92); $("#mv").style.setProperty("--lh", `${h}px`); if (h !== cardH) { cardH = h; sizeMap(); force3 = 1; if (E3) E3.dirty = true; } } };
 const walkable = (b) => !!b && D.b[S.at]?.c === S.mapc && b !== S.at && walk(S.at, b) <= 15;
@@ -457,7 +451,7 @@ const locate = (quiet) => { store.set("geoAsked", true); $("#geoask")?.remove();
 
 /* ---- Details: one panel for a place, a classroom or a dish ---- */
 const fact = (i, t) => `<li>${ic(i)}<span>${t}</span></li>`;
-const mapFig = (b, kind) => `<div class="sec where"><h3>Where it is</h3><a href="#map-${kind}-${b}" aria-label="Show ${esc(bname(b))} on the map">${osm(b, "big2")}</a><p class="line" style="margin-top:10px"><span>${esc(btitle(b))}</span><span>${near(b)}</span></p></div>`;
+const mapFig = (b, kind) => `<div class="sec where"><h3>Where it is</h3><a href="#map-${kind}-${b}" aria-label="Show ${esc(bname(b))} on the map">${bpic(b, "big2")}</a><p class="line" style="margin-top:10px"><span>${esc(btitle(b))}</span><span>${near(b)}</span></p></div>`;
 const saveBtn = (key, name) => `<button class="btn" type="button" data-save="${esc(key)}" data-word aria-pressed="${favs.has(key)}" aria-label="Save ${esc(name)}">${ic("heart")}<span>${favs.has(key) ? "Saved" : "Save"}</span></button>`;
 const route = (b) => `<a class="btn main" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}Directions</a>`;
 const bigPic = (src, fb, alt, cap) => src ? `<figure class="big">${img(src, fb, "", true).replace('alt=""', `alt="${esc(alt)}"`)}<figcaption>${cap}</figcaption></figure>` : "";
@@ -478,7 +472,7 @@ const DETAIL = {
   },
   room(i) {
     const r = D.rooms[i]; if (!r) return ""; const d = TD(), t = WEEKEND() ? OPEN : Math.max(OPEN, Math.min(CLOSE, NOW)), e = freeTo(r, t, d), n = freeFrom(r, t, d), more = D.rooms.filter((o) => o !== r && o.b === r.b).map((o) => [o, freeTo(o, t, d)]).filter((x) => x[1] - t >= 30).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    return `<figure class="big">${osm(r.b, "big2")}<figcaption>${esc(btitle(r.b))}</figcaption></figure><div class="in"><h2 id="st" tabindex="-1">${esc(rname(r))}</h2><p>${r.type === "lecture" ? "Lecture hall" : r.type === "seminar" ? "Seminar room" : "Classroom"} in ${esc(bname(r.b).replace(/^ETH main/, "the ETH main"))}, ${near(r.b).toLowerCase()}</p>
+    return `<figure class="big">${bpic(r.b, "big2")}<figcaption>${esc(btitle(r.b))}</figcaption></figure><div class="in"><h2 id="st" tabindex="-1">${esc(rname(r))}</h2><p>${r.type === "lecture" ? "Lecture hall" : r.type === "seminar" ? "Seminar room" : "Classroom"} in ${esc(bname(r.b).replace(/^ETH main/, "the ETH main"))}, ${near(r.b).toLowerCase()}</p>
       <div class="level ${e ? "g" : ""}"><strong>${WEEKEND() ? "Monday: " : ""}${e ? (e >= CLOSE ? "Free for the rest of the day" : `Free until ${hm(e)}`) : n ? `Booked until ${hm(n)}` : "Booked for the rest of the day"}</strong><p>${r.s ? `${r.s} seats. ` : ""}${r.flex ? "Tables can be moved. " : ""}${e && !WEEKEND() ? `That is ${dur(e - t)} from now.` : n ? `Free again at ${hm(n)}.` : ""}</p></div>
       <div class="acts">${route(r.b)}${saveBtn(r.key, rname(r))}<a class="btn" href="#map-rooms-${r.b}">${ic("pin")}On the map</a>${r.link ? `<a class="btn" href="${esc(r.link)}" target="_blank" rel="noopener">ETH page</a>` : ""}</div>
       <div class="sec"><h3>This week</h3><div class="week">${ticks}${D.days.map((_, k) => `<b>${DAYNAMES[k].slice(0, 3)}</b><span>${bar(r, k, k === WD ? NOW : null).replace(/class=""/g, 'class="now"')}<span class="vh">Free ${pieces(r, k).filter((p) => p[2]).map(([a, b]) => `${hm(a)} to ${hm(b)}`).join(", ") || "never"}</span></span>`).join("")}</div><p class="key" style="margin-top:14px"><span><i class="a0"></i>Free</span><span><i></i>Booked</span></p></div>
@@ -585,7 +579,7 @@ const read = () => {
   const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish)-(\d+)$|^map-(study|rooms|mensa)-(\w+)$/);
   if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa" }[m[2]]); if (openSheet(m[2], m[3])) return; }
   if (sheet.open) sheet.close();
-  if (m?.[1] === "map" || m?.[4]) { if (store.get("map2d", false)) { location.href = "map.html"; return; } }
+  
   if (m?.[4] && D.b[m[5]]) { S.mapk = m[4]; S.mapc = D.b[m[5]].c; S.mapb = m[5]; show("map"); return; }
   const t = m?.[1] || "home"; if (t !== S.tab || !$("#main").firstChild) show(t);
 };
@@ -635,7 +629,7 @@ const dataHtml = () => `<section class="sec"><h3>${ic("refresh")} Data</h3><p cl
 const prefsHtml = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))); return `<div class="in">${X0}<h2 id="pt">Settings</h2><p>They stay on this device; hearts and ratings sync if you turn sync on.</p><form method="dialog" onsubmit="return false">
   <label class="field"><span>Where I usually am</span><select data-set="at" data-k="at">${CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join("")}</select></label>
   <p><button class="btn" type="button" data-act="locate">${ic("me")}Use my location${S.geo ? " (on)" : ""}</button></p>
-  ${field("Show me", "uni", [["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni)}${field("Mensa prices for", "pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg)}${field("Look", "look", [["auto", "Same as my device"], ["light", "Light"], ["dark", "Dark"]], store.get("theme", "auto") || "auto")}${field("Map", "mapmode", [["3d", "3D campus model"], ["2d", "Flat 2D map (the old one)"]], store.get("map2d", false) ? "2d" : "3d")}
+  ${field("Show me", "uni", [["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni)}${field("Mensa prices for", "pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg)}${field("Look", "look", [["auto", "Same as my device"], ["light", "Light"], ["dark", "Dark"]], store.get("theme", "auto") || "auto")}
   <label class="tog"><input type="checkbox" data-trucks${store.get("showTrucks", false) ? " checked" : ""}> Show food trucks with the mensas</label><label class="tog"><input type="checkbox" data-still${S.still ? " checked" : ""}> Still map: no moving trams, people or camera</label></form>
   ${syncHtml()}${dataHtml()}<p><button class="btn main" type="button" data-act="pclose">Done</button></p></div>`; };
 const openPrefs = (to) => { prefs.innerHTML = prefsHtml(); if (!prefs.open) prefs.showModal(); if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" }); if (sync.syncOn()) sync.versions().then((v) => { vers = v || []; if (prefs.open && vers.length && !$("[data-act=undo]", prefs)) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; } }).catch(() => {}); };
@@ -672,7 +666,6 @@ const ACT = {
   clearmensa() { const f = mh(); store.set("mensaHide", f.mx ? { mx: f.mx } : {}); S.maxp = 20; S.mra = ""; render("fpanel", "Filters cleared"); },
   mxclear() { const f = mh(); delete f.mx; store.set("mensaHide", f); render("fpanel"); },
   open(b) { const id = b.dataset.b; S.open.has(id) ? S.open.delete(id) : S.open.add(id); fill(1); focusOn("open" + id); }, play(b) { playT ? stopPlay() : play(b.dataset.for); },
-  flip(b) { const ph = b.closest(".ph"); if (!$(".osm2", ph)) ph.insertAdjacentHTML("beforeend", osm(b.dataset.b, "flipmap")); const on = !ph.classList.contains("flip"); ph.classList.toggle("flip", on); b.setAttribute("aria-pressed", on); },
   labsheet() { prefs.innerHTML = `<div class="in">${X0}<h2 id="pt">Filters in a sheet</h2><p>On a phone this slides up from the bottom and keeps the list big behind it.</p>${slider("t", "When are you going?", T0(), 1290, 30, S.t, HOURT())}<div class="chips">${SF.slice(0, 6).map(([x, t, i]) => tchip("spaceF", x, t, i, tri(sf()[x]))).join("")}</div><p><a class="btn main" href="#study" data-act="pclose">Show study places</a></p></div>`; prefs.classList.add("bottom"); prefs.showModal(); prefs.addEventListener("close", () => prefs.classList.remove("bottom"), { once: true }); },
 };
 /* sliders */
@@ -716,7 +709,7 @@ document.addEventListener("change", (e) => {
   if (e.target.matches("[data-still]")) { if (e.target.checked !== S.still) ACT.still(); return; }
   if (!k) return;
   if (k === "look") return look(e.target.value === "auto" ? "" : e.target.value);
-  if (k === "mapmode") { store.set("map2d", e.target.value === "2d"); toast(e.target.value === "2d" ? "The Map tab opens the flat 2D map" : "The Map tab opens the 3D campus"); return; }
+  
   if (k === "sseats") { const f = sf(); f.seats = +e.target.value; setF("spaceF", f); fill(1); const fb = $(".fbtn"); if (fb) fb.outerHTML = fbtn("study"); return; }
   if (k === "pmin") { const f = mh(); f.min = e.target.value === "" ? null : +e.target.value; setF("mensaHide", f); fill(1); return; }
   set(k, e.target.value); if (k === "at") moveTo(S.at); else if (prefs.open) { render("-"); head(); } else fill(1);
