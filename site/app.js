@@ -208,11 +208,23 @@ R.study = () => {
     ${rest.length ? `<div class="head sec0"><h2>${live.length ? "More places" : "Places"}${where || " to study"}</h2><p>No count here yet</p></div><div class="grid">${rest.slice(0, n).map((s) => card(s)).join("")}</div>${rest.length > n ? `<p class="more"><button class="btn" type="button" data-act="more" data-k="more">Show all ${rest.length} places</button></p>` : ""}` : ""}
     ${list.length ? "" : `<div class="none-yet"><h2>No study place fits</h2><p>Remove a filter or allow fuller places.</p><button class="btn main" type="button" data-act="clear" data-k="clear">Clear filters</button></div>`}`;
 };
+
+/* ---- Design: page controls (Filters button, sort row with favourites-first heart, campus card) and bottom sheets ---- */
+const SORTS = { study: ["sort", [["near", "Nearest", "me"], ["empty", "Most free", "live"], ["seats", "Most seats", "group"]]], rooms: ["rsort", [["near", "Nearest", "me"], ["most", "Most free", "board"], ["seats", "Biggest room", "group"]]] };
+const CAMPK = { study: "area", rooms: "ra" };
+const ctlHead = (k, title) => { const [sk, L] = SORTS[k], cur = L.find(([v]) => v === S[sk]) || L[0], fav = S[sk] === "fav", n = fcount(k), ak = CAMPK[k], area = AREAS.find(([x]) => x === S[ak]);
+  return `<div class="ctlh"><h2>${title}</h2><button type="button" class="fbtn2" data-act="fsheet" data-for="${k}">${ic("filter")}Filters${n ? `<b>${n}</b>` : ""}</button></div>
+  <div class="sortrow"><span class="sic gr">${ic(cur[2])}</span><div class="st"><b>${fav ? "Favorites first" : `${cur[1]}${cur[0] === "near" ? " to you" : ""}`}</b><small>${S.geo ? "Live location" : `From ${esc(bname(S.at))}`}</small></div><div class="sortpill"><button type="button" class="fh" data-act="favfirst" data-for="${k}" aria-pressed="${fav}" aria-label="Favorites first">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="${k}">${ic(cur[2])}${fav ? "Favorites" : cur[1]}${ic("down")}</button></div></div>
+  <button type="button" class="campcard" data-act="campsheet" data-for="${k}"><span class="c4">${["HG", "HPH", "Y15", "OCT"].map((b) => `<img src="${render3(b)}" alt="" width="20" height="20">`).join("")}</span><span class="st"><small>CAMPUS AND BUILDING</small><b>${area ? esc(area[1]) : "All"}</b></span><span class="cv">${ic("down")}</span></button>`; };
+const sheetOpen = (html, cls = "") => { sheetClose(); document.body.insertAdjacentHTML("beforeend", `<div class="bsback" id="bsback"></div><div class="bsheet ${cls}" id="bsheet" role="dialog" aria-modal="true"><i class="grab"></i>${html}</div>`); };
+const sheetClose = () => { for (const id of ["bsheet", "bsback"]) { const e = $(`#${id}`); if (e) e.outerHTML = ""; } };
+const fsheetHtml = (k) => { const was = S.fopen; S.fopen = k; const p = fpanel(k); S.fopen = was; return `<h3>Filters</h3>${k === "study" ? `<div class="ctl">${slider("t", "When are you going?", T0(), 1290, 30, Math.max(S.t, T0()), HOURT())}${slider("max", "How full may it be?", 10, 100, 10, S.max, [[10, "10%"], [50, "50%"], [100, "Any"]], "inv")}</div>` : ""}${p}<div class="bsact"><button type="button" class="btn main" data-act="sheetdone">Show results</button><button type="button" class="btn" data-act="${k === "rooms" ? "clearrooms" : "clear"}">Clear</button></div>`; };
+document.addEventListener("click", (e) => { if (e.target.id === "bsback") sheetClose(); else if (e.target.closest?.("#bsheet [data-tchip], #bsheet [data-act=clear], #bsheet [data-act=clearrooms]")) { const k = $("#bsheet")?.dataset.k; if (k) setTimeout(() => { const b = $("#bsheet"); if (b) { b.innerHTML = `<i class="grab"></i>${fsheetHtml(k)}`; } }, 30); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheetClose(); });
+
 V.study = () => {
   const base = studyBase();
-  return `<div class="wrap view"><div class="panel ctl">${slider("t", "When are you going?", T0(), 1290, 30, Math.max(S.t, T0()), HOURT())}${slider("max", "How full may it be?", 10, 100, 10, S.max, [[10, "10%"], [50, "50%"], [100, "Any"]], "inv")}</div>
-    <div class="tune">${subs("Campus", "area", [["", "All", base.length], ...AREAS.map(([k, t]) => [k, t, base.filter((s) => areaOf(s.b) === k).length]).filter((x) => x[2] || x[0] === S.area)])}<div class="tr">${fbtn("study")}${field("Sort by", "sort", [["near", "Nearest"], ["empty", "Emptiest"], ["seats", "Most seats"], ["fav", "Saved first"]], S.sort)}</div></div>
-    ${fpanel("study")}${only()}<div id="res">${R.study()}</div></div>`;
+  return `<div class="wrap view">${ctlHead("study", "Study places")}${only()}<div id="res">${R.study()}</div></div>`;
 };
 
 /* ---- Classrooms ---- */
@@ -233,7 +245,7 @@ R.rooms = () => {
       <ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${all.map((r) => row(r)).join("")}</ul>${L.length > few ? `<button class="all" type="button" data-act="open" data-b="${b}" data-k="open${b}">${S.open.has(b) ? "Show fewer" : `Show all ${L.length} in ${b}`}</button>` : ""}</section>`; }).join("")}
     ${B.length > show.length ? `<p class="more"><button class="btn" type="button" data-act="bmore" data-k="bmore">Show ${B.length - show.length} more buildings</button></p>` : ""}`;
 };
-V.rooms = () => `<div class="wrap view"><div class="tune" style="margin:0 0 18px">${subs("Day", "day", days())}<div class="tr">${fbtn("rooms")}${field("Campus", "ra", [["", "All campuses"], ...AREAS.filter(([k]) => D.rooms.some((r) => ofUni(r) && areaOf(r.b) === k))], S.ra)}${field("Sort by", "rsort", [["near", "Nearest"], ["most", "Most free"], ["seats", "Biggest room"], ["fav", "Saved first"]], S.rsort)}</div></div>
+V.rooms = () => `<div class="wrap view">${ctlHead("rooms", "Classrooms")}<div class="tune" style="margin:0 0 18px">${subs("Day", "day", days())}</div>
     ${fpanel("rooms")}<div class="panel ctl">${slider("from", "Free from", 480, 1260, 30, S.from, [[480, "8:00"], [720, "12:00"], [960, "16:00"], [1260, "21:00"]])}${slider("dur", "For at least", 60, 300, 30, S.dur, [[60, "1 h"], [120, "2 h"], [180, "3 h"], [240, "4 h"], [300, "5 h"]])}${slider("seats", "Seats", 0, 7, 1, S.seats, [[0, "Any"], [3, "30"], [5, "100"], [7, "200"]])}</div>${WEEKEND() ? `<p class="only">It’s the weekend: these are the bookings of next week.</p>` : ""}${only()}<div id="res">${R.rooms()}</div></div>`;
 
 /* ---- Mensa ---- */
@@ -698,6 +710,13 @@ const ACT = {
   tcamp() { const c = S.tcamp || D.b[S.at]?.c || "Zentrum"; S.tcamp = CAMPUSES[(CAMPUSES.indexOf(c) + 1) % CAMPUSES.length]; render(); },
   tdayc() { set("tday", S.tday === WD ? (WD + 1) % 5 : WD); render(); },
   tslot(b) { S.tslot = b.dataset.v; render(); },
+  fsheet(b) { const k = b.dataset.for; sheetOpen(fsheetHtml(k), "fs"); $("#bsheet").dataset.k = k; },
+  sheetdone() { sheetClose(); render(); },
+  favfirst(b) { const [sk] = SORTS[b.dataset.for]; set(sk, S[sk] === "fav" ? "near" : "fav"); render(); },
+  sortmenu(b) { const k = b.dataset.for, [sk, L] = SORTS[k]; sheetOpen(`<h3>Sort</h3><div class="slist">${L.map(([v, t, i]) => `<button type="button" data-act="sortpick" data-k2="${sk}" data-v="${v}" aria-pressed="${S[sk] === v}">${ic(i)}<span>${t}</span>${S[sk] === v ? ic("go") : ""}</button>`).join("")}<button type="button" data-act="sortpick" data-k2="${sk}" data-v="fav" aria-pressed="${S[sk] === "fav"}">${ic("heart")}<span>Favorites first</span></button></div>`, "sm"); },
+  sortpick(b) { set(b.dataset.k2, b.dataset.v); sheetClose(); render(); },
+  campsheet(b) { const k = b.dataset.for, ak = CAMPK[k]; sheetOpen(`<h3>Campus and building</h3><small class="cap">CAMPUS</small><div class="cgrid">${[["", "All"], ...AREAS].map(([v, t]) => `<button type="button" data-act="camppick" data-k2="${ak}" data-v="${v}" aria-pressed="${(S[ak] || "") === v}">${t}</button>`).join("")}</div>`, "cs"); },
+  camppick(b) { set(b.dataset.k2, b.dataset.v); sheetClose(); render(); },
   menu(b) { if ($("#dmenu")) return closeMenu(); const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark", row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`, tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
     document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("still", "still", "Animations", !S.still)}<div class="sep"></div>${row("prefs", "gear", "Settings")}</div>`); b.setAttribute("aria-expanded", "true"); },
   prefs() { openPrefs(); }, pclose() { prefs.close(); }, syncnow() { openPrefs("syncsec"); },
