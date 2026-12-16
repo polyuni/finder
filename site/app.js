@@ -569,7 +569,7 @@ const fill = (how) => { const el = $("#res"); if (!el || !R[S.tab]) return S.tab
 const show = (tab) => {
   const first = !$("#main").firstChild, same = S.tab === tab; stopPlay(); if (S.tab === "map" && tab !== "map") { seq3++; S.mapb = null; S.opts = false; } if (tab !== "saved") S.prev = tab; S.tab = tab; S.fopen = ""; unfloat();
   $$("#tabs a").forEach((a) => a.getAttribute("href") === `#${tab}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); pill(); badge();
-  const map = tab === "map", h = $("#hero"), l = $(".lead"); document.body.classList.toggle("mapon", map); h.hidden = map; $("#foot").hidden = map; h.classList.toggle("tall", tab === "home"); h.classList.toggle("eat", tab === "mensa");
+  const map = tab === "map", h = $("#hero"), l = $(".lead"); document.body.classList.toggle("mapon", map); window.setLook(); h.hidden = map; $("#foot").hidden = map; h.classList.toggle("tall", tab === "home"); h.classList.toggle("eat", tab === "mensa");
   head(); if (!same) { l.classList.remove("swap"); void l.offsetWidth; l.classList.add("swap"); }
   loadPic(tab); $$("img", pics).forEach((im) => im.classList.toggle("on", im.dataset.pic === tab)); render(); if (!same) scrollTo({ top: 0, behavior: "instant" }); seek(); if (!first && !same && document.activeElement === document.body) $("#main").focus({ preventScroll: true });
 };
@@ -606,7 +606,7 @@ const set = (k, v) => {
   if (k === "sort") store.set("ssort", v); if (k === "rsort") store.set("rsort", v); if (k === "msort") store.set("msort", v); if (k === "saved") store.set("savedTab", v);
   if (k === "meal" || k === "uni" || k === "pg") { head(); bubbles(); }
 };
-const lookIcon = () => { const d = document.documentElement.dataset.mode === "dark", b = $("#look"); b.innerHTML = ic(d ? "sun" : "moon"); b.setAttribute("aria-label", d ? "Light mode" : "Dark mode"); };
+const lookIcon = () => { const d = document.documentElement.dataset.mode === "dark", b = $("#look"); if (!b) return; b.innerHTML = ic(d ? "sun" : "moon"); b.setAttribute("aria-label", d ? "Light mode" : "Dark mode"); };
 const look = (v, from) => {
   const put = () => { store.set("theme", v || "auto"); window.setLook(); }; if (!from || !document.startViewTransition || calm.matches) return put();
   const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, root = document.documentElement; root.classList.add("swapping"); const t = document.startViewTransition(put);
@@ -629,7 +629,7 @@ const dataHtml = () => `<section class="sec"><h3>${ic("refresh")} Data</h3><p cl
 const prefsHtml = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))); return `<div class="in">${X0}<h2 id="pt">Settings</h2><p>They stay on this device; hearts and ratings sync if you turn sync on.</p><form method="dialog" onsubmit="return false">
   <label class="field"><span>Where I usually am</span><select data-set="at" data-k="at">${CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join("")}</select></label>
   <p><button class="btn" type="button" data-act="locate">${ic("me")}Use my location${S.geo ? " (on)" : ""}</button></p>
-  ${field("Show me", "uni", [["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni)}${field("Mensa prices for", "pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg)}${field("Look", "look", [["auto", "Same as my device"], ["light", "Light"], ["dark", "Dark"]], store.get("theme", "auto") || "auto")}
+  ${field("Show me", "uni", [["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni)}${field("Mensa prices for", "pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg)}
   <label class="tog"><input type="checkbox" data-trucks${store.get("showTrucks", false) ? " checked" : ""}> Show food trucks with the mensas</label></form>
   <section class="sec" id="sharesec"><h3>${ic("go")} Share</h3><p class="fnote">Show a QR code: a friend scans it with their phone camera to open PolyUni Finder.</p><p><button class="btn" type="button" data-act="share">Show QR code</button></p><div class="qrbox" id="qrbox" hidden></div></section>${syncHtml()}${dataHtml()}<p><button class="btn main" type="button" data-act="pclose">Done</button></p></div>`; };
 const openPrefs = (to) => { prefs.innerHTML = prefsHtml(); if (!prefs.open) prefs.showModal(); if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" }); if (sync.syncOn()) sync.versions().then((v) => { vers = v || []; if (prefs.open && vers.length && !$("[data-act=undo]", prefs)) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; } }).catch(() => {}); };

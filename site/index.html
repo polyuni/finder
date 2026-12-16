@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://polyuni.github.io/finder/icon-512.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#ffffff">
-<script>/* light or dark before anything is drawn: Settings → Look ("theme"), else the device */{const r=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),f=()=>{let k="";try{k=JSON.parse(localStorage.getItem("theme"))||""}catch(e){}const v=k==="dark"||k==="light"?k:m.matches?"dark":"light";if(k==="dark"||k==="light")r.dataset.theme=k;else delete r.dataset.theme;if(r.dataset.mode!==v){r.dataset.mode=v;const t=document.querySelector("meta[name=theme-color]");if(t)t.content=v==="dark"?"#16181c":"#ffffff"}};window.setLook=f;f();m.addEventListener("change",f)}</script>
+<script>/* the design: the map is always light, every other page dark */{const r=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),f=()=>{let k="";try{k=JSON.parse(localStorage.getItem("theme"))||""}catch(e){}const v=/^#map/.test(location.hash)?"light":"dark";if(k==="dark"||k==="light")r.dataset.theme=k;else delete r.dataset.theme;if(r.dataset.mode!==v){r.dataset.mode=v;const t=document.querySelector("meta[name=theme-color]");if(t)t.content=v==="dark"?"#0e1311":"#f3f4f6"}};window.setLook=f;f();m.addEventListener("change",f)}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -77,7 +77,7 @@
 <header class="nav" id="nav">
   <a class="brand glass" href="#home" aria-label="Room Finder, start page"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>Room Finder</span></a>
   <nav class="tabs glass" id="tabs" aria-label="Main"></nav>
-  <div class="tools"><button class="tool glass find" type="button" data-act="find" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#find"/></svg></button><button class="tool glass" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#heart"/></svg><b id="nsaved" hidden></b></button><button class="tool glass" type="button" data-act="look" id="look"></button><button class="tool glass" type="button" data-act="prefs" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#gear"/></svg></button></div>
+  <div class="tools"><button class="tool glass find" type="button" data-act="find" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#find"/></svg></button><button class="tool glass" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#heart"/></svg><b id="nsaved" hidden></b></button><button class="tool glass" type="button" data-act="prefs" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#gear"/></svg></button></div>
 </header>
 <section class="hero" id="hero">
   <div class="pics" id="pics" aria-hidden="true"></div>
