@@ -379,3 +379,12 @@ dialog.sheet:has(.pd){padding:0!important;background:var(--s1)!important;color:v
 .pfoot .btn{flex:1;min-height:46px;border-radius:13px;font-weight:700;justify-content:center}.pfoot .btn.main{background:var(--gr);color:#0d1a12}.pfoot .btn.dir{background:var(--blb);color:var(--bl)}
 dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;background:rgba(12,16,14,.7);color:#fff}
 .li .drows{padding:0}.mgh{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 4px}.mgh b{font-size:14px}.mgh small{font-size:12px;color:var(--mu)}
+/* Trends (design): one big card with the switch, the long graph and three stats */
+.tbig{background:var(--s1);border:1px solid var(--ln);border-radius:26px;padding:22px 24px;display:grid;gap:14px;margin-bottom:28px}
+.trow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.trow h2{font-size:22px;font-weight:800}.trow .grow{flex:1}.trow .tswitch{margin:0}
+.seg2.sm{margin:0;width:260px}.seg2.sm button{min-height:34px;font-size:13.5px}
+.tbig .tchip2.on{border:1px solid color-mix(in srgb,var(--gr) 60%,transparent);color:var(--gr);background:none}
+.lchart.big{height:auto;width:100%}.lchart.big text{font-size:12px}
+.tbig .tstats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0}.tbig .tstat{background:var(--s2);border-radius:16px;padding:14px 16px}.tbig .tstat b{font-size:20px}.tstat em{font-style:normal}.tstat em.g{color:var(--gr)}.tstat em.a{color:var(--or)}.tstat em.r{color:var(--rd)}
+@media(max-width:760px){.tbig{padding:16px;border-radius:22px}.trow h2{font-size:18px}.seg2.sm{width:100%}.tbig .tstats{grid-template-columns:1fr 1fr}.tbig .tstat:last-child{grid-column:span 2}}
+.tbig .tswitch{display:grid!important;grid-template-columns:1fr 1fr;width:280px;max-width:100%;padding:4px;border-radius:14px;background:var(--s2)}.tbig .tswitch a{display:flex;align-items:center;justify-content:center;min-height:38px;border-radius:11px;font-weight:700;font-size:14px;color:var(--mu);padding:0 10px}.tbig .tswitch a[aria-selected=true]{background:var(--gr);color:#0d1a12}.tbig .tstats{max-width:none!important;width:100%}@media(max-width:760px){.tbig .tswitch{width:100%}}
