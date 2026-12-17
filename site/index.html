@@ -33,6 +33,12 @@
 <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.300C6.2 16.6 3 13.2 3 9.4 3 6.7 5 4.7 7.5 4.700c1.9 0 3.5 1 4.5 2.7 1-1.7 2.6-2.7 4.5-2.700C19 4.7 21 6.7 21 9.400c0 3.8-3.2 7.2-9 10.900Z"/></symbol>
 <symbol id="gear" viewBox="0 0 24 24"><path d="M4 7.500h8.500M17.5 7.500H20M4 16.500h2.500M11.5 16.500H20"/><circle cx="15" cy="7.5" r="2.5"/><circle cx="9" cy="16.5" r="2.5"/></symbol>
 <symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5.1 5.1"/></symbol>
+<symbol id="nav" viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7 7-16Z"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></symbol>
+<symbol id="house" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="pinoff" viewBox="0 0 24 24"><path d="M8.2 4.6A7 7 0 0 1 19 10c0 1.6-.6 3.3-1.8 5.1M14.8 17.6c-.8.9-1.7 1.9-2.8 3.4-4.6-4.3-7-7.8-7-11 0-.9.2-1.8.5-2.6M3 3l18 18"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21c-4.6-4.3-7-7.8-7-11a7 7 0 0 1 14 0c0 3.2-2.4 6.7-7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
 <symbol id="live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 16.200a6 6 0 0 1 0-8.400M16.2 7.800a6 6 0 0 1 0 8.400M5 19a9.9 9.9 0 0 1 0-14M19 5a9.9 9.9 0 0 1 0 14"/></symbol>
 <symbol id="sock" viewBox="0 0 24 24"><path d="M8 4.500h8l4.5 7.500L16 19.500H8L3.5 12Z"/><path d="M9 11.500h.01M15 11.500h.01M12 14.300h.01" stroke-width="2.6"/></symbol>
@@ -77,7 +83,7 @@
 <header class="nav" id="nav">
   <a class="brand glass" href="#home" aria-label="Room Finder, start page"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>Room Finder</span></a>
   <nav class="tabs glass" id="tabs" aria-label="Main"></nav>
-  <div class="tools glass"><button class="tchip" type="button" data-act="livechip" aria-label="Live counts, update now"><svg class="i" aria-hidden="true"><use href="#live"/></svg><span>Live</span><i class="ldot"></i></button><button class="tool" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false" hidden><b id="nsaved" hidden></b></button><span class="tdiv" aria-hidden="true"></span><button class="tool" type="button" data-act="menu" id="menuBtn" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#vdots"/></svg></button></div>
+  <div class="tools glass"><button class="tchip when" type="button" data-act="today" id="todayBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#cal"/></svg><span id="todayL">Today</span><svg class="i cv" aria-hidden="true"><use href="#down"/></svg></button><button class="tchip loc" type="button" data-act="livechip" id="liveBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#pin"/></svg><span>Live</span><i class="ldot"></i></button><button class="tool" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false" hidden><b id="nsaved" hidden></b></button><span class="tdiv" aria-hidden="true"></span><button class="tool" type="button" data-act="menu" id="menuBtn" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#vdots"/></svg></button></div>
 </header>
 <section class="hero" id="hero">
   <div class="pics" id="pics" aria-hidden="true"></div>
