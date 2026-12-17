@@ -412,3 +412,16 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .pset .pg{margin-top:18px}.pgh h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);font-weight:800}.pset>.close{top:calc(14px + env(safe-area-inset-top))}.pbtns{grid-template-columns:1fr}}
 .pset form{display:block!important;min-width:0}.pset .pg,.pset .scard{min-width:0;max-width:100%}.pset .srow select{min-width:0;flex:0 1 auto;max-width:45%;text-overflow:ellipsis}.pset .srow .st small{white-space:normal}
 .pset .srow b{color:var(--tx)}
+/* ---- One design: the older parts take the design's surfaces, radii, spacing and type ---- */
+:root{--r1:12px;--r2:18px;--r3:24px}
+.panel,.bld{background:var(--s1)!important;border:1px solid var(--ln);border-radius:var(--r3)!important}
+.btn{border-radius:var(--r1);min-height:44px;padding:0 18px;font-size:14.5px}.btn.main{background:var(--gr);color:#0d1a12}
+.chip{border-radius:var(--r1);height:38px;padding:0 14px;font-size:14px;background:var(--s2)}.chip[aria-pressed=true]{background:var(--grb);color:var(--gr)}
+.subs{border-radius:14px!important;background:var(--s2)!important;padding:4px!important}.subs button{border-radius:11px!important;min-height:36px;font-size:14px}.subs button[aria-pressed=true]{background:var(--gr)!important;color:#0d1a12!important}
+.head{margin:34px 0 16px}.head h2{font-size:24px!important;font-weight:800;letter-spacing:-.01em}.head p{font-size:13.5px;color:var(--mu)}
+.card .ph,.card>img,.grid .card .ph{border-radius:var(--r2)!important}
+.rank li{border-radius:var(--r1)}.rank li:hover{background:var(--s2)}
+.none-yet{background:var(--s1);border:1px solid var(--ln);border-radius:var(--r3)}
+.tbody .head:first-child,.trendsv .head.sec0{margin-top:6px}
+.only{border-radius:var(--r1);background:var(--s2);font-size:13.5px}
+.wrap.view{padding-top:28px}
