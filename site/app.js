@@ -32,7 +32,7 @@ const DATE = () => NOWD.toLocaleDateString("en-GB", { weekday: "long", day: "num
 
 /* ---- Pictures: ETH's own photos of its study places, else a model of the building, else a piece of the street map ---- */
 const RENDERS = new Set("AFL AND BIM BIN BOT C1R CAB CHN CLA ETA ETF ETZ FRE GLC GLT HAH HCI HCP HG HIL HIT HPH HPI HPK HPL HPR HPT HPV HWC IFW KAA KAB KO2 KOL PEA PET PLG PLK PLM RAA RAE RAG RAI RAK SOC SOD TEL TFA WIH Y01 Y15 Y27 Y63 ZB ZOA MEN ML MM OCT Y21".split(" "));
-const render3 = (b) => (RENDERS.has(b) ? `img/b/${b}.webp` : "");
+const render3 = (b) => (RENDERS.has(b) ? `img/${document.documentElement.dataset.mode === "dark" ? "bd" : "b"}/${b}.webp` : ""); // dark pages get the night renders
 // No model picture of this building yet: the 3D picture of its campus instead (never a flat top view or street map)
 const CAMPUS_PIC = { Zentrum: "HG", "Hönggerberg": "HPH", Irchel: "Y15", Oerlikon: "OCT" };
 const bfill = (b, cls = "") => D.b[b] ? img(render3(CAMPUS_PIC[D.b[b].c] || "HG"), "", cls) : "";
@@ -462,7 +462,7 @@ const startMap = async () => {
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
     await Promise.all([script("vendor/three.min.js"), script("map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
-    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: seasonTree() }); }
+    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: seasonTree(), winter: WINTER() }); }
     const first = !E3.S[key]; $("#gl").append(cv3); if (smallMap()) Object.keys(E3.S).forEach((k) => k !== key && E3.free(k)); await E3.load(key, window.MODEL[key]); if (me !== seq3 || !$("#gl")) return;
     E3.o.calm = calm.matches; sizeMap(); door3 = geoDoor() || homeDoor(); const b = S.mapb, v = fit(spots()); E3.fly(v, true); if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: v.d * 1.5, az: v.az - 34, tilt: 32 }); } else E3.up.value = 1;
     E3.way(); E3.rings(D.b[S.at]?.c === S.mapc || geoDoor() ? door3 : null, [307, 615]); E3.snowy = snowOn() ? 1 : 0; if (S.still || calm.matches) E3.snow.value = E3.snowy; paintMap(true); E3.N.value = E3.night; E3.L.value = E3.lights; drawPins(); mv.classList.add("ready"); loop3(); force3 = 1; if (b) pick(b, "open");
