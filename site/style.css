@@ -425,3 +425,4 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .tbody .head:first-child,.trendsv .head.sec0{margin-top:6px}
 .only{border-radius:var(--r1);background:var(--s2);font-size:13.5px}
 .wrap.view{padding-top:28px}
+@media(max-width:760px){.wkg{min-width:0!important;grid-template-columns:30px repeat(var(--c),minmax(0,1fr))!important;gap:2px!important}.wkg small{font-size:10px!important}.wkg b{font-size:11.5px!important}.wkg button{height:26px!important;border-radius:5px!important}.panel.wk{padding:12px 10px!important;overflow:hidden}}
