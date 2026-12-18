@@ -297,7 +297,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .pkcamp button[aria-pressed=true] .pp{border:2px dashed var(--bl)}.pkcamp .c4{display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%}.pkcamp .c4 img{width:100%;height:100%;object-fit:cover}
 .pks{display:flex;align-items:center;gap:8px;margin:14px 0 12px;padding:0 12px;min-height:42px;border-radius:12px;background:var(--s2)}.pks input{flex:1;min-width:0;background:none;border:0;color:var(--tx);font:inherit;font-size:14px;outline:0}.pks .i{width:16px;height:16px;color:var(--mu)}
 .pkgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pkgrid button{display:grid;gap:4px;justify-items:center;font-size:12px;font-weight:800;color:var(--tx)}.pkgrid button[hidden]{display:none}
-.pkgrid img,.pkgrid .bfill{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--s2);border:2px solid transparent}.pkgrid button[aria-pressed=true] img{border-color:var(--gr)}
+.pkgrid img,.pkgrid .bfill{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--s2);border:2px solid transparent}.pkgrid button[aria-pressed=true] img{border-color:var(--gr)}
 .pkn{font-size:12px;color:var(--mu);text-align:center;margin-top:10px}
 .bsheet .chip{min-height:32px!important;height:32px;padding:0 10px!important;font-size:13px!important;border-radius:10px!important}.tgrid{grid-template-columns:repeat(6,minmax(0,1fr))!important}
 .pin.g .b{border-color:var(--gr)!important;color:var(--gr)!important}.pin.a .b{border-color:var(--or)!important;color:var(--or)!important}.pin.r .b{border-color:var(--rd)!important;color:var(--rd)!important}.pin.n .b{border-color:#aab1bb!important;color:#59606b!important}.pin .b span{color:inherit!important}
@@ -305,7 +305,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .mside{bottom:calc(72px + env(safe-area-inset-bottom))!important;height:min(56vh,500px);padding:12px 12px 0!important;background:var(--s1)!important;border-radius:24px 24px 0 0!important;border:1px solid var(--ln);border-bottom:0;box-shadow:0 -10px 30px rgba(0,0,0,.12)!important;gap:10px!important}
 .mtop{position:static!important;display:grid;gap:8px}.seg3 button{font-size:12.5px;min-height:38px}.seg3 button .i{width:14px;height:14px}
 .camp{display:flex!important;overflow-x:auto;margin:0!important;scrollbar-width:none}.camp button{flex:none;height:32px!important;padding:0 12px;border-radius:999px;background:var(--s2)!important;backdrop-filter:none!important;font-size:12.5px;font-weight:700}.camp button[aria-pressed=true]{background:var(--grb)!important;color:var(--gr)!important}.camp button img{display:none}
-.mside>.mlist{display:grid!important;align-content:start;gap:6px;overflow-x:hidden!important;overflow-y:auto!important;flex:1;padding:0 0 12px!important;scroll-snap-type:none!important}
+.mside .mlist{display:grid!important;align-content:start;gap:6px;overflow-x:hidden!important;overflow-y:auto!important;flex:1;padding:0 0 12px!important;scroll-snap-type:none!important}
 .mside .li,.mside .li:hover,.mside .li.on{flex:none!important;width:auto!important}
 .mnear .st small{display:none}
 .xph{aspect-ratio:16/9}.tls{gap:6px}.tl{padding:8px 10px}.tl b{font-size:14px}
@@ -443,3 +443,12 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .tdn{text-align:center;color:var(--mu);font-size:12px;margin:12px 0 14px}
 .tgo{width:100%;height:48px;justify-content:center;border-radius:var(--r1);font-size:15px}
 .tchip.when.set{background:var(--grb);color:var(--gr);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gr) 45%,transparent)}
+/* Text on green is black in dark mode, everywhere */
+:root[data-mode=dark] :is(.btn.main,.seg3 button[aria-pressed=true],.li .act .btn,.li .act .btn.main,.seg2 button[aria-pressed=true],.seg [aria-pressed=true],.subs button[aria-pressed=true],.tswitch [aria-selected=true],.tools .tool[aria-current],.tools .tool[aria-pressed=true],.tool[aria-current],.fbtn2 b,.camp [aria-pressed=true],.chip[aria-pressed=true]:not(.bsheet .chip):not(.tdays .chip),.ask .go,.me b,.tgo,.pfoot .btn.main,.pset .btn.main){color:#06120b!important}
+:root[data-mode=dark] .tabs a[aria-current],:root[data-mode=dark] .tabs a[aria-current] .i{color:#06120b!important}
+/* Map panel: "Nearest to you" is its own card under the picker (v10) */
+.mlow{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;margin:2px -16px -16px;padding:16px 16px 0;border-radius:24px 24px 20px 20px;background:color-mix(in srgb,var(--s2) 75%,var(--s1));box-shadow:0 -1px 0 var(--ln)}
+.mlow .li{background:var(--s1)}.mnear .sp2{flex:1}.mnear .st{flex:0 1 auto}.mnear .spill{display:flex;align-items:center;gap:8px}
+.mnear.mm .seg2{flex:0 1 auto;margin:0}.mnear.mm .seg2 button{padding:0 12px;height:34px;font-size:13px}
+.mdl{display:grid;gap:10px}.mdl .dcard{background:var(--s1)}
+@media(max-width:760px){.mlow{margin:0;padding:12px 0 0;border-radius:20px 20px 0 0;background:none;box-shadow:none}}
