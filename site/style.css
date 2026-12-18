@@ -452,3 +452,9 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .mnear.mm .seg2{flex:0 1 auto;margin:0}.mnear.mm .seg2 button{padding:0 12px;height:34px;font-size:13px}
 .mdl{display:grid;gap:10px}.mdl .dcard{background:var(--s1)}
 @media(max-width:760px){.mlow{margin:0;padding:12px 0 0;border-radius:20px 20px 0 0;background:none;box-shadow:none}}
+/* Detail drawer: close at the top right, walking time at the top left, wider on desktop */
+dialog.sheet:has(.pd)>.close{left:auto!important;right:26px!important}
+.pd .wpill{right:auto;left:10px}
+@media(min-width:761px){dialog.sheet:has(.pd){width:560px!important}}
+.pdh .btn.web{height:42px;padding:0 16px;font-size:14.5px;gap:8px}.pdh .btn.web .i{width:18px;height:18px}
+.tcard{overflow:hidden}.lchart{overflow:hidden!important}
