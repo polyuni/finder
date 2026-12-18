@@ -482,3 +482,5 @@ dialog.sheet:has(.pd)>.close{left:auto!important;right:26px!important}
 }
 /* The "best bet" card no longer sticks over the Trends/Prediction switch on small screens */
 @media(max-width:860px){.bet{position:relative;top:auto}}.tswitch{position:relative;z-index:3}
+.tctl{display:grid;gap:12px;margin:0 0 16px}.tbig>h2{font-size:22px;font-weight:800}@media(max-width:760px){.tbig>h2{font-size:18px}}
+.ctlrow .fbtn2{flex:none}
