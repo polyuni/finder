@@ -218,10 +218,9 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .tbody,.pbody{margin-top:24px}
 .panel.wk{background:var(--s1);border:1px solid var(--ln);border-radius:20px;padding:16px 18px}.panel.wk .wkg{gap:3px}.panel.wk .wkg>*{border-radius:6px}
 /* ---- Phone: no big hero on the pages (design): a plain page title under the top bar ---- */
-@media(max-width:760px){.hero:not(.tall){min-height:0!important;height:auto!important;padding:84px 0 0!important;background:var(--bg)}.hero:not(.tall) .pics,.hero:not(.tall) #sub,.hero:not(.tall) #askhome{display:none}.hero:not(.tall) h1{font-size:24px;font-weight:800;color:var(--tx);text-shadow:none;margin:0}.hero:not(.tall) .lead{padding:0;margin-top:0}
-#main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
-@media(max-width:760px){.hero:not(.tall){padding:0!important}.hero:not(.tall) .lead{position:relative!important;inset:auto!important;padding:84px 0 8px!important;transform:none!important}}
-@media(max-width:760px){.hero:not(.tall) h1{color:var(--tx)!important;-webkit-text-fill-color:var(--tx);background:none!important;opacity:1!important;transform:none!important;font-size:24px!important;line-height:1.2!important;animation:none!important}}
+@media(max-width:760px){#main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
+
+
 /* ---- Design: page controls and bottom sheets ---- */
 .ctlh{display:flex;align-items:center;gap:10px;margin:8px 0 12px}.ctlh h2{flex:1;font-size:26px;font-weight:800}.fbtn2{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:20px;background:var(--s2);font-weight:800;font-size:13px}.fbtn2 .i{width:17px;height:17px}.fbtn2 b{min-width:20px;height:20px;border-radius:10px;background:var(--gr);color:var(--bg);font-size:11px;display:grid;place-items:center;padding:0 5px}
 .sortrow{display:flex;align-items:center;gap:10px;margin-bottom:12px}.sortrow .sic{width:32px;height:32px;border-radius:12px}.sortrow .st b{font-size:16px}.sortrow .st small{font-size:12px}
@@ -328,7 +327,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .ctlrow .campcard{width:300px;max-width:100%;margin:0}.ctlrow .campcard .c1{width:40px;height:40px;border-radius:10px;object-fit:cover}
 .ctlrow .sortpill,.ctlrow .fbtn2{margin:0}
 .ctlh{display:none}
-@media(max-width:760px){.ctlrow{gap:10px}.ctlrow .sortrow{display:none}.ctlrow .campcard{order:-1;flex:1 1 100%;width:auto}.ctlrow .grow{display:none}.ctlrow .sortpill{flex:1}}
+@media(max-width:760px){.ctlrow{gap:10px}.ctlrow .sortrow{display:none}.ctlrow .campcard{flex:0 1 420px;width:auto}.ctlrow .grow{display:none}.ctlrow .sortpill{flex:1}}
 /* Mensa (design): view switch, mensa boxes with dish rows, dish cards */
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--s2);margin:0 0 18px}.seg2 button{min-height:38px;border-radius:11px;font-weight:700;font-size:14px;color:var(--mu)}.seg2 button[aria-pressed=true]{background:var(--gr);color:#0d1a12}
 .mboxes{display:grid;gap:12px;max-width:560px}
@@ -383,7 +382,7 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .lchart.big{height:auto;width:100%}.lchart.big text{font-size:12px}
 .tbig .tstats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0}.tbig .tstat{background:var(--s2);border-radius:16px;padding:14px 16px}.tbig .tstat b{font-size:20px}.tstat em{font-style:normal}.tstat em.g{color:var(--gr)}.tstat em.a{color:var(--or)}.tstat em.r{color:var(--rd)}
 @media(max-width:760px){.tbig{padding:16px;border-radius:22px}.trow h2{font-size:18px}.seg2.sm{width:100%}.tbig .tstats{grid-template-columns:1fr 1fr}.tbig .tstat:last-child{grid-column:span 2}}
-.tbig .tswitch{display:grid!important;grid-template-columns:1fr 1fr;width:280px;max-width:100%;padding:4px;border-radius:14px;background:var(--s2)}.tbig .tswitch a{display:flex;align-items:center;justify-content:center;min-height:38px;border-radius:11px;font-weight:700;font-size:14px;color:var(--mu);padding:0 10px}.tbig .tswitch a[aria-selected=true]{background:var(--gr);color:#0d1a12}.tbig .tstats{max-width:none!important;width:100%}@media(max-width:760px){.tbig .tswitch{width:100%}}
+.tbig .tswitch{display:grid!important;grid-template-columns:1fr 1fr;width:280px;max-width:100%;padding:4px;border-radius:14px;background:var(--s2)}.tbig .tswitch a{display:flex;align-items:center;justify-content:center;min-height:38px;border-radius:11px;font-weight:700;font-size:14px;color:var(--mu);padding:0 10px}:is(.tbig,.tctl) .tswitch a[aria-selected=true]{background:var(--gr);color:#0d1a12}.tbig .tstats{max-width:none!important;width:100%}@media(max-width:760px){.tbig .tswitch{width:100%}}
 /* Settings: two panes on wide screens (design option B), a full window on phones (option C) */
 .prefs:has(.pset){background:var(--s1);color:var(--tx);border:1px solid var(--ln);padding:0}
 .pset{display:grid;grid-template-columns:210px 1fr;min-height:560px;padding:0!important}.pset>.close{position:absolute;right:16px;top:16px;z-index:2}
@@ -484,3 +483,10 @@ dialog.sheet:has(.pd)>.close{left:auto!important;right:26px!important}
 @media(max-width:860px){.bet{position:relative;top:auto}}.tswitch{position:relative;z-index:3}
 .tctl{display:grid;gap:12px;margin:0 0 16px}.tbig>h2{font-size:22px;font-weight:800}@media(max-width:760px){.tbig>h2{font-size:18px}}
 .ctlrow .fbtn2{flex:none}
+.dh{flex-wrap:wrap!important;row-gap:6px}.dcard{min-width:0;overflow:hidden}
+
+@media(max-width:760px){.ctlrow>*{order:0!important}.ctlrow .sortrow{grid-row:1}.ctlrow .campcard{grid-row:2}.ctlrow .fbtn2{grid-row:2}
+.mside .camp img{display:block!important;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:4px}.mside .camp button{height:auto!important;border-radius:0!important;background:none!important;backdrop-filter:none!important}.mside .camp button[aria-pressed=true]{color:var(--tx)!important}.mside .camp [aria-pressed=true] img{box-shadow:0 0 0 2px var(--s1),0 0 0 4px var(--gr)}}
+.tctl .tswitch{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--s2);width:max-content}.tctl .tswitch a{padding:8px 16px;border-radius:10px;font-weight:700;font-size:14px;color:var(--mu)}
+.lchart{overflow:visible!important}.tbig,.tcard{overflow:hidden}
+@media(max-width:760px){.stale{justify-content:flex-start;text-align:left;font-size:13px;line-height:1.35;padding:9px 18px 39px}}
