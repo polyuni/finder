@@ -1,0 +1,15 @@
+<!doctype html><!-- Night pictures of the buildings (site/img/bd): serve the repo root, open this page and save go(code, 1) for each code in site/img/b. --><html><body style="margin:0"><canvas id="c" width="640" height="480" style="width:640px;height:480px"></canvas>
+<script src="../site/vendor/three.min.js"></script><script src="../site/map3d.js"></script>
+<script src="../site/img/model/zentrum.js"></script><script src="../site/img/model/hoenggerberg.js"></script><script src="../site/img/model/irchel.js"></script><script src="../site/img/model/oerlikon.js"></script>
+<script>
+window.go = async (code, night) => {
+  const cv = document.getElementById('c'); window.E ??= new MAP3D(cv, { still: true, night: 1, winter: false });
+  const E = window.E, key = Object.keys(MODEL).find((k) => MODEL[k].spots && MODEL[k].spots[code]); if (!key) return null;
+  await E.load(key, MODEL[key]); E.use(key); E.size(640, 480);
+  E.night = night; E.N.value = night; E.lights = night; E.L.value = night; E.o.calm = true;
+  const t = {}; t[code] = ["#1fb573", "#4fe39b", null]; E.tint(t, true);
+  const s = E.q.M.spots[code]; E.fly({ x: s[0], y: s[1], d: 700, az: 20, tilt: 46 }, true);
+  for (let i = 0; i < 40; i++) { E.dirty = true; E.step(0.05); }
+  return cv.toDataURL('image/webp', .82);
+};
+</script></body></html>
