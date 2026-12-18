@@ -458,3 +458,12 @@ dialog.sheet:has(.pd)>.close{left:auto!important;right:26px!important}
 @media(min-width:761px){dialog.sheet:has(.pd){width:560px!important}}
 .pdh .btn.web{height:42px;padding:0 16px;font-size:14.5px;gap:8px}.pdh .btn.web .i{width:18px;height:18px}
 .tcard{overflow:hidden}.lchart{overflow:hidden!important}
+/* Mensa: the Mensas view uses the whole page, with bigger pictures */
+.mboxes{max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));align-items:start;gap:16px}
+.mhd{grid-template-columns:88px 1fr 36px;padding:12px 14px}.mhd img,.mhd .bfill,.mhd>.ph{width:88px;height:88px;border-radius:14px}
+.mhd .mt b{font-size:17px}.dp,.dp img,.dp .nopic{width:80px;height:68px}.drow{gap:14px}
+/* Dish card (v10): title, line tag and diet pill in one row, blue place, one line of description, rating and price */
+.dcard .ph{aspect-ratio:16/10}.dcard .ph .heart{width:36px;height:36px;right:10px;top:10px}.dcard .ph .heart .i{width:18px;height:18px}
+.dh{flex-wrap:nowrap;margin-top:12px}.dh h3{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}.dh .ln{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);background:var(--s2);border-radius:6px;padding:3px 7px}.dh .dt2{flex:none}
+.dcard .where{margin-top:4px}.dcard .desc{-webkit-line-clamp:1;line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis;margin-top:18px}
+.dcard .pr2{display:flex;align-items:center;margin-top:10px}.dcard .pr2 .rt{display:inline-flex;align-items:center;gap:5px;color:var(--bl);font-size:17px;font-weight:800}.dcard .pr2 .rt .i{width:18px;height:18px;fill:currentColor}.dcard .pr2 b{font-size:17px;font-weight:800}
