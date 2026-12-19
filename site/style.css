@@ -690,3 +690,12 @@ dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:
   .tctl2 .seg2 .lg{display:none}.tctl2 .seg2 .shn{display:inline}
   .tbh h2{font-size:18px;flex-basis:100%}.tbh .tchip2{font-size:12px}
 }
+
+/* ==== Round 11f: charts: veil after the chosen time, end dot, labels inside ==== */
+.lchart .fut0{stop-color:var(--s1);stop-opacity:0}.lchart .fut1{stop-color:var(--s1);stop-opacity:.62}
+.lchart .fut{pointer-events:none}
+.lchart .tiph{fill:var(--bl);opacity:.22}.lchart .tipd{fill:var(--bl);stroke:var(--s1);stroke-width:1.6}
+.lchart .nowt{font-weight:700;font-size:11px}.lchart .nowt.r{text-anchor:end}
+.lchart .nowl{stroke:color-mix(in srgb,var(--tx) 45%,transparent);stroke-dasharray:3 4}
+.tcard .lchart{display:block;width:100%;height:auto;margin:2px 0 0}
+.tcard{padding:14px 12px 10px!important}

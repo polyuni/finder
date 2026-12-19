@@ -371,7 +371,7 @@ V.trends = () => {
   const pred = S.tab === "predict", rooms = S.tr === "rooms", T = []; for (let t = 480; t <= 1320; t += 30) T.push(t);
   const day = S.tday, isT = day === WD && isToday(), L = tspaces(), RM = trooms();
   const us = rooms ? T.map((t) => [t, RM.length ? (1 - RM.filter((r) => freeTo(r, t, day) - t >= 60).length / RM.length) * 100 : null]) : T.map((t) => [t, avgOf(L, (s) => usual(s, t, day))]);
-  const td = !rooms && isT ? T.filter((t) => t <= NOW).map((t) => [t, avgOf(L, (s) => full(s, t, WD))]) : [];
+  const td = !rooms && isT ? [...T.filter((t) => t <= NOW).map((t) => [t, avgOf(L, (s) => full(s, t, WD))]), ...(NOW % 30 && NOW > 480 && NOW < 1320 ? [[NOW, avgOf(L, (s) => full(s, NOW, WD))]] : [])] : [];
   const ok = us.filter(([t, p]) => p != null && t <= 1260), lo = ok.length ? ok.reduce((x, y) => y[1] < x[1] ? y : x) : null, hi = ok.length ? ok.reduce((x, y) => y[1] > x[1] ? y : x) : null;
   const nowT = isT && NOW >= 480 && NOW <= 1320 ? NOW : null, un = nowT == null ? null : us.find(([t]) => t >= nowT - 29)?.[1], tn = td.at(-1)?.[1] ?? un;
   const w = Math.round(Math.min(1340, Math.max(330, innerWidth - (innerWidth > 760 ? 140 : 70))));
@@ -553,12 +553,22 @@ const fact = (i, t) => `<li>${ic(i)}<span>${t}</span></li>`;
 const saveBtn = (key, name) => `<button class="btn" type="button" data-save="${esc(key)}" data-word aria-pressed="${favs.has(key)}" aria-label="Save ${esc(name)}">${ic("heart")}<span>${favs.has(key) ? "Saved" : "Save"}</span></button>`;
 const route = (b) => `<a class="btn main" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}Directions</a>`;
 const bigPic = (src, fb, alt, cap) => src ? `<figure class="big">${img(src, fb, "", true).replace('alt=""', `alt="${esc(alt)}"`)}<figcaption>${cap}</figcaption></figure>` : "";
-const lchart = (series, o = {}) => { const W = o.w || 400, H = o.h || 150, x0 = o.x0 ?? 480, x1 = o.x1 ?? 1320, pl = o.axis ? 34 : 0, pb = 20, X = (t) => pl + (t - x0) / (x1 - x0) * (W - pl - 4), Y = (v) => 6 + (1 - v / 100) * (H - pb - 10);
-  let g = ""; if (o.axis) for (const v of [0, 25, 50, 75, 100]) g += `<line x1="${pl}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${pl - 6}" y="${Y(v) + 4}" class="ya">${v}%</text>`;
-  for (let t = Math.ceil(x0 / 120) * 120; t <= x1; t += 120) g += `<text x="${X(t)}" y="${H - 4}" class="xa">${hm(t)}</text>`;
-  for (const s of series) { const P = s.pts.filter(([, v]) => v != null); if (P.length < 2) continue; const d = P.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(""); if (s.fill) g += `<path d="${d}L${X(P.at(-1)[0]).toFixed(1)} ${Y(0)}L${X(P[0][0]).toFixed(1)} ${Y(0)}Z" class="ar ${s.cls}"/>`; g += `<path d="${d}" class="ln2 ${s.cls}"/>`; }
-  if (o.now != null && o.now >= x0 && o.now <= x1) g += `<line x1="${X(o.now)}" x2="${X(o.now)}" y1="4" y2="${Y(0)}" class="nowl"/><text x="${X(o.now) + 5}" y="14" class="nowt">Now</text>`;
-  return `<svg class="lchart${o.keep ? " big" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${o.keep ? "xMidYMid meet" : "none"}" role="img" aria-label="${esc(o.label || "Chart")}">${g}</svg>`; };
+let lcN = 0;
+const lchart = (series, o = {}) => { const W = o.w || 400, H = o.h || 150, x0 = o.x0 ?? 480, x1 = o.x1 ?? 1320, pl = o.axis ? 36 : 18, pr = 20, pb = 22, X = (t) => pl + (t - x0) / (x1 - x0) * (W - pl - pr), Y = (v) => 8 + (1 - v / 100) * (H - pb - 12), id = `lc${++lcN}`;
+  const cut = o.now != null && o.now > x0 && o.now < x1 ? o.now : null;
+  const fo = cut == null ? 0 : Math.min(.4, 50 / Math.max(1, W - X(cut))).toFixed(3);
+  let g = cut == null ? "" : `<defs><linearGradient id="${id}g" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="${fo}" stop-color="#5a5a5a"/><stop offset="1" stop-color="#5a5a5a"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${X(cut).toFixed(1)}" height="${H}" fill="#fff"/><rect x="${X(cut).toFixed(1)}" y="0" width="${(W - X(cut)).toFixed(1)}" height="${H}" fill="url(#${id}g)"/></mask></defs>`;
+  if (o.axis) for (const v of [0, 25, 50, 75, 100]) g += `<line x1="${pl}" x2="${W - pr + 4}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${pl - 6}" y="${Y(v) + 4}" class="ya">${v}%</text>`;
+  else g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" class="gl"/>`;
+  for (let t = Math.ceil(x0 / 120) * 120; t <= x1; t += 120) g += `<text x="${X(t)}" y="${H - 5}" class="xa">${hm(t)}</text>`;
+  let tip = null, sg = "";
+  for (const s of series) { const P = s.pts.filter(([, v]) => v != null); if (P.length < 2) continue; const d = P.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(""); if (s.fill) sg += `<path d="${d}L${X(P.at(-1)[0]).toFixed(1)} ${Y(0)}L${X(P[0][0]).toFixed(1)} ${Y(0)}Z" class="ar ${s.cls}"/>`; sg += `<path d="${d}" class="ln2 ${s.cls}"/>`; if (s.cls === "td") tip = P.at(-1); }
+  g += cut == null ? sg : `<g mask="url(#${id})">${sg}</g>`;
+  // what comes after the chosen time is only the usual level: it fades out behind a soft veil, the line of the day ends in a dot
+  if (cut != null) { g += `<line x1="${X(cut)}" x2="${X(cut)}" y1="4" y2="${Y(0)}" class="nowl"/>`;
+    const right = X(cut) > W - pr - 44; g += `<text x="${X(cut) + (right ? -6 : 6)}" y="16" class="nowt${right ? " r" : ""}">${o.nowLabel || "Now"}</text>`; }
+  if (tip) g += `<circle cx="${X(tip[0]).toFixed(1)}" cy="${Y(tip[1]).toFixed(1)}" r="7" class="tiph"/><circle cx="${X(tip[0]).toFixed(1)}" cy="${Y(tip[1]).toFixed(1)}" r="3.6" class="tipd"/>`;
+  return `<svg class="lchart${o.keep ? " big" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(o.label || "Chart")}">${g}</svg>`; };
 const gk = (i, t, s) => `<li><span class="sic gr">${ic(i)}</span><div><b>${t}</b>${s ? `<small>${s}</small>` : ""}</div></li>`;
 const pfoot = (b, key, name, kind) => `<div class="pfoot"><a class="btn main" href="#map-${kind}-${b}" data-act="showmap">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}Directions</a>${key ? heart(key, name, "sq") : ""}</div>`;
 const DETAIL = {
@@ -572,7 +582,7 @@ const DETAIL = {
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(s.name)}</h2>${s.u ? `<a class="btn web" href="${esc(s.u)}" target="_blank" rel="noopener">${ic("globe")}Website</a>` : ""}</div><p class="xs">${esc(s.sub || s.b)} · ${esc(bname(s.b))}</p>
       ${p == null ? `<div class="big3 n"><b>${o === false ? "Closed now" : s.s ? `${s.s} seats` : "Not counted"}</b></div><p class="xs">${s.uni === "uzh" && s.t === "Zentralbibliothek" ? "The ZB shows its count on its home page; right now it shows none." : "Nobody counts how full it is right now."}${usual(s, NOW) != null ? ` Usually ${usual(s, NOW)}% full at this time.` : ""}</p>`
         : `<div class="big3 ${tone3(p)}"><b>${100 - p}% free</b><small>${note}</small></div><div class="xbar ${tone3(p)}">${meter(p)}</div><p class="xs">${s.s ? `${Math.round(s.s * (1 - p / 100))} of ${s.s} seats free.` : ""}${was != null ? ` Was ${was}% full at ${hm(NS * 30 - 30)}.` : ""}</p>`}
-      ${C.some((v) => v != null) || U.some((v) => v != null) ? `<div class="tcard"><div class="tch"><b>Trend today</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${lchart([{ pts: T.map((t, j) => [t, U[j]]), cls: "us", fill: 1 }, { pts: T.map((t, j) => [t, t <= NOW ? C[j] : null]), cls: "td" }], { now: NOW, x0: 480, x1: 1320, label: "How full it is today and usually" })}<p class="key2"><span><i class="us"></i>Usually</span><span><i class="td"></i>Today</span></p></div>` : ""}
+      ${C.some((v) => v != null) || U.some((v) => v != null) ? `<div class="tcard"><div class="tch"><b>Trend today</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${lchart([{ pts: T.map((t, j) => [t, U[j]]), cls: "us", fill: 1 }, { pts: [...T.map((t, j) => [t, t <= NOW ? C[j] : null]), ...(NOW % 30 && full(s, NOW) != null ? [[NOW, full(s, NOW)]] : [])].sort((a, b) => a[0] - b[0]), cls: "td" }], { now: NOW, x0: 480, x1: 1320, w: innerWidth > 760 ? 640 : Math.max(300, innerWidth - 64), h: innerWidth > 760 ? 170 : 160, keep: 1, label: "How full it is today and usually" })}<p class="key2"><span><i class="us"></i>Usually</span><span><i class="td"></i>Today</span></p></div>` : ""}
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", s.closed ? "Closed today" : "Opening hours", hrs.length ? hrs.map(esc).join("<br>") + (s.n ? "<br>Day and night with an ETH card" : "") : "On the library’s page")}${s.s ? gk("chair", `${s.s} seats`, "") : ""}${s.q.filter((q) => FEAT[q]).map((q) => gk(FEAT[q][0], FEAT[q][1], "")).join("")}</ul>
       ${also.length ? `<h3 class="gkh">Close to it</h3><ul class="rlist">${also.map((x) => `<li><i class="dot ${tone3(x.pct)}"></i><a href="#place-${x.i}">${esc(x.name)}</a><small>${esc(near(x.b))}</small><em class="${tone3(x.pct)}">${x.pct == null ? (x.s ? `${x.s} seats` : "") : `${100 - x.pct}% free`}</em></li>`).join("")}</ul>` : ""}
       ${pfoot(s.b, s.key, s.name, "study")}</div>`;
