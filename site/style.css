@@ -490,3 +490,112 @@ dialog.sheet:has(.pd)>.close{left:auto!important;right:26px!important}
 .tctl .tswitch{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--s2);width:max-content}.tctl .tswitch a{padding:8px 16px;border-radius:10px;font-weight:700;font-size:14px;color:var(--mu)}
 .lchart{overflow:visible!important}.tbig,.tcard{overflow:hidden}
 @media(max-width:760px){.stale{justify-content:flex-start;text-align:left;font-size:13px;line-height:1.35;padding:9px 18px 39px}}
+
+/* ==== Round 11: light-up states, favorite popup, ratings, dish cards, popups, map ==== */
+/* selected things light up, never darken: phone nav bar and the campus names on the map */
+@media(max-width:760px){
+:root[data-mode] .tabs a[aria-current],:root[data-mode=dark] .tabs a[aria-current]{color:var(--gr)!important;font-weight:800}
+:root[data-mode] .tabs a[aria-current] .i,:root[data-mode=dark] .tabs a[aria-current] .i{color:var(--gr)!important;background:var(--grb);stroke-width:2.2;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--gr) 55%,transparent))}
+:root[data-mode=dark] .tabs a[aria-current],:root[data-mode=dark] .tabs a[aria-current] .i{color:#8ee6b0!important}
+}
+:root[data-mode] .mside .camp button[aria-pressed=true]{color:var(--gr)!important;font-weight:800}
+:root[data-mode=dark] .mside .camp button[aria-pressed=true]{color:#8ee6b0!important;text-shadow:0 0 10px rgba(99,181,131,.45)}
+.mside .camp button{transition:color .2s}
+
+/* favorite / rating popup (screenshot 1) */
+dialog.scope{margin:auto;width:min(420px,100vw - 24px);padding:14px;border-radius:24px;background:var(--s1);color:var(--tx);border:1px solid var(--ln);box-shadow:0 24px 60px rgba(0,0,0,.45);overflow:visible}
+dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:none}
+.sch{display:flex;align-items:center;gap:14px;padding:4px 4px 14px}.scp{flex:none;width:56px;height:56px;border-radius:14px;overflow:hidden;background:var(--s2);display:grid;place-items:center;color:var(--mu)}.scp img{width:100%;height:100%;object-fit:cover}
+.sch h2{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scl{color:var(--bl);font-size:13px;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.schr,.schx{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--s2);color:var(--hp);border:1px solid var(--ln)}.schx{color:var(--tx)}.schr .i{width:18px;height:18px}.schr[aria-pressed=true] .i{fill:currentColor}
+.scopts{display:grid;gap:10px}
+.scopt{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border-radius:18px;background:var(--s2);border:1px solid var(--ln);text-align:left;color:var(--tx);transition:border-color .2s,background .2s,transform .2s var(--spring)}
+.scopt:hover{border-color:color-mix(in srgb,var(--tx) 22%,var(--ln))}.scopt:active{transform:scale(.98)}.scopt:disabled{opacity:.45;cursor:default}
+.scopt .sic{width:40px;height:40px;border-radius:12px}.scopt .sic .i{width:19px;height:19px}.scopt .st b{font-size:15px;font-weight:800}.scopt .st small{font-size:12.5px;color:var(--mu);font-weight:600;margin-top:1px}
+.scopt[aria-pressed=true]{border-color:color-mix(in srgb,var(--gr) 60%,transparent);background:color-mix(in srgb,var(--gr) 10%,var(--s2))}.scopt .ok{width:20px;height:20px;color:var(--gr);stroke-width:2.4}
+.scopt .sic.pk .i{fill:currentColor}
+.scstars{display:flex;justify-content:center;gap:6px;padding:2px 0 6px}.scstars button{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--mu);transition:transform .2s var(--spring),color .15s}.scstars button .i{width:30px;height:30px;stroke-width:1.6}
+.scstars button[aria-pressed=true]{color:#f5b301}.scstars button[aria-pressed=true] .i{fill:currentColor}.scstars button:hover{transform:scale(1.12)}
+.scn{text-align:center;color:var(--mu);font-size:13px;font-weight:600;margin:0 0 12px}.scrm{display:block;margin:12px auto 0;color:var(--rd);font-weight:700;font-size:13.5px;padding:6px 10px}
+@media(max-width:760px){dialog.scope{margin:auto 0 0;width:100%;max-width:none;border-radius:26px 26px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));border-bottom:0}dialog.scope[open]{animation:sheetup .28s var(--out)}dialog.scope .grab{display:block;width:40px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 10px}}
+
+/* rating: blue star and number; "Rate" when nobody rated it yet */
+.rt{display:inline-flex;align-items:center;gap:4px;color:var(--bl);font-weight:800;font-size:13px;line-height:1;padding:4px 6px;margin:-4px -6px;border-radius:9px;position:relative;z-index:2;font-variant-numeric:tabular-nums;transition:background .2s}
+.rt:hover{background:var(--blb)}.rt .i{width:14px;height:14px;fill:currentColor;stroke-width:1.4}.rt.none{color:var(--mu);font-weight:700}.rt.none .i{fill:none}.rt.mine .i{color:#f5b301}
+
+/* dish rows in a mensa (design): photo, name, diet and counter, rating over price */
+.drow{grid-template-columns:80px minmax(0,1fr) auto!important;gap:14px!important;cursor:pointer;border-radius:12px;transition:background .2s}.drows .drow{margin:0 -8px;padding:8px}.drow:hover{background:color-mix(in srgb,var(--s2) 60%,transparent)}
+.drow.sel{background:var(--s2)}.drow.sel .dp img{outline:2px solid var(--gr);outline-offset:1px}.drow.fav.sel .dp img{outline-color:var(--pk)}
+.dn{min-width:0}.dn a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dn p{flex-wrap:nowrap;overflow:hidden}.dn .ln{flex:none}
+.dr{justify-items:end;gap:6px}.dr b{font-size:15px;font-weight:800}.dp .heart.mini{z-index:2}
+.drows{padding:0 16px 8px}.drows .drow+.drow{border-top:1px solid var(--ln)}
+
+/* dish card (desktop): one tidy block, all cards the same height */
+.dgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))!important;gap:18px!important;align-items:stretch}
+.dcard{display:flex;flex-direction:column;padding:0!important;border-radius:22px!important;overflow:hidden;background:var(--s1);border:1px solid var(--ln);transition:transform .3s var(--out),box-shadow .3s,border-color .3s}
+.dcard:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.22);border-color:color-mix(in srgb,var(--tx) 16%,var(--ln))}
+.dcard .ph{aspect-ratio:16/10!important;border-radius:0!important;margin:0;background:var(--s2)}.dcard .ph .heart{width:38px!important;height:38px!important;top:10px!important;right:10px!important}
+.dcard .pchip{display:none;position:absolute;z-index:1;right:8px;bottom:8px;padding:4px 9px;border-radius:10px;background:rgba(12,16,14,.78);color:#fff;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.dcard .db{display:flex;flex-direction:column;flex:1;padding:14px 16px 14px;min-width:0}
+.dcard .dh{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:10px;margin:0!important}.dcard .dh h3{flex:1;min-width:0;margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard .dt2{flex:none;font-size:12px;padding:3px 9px;border-radius:9px}.dcard .dtm{display:none}
+.dcard .dm{display:flex;align-items:center;gap:8px;margin-top:7px;min-width:0}.dcard .tg{display:flex;align-items:center;gap:6px;flex:none}
+.dcard .where{position:relative;z-index:2;margin:0!important;min-width:0;display:flex;align-items:center;gap:5px;color:var(--bl);font-size:13px;font-weight:700}.dcard .where>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dcard .where .wk{color:var(--mu);font-weight:600}.dcard .where:hover>span{text-decoration:underline;text-underline-offset:2px}
+.dcard .desc{margin-top:10px!important;font-size:13.5px;color:var(--mu);opacity:1;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard .pr2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto!important;padding-top:12px}.dcard .pr2 .rt{font-size:16px}.dcard .pr2 .rt .i{width:17px;height:17px}.dcard .pr2 b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}.dcard .pr2 b small{font-size:12px;color:var(--mu);font-weight:600}
+.dcard.big .ph{aspect-ratio:16/9!important}.dcard.big .dh h3{font-size:21px}.dcard.big .desc{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.grid.few .dcard h3{margin-top:0}
+/* phone: two cards side by side with everything that matters */
+@media(max-width:760px){
+.dgrid,.grid.few:has(.dcard){grid-template-columns:1fr 1fr!important;gap:10px!important}
+.dcard{border-radius:18px!important}.dcard:hover{transform:none}.dcard .ph{aspect-ratio:4/3!important}.dcard .ph .heart{width:32px!important;height:32px!important;top:7px!important;right:7px!important}.dcard .ph .heart .i{width:16px;height:16px}
+.dcard .pchip{display:block}.dcard .db{padding:9px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-content:start}
+.dcard .dh{grid-column:1/-1}.dcard .dh h3{font-size:14.5px!important;line-height:1.25}.dcard .dtd{display:none}
+.dcard .dm{display:contents}.dcard .tg{grid-column:1/-1;margin-top:6px;min-width:0;overflow:hidden}.dcard .dtm{display:inline-flex;font-size:11px;padding:2px 7px}.dcard .tg .ln{font-size:9.5px;padding:2px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dcard .where{grid-column:1;margin-top:7px!important;font-size:12px}.dcard .where .i{width:12px;height:12px;flex:none}.dcard .where .wk{display:none}
+.dcard .desc{display:none}.dcard .pr2{display:contents}.dcard .pr2 .pz{display:none}.dcard .pr2 .rt{grid-column:2;align-self:end;font-size:12.5px;margin:7px -4px -3px 0;padding:3px 4px}.dcard .pr2 .rt .i{width:13px;height:13px}
+.dcard.big .db{display:flex}.dcard.big .dtd{display:inline-flex}.dcard.big .dm{display:flex}.dcard.big .dtm{display:none}.dcard.big .pr2{display:flex}.dcard.big .pr2 .pz{display:inline}.dcard.big .pchip{display:none}.dcard.big .desc{display:block}
+}
+
+/* Mensas view (desktop): mensas on the left, the chosen dish on the right */
+.vsw{display:inline-flex;gap:4px;padding:4px;border-radius:16px;background:var(--s2);border:1px solid var(--ln);margin:0 0 18px}
+.vsw button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:12px;font-weight:800;font-size:14px;color:var(--mu);transition:background .2s,color .2s}.vsw button .i{width:17px;height:17px}
+.vsw button[aria-pressed=true]{background:var(--s1);color:var(--tx);box-shadow:0 2px 10px rgba(0,0,0,.18)}.vsw button[aria-pressed=true] .i{color:var(--gr)}.vsw button:not([aria-pressed=true]):hover{color:var(--tx)}
+.mlay{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:22px;align-items:start}
+.mlay .mboxes{display:grid;grid-template-columns:1fr!important;gap:12px;max-width:none}
+.mprev{position:sticky;top:96px;display:grid;gap:12px;max-width:520px}.mprev:empty{display:none}
+.mpinfo{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--s1);border:1px solid var(--ln)}.mpinfo .st small.g{color:var(--gr)}.mpinfo .btn{min-height:40px;padding:0 14px;font-size:13.5px;background:var(--s2)}.mpinfo .btn .i{width:16px;height:16px}
+.mbox{border-radius:22px}.mhd{grid-template-columns:72px 1fr 36px!important}.mhd img,.mhd .bfill,.mhd>.ph{width:72px!important;height:72px!important}
+.mmap{border-top:1px solid var(--ln)}
+@media(max-width:999px){.mlay{grid-template-columns:1fr}.mprev{display:none}}
+@media(max-width:760px){.vsw{display:flex;width:100%}.vsw button{flex:1;justify-content:center}.drows{padding:0 12px 6px}.drow{grid-template-columns:68px minmax(0,1fr) auto!important;gap:12px!important}.dp,.dp img,.dp .nopic{width:68px!important;height:58px!important}.mhd{grid-template-columns:60px 1fr 32px!important}.mhd img,.mhd .bfill,.mhd>.ph{width:60px!important;height:60px!important}}
+
+/* dish popup in the study-place popup style */
+.dd .pdh{align-items:center}.dd .pdh .dt2{flex:none;font-size:12.5px;padding:4px 10px}.dloc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.dloc .where{display:inline-flex;align-items:center;gap:4px;color:var(--bl);font-weight:700}.dloc .where .i{width:14px;height:14px}
+.ddesc{color:var(--tx);opacity:.85;font-size:14.5px;margin:4px 0 2px}.dprice{align-items:center!important}.dprice b small{font-size:14px;color:var(--mu);font-weight:600}.dprice .rt{font-size:20px;margin:0}.dprice .rt .i{width:20px;height:20px}
+.dstars{display:flex;gap:4px;margin:4px 0}.dstars button{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mu);font-size:0}.dstars button .i{width:28px;height:28px;stroke-width:1.6}.dstars button[aria-pressed=true]{color:#f5b301}.dstars button[aria-pressed=true] .i{fill:currentColor}
+.pd .gk .sic .emo{font-size:16px}.gk a.where{color:var(--bl)}
+.pd .xph .nopic{position:absolute;inset:0}
+
+/* popups: the close button sits in the top right corner, Directions is light blue everywhere */
+dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:26px!important;right:26px!important;left:auto!important;float:none;width:40px;height:40px}
+.btn.dir,.li .act .btn.dir,.pfoot .btn.dir,:root[data-mode=dark] .btn.dir,:root[data-mode=dark] .li .act .btn.dir{background:var(--blb)!important;color:var(--bl)!important}
+.bhd{position:relative}.bhd h3 a::after{content:"";position:absolute;inset:-6px;border-radius:16px;z-index:1}.bhd .btn{position:relative;z-index:2}.bhd:hover h3 a{color:var(--gr)}.bgo{display:none}
+.rl2 li{grid-template-columns:10px minmax(0,1fr) auto auto}.rlist em.r{color:var(--rd)}
+@media(max-width:760px){.bhd .btn span{display:none}.bhd .btn{flex:none!important;width:44px;min-height:44px!important;padding:0}.bld header div{flex:1 1 0!important;min-width:0}}
+
+/* map card: the buttons stay inside, nothing squeezed */
+.li .act{flex-wrap:nowrap}.li .act .btn{min-width:0;padding:0 10px!important;white-space:nowrap}.li .act .heart.sq{flex:none;width:44px;height:44px;margin:0}
+.xh b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rlist li{grid-template-columns:10px minmax(0,1fr) auto auto}.rlist a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* phone map: tapping opens a popup (with an X); the list rows never fold out */
+.mpx{position:absolute;z-index:4;top:24px;right:24px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(12,16,14,.72);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.25)}.mpx .i{width:18px;height:18px}
+.bsheet.mpop{padding-top:12px!important}.bsheet.mpop .grab{margin-bottom:10px}.mpop.li{background:none!important;border:0!important;box-shadow:none!important}.mpop .xph{aspect-ratio:16/9;border-radius:16px}.mpop .act{position:sticky;bottom:0;background:var(--s1);padding:12px 0 2px!important}
+@media(max-width:760px){.mside .li.on>button{display:grid!important}.mside .li.on>.in{display:none}.mside .li.on{border:1px solid color-mix(in srgb,var(--gr) 55%,transparent)}.mside .li .cv{transform:rotate(-90deg)!important}}
+/* the figure: a white outline on the dark map, a black one on the light map */
+.me .fo{stroke:#15201a}:root[data-mode=dark] .me .fo{stroke:#fff}:root[data-mode=dark] .me svg{filter:drop-shadow(0 0 4px rgba(255,255,255,.25)) drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+/* labels move a little instead of covering each other */
+.pin span.b{translate:var(--dx,0px) var(--dy,0px);transition:translate .25s var(--out),transform .3s var(--spring),background .25s,opacity .25s}
+.pin span.b::after{height:calc(13px - var(--dy,0px))!important}
+.pin.sh span.b::after{display:none}.pin.sh::after{content:"";position:absolute;left:-4px;top:-9px;width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--s1)}
+.pin.mini::after{display:none}
