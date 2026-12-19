@@ -10,6 +10,10 @@
 // Every PUT that changes the list keeps the list it replaces in the history (last VERSIONS), so the site can undo
 // a change or bring back an older list. Restoring is just a PUT of the old list.
 //
+// Community ratings of mensa dishes (one star rating per device and dish, no account):
+//   GET  /ratings  → {"ratings": {dishKey: [average, count]}}
+//   POST /ratings  ← {"device": "<random id>", "key": dishKey, "r": 0–5}  → {"rating": [average, count]} (0 removes it)
+//
 // Only the website may call it from a browser (CORS); entries expire after ~13 months without a change.
 // Setup: see "Favourites sync" in the README.
 
@@ -18,6 +22,8 @@ const CODE = /^[a-z]{3,10}-[a-z]{3,10}-\d{4}$/;
 const MAX_FAVS = 300, MAX_LEN = 200, MAX_BODY = 400_000, MAX_LIKES = 1000;
 const TTL = 400 * 24 * 3600; // seconds
 const VERSIONS = 30;
+const DEVICE = /^[a-z0-9]{16,40}$/, MAX_DISHES = 3000, MAX_VOTES = 500;
+const avg = (votes) => { const v = Object.values(votes); return v.length ? [Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10, v.length] : null; };
 
 // ♥ and stars on dishes: two maps of at most MAX_LIKES short entries
 const str = (x) => typeof x === "string" && x.length <= MAX_LEN;
@@ -34,7 +40,7 @@ export default {
     const allowed = ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
     const cors = allowed ? {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, PUT",
+      "Access-Control-Allow-Methods": "GET, PUT, POST",
       "Access-Control-Allow-Headers": "Content-Type",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
@@ -45,6 +51,30 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { status: allowed ? 204 : 403, headers: cors });
     if (!allowed) return json(403, { error: "origin not allowed" });
+
+    if (new URL(req.url).pathname === "/ratings") {
+      const all = JSON.parse((await env.FAVS.get("ratings:all")) || "{}");
+      if (req.method === "GET") {
+        const ratings = {};
+        for (const [k, votes] of Object.entries(all)) { const a = avg(votes); if (a) ratings[k] = a; }
+        return json(200, { ratings });
+      }
+      if (req.method !== "POST") return json(405, { error: "method not allowed" });
+      const text = await req.text();
+      if (text.length > 2000) return json(413, { error: "too large" });
+      let body;
+      try { body = JSON.parse(text); } catch { return json(400, { error: "not JSON" }); }
+      const { device, key: dish, r } = body || {};
+      if (!DEVICE.test(device || "") || !str(dish) || !dish || !Number.isInteger(r) || r < 0 || r > 5) return json(400, { error: "expected {device, key, r: 0–5}" });
+      const votes = all[dish] || {};
+      if (r === 0) delete votes[device];
+      else if (votes[device] || Object.keys(votes).length < MAX_VOTES) votes[device] = r;
+      if (Object.keys(votes).length) all[dish] = votes; else delete all[dish];
+      const keys = Object.keys(all);
+      if (keys.length > MAX_DISHES) for (const k of keys.slice(0, keys.length - MAX_DISHES)) if (k !== dish) delete all[k];
+      await env.FAVS.put("ratings:all", JSON.stringify(all));
+      return json(200, { rating: all[dish] ? avg(all[dish]) : null });
+    }
 
     const m = new URL(req.url).pathname.match(/^\/favs\/([^/]+)(\/history)?$/);
     if (!m || !CODE.test(m[1])) return json(404, { error: "unknown path or invalid code" });
