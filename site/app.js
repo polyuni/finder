@@ -270,7 +270,7 @@ R.rooms = () => {
       <ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${all.map((r) => row(r)).join("")}</ul>${L.length > few ? `<button class="all" type="button" data-act="open" data-b="${b}" data-k="open${b}">${S.open.has(b) ? "Show fewer" : `Show all ${L.length} in ${b}`}</button>` : ""}</section>`; }).join("")}
     ${B.length > show.length ? `<p class="more"><button class="btn" type="button" data-act="bmore" data-k="bmore">Show ${B.length - show.length} more buildings</button></p>` : ""}`;
 };
-V.rooms = () => `<div class="wrap view">${ctlHead("rooms")}${WEEKEND() ? `<p class="only">It’s the weekend: these are the bookings of next week.</p>` : ""}${only()}<div id="res">${R.rooms()}</div></div>`;
+V.rooms = () => `<div class="wrap view">${ctlHead("rooms")}${WEEKEND() ? wknote("Weekend: showing next week’s bookings") : ""}${only()}<div id="res">${R.rooms()}</div></div>`;
 
 /* ---- Mensa ---- */
 const price = (d, g = S.pg) => d.p?.[g] == null ? "" : d.p[g].toFixed(2);
@@ -317,7 +317,7 @@ R.mensa = () => {
     ${T.length ? `<div class="head sec0"><h2>Food trucks ${dayWord(S.md)}</h2><p>No menus or prices are published, only what they sell</p></div><section class="mbox on"><ul class="drows">${T.map((v) => { const t = RAW.trucks.trucks[v.t], p = RAW.trucks.places[v.place], st = mensa.truckStatus(v, NOWD); return `<li class="drow"><span class="dp">${t.logo ? `<img src="${esc(t.logo)}" width="64" height="64" alt="" loading="lazy">` : `<span class="nopic">🚚</span>`}</span><div class="dn"><b>${esc(t.name)}</b><p>${esc(t.what || "")}${t.what ? ", " : ""}${esc(p?.name || v.where || "")}</p></div><div class="dr"><small>${esc(st.text)}</small></div></li>`; }).join("")}</ul></section>` : ""}
     ${M.length || T.length ? "" : `<div class="none-yet"><h2>Nothing like that ${dayWord(S.md)}</h2><p>${D.dishes.some((d) => d.i === S.md) ? "Remove a filter or pick another day under Today." : "No menus are published for that day."}</p><button class="btn main" type="button" data-act="clearmensa" data-k="clear">Clear filters</button></div>`}`;
 };
-V.mensa = () => `<div class="wrap view">${ctlHead("mensa")}${WEEKEND() ? `<p class="only">It’s the weekend: these are next week’s menus.</p>` : ""}${only()}<div id="res">${R.mensa()}</div></div>`;
+V.mensa = () => `<div class="wrap view">${ctlHead("mensa")}${WEEKEND() ? wknote("Weekend: showing next week’s menus") : ""}${only()}<div id="res">${R.mensa()}</div></div>`;
 
 /* ---- Trends: from the counts of the past weeks ---- */
 const stay = (s, t, d, wd = S.tday) => { const v = []; for (let m = t; m < Math.min(1320, t + d); m += 30) { const p = full(s, m, wd); if (p == null) return null; v.push(p); } return v.length ? Math.max(...v) : null; };
@@ -808,6 +808,7 @@ const locHtml = () => `<div class="slist loc"><button type="button" data-act="lo
 const ACT = {
   look(b) { look(document.documentElement.dataset.mode === "dark" ? "light" : "dark", b); },
   stroll, unpick() { pick(null); },
+  stalehide() { S.staleHid = META.run || META.updated; stale(); },
   showmap() { S.showOnly = smallMap(); if (sheet.open && !smallMap()) closeSheet(); },
   snow() { S.snow = !snowOn(); store.set("snow", S.snow); if (E3) { E3.snowy = S.snow ? 1 : 0; if (calm.matches || S.still) E3.snow.value = E3.snowy; E3.dirty = true; } $$("[data-act=snow]").forEach((x) => x.setAttribute("aria-checked", snowOn())); },
   still() { S.still = !S.still; store.set("still", S.still); document.documentElement.classList.toggle("still", S.still); if (E3) { E3.o.calm = calm.matches; E3.dirty = true; } $$("[data-act=still]").forEach((x) => x.setAttribute("aria-checked", !S.still)); toast(S.still ? "Animations off" : "Animations on"); },
@@ -920,7 +921,8 @@ document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !=
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
 const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; if (S.tab === "map") return mapTime(); if (["home", "saved", "predict", "lab"].includes(S.tab)) render(); else fill(); };
-const stale = () => { const el = $("#stale"), t = META.run || META.updated, old = t && Date.now() - t > 40 * 60e3; el.hidden = !(old || !navigator.onLine); el.innerHTML = !navigator.onLine ? `${ic("cloud")} You’re offline. These are the numbers from ${stamp(t)}.` : `${ic("clock")} The data is from ${stamp(t)}: the updates seem to be late.`; };
+const wknote = (t) => `<p class="wknote">${ic("cal")}<span>${t}</span></p>`;
+const stale = () => { const el = $("#stale"), t = META.run || META.updated, old = t && Date.now() - t > 60 * 60e3, off = !navigator.onLine; const show = (old || off) && !(old && !off && S.staleHid === t); el.hidden = !show; document.body.classList.toggle("hasstale", show); el.innerHTML = `<span class="sti">${ic(off ? "cloud" : "clock")}</span><span class="stt"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span>${off ? "" : `<button type="button" class="stx" data-act="stalehide" aria-label="Hide this note">${ic("x")}</button>`}`; };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
 const refresh = async () => { const day = NOWD.toDateString(); await load(); if (NOWD.toDateString() !== day) pickWhen(); index(); bubbles(); stale(); await Promise.all([pullFavs(), loadRatings()]); quiet(); };
 addEventListener("online", stale); addEventListener("offline", stale);
