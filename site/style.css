@@ -670,3 +670,23 @@ dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:
 .ctl2{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"a a b" "c n n"}
 .ctl2 .ctlN{grid-area:n;display:flex;align-items:center;min-width:0;margin-top:2px}.ctl2 .ctlN .wknote{margin:0}
 @media(max-width:760px){.ctl2{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"a a" "c b" "n n"}.ctl2 .ctlN{margin:0}}
+
+/* ==== Round 11e: Trends top in one row ==== */
+.tctl2{display:flex;align-items:center;gap:12px;margin:0 0 20px}
+.tctl2 .tA{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.tctl2 .tB{display:flex;align-items:center;gap:10px;flex:0 1 auto;min-width:0}
+.tctl2 .tswitch,.tctl2 .seg2{display:grid!important;grid-template-columns:1fr 1fr;gap:3px;height:56px;padding:4px!important;margin:0!important;border-radius:16px!important;border:1px solid var(--ln);background:var(--s2);width:auto!important;max-width:none}
+.tctl2 .tswitch a,.tctl2 .seg2 button{display:flex;align-items:center;justify-content:center;height:auto;min-height:0!important;padding:0 16px!important;border-radius:12px!important;font-weight:700;font-size:14px!important;white-space:nowrap;color:var(--mu)}
+.tctl2 .seg2 .shn{display:none}
+.tctl2 .campcard{flex:0 1 320px;width:auto!important;max-width:320px;height:56px;margin:0!important;padding:6px 10px 6px 6px;border-radius:16px;border:1px solid var(--ln);background:var(--s1)}
+.tctl2 .campcard .c1,.tctl2 .campcard .c4{width:42px;height:42px;border-radius:11px;object-fit:cover;flex:none}.tctl2 .campcard .st{flex:1;min-width:0}.tctl2 .campcard .st b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tbh h2{flex:1;min-width:0;font-size:22px;font-weight:800;margin:0}.tbh .tchip2{flex:none}
+@media(max-width:1100px){.tctl2 .fbtn3 .ft{display:none}.tctl2 .fbtn3{width:56px;padding:0}.tctl2 .fbtn3 b{position:absolute;top:-5px;right:-5px}}
+@media(max-width:760px){
+  .tctl2{flex-direction:column-reverse;align-items:stretch;gap:10px;margin-bottom:16px}
+  .tctl2 .tB{width:100%}.tctl2 .campcard{flex:1 1 auto;max-width:none;height:52px}.tctl2 .fbtn3{width:52px;height:52px}
+  .tctl2 .tA{gap:8px}.tctl2 .tswitch,.tctl2 .seg2{flex:1 1 0;min-width:0;height:44px;padding:3px!important;border-radius:14px!important}
+  .tctl2 .tswitch a,.tctl2 .seg2 button{padding:0 6px!important;font-size:12.5px!important;border-radius:10px!important}
+  .tctl2 .seg2 .lg{display:none}.tctl2 .seg2 .shn{display:inline}
+  .tbh h2{font-size:18px;flex-basis:100%}.tbh .tchip2{font-size:12px}
+}
