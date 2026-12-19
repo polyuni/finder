@@ -721,3 +721,14 @@ dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:
 .bkey i.g{background:#1fb573}.bkey i.a{background:#f6a93b}.bkey i.r{background:#ef6a50}
 @media(max-width:760px){.band3{display:flex!important;flex-direction:column}.band3 .pic3{order:-1;height:260px!important}.band3 .tx{padding:22px 20px 22px!important}.bsl{max-width:none}}
 @media(max-width:760px){.band3{align-items:stretch!important}.band3 .pic3{align-self:stretch;width:auto}.band3 .tx{align-self:stretch}}
+
+/* ==== Round 11h: phone map handle: a labelled pill instead of a bare arrow ==== */
+.mhide .mhl{display:none}
+@media(max-width:760px){
+  .mhide{left:50%!important;right:auto!important;top:-44px!important;margin:0!important;transform:translateX(-50%);width:auto!important;height:34px!important;padding:0 14px!important;border-radius:17px!important;border:1px solid var(--ln)!important;background:color-mix(in srgb,var(--s1) 94%,transparent)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 6px 18px rgba(0,0,0,.18)!important;display:flex!important;align-items:center}
+  .mhide>.i{display:none!important}
+  .mhide .mhl{display:flex;align-items:center;font-weight:800;font-size:12.5px;color:var(--tx);white-space:nowrap}
+  .mhide .mhl>span{display:flex;align-items:center;gap:6px}.mhide .mhl .i{width:15px;height:15px;transform:none!important}
+  .mhide .t2{display:none!important}#mv.sidehid .mhide .t1{display:none!important}#mv.sidehid .mhide .t2{display:flex!important}
+  #mv.sidehid .mhide{top:-48px!important}
+}
