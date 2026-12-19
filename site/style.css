@@ -599,3 +599,27 @@ dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:
 .pin span.b::after{height:calc(13px - var(--dy,0px))!important}
 .pin.sh span.b::after{display:none}.pin.sh::after{content:"";position:absolute;left:-4px;top:-9px;width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--s1)}
 .pin.mini::after{display:none}
+
+/* ==== Round 11b: map panel, one surface with clean sections ==== */
+.mside .mtop{gap:12px!important}
+.mlow{margin:4px -16px -16px!important;padding:14px 16px 0!important;border-radius:0!important;background:none!important;box-shadow:none!important;border-top:1px solid var(--ln);gap:10px!important}
+.mside .camp{gap:8px!important}.mside .camp img{aspect-ratio:4/3!important;border-radius:12px}
+.mnear{min-height:44px}
+.mnear .spill{flex:none;height:42px;padding:0 4px 0 4px;border:1px solid var(--ln);border-radius:14px;background:var(--s1)}
+.mnear .spill .fh{width:32px;height:32px;border-radius:10px}.mnear .spill .sm{padding:6px 8px 6px 4px}
+.mnear.mm .seg2{flex:1 1 auto!important;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;height:42px;border-radius:14px;background:var(--s2);border:1px solid var(--ln)}
+.mnear.mm .seg2 button{display:flex;align-items:center;justify-content:center;gap:6px;height:34px!important;padding:0 8px!important;border-radius:11px;font-size:13px!important;font-weight:700;white-space:nowrap;color:var(--mu);background:none;box-shadow:none}
+.mnear.mm .seg2 button .i{width:15px;height:15px;flex:none}
+.mnear.mm .seg2 button[aria-pressed=true]{background:var(--s1);color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+:root[data-mode=dark] .mnear.mm .seg2 button[aria-pressed=true]{background:color-mix(in srgb,var(--gr) 26%,var(--s1));color:#8ee6b0!important}
+.mnear.mm .sp2{display:none}
+.mlow .li{border:1px solid var(--ln)}
+#mlist{gap:8px}
+.mdl .dcard .ph{aspect-ratio:2/1!important}
+@media(max-width:760px){
+  .mlow{margin:0!important;padding:12px 0 0!important}
+  .mdl{grid-template-columns:1fr 1fr!important;gap:8px!important}.mdl .dcard .ph{aspect-ratio:4/3!important}
+  .mnear.mm .seg2 button{font-size:12.5px!important;padding:0 6px!important}
+}
+.mside .seg3 button:focus:not(:focus-visible),.mnear button:focus:not(:focus-visible){outline:none}
+@media(min-width:761px){#mlist{display:grid!important;align-content:start;gap:8px!important;padding-bottom:12px!important}#mlist>.mdl{gap:10px}}
