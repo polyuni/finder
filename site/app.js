@@ -185,8 +185,8 @@ const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : bpic(s.
 const V = {}, R = {};
 const card = (s, eager, big, home) => {
   const t = S.t, p = isNow(t) ? s.pct : full(s, t), f = ["Plenty of sockets", "Quiet", "Daylight", "Café", "Mensa"].filter((q) => s.q.includes(q)).slice(0, 1).map((q) => FEAT[q]), o = openAt(s, t);
-  return `<article class="card${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${home ? "" : heart(s.key, s.name)}</div>
-    <h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span>${near(s.b)}</span></p>
+  return `<article class="card${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}<span class="chip onp wchip">${ic("walk")}${near(s.b)}</span>${home ? "" : heart(s.key, s.name)}</div>
+    <h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
     ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : `<p class="has">${o === false ? `<span class="shut">${ic("clock")}Closed${isNow(t) ? " now" : ` at ${hm(t)}`}</span>` : ""}${s.s ? `<span>${ic("chair")}${s.s} seats</span>` : ""}${f.map(([i, x]) => `<span>${ic(i)}${x}</span>`).join("")}</p>`}${big ? `<div class="acts"><a class="btn main" href="#map-study-${s.b}">${ic("walk")}Show me the way</a></div>` : ""}</article>`;
 };
 const hist = (s, from) => { const T = []; for (let t = from; t <= 1290; t += 30) if (full(s, t) != null) T.push(t); if (!T.length) return `<p class="none-yet-s">No usual level for the rest of today yet.</p>`; return `<div class="hist" role="img" aria-label="${T.map((t) => `${hm(t)} ${full(s, t)}%`).join(", ")}">${T.map((t, j) => `<div class="${tone3(full(s, t))}${t === from ? " on" : ""}" title="${hm(t)}, ${full(s, t)}% full" style="--p:${Math.max(.1, full(s, t) / 100)};--j:${j}"><i></i></div>`).join("")}</div><div class="axis" aria-hidden="true"><span>${hm(T[0])}</span><span>${hm(T[T.length >> 1])}</span><span>${hm(T.at(-1))}</span></div>`; };
