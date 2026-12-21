@@ -219,7 +219,6 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 /* ---- Phone: room for the bottom nav ---- */
 @media(max-width:760px){#main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
 
-
 /* ---- Design: page controls and bottom sheets ---- */
 .ctlh{display:flex;align-items:center;gap:10px;margin:8px 0 12px}.ctlh h2{flex:1;font-size:26px;font-weight:800}.fbtn2{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:20px;background:var(--s2);font-weight:800;font-size:13px}.fbtn2 .i{width:17px;height:17px}.fbtn2 b{min-width:20px;height:20px;border-radius:10px;background:var(--gr);color:var(--bg);font-size:11px;display:grid;place-items:center;padding:0 5px}
 .sortrow{display:flex;align-items:center;gap:10px;margin-bottom:12px}.sortrow .sic{width:32px;height:32px;border-radius:12px}.sortrow .st b{font-size:16px}.sortrow .st small{font-size:12px}
@@ -344,7 +343,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .dr{text-align:right;display:grid;gap:3px}.dr b{font-size:14px;font-variant-numeric:tabular-nums}.rt{display:inline-flex;align-items:center;gap:3px;color:var(--bl);font-size:12px;font-weight:800;justify-content:flex-end}.rt .i{width:12px;height:12px;fill:currentColor}
 .mmap{display:flex;align-items:center;gap:6px;justify-content:center;padding:10px;border-top:1px solid var(--ln);color:var(--gr);font-weight:700;font-size:13.5px}.mmap .i{width:15px;height:15px}
 .dgrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))!important}
-.dcard{background:var(--s1);border:1px solid var(--ln);border-radius:20px;padding:12px}.dcard .ph{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:var(--s2)}.dcard .ph img{width:100%;height:100%;object-fit:cover}.dcard .ph .heart{position:absolute;right:10px;top:10px}
+
 .dh{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}.dh h3{font-size:17px;font-weight:800}.dh h3 a{color:var(--tx)}.dh .grow{flex:1}
 .where{display:flex;align-items:center;gap:5px;color:var(--bl);font-size:13px;font-weight:600;margin-top:4px}.where .i{width:14px;height:14px}
 .desc{font-size:13.5px;color:var(--tx);opacity:.85;margin-top:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -448,7 +447,7 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .mlow{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;margin:2px -16px -16px;padding:16px 16px 0;border-radius:24px 24px 20px 20px;background:color-mix(in srgb,var(--s2) 75%,var(--s1));box-shadow:0 -1px 0 var(--ln)}
 .mlow .li{background:var(--s1)}.mnear .sp2{flex:1}.mnear .st{flex:0 1 auto}.mnear .spill{display:flex;align-items:center;gap:8px}
 .mnear.mm .seg2{flex:0 1 auto;margin:0}.mnear.mm .seg2 button{padding:0 12px;height:34px;font-size:13px}
-.mdl{display:grid;gap:10px}.mdl .dcard{background:var(--s1)}
+.mdl{display:grid;gap:10px}
 @media(max-width:760px){.mlow{margin:0;padding:12px 0 0;border-radius:20px 20px 0 0;background:none;box-shadow:none}}
 /* Detail drawer: close at the top right, walking time at the top left, wider on desktop */
 
@@ -461,10 +460,8 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .mhd{grid-template-columns:88px 1fr 36px;padding:12px 14px}.mhd img,.mhd .bfill,.mhd>.ph{width:88px;height:88px;border-radius:14px}
 .mhd .mt b{font-size:17px}.dp,.dp img,.dp .nopic{width:80px;height:68px}.drow{gap:14px}
 /* Dish card (v10): title, line tag and diet pill in one row, blue place, one line of description, rating and price */
-.dcard .ph{aspect-ratio:16/10}.dcard .ph .heart{width:36px;height:36px;right:10px;top:10px}.dcard .ph .heart .i{width:18px;height:18px}
+
 .dh{flex-wrap:nowrap;margin-top:12px}.dh h3{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}.dh .ln{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);background:var(--s2);border-radius:6px;padding:3px 7px}.dh .dt2{flex:none}
-.dcard .where{margin-top:4px}.dcard .desc{-webkit-line-clamp:1;line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis;margin-top:18px}
-.dcard .pr2{display:flex;align-items:center;margin-top:10px}.dcard .pr2 .rt{display:inline-flex;align-items:center;gap:5px;color:var(--bl);font-size:17px;font-weight:800}.dcard .pr2 .rt .i{width:18px;height:18px;fill:currentColor}.dcard .pr2 b{font-size:17px;font-weight:800}
 
 /* Phone controls (v10 phone): Nearest with sort chips, then the campus box with the filter button beside it */
 .pchips{display:none}
@@ -482,7 +479,7 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 @media(max-width:860px){.bet{position:relative;top:auto}}.tswitch{position:relative;z-index:3}
 .tctl{display:grid;gap:12px;margin:0 0 16px}.tbig>h2{font-size:22px;font-weight:800}@media(max-width:760px){.tbig>h2{font-size:18px}}
 .ctlrow .fbtn2{flex:none}
-.dh{flex-wrap:wrap!important;row-gap:6px}.dcard{min-width:0;overflow:hidden}
+.dh{flex-wrap:wrap!important;row-gap:6px}
 
 @media(max-width:760px){.ctlrow>*{order:0!important}.ctlrow .sortrow{grid-row:1}.ctlrow .campcard{grid-row:2}.ctlrow .fbtn2{grid-row:2}
 .mside .camp img{display:block!important;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:4px}.mside .camp button{height:auto!important;border-radius:0!important;background:none!important;backdrop-filter:none!important}.mside .camp button[aria-pressed=true]{color:var(--tx)!important}.mside .camp [aria-pressed=true] img{box-shadow:0 0 0 2px var(--s1),0 0 0 4px var(--gr)}}
@@ -506,7 +503,7 @@ dialog.scope{margin:auto;width:min(420px,100vw - 24px);padding:14px;border-radiu
 dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:none}
 .sch{display:flex;align-items:center;gap:14px;padding:4px 4px 14px}.scp{flex:none;width:56px;height:56px;border-radius:14px;overflow:hidden;background:var(--s2);display:grid;place-items:center;color:var(--mu)}.scp img{width:100%;height:100%;object-fit:cover}
 .sch h2{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scl{color:var(--bl);font-size:13px;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.schr,.schx{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--s2);color:var(--hp);border:1px solid var(--ln)}.schx{color:var(--tx)}.schr .i{width:18px;height:18px}.schr[aria-pressed=true] .i{fill:currentColor}
+.schx{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--s2);color:var(--tx);border:1px solid var(--ln)}
 .scopts{display:grid;gap:10px}
 .scopt{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border-radius:18px;background:var(--s2);border:1px solid var(--ln);text-align:left;color:var(--tx);transition:border-color .2s,background .2s,transform .2s var(--spring)}
 .scopt:hover{border-color:color-mix(in srgb,var(--tx) 22%,var(--ln))}.scopt:active{transform:scale(.98)}.scopt:disabled{opacity:.45;cursor:default}
@@ -530,36 +527,15 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .drows{padding:0 16px 8px}.drows .drow+.drow{border-top:1px solid var(--ln)}
 
 /* dish card (desktop): one tidy block, all cards the same height */
-.dgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))!important;gap:18px!important;align-items:stretch}
-.dcard{display:flex;flex-direction:column;padding:0!important;border-radius:22px!important;overflow:hidden;background:var(--s1);border:1px solid var(--ln);transition:transform .3s var(--out),box-shadow .3s,border-color .3s}
-.dcard:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.22);border-color:color-mix(in srgb,var(--tx) 16%,var(--ln))}
-.dcard .ph{aspect-ratio:16/10!important;border-radius:0!important;margin:0;background:var(--s2)}.dcard .ph .heart{width:38px!important;height:38px!important;top:10px!important;right:10px!important}
-.dcard .pchip{display:none;position:absolute;z-index:1;right:8px;bottom:8px;padding:4px 9px;border-radius:10px;background:var(--photo-veil);color:var(--on-photo);font-weight:800;font-size:13px;font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.dcard .db{display:flex;flex-direction:column;flex:1;padding:14px 16px 14px;min-width:0}
-.dcard .dh{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:10px;margin:0!important}.dcard .dh h3{flex:1;min-width:0;margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dcard .dt2{flex:none;font-size:12px;padding:3px 9px;border-radius:9px}.dcard .dtm{display:none}
-.dcard .dm{display:flex;align-items:center;gap:8px;margin-top:7px;min-width:0}.dcard .tg{display:flex;align-items:center;gap:6px;flex:none}
-.dcard .where{position:relative;z-index:2;margin:0!important;min-width:0;display:flex;align-items:center;gap:5px;color:var(--bl);font-size:13px;font-weight:700}.dcard .where>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dcard .where .wk{color:var(--mu);font-weight:600}.dcard .where:hover>span{text-decoration:underline;text-underline-offset:2px}
-.dcard .desc{margin-top:10px!important;font-size:13.5px;color:var(--mu);opacity:1;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dcard .pr2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto!important;padding-top:12px}.dcard .pr2 .rt{font-size:16px}.dcard .pr2 .rt .i{width:17px;height:17px}.dcard .pr2 b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}.dcard .pr2 b small{font-size:12px;color:var(--mu);font-weight:600}
-.dcard.big .ph{aspect-ratio:16/9!important}.dcard.big .dh h3{font-size:21px}.dcard.big .desc{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
-.grid.few .dcard h3{margin-top:0}
+.dgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))!important;gap:16px!important;align-items:stretch}
+
 /* phone: two cards side by side with everything that matters */
 @media(max-width:760px){
-.dgrid,.grid.few:has(.dcard){grid-template-columns:1fr 1fr!important;gap:10px!important}
-.dcard{border-radius:18px!important}.dcard:hover{transform:none}.dcard .ph{aspect-ratio:4/3!important}.dcard .ph .heart{width:32px!important;height:32px!important;top:7px!important;right:7px!important}.dcard .ph .heart .i{width:16px;height:16px}
-.dcard .pchip{display:block}.dcard .db{padding:9px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-content:start}
-.dcard .dh{grid-column:1/-1}.dcard .dh h3{font-size:14.5px!important;line-height:1.25}.dcard .dtd{display:none}
-.dcard .dm{display:contents}.dcard .tg{grid-column:1/-1;margin-top:6px;min-width:0;overflow:hidden}.dcard .dtm{display:inline-flex;font-size:11px;padding:2px 7px}.dcard .tg .ln{font-size:9.5px;padding:2px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.dcard .where{grid-column:1;margin-top:7px!important;font-size:12px}.dcard .where .i{width:12px;height:12px;flex:none}.dcard .where .wk{display:none}
-.dcard .desc{display:none}.dcard .pr2{display:contents}.dcard .pr2 .pz{display:none}.dcard .pr2 .rt{grid-column:2;align-self:end;font-size:12.5px;margin:7px -4px -3px 0;padding:3px 4px}.dcard .pr2 .rt .i{width:13px;height:13px}
-.dcard.big .db{display:flex}.dcard.big .dtd{display:inline-flex}.dcard.big .dm{display:flex}.dcard.big .dtm{display:none}.dcard.big .pr2{display:flex}.dcard.big .pr2 .pz{display:inline}.dcard.big .pchip{display:none}.dcard.big .desc{display:block}
+.dgrid,.grid.few:has(.dc){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+
 }
 
 /* Mensas view (desktop): mensas on the left, the chosen dish on the right */
-.vsw{display:inline-flex;gap:4px;padding:4px;border-radius:16px;background:var(--s2);border:1px solid var(--ln);margin:0 0 18px}
-.vsw button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:12px;font-weight:800;font-size:14px;color:var(--mu);transition:background .2s,color .2s}.vsw button .i{width:17px;height:17px}
-.vsw button[aria-pressed=true]{background:var(--s1);color:var(--tx);box-shadow:0 2px 10px rgba(0,0,0,.18)}.vsw button[aria-pressed=true] .i{color:var(--gr)}.vsw button:not([aria-pressed=true]):hover{color:var(--tx)}
 .mlay{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:22px;align-items:start}
 .mlay .mboxes{display:grid;grid-template-columns:1fr!important;gap:12px;max-width:none}
 .mprev{position:sticky;top:96px;display:grid;gap:12px;max-width:520px}.mprev:empty{display:none}
@@ -567,11 +543,11 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .mbox{border-radius:22px}.mhd{grid-template-columns:72px 1fr 36px!important}.mhd img,.mhd .bfill,.mhd>.ph{width:72px!important;height:72px!important}
 .mmap{border-top:1px solid var(--ln)}
 @media(max-width:999px){.mlay{grid-template-columns:1fr}.mprev{display:none}}
-@media(max-width:760px){.vsw{display:flex;width:100%}.vsw button{flex:1;justify-content:center}.drows{padding:0 12px 6px}.drow{grid-template-columns:68px minmax(0,1fr) auto!important;gap:12px!important}.dp,.dp img,.dp .nopic{width:68px!important;height:58px!important}.mhd{grid-template-columns:60px 1fr 32px!important}.mhd img,.mhd .bfill,.mhd>.ph{width:60px!important;height:60px!important}}
+@media(max-width:760px){.drows{padding:0 12px 6px}.drow{grid-template-columns:68px minmax(0,1fr) auto!important;gap:12px!important}.dp,.dp img,.dp .nopic{width:68px!important;height:58px!important}.mhd{grid-template-columns:60px 1fr 32px!important}.mhd img,.mhd .bfill,.mhd>.ph{width:60px!important;height:60px!important}}
 
 /* dish popup in the study-place popup style */
-.dd .pdh{align-items:center}.dd .pdh .dt2{flex:none;font-size:12.5px;padding:4px 10px}.dloc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.dloc .where{display:inline-flex;align-items:center;gap:4px;color:var(--bl);font-weight:700}.dloc .where .i{width:14px;height:14px}
-.ddesc{color:var(--tx);opacity:.85;font-size:14.5px;margin:4px 0 2px}.dprice{align-items:center!important}.dprice b small{font-size:14px;color:var(--mu);font-weight:600}.dprice .rt{font-size:20px;margin:0}.dprice .rt .i{width:20px;height:20px}
+
+.ddesc{color:var(--tx);opacity:.85;font-size:14.5px;margin:4px 0 2px}
 .dstars{display:flex;gap:4px;margin:4px 0}.dstars button{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mu);font-size:0}.dstars button .i{width:28px;height:28px;stroke-width:1.6}.dstars button[aria-pressed=true]{color:var(--link)}.dstars button[aria-pressed=true] .i{fill:currentColor}
 .pd .gk .sic .emo{font-size:16px}.gk a.where{color:var(--bl)}
 .pd .xph .nopic{position:absolute;inset:0}
@@ -614,10 +590,10 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .mnear.mm .sp2{display:none}
 .mlow .li{border:1px solid var(--ln)}
 #mlist{gap:8px}
-.mdl .dcard .ph{aspect-ratio:2/1!important}
+
 @media(max-width:760px){
   .mlow{margin:0!important;padding:12px 0 0!important}
-  .mdl{grid-template-columns:1fr 1fr!important;gap:8px!important}.mdl .dcard .ph{aspect-ratio:4/3!important}
+  .mdl{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
   .mnear.mm .seg2 button{font-size:12.5px!important;padding:0 6px!important}
 }
 .mside .seg3 button:focus:not(:focus-visible),.mnear button:focus:not(:focus-visible){outline:none}
@@ -827,59 +803,90 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 
 /* ==== New design (design/static.html) 2: Mensa ==== */
 .cg{color:var(--accent)}
-/* Dishes / Mensas: underline tabs */
-.vsw{display:flex;gap:6px;margin:0 0 20px;padding:0;border:0;border-bottom:1px solid var(--track);border-radius:0;background:none;width:auto}
-.vsw button{display:flex;align-items:center;height:auto;padding:8px 18px 10px;margin-bottom:-1px;border-radius:0;border-bottom:3px solid transparent;background:none!important;box-shadow:none;font-size:17px;font-weight:800;color:var(--text-muted)!important}
-.vsw button .i{display:none}
-.vsw button[aria-pressed=true]{color:var(--text)!important;border-color:var(--accent)}
-/* diet tag: on the photo, in one of four tones */
+/* Dishes / Mensas: underline tabs in the header row */
+.vsw{display:flex;gap:6px;border-bottom:1px solid var(--track)}
+.vsw button{padding:8px 18px 10px;margin-bottom:-1px;border-bottom:3px solid transparent;font-size:17px;font-weight:800;color:var(--text-muted)}
+.vsw button[aria-pressed=true]{color:var(--text);border-color:var(--accent)}
+.ctl2.mn{margin-bottom:0}.ctl2.mn~#res{margin-top:20px}
+.ctl2.mn .ctlC b{font-size:24px;line-height:34px}
+.ctl2.mn .ctlC>span:not([class]){margin:0;padding:0;border:0;font-size:15px}
+/* diet tag, in one of four tones */
 .chip.tag,.dt2{--tc:var(--accent)}
 .t-fish{--tc:var(--link)!important}.t-meat{--tc:var(--warn)!important}.t-pork{--tc:var(--fav)!important}
-.chip.tag{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:14px;font-size:12.5px;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--tc) 22%,var(--surface));color:var(--tc);box-shadow:0 0 0 1px var(--scrim)}
-.dc .ph .chip.tag{position:absolute;z-index:1;right:12px;bottom:12px}
-/* dish card */
-.dc .ph{aspect-ratio:auto;height:200px}
-.dc .db{display:flex;flex-direction:column;gap:10px;flex:1;padding:16px 14px 12px}
-.dc h3{margin:0;font-size:19px}
-.dc .r1{display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap}
+.chip.tag{display:inline-flex;align-items:center;flex:none;gap:5px;height:28px;padding:0 11px;border-radius:14px;font-size:12.5px;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--tc) 22%,var(--surface));color:var(--tc);box-shadow:0 0 0 1px var(--scrim)}
+/* dish card: mensa and counter, name, tags, price and rating, description */
+.dc .db{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;padding:16px 14px 12px}
+.dc h3{margin:0;font-size:19px;font-weight:800;letter-spacing:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc .r1{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.dc .loc{display:flex;align-items:center;flex:none;gap:6px;max-width:calc(100% - 64px)}
 .ml{position:relative;z-index:2;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;color:var(--link);font-size:14px;font-weight:700;white-space:nowrap}
-.ml span{overflow:hidden;text-overflow:ellipsis}.ml .i{width:16px;height:16px}
+.ml span{overflow:hidden;text-overflow:ellipsis}.ml .i{flex:none;width:15px;height:15px}
 .dc .sep{width:4px;height:4px;border-radius:50%;background:var(--text-muted);flex:none}
-.dc .wk{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:13px;font-weight:700;color:var(--text-muted)}.dc .wk .i{width:15px;height:15px}
-.dc .grow{flex:1}
+.dc .wk{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:13px;font-weight:700;color:var(--text-muted);white-space:nowrap}.dc .wk .i{width:15px;height:15px}
 .cnt{display:inline-flex;align-items:center;flex:none;height:26px;padding:0 10px;border-radius:7px;background:var(--track);color:var(--text-muted);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.dc .cnt{flex:0 1 auto;min-width:0;padding:0 8px}.dc .cnt span{overflow:hidden;text-overflow:ellipsis}
+.dc .tgs{display:flex;flex-wrap:wrap;gap:6px;height:28px;margin:0 -1px;padding:1px;overflow:hidden}
 .dc .ds{margin:0;font-size:13px;font-weight:600;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dc .fo{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:12px;border-top:1px solid var(--track)}
-.price{font-size:20px;font-weight:800}.price small{font-size:12px;color:var(--text-muted)}
+.dc .fo,.pd .fo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dc .fo{margin-top:auto;padding-top:12px;border-top:1px solid var(--track)}
+.dc .tgs .chip.tag{height:26px}
+.price{min-width:0;font-size:20px;font-weight:800}.price small{font-size:12px;color:var(--text-muted)}
 /* rating: blue stars, empty ones on the track color; "Rate" in blue */
-.fo .rt,.fo .rt.none{gap:6px;margin:0;padding:0;color:var(--link);font-size:15px;font-weight:800}
+.fo .rt,.fo .rt.none{flex:none;gap:6px;margin:0;padding:0;color:var(--link);font-size:15px;font-weight:800}
 .fo .rt:hover{background:none}
 .stars{display:flex;align-items:center;gap:2px;color:var(--link)}
 .rt .stars .i{width:16px;height:16px;fill:currentColor;stroke:none}.stars .i.o{color:var(--track)}
 .stars::after{content:attr(data-n);display:none;margin-left:3px;color:var(--text)}
 /* Mensas view: a header per mensa, then its dishes */
 .mh{display:flex;align-items:center;gap:14px;margin:28px 0 12px}.mv>.mh:first-child{margin-top:0}
-.mh>img,.mh>.bf,.mh>svg{width:52px;height:52px;flex:none;border-radius:12px;object-fit:cover}
-.mh h3{font-size:20px;font-weight:800}
-.mh small{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--text-muted)}.mh small .i{width:15px;height:15px}
+.mh .sp{min-width:0}
+.mh>img,.mh>.bf,.mh>svg{width:52px;height:52px;flex:none;border-radius:12px;object-fit:cover;background:var(--surface-2)}
+.mh h3{margin:0;font-size:20px;font-weight:800;letter-spacing:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mh small{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--text-muted);white-space:nowrap}.mh small .i{width:15px;height:15px}
 .btn.sm{height:40px;min-height:0;padding:0 16px;gap:8px;font-size:13px;background:var(--track);color:var(--text)}
-/* dish popup: price tiles, the price group from settings lit */
+/* dish popup: tags, mensa and counter in one row; price and rating */
+.dmeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.dmeta .cnt{height:20px}
+.dd .ddesc{margin-top:0;margin-bottom:0;font-size:14px;font-weight:600;opacity:1}
+.dd .fo{margin-top:4px;margin-bottom:12px}
+.dd .dstars{gap:6px;margin:0 -7px}.dd .dstars button .i{width:30px;height:30px}
+/* price tiles, the price group from settings lit; when it is on */
 .prc{display:flex;gap:8px}
 .prc>div{flex:1;padding:12px;border-radius:16px;background:var(--surface-2);border:1px solid transparent}
 .prc small{display:block;font-size:12px;font-weight:700;color:var(--text-muted)}.prc b{display:block;margin-top:4px;font-size:20px;font-weight:800}
 .prc .on{background:var(--selected);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}.prc .on small,.prc .on b{color:var(--on-selected)}
-.tcard.when{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tcard.when small{display:block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted)}.tcard.when b{font-size:13.5px}
+.when{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.when small{display:block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted)}.when b{font-size:13.5px}
+/* heart / rating popup: the X in the top right corner */
+.sch .schx{align-self:flex-start;margin:-6px -6px 0 0;border:0}
+/* no dishes: clear the filters, or go back to now */
+.nyb{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+@media(min-width:761px){
+.ctl2.mn{grid-template-columns:max-content minmax(0,1fr) max-content}
+.ctl2.mn .ctlC{grid-area:1/1/2/3}
+.ctl2.mn .vsw{grid-area:1/3/2/4;justify-self:end}
+.ctl2.mn .ctlN{grid-area:2/2/3/3;justify-self:start}
+.ctl2.mn .sortpill{grid-area:2/3/3/4;justify-self:end}
+.mv .dgrid .dc .ph{height:170px}
+}
 @media(max-width:760px){
-.vsw button{flex:1;justify-content:center;padding:8px 4px 10px;font-size:15px}
-.dc .ph{height:122px}
-.dc .db{padding:10px 6px 6px;gap:7px}
-.dc h3{height:36px;font-size:14.5px;line-height:18px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.dc .r1{flex-wrap:wrap;gap:5px}.ml{gap:3px;font-size:12px}.ml .i{width:13px;height:13px}
-.dc .sep,.dc .ds{display:none}.dc .wk{order:5;flex-basis:100%;font-size:12px}
-.dc .cnt{height:18px;padding:0 5px;border-radius:5px;font-size:8.5px;letter-spacing:.04em}
-.dc .fo{padding-top:9px}.price{font-size:14.5px}.fo .rt,.fo .rt.none{font-size:14px}
+.ctl2.mn{grid-template-areas:"c b" "a a" "u u"}
+.ctl2.mn:has(.ctlN){grid-template-areas:"c b" "a a" "u u" "n n"}
+.ctl2.mn .vsw{grid-area:u}
+.ctl2.mn .ctlC b{font-size:16px;line-height:20px}
+.ctl2.mn .ctlC>span:not([class]){font-size:12px}
+.vsw button{flex:1;padding:8px 4px 10px;font-size:15px;text-align:center}
+/* two compact cards side by side: mensa, counter, name, tags, price and rating */
+.dc .ph{height:104px}
+.dc .db{padding:8px 6px 6px;gap:5px}
+.dc h3{font-size:14.5px;line-height:18px;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* line 1: mensa; line 2: counter and walk */
+.dc .r1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px}.dc .loc{display:contents}.dc .sep{display:none}
+.ml{font-size:12px}.dc .ml{grid-area:1/1/2/3;justify-self:start;max-width:100%;gap:3px}.dc .ml .i{width:13px;height:13px}
+.dc .wk{grid-area:2/2;gap:2px;font-size:12px}.dc .wk .i{width:13px;height:13px}
+.dc .ds{display:none}
+.dc .cnt{grid-area:2/1;justify-self:start;height:18px;max-width:100%;padding:0 5px;border-radius:5px;font-size:8.5px;letter-spacing:.04em}
+.dc .tgs{gap:4px;height:22px}.dc .tgs .chip.tag{height:20px;padding:0 7px;gap:3px;font-size:10.5px}
+.dc .fo{padding-top:7px}.price{font-size:14.5px}.price small{font-size:10.5px}.fo .rt,.fo .rt.none{font-size:14px}
 .stars .i:not(:first-child){display:none}.stars::after{display:inline}
-.dc .heart{top:8px;right:8px}.dc .ph .chip.tag{right:8px;bottom:8px;height:24px;padding:0 9px;font-size:11px}
 .mh{margin:22px 0 10px}.mh>img,.mh>.bf,.mh>svg{width:44px;height:44px}.mh h3{font-size:17px}.mh .btn span{display:none}.mh .btn.sm{width:40px;padding:0}
 }
 
@@ -1161,7 +1168,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 }
 
 /* --- underline tabs --- */
-.vsw button[aria-pressed=true] { background: none; box-shadow: none; }
 .trendsv .tswitch { border: 0; }
 .trendsv .tswitch a { cursor: pointer; }
 
