@@ -216,7 +216,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .tstats{display:flex;gap:8px;margin:12px 0 8px;max-width:720px}.tstat{flex:1;min-width:0;border-radius:16px;background:var(--s2);padding:12px 16px}.tstat small{display:block;font-weight:700;font-size:12px;color:var(--mu)}.tstat b{display:block;font-weight:800;font-size:20px}.tstat span{font-weight:600;font-size:12px;color:var(--mu)}
 .tbody,.pbody{margin-top:24px}
 .panel.wk{background:var(--s1);border:1px solid var(--ln);border-radius:20px;padding:16px 18px}.panel.wk .wkg{gap:3px}.panel.wk .wkg>*{border-radius:6px}
-/* ---- Phone: no big hero on the pages (design): a plain page title under the top bar ---- */
+/* ---- Phone: room for the bottom nav ---- */
 @media(max-width:760px){#main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
 
 
@@ -1029,9 +1029,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 }
 
 /* ==== New design (design/static.html) 7: Main page ==== */
-/* Sub-pages: no photo hero, the header row carries the title */
-#hero:not(.tall){display:none}
-#hero:not(.tall)~#main{margin-top:0;padding-top:84px}
 /* Home: framed hero card */
 #hero.tall{margin:94px 24px 0;height:400px;min-height:0;border-radius:28px;color:var(--text);background:var(--surface-2)}
 #hero.tall .pics{border-radius:28px}
@@ -1069,7 +1066,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .band h2{font-size:40px;font-weight:900;line-height:1.05}
 .band p{margin-top:12px;color:var(--text-muted);font-weight:700}
 @media(max-width:760px){
-#hero:not(.tall)~#main{padding-top:64px}
 #hero.tall{margin:72px 16px 0;height:360px;border-radius:24px}
 #hero.tall .pics{border-radius:24px}
 #hero.tall .lead{bottom:20px;padding:0 20px}
