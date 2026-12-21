@@ -1329,11 +1329,10 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 }
 
 /* --- header row: desktop top bar + phone header ---
-   Stays position:fixed (the page under it is not a flex column), drawn as
-   the design's full-width sticky band. The blur sits on ::before so the
-   header does not become the containing block of the fixed phone nav. */
-.nav { inset: 0 0 auto; gap: 12px; padding: 14px 24px; pointer-events: auto; }
-.nav::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+   Stays position:fixed, but has no band of its own: transparent, and clicks
+   pass through the empty area. Only the pills (logo, tabs, tools) catch them. */
+.nav { inset: 0 0 auto; gap: 12px; padding: 14px 24px; background: none; pointer-events: none; }
+.nav > * { pointer-events: auto; }
 .brand .logo { border-radius: 50%; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
 @media (min-width: 761px) {
   .brand.glass { border-radius: var(--pill); letter-spacing: normal; box-shadow: none; }
@@ -1344,7 +1343,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 }
 @media (max-width: 760px) {
   .nav { display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
-  .nav::before { background: color-mix(in srgb, var(--bg) 90%, transparent); }
   .brand span { display: none; }
   .brand .logo { width: 44px; height: 44px; }
   .tools { margin-left: auto; }
