@@ -34,27 +34,27 @@ node tools/port-diff.mjs --verbose > design/port-diff.txt   # every finding
 
 | Done | Section | Component | Static classes | Live file / function | Status | First finding |
 |---|---|---|---|---|---|---|
-| [ ] | tokens | Color + size tokens | `:root, body, body[data-mode=light]` | site/css/tokens.css | **identical** |  |
-| [ ] | shared-components | Base: icons + utilities | `.i .mu .row .cg` | site/style.css (top) | **differs** | desktop .i -> .i: width: 18px (live: 20px); height: 18px (live: 20px); stroke-width: 2 (live: 1.8) |
-| [ ] | shared-components | Button (+ Directions) | `.btn .btn.sm .btn.acc .btn.dir .btn.ghost .btn.sq` | app.js cardBtns(), route() | **differs** | desktop .btn -> .btn: gap: 8px (live: 9px); height: var(--control-h) (live: unset); flex: none (live: unset); … |
-| [ ] | shared-components | Chip | `.chip .chip.sel .chip.onp .chip.cnt` | app.js fchips(), tri() | **differs** | desktop .chip -> .chip: gap: 5px (live: 8px); height: 28px (live: 38px); padding: 0 11px (live: 0 14px); borde… |
-| [ ] | shared-components | Notice pill | `.notice` | app.js wknote(), stale() | **identical** |  |
-| [ ] | shared-components | Card + photo | `.card .img .img .tl` | app.js card() | **differs** | desktop .card -> .card: text-align: left (live: unset); cursor: pointer (live: unset) |
-| [ ] | shared-components | Favorite heart (round button) | `.rb .rb.on .i` | app.js heart(), saveBtn() | **differs** | desktop .rb -> .heart: display: flex (live: grid); align-items: center (live: unset); justify-content: center … |
-| [ ] | shared-components | Meter bar | `.bar .bar i` | app.js meter(), bar() | **differs** | desktop .bar i -> .meter i: display: block (live: unset); height: 100% (live: unset); background: var(--accent… |
-| [ ] | shared-components | Rating stars | `.stars .stars .i .stars .o .stars::after .rate` | app.js stars(), rate2() | **differs** | desktop .stars -> .stars: font-size: 14px (live: unset); font-weight: 800 (live: unset) |
-| [ ] | shared-components | Campus box + sort control + filter tile | `.box .sort .ft .dv` | app.js ctlHead() | **differs** | desktop .box -> .ctl2 .campcard: gap: 10px (live: 12px); width: 320px (live: auto); flex: none (live: 0 0 320p… |
-| [ ] | shared-components | Segmented pill | `.seg .seg button .seg button[aria-pressed=true]` | app.js avgOf() trends view (.seg2), .seg3 on map | **differs** | desktop .seg -> .trendsv .seg2: display: flex (live: grid); gap: 2px (live: 4px); background: var(--surface-2)… |
-| [ ] | shared-components | Underline tabs | `.ut .ut button .ut button[aria-pressed=true] .ut.s .ut.s button` | app.js mprev() (.vsw), trends (.tswitch) | **differs** | desktop .ut -> .vsw: padding: unset (live: 0); border-radius: unset (live: 0); background: unset (live: none);… |
-| [ ] | shared-components | Section title | `.st .st h2` | app.js roomsNow() (#main .head) | **differs** | desktop .st h2 -> #hero.tall~#main .head h2: margin: 0 (live: unset); letter-spacing: unset (live: -.02em) |
-| [ ] | shared-components | Today control (date/time + location) | `.today .today .tb .today .tb.off .today .ld .today .mn` | index.html .tools, app.js tchip(), topChips() | **differs** | desktop .today -> .tools: flex: none (live: unset); box-shadow: unset (live: none) |
-| [ ] | shared-components | Header row (desktop top bar) | `.top .brand .logo .tabs .tabs a .tabs a[aria-current]` | index.html header#nav, nav#tabs | **differs** | desktop .top -> .nav: position: sticky (live: unset); top: 0 (live: unset); z-index: 10 (live: unset); display… |
-| [ ] | shared-components | Phone header | `.phd .phd .logo` | index.html header#nav (phone media) | **differs** | phone .phd -> .nav: position: sticky (live: unset); top: 0 (live: unset); z-index: 10 (live: unset); display: … |
-| [ ] | shared-components | Notification bell + popover | `.bell .bell b .ntf .ntf .pv .pvh .nti .nti .ic .nti .nd .nti .nb` | index.html #ntf, app.js wknote()/stale() | **differs** | desktop .bell -> .tools .bell: display: none (live: flex); color: unset (live: var(--text)) |
-| [ ] | shared-components | Page header row (title + controls) | `.head .head .ht .head .hi .head h1 .head .hs .head .ctl` | app.js ctlHead() | **differs** | desktop .head -> .ctl2: display: grid (live: unset); grid-template-columns: auto 1fr auto (live: minmax(0,1fr)… |
-| [ ] | shared-components | Popup (building / study place / dish) | `.ov .pop .pop>.img .pop .ph-h .pop .x .pop .act .pop .sec` | app.js openSheet(), DETAIL, pfoot() | **differs** | missing: .ov |
-| [ ] | shared-components | Popup pieces (tiles, panels, sparkline) | `.tiles .tile .big .gk .cap .pnl .spk` | app.js DETAIL, gk(), spark(), lchart() | **differs** | missing: .tiles |
-| [ ] | shared-components | Phone nav (bottom bar) | `.nav .nav a .nav a .i .nav a[aria-current] .nav a[aria-current] .i` | index.html nav#tabs (phone media) | **differs** | phone .nav -> .tabs: flex: none (live: unset); position: relative (live: fixed); z-index: 15 (live: unset); pa… |
+| [x] | tokens | Color + size tokens | `:root, body, body[data-mode=light]` | site/css/tokens.css | **identical** |  |
+| [x] | shared-components | Base: icons + utilities | `.i .mu .row .cg` | site/style.css (top) | **differs** | desktop .i -> .i: width: 18px (live: 20px); height: 18px (live: 20px); stroke-width: 2 (live: 1.8) |
+| [x] | shared-components | Button (+ Directions) | `.btn .btn.sm .btn.acc .btn.dir .btn.ghost .btn.sq` | app.js cardBtns(), route() | **differs** | desktop .btn -> .btn: gap: 8px (live: 9px); height: var(--control-h) (live: unset); flex: none (live: unset); … |
+| [x] | shared-components | Chip | `.chip .chip.sel .chip.onp .chip.cnt` | app.js fchips(), tri() | **differs** | desktop .chip -> .chip: gap: 5px (live: 8px); height: 28px (live: 38px); padding: 0 11px (live: 0 14px); borde… |
+| [x] | shared-components | Notice pill | `.notice` | app.js wknote(), stale() | **identical** |  |
+| [x] | shared-components | Card + photo | `.card .img .img .tl` | app.js card() | **differs** | desktop .card -> .card: text-align: left (live: unset); cursor: pointer (live: unset) |
+| [x] | shared-components | Favorite heart (round button) | `.rb .rb.on .i` | app.js heart(), saveBtn() | **differs** | desktop .rb -> .heart: display: flex (live: grid); align-items: center (live: unset); justify-content: center … |
+| [x] | shared-components | Meter bar | `.bar .bar i` | app.js meter(), bar() | **differs** | desktop .bar i -> .meter i: display: block (live: unset); height: 100% (live: unset); background: var(--accent… |
+| [x] | shared-components | Rating stars | `.stars .stars .i .stars .o .stars::after .rate` | app.js stars(), rate2() | **differs** | desktop .stars -> .stars: font-size: 14px (live: unset); font-weight: 800 (live: unset) |
+| [x] | shared-components | Campus box + sort control + filter tile | `.box .sort .ft .dv` | app.js ctlHead() | **differs** | desktop .box -> .ctl2 .campcard: gap: 10px (live: 12px); width: 320px (live: auto); flex: none (live: 0 0 320p… |
+| [x] | shared-components | Segmented pill | `.seg .seg button .seg button[aria-pressed=true]` | app.js avgOf() trends view (.seg2), .seg3 on map | **differs** | desktop .seg -> .trendsv .seg2: display: flex (live: grid); gap: 2px (live: 4px); background: var(--surface-2)… |
+| [x] | shared-components | Underline tabs | `.ut .ut button .ut button[aria-pressed=true] .ut.s .ut.s button` | app.js mprev() (.vsw), trends (.tswitch) | **differs** | desktop .ut -> .vsw: padding: unset (live: 0); border-radius: unset (live: 0); background: unset (live: none);… |
+| [x] | shared-components | Section title | `.st .st h2` | app.js roomsNow() (#main .head) | **differs** | desktop .st h2 -> #hero.tall~#main .head h2: margin: 0 (live: unset); letter-spacing: unset (live: -.02em) |
+| [x] | shared-components | Today control (date/time + location) | `.today .today .tb .today .tb.off .today .ld .today .mn` | index.html .tools, app.js tchip(), topChips() | **differs** | desktop .today -> .tools: flex: none (live: unset); box-shadow: unset (live: none) |
+| [x] | shared-components | Header row (desktop top bar) | `.top .brand .logo .tabs .tabs a .tabs a[aria-current]` | index.html header#nav, nav#tabs | **differs** | desktop .top -> .nav: position: sticky (live: unset); top: 0 (live: unset); z-index: 10 (live: unset); display… |
+| [x] | shared-components | Phone header | `.phd .phd .logo` | index.html header#nav (phone media) | **differs** | phone .phd -> .nav: position: sticky (live: unset); top: 0 (live: unset); z-index: 10 (live: unset); display: … |
+| [x] | shared-components | Notification bell + popover | `.bell .bell b .ntf .ntf .pv .pvh .nti .nti .ic .nti .nd .nti .nb` | index.html #ntf, app.js wknote()/stale() | **differs** | desktop .bell -> .tools .bell: display: none (live: flex); color: unset (live: var(--text)) |
+| [x] | shared-components | Page header row (title + controls) | `.head .head .ht .head .hi .head h1 .head .hs .head .ctl` | app.js ctlHead() | **differs** | desktop .head -> .ctl2: display: grid (live: unset); grid-template-columns: auto 1fr auto (live: minmax(0,1fr)… |
+| [x] | shared-components | Popup (building / study place / dish) | `.ov .pop .pop>.img .pop .ph-h .pop .x .pop .act .pop .sec` | app.js openSheet(), DETAIL, pfoot() | **differs** | missing: .ov |
+| [x] | shared-components | Popup pieces (tiles, panels, sparkline) | `.tiles .tile .big .gk .cap .pnl .spk` | app.js DETAIL, gk(), spark(), lchart() | **differs** | missing: .tiles |
+| [x] | shared-components | Phone nav (bottom bar) | `.nav .nav a .nav a .i .nav a[aria-current] .nav a[aria-current] .i` | index.html nav#tabs (phone media) | **differs** | phone .nav -> .tabs: flex: none (live: unset); position: relative (live: fixed); z-index: 15 (live: unset); pa… |
 | [ ] | main | Hero + search (ask) | `.hero .hero>.img .hero h1 .hero p .ask .ask small .ask input .go` | index.html #hero, .ask | **differs** | desktop .hero -> #hero.tall: position: relative (live: unset); margin: 0 24px (live: 94px 24px 0); overflow: h… |
 | [ ] | main | Summary cards | `.sum .sum .card .sum h3 .sum p` | app.js roomsNow(), tile() | **differs** | desktop .sum .card -> .now a: display: flex (live: block); flex-direction: column (live: unset); overflow: hid… |
 | [ ] | main | Best place right now (big card + grid) | `.best .best .big-c .best .big-c .img .best .big-c h4` | app.js roomsNow() (.duo), card(big) | **differs** | desktop .best -> .duo: grid-template-columns: 1.5fr 1fr 1fr (live: 1.5fr 2fr) |
@@ -86,5 +86,36 @@ node tools/port-diff.mjs --verbose > design/port-diff.txt   # every finding
 | [ ] | trends | Week heat map | `.hm .hm .d>i .hm .td>i .hm .fc>i` | app.js weekGrid(), heatCell() | **differs** | desktop .hm -> .wkg: margin-top: 18px (live: unset) |
 | [ ] | trends | Calmest day + hours/days bars | `.calm .hrs .days` | trends.js calmestDay(), weekly() | **missing** | missing: .calm |
 | [ ] | trends | Legend / scale | `.lgd .scale .sw` | trends.js details() (.trkey) | **differs** | missing: .lgd |
+
+## Section 1 port notes (tokens + shared components)
+
+Ported into the last section of `site/style.css` ("SHARED COMPONENTS").
+Not ported, or ported differently:
+
+- `.row` (flex utility): the live `.row` is the classroom timeline row, so the
+  name clashes. Left as is. `.cr` (danger text) clashes with the footer
+  `.cr` block, so it is not added.
+- Header (`.top`, `.phd`): kept `position: fixed` (the page is not a flex
+  column) but drawn as the full-width blurred band at the top. Blur sits on
+  `.nav::before`, so the header is not the containing block of the fixed
+  phone nav. z-index stays 30 (other fixed layers depend on it).
+- Phone nav (`.nav`): kept `position: fixed` at the bottom, same reason.
+- `.ft` was mapped to `.fbtn3` (Filters button); the real fav tile is
+  `.ctl2 .sortpill .fh`, which now matches `.ft`. `.fbtn3` keeps the ghost look.
+- `.today .mn` was mapped to `.tools .tdiv` (the divider = `.dv`); the menu
+  button `.tools .tool` already matches `.mn`.
+- Popup `.sec` wrappers: not added to the DETAIL templates; spacing comes
+  from `.pd > *` side margins instead. The popup X keeps the live
+  `padding + background-clip` trick instead of an inner `<span>`.
+- Popup X on desktop sits over the photo (photo comes first, as in the
+  design); on phones the title row comes first and is level with the X.
+- `.pnl.bd`, `.pnl svg.ch`, `.pnl .ax`, `.feats`, `.li`: no live markup yet
+  (left for the sections that use them).
+- Card photo height 200px is applied on desktop only; phone card size is left
+  to the Study section port.
+- Shadows use `var(--shadow)` instead of the design's rgba values (no
+  hard-coded colors); the side-popup backdrop uses `--overlay` at 55%.
+- Scope popup (mensa ♥) shows a heart button where the X would be: left for
+  the Mensa section.
 
 **Count:** missing 2 · differs 48 · identical 2
