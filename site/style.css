@@ -890,42 +890,129 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .mh{margin:22px 0 10px}.mh>img,.mh>.bf,.mh>svg{width:44px;height:44px}.mh h3{font-size:17px}.mh .btn span{display:none}.mh .btn.sm{width:40px;padding:0}
 }
 
-/* ==== New design (design/static.html) 3: Map ==== */
-/* building labels (pins): level-colored text with a ring; plain ones in --text; the chosen one inverted */
-#pins .pin .b{height:30px!important;padding:0 11px!important;border:0!important;background:var(--surface)!important;color:var(--text)!important;font-size:12.5px!important;box-shadow:0 6px 16px var(--shadow)!important}
+/* ==== New design (design/static.html) 3: Map (design/parts/map.css) ==== */
+/* building labels (.pin): level-colored text with a ring, 9px stem; the chosen one lights up in --accent */
+.pin span.b{bottom:9px;gap:6px}
+.pin span.b::after{width:3px;margin-left:-1.5px;border-radius:0;height:calc(9px - var(--dy,0px))!important}
+#pins .pin .b{height:30px!important;padding:0 11px!important;border:0!important;border-radius:var(--pill)!important;background:var(--surface)!important;color:var(--text)!important;font-size:12.5px!important;font-weight:800;box-shadow:0 6px 16px var(--shadow)!important}
 #pins .pin.g .b{color:var(--accent)!important;box-shadow:inset 0 0 0 2px var(--accent),0 6px 16px var(--shadow)!important}
 #pins .pin.a .b{color:var(--warn)!important;box-shadow:inset 0 0 0 2px var(--warn),0 6px 16px var(--shadow)!important}
 #pins .pin.r .b{color:var(--danger)!important;box-shadow:inset 0 0 0 2px var(--danger),0 6px 16px var(--shadow)!important}
-#pins .pin.on .b{height:40px!important;padding:0 16px!important;background:var(--text)!important;color:var(--bg)!important;box-shadow:0 8px 20px var(--shadow)!important}
+#pins .pin.on .b{height:40px!important;padding:0 16px!important;background:var(--accent)!important;color:var(--on-accent)!important;box-shadow:0 8px 20px var(--shadow)!important}
 #pins .pin.mini:not(.on):not(:hover) .b{width:20px;height:20px!important;padding:0!important;border:4px solid var(--surface)!important;background:var(--c,var(--text-muted))!important;box-shadow:0 2px 6px var(--shadow)!important}
 #pins .pin.mini.g{--c:var(--accent)}#pins .pin.mini.a{--c:var(--warn)}#pins .pin.mini.r{--c:var(--danger)}
-/* panel: one surface; the handle sits on its right edge */
-.mside{border-radius:var(--radius-lg);border:1px solid var(--border);box-shadow:0 14px 40px var(--shadow)}
-.mhide{width:28px!important;height:64px!important;margin-top:-32px!important;border-radius:0 14px 14px 0!important;color:var(--text-muted)!important;box-shadow:none!important}
-.mtop .seg3 button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
-.camp button[aria-pressed=true]{color:var(--accent)}
-.camp button[aria-pressed=true] img{outline:2px solid var(--accent);outline-offset:0}
-.mnear .sic{width:36px;height:36px;border-radius:12px;background:var(--selected)!important;color:var(--accent)!important}
-.mnear .st b{font-size:14px;font-weight:800}.mnear .st small{font-size:12px;font-weight:700}
-.mlist .li{border-radius:16px}
-.mlist .li>button img{width:48px;height:48px;border-radius:12px}
-.mlist .li .lt b{font-size:15px;font-weight:800}.mlist .li .lt small{font-size:12.5px;font-weight:700;color:var(--text-muted)}
-.mlist .li .meter{height:5px}
-/* expanded card: Walk there in --accent, Directions in --link */
-.mlist .act .btn,.mpop .act .btn{height:46px;min-height:0;border-radius:var(--radius-sm);font-weight:800}
+/* the live marker is never covered by a label; outline: black on the light map, white on the dark one */
+#pins .me{z-index:6!important;pointer-events:none}
+.me .fo{stroke:var(--text)}
+/* zoom controls (.mctl) */
+#mv .mzoom{right:16px;bottom:16px;z-index:3;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#mv .mzoom button{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:14px;color:var(--text)}
+/* desktop panel (.mp): one surface, one scrolling body; the handle (.hdl) sits on its right edge */
+#mv .mside{left:16px;top:84px;bottom:16px;width:400px;z-index:5;display:flex;flex-direction:column;gap:0!important;padding:0!important;border-radius:24px;background:var(--surface)!important;border:1px solid var(--border);box-shadow:0 14px 40px var(--shadow);transition:transform .35s}
+#mv.sidehid .mside{transform:translateX(calc(-100% - 16px))}
+#mv .mhide{left:100%;right:auto!important;top:50%;width:28px!important;height:64px!important;margin-top:-32px!important;border-radius:0 14px 14px 0!important;background:var(--surface)!important;border:1px solid var(--border)!important;border-left:0!important;display:flex;align-items:center;justify-content:center;color:var(--text-muted)!important;box-shadow:none!important}
+#mv .msin{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:12px;border-radius:inherit;scrollbar-width:thin}
+#mv .msin>*,#mv .mtop>*,#mv .mlow>*{flex:none}
+#mv .mtop,#mv .mlow{display:flex;flex-direction:column;gap:12px!important;margin:0!important;padding:0!important;border:0;border-radius:0!important;background:none!important;box-shadow:none!important;min-height:0;flex:none}
+#mv .mside .only{margin:0}
+/* Study places / Classrooms / Mensa (.seg.sq3) */
+#mv .seg3{display:flex;gap:2px;padding:4px;border-radius:16px;background:var(--surface-2);border:1px solid var(--border)}
+#mv .seg3 button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;height:36px;min-height:0;padding:0 10px;border-radius:12px;font-size:13px;font-weight:800;color:var(--text-muted);white-space:nowrap;box-shadow:none}
+#mv .seg3 button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+/* campus picker (.cps): selected name and frame light up in --accent */
+#mv .camp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px!important;margin:0}
+#mv .camp button{display:flex;flex-direction:column;align-items:center;gap:4px;height:auto!important;padding:0;border-radius:0!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;font-size:12px;font-weight:800;letter-spacing:normal;color:var(--text-muted)}
+#mv .camp img{display:block!important;flex:none;width:100%;height:54px;aspect-ratio:auto!important;margin:0;object-fit:cover;border-radius:12px;border:2px solid transparent;box-shadow:none!important;outline:0!important}
+:root[data-mode] #mv .camp button[aria-pressed=true]{color:var(--accent)!important;text-shadow:none;font-weight:800}
+#mv .camp button[aria-pressed=true] img{border-color:var(--accent)}
+/* Nearest to you (.nr) with the small sort control (.sort.sm) */
+#mv .mnear{display:flex;align-items:center;gap:10px;min-height:0}
+#mv .mnear .sic{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:12px;background:var(--selected)!important;color:var(--accent)!important}
+#mv .mnear .st{flex:1;min-width:0;display:flex;flex-direction:column}
+#mv .mnear .st b{font-size:14px;font-weight:700}#mv .mnear .st small{font-size:12px;font-weight:700;color:var(--text-muted)}
+#mv .mnear .sp2{display:none}
+#mv .mnear .spill{display:flex;align-items:center;gap:6px;flex:none;height:40px;padding:0 10px 0 3px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13px;font-weight:800}
+#mv .mnear .spill .fh{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:var(--fav-bg);color:var(--fav)}
+#mv .mnear .spill .sep{width:1px;height:22px;margin:0 2px;background:var(--border)}
+#mv .mnear .spill .sm{display:flex;align-items:center;gap:6px;padding:0;font-size:13px;font-weight:800;color:var(--text)}
+/* Mensa: Dishes / Mensas in the shared segmented style (.seg), as tall as the sort control */
+#mv .mnear.mm .seg2{flex:1 1 auto!important;display:flex;gap:2px;height:auto;padding:4px;margin:0;border-radius:var(--pill);background:var(--surface-2);border:1px solid var(--border)}
+#mv .mnear.mm .seg2 button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:30px!important;min-height:0!important;padding:0 12px!important;border-radius:var(--pill);font-size:13px!important;font-weight:800;color:var(--text-muted);background:none;box-shadow:none;white-space:nowrap}
+:root[data-mode] #mv .mnear.mm .seg2 button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)!important;box-shadow:none}
+/* list rows (.lr): one clean column, every row its own bordered box */
+#mv #mlist{display:flex!important;flex-direction:column;align-items:stretch;gap:12px!important;flex:none;margin:0;padding:0!important;overflow:visible!important;scroll-snap-type:none}
+#mv .mlist .li{flex:none;margin:0;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:none}
+#mv .li>button{display:flex!important;align-items:center;gap:12px;width:100%;padding:10px;text-align:left}
+#mv .li>button>img,#mv .li>button>.bfill{flex:none;width:48px!important;height:48px!important;border-radius:12px;object-fit:cover}
+#mv .li .lt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#mv .li .lt b{font-size:15px;font-weight:800}#mv .li .lt small{font-size:12.5px;font-weight:700;color:var(--text-muted)}
+#mv .li .occ{display:flex;align-items:center;gap:10px;margin:0}
+#mv .li .occ .meter{flex:1;height:5px}#mv .li .occ b{font-size:13px;font-weight:800;min-width:0}
+#mv .li .cv{flex:none;display:flex;color:var(--text-muted);transform:none!important}
+/* expanded building card (.xc): photo with the walk chip, then name + hours, bar, tiles, features, places, buttons */
+#mv .mlist .li.on{padding:6px;border-radius:20px}
+#mv .li.on>.in>div{padding:0}
+:is(.li.on>.in,.mpop) .xph{position:relative;height:150px;aspect-ratio:auto;border-radius:15px;overflow:hidden;background:var(--surface-2)}
+:is(.li.on>.in,.mpop) .xph .chip{position:absolute;z-index:1;left:10px;top:10px}
+:is(.li.on>.in,.mpop) .bd{display:flex;flex-direction:column;gap:10px;padding:12px 8px 8px}
+:is(.li.on>.in,.mpop) .xh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0}
+:is(.li.on>.in,.mpop) .xh b{flex:1;min-width:0;font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.li.on>.in,.mpop) .xh small{display:flex;align-items:center;gap:5px;flex:none;font-size:12.5px;font-weight:700;color:var(--text-muted);white-space:nowrap}
+:is(.li.on>.in,.mpop) .xh small .i{width:14px;height:14px}
+:is(.li.on>.in,.mpop) .xs{margin:-6px 0 0;font-size:13px;font-weight:600;color:var(--text-muted)}
+:is(.li.on>.in,.mpop) .xbar{margin:0}
+:is(.li.on>.in,.mpop) .tile{min-width:0}:is(.li.on>.in,.mpop) .tile b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;font-weight:700;color:var(--text-muted)}.feats span{display:flex;align-items:center;gap:5px}.feats .i{width:15px;height:15px}
+:is(.li.on>.in,.mpop) .mini2{list-style:none;margin:0;padding:0;max-height:236px;overflow-y:auto;overscroll-behavior:contain}
+:is(.li.on>.in,.mpop) .mini2 li{display:flex;justify-content:space-between;gap:10px;min-height:0;padding:12px 4px;border-top:1px solid var(--track);font-size:15px;font-weight:800}
+:is(.li.on>.in,.mpop) .mini2 a{font-weight:800;color:var(--text)}
+:is(.li.on>.in,.mpop) .mini2 span{font-weight:800}
+:is(.li.on>.in,.mpop) .mini2 .g{color:var(--accent)}:is(.li.on>.in,.mpop) .mini2 .a{color:var(--warn)}:is(.li.on>.in,.mpop) .mini2 .r{color:var(--danger)}
+/* buttons: Walk there in --accent, Directions in --link (as on the study place card) */
+:is(#mv,#bsheet) .li .act{display:flex;gap:8px;padding:0!important;margin:0}
+:is(#mv,#bsheet) .li .act .btn{height:46px;min-height:0;padding:0 14px!important;border-radius:var(--radius-sm);font-size:14px;font-weight:800}
+:is(#mv,#bsheet) .li .act .btn.main{background:var(--accent)!important;color:var(--on-accent)!important}
+:is(#mv,#bsheet) .li .act .btn.dir{background:var(--link-bg)!important;color:var(--link)!important}
+:is(#mv,#bsheet) .li .act .heart.sq{width:46px;height:46px;border-radius:var(--radius-sm)}
+/* the slim bar with the handle: phones only */
+#mv .mdock{display:none}
+@media(min-width:761px){#mv .li.on>button{display:none!important}}
+@media(max-width:1120px){#mv .mside{width:340px}}
+@media(max-width:860px){#mv .mside{width:300px}}
 @media(max-width:760px){
-/* the collapse tab is attached to the top edge of the sheet; arrow down collapses, up expands */
-.mhide{left:50%!important;right:auto!important;top:auto!important;bottom:100%!important;margin:0 0 -1px -32px!important;transform:none;width:64px!important;height:28px!important;padding:0!important;border-radius:14px 14px 0 0!important;border:1px solid var(--border)!important;border-bottom:0!important;background:var(--surface)!important;color:var(--text)!important;box-shadow:0 -6px 16px var(--shadow)!important}
-#mv.sidehid .mhide{top:auto!important}
-.mhide>.i{display:block!important;width:20px;height:20px;transform:rotate(-90deg)}
-#mv.sidehid .mhide>.i{transform:rotate(90deg)}
-.mhide .mhl{display:none!important}
-.mside{border-radius:var(--radius-lg) var(--radius-lg) 0 0;border-bottom:0}
-/* phone popup: title row first, X in its top right corner (12px from the edges, 44px target) */
-#bsheet.mpop .mpop{display:flex;flex-direction:column}
-#bsheet.mpop .mpop .xh{order:-1;min-height:44px;display:flex;flex-direction:column;justify-content:center;padding:0 52px 0 4px;margin:0 0 12px}
-#bsheet.mpop .mpop .xh b{font-size:20px;font-weight:800}
-#bsheet.mpop .mpx{top:32px!important;right:12px!important;background-color:var(--surface-2)}
+/* phone sheet (.shp): a panel above the nav; its bottom edge is the title bar with the handle, so the handle never moves */
+#mv .mside{left:0;right:0;top:300px;bottom:calc(73px + env(safe-area-inset-bottom))!important;height:auto;width:auto;z-index:5;border-radius:24px 24px 0 0!important;border-bottom:0;box-shadow:0 -10px 30px var(--shadow)!important;transform:none!important;animation:none}
+#mv.sidehid .mside{top:auto}
+#mv.sidehid .msin{display:none}
+#mv .mhide{display:none!important}
+#mv .msin{padding:14px 12px 12px}
+#mv .mtop{position:static}
+#mv .seg3 .i{display:none}
+#mv .mdock{flex:none;display:flex;align-items:center;gap:10px;height:64px;padding:0 0 0 16px;border-top:1px solid var(--border)}
+#mv.sidehid .mside{border-top:0}
+#mv .mdock .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+#mv .mdock b{font-size:15px;font-weight:800}#mv .mdock small{font-size:12px;font-weight:700;color:var(--text-muted)}
+#mv .mdock .hp{align-self:stretch;flex:none;width:64px;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--border);color:var(--text)}
+#mv .mdock .hp>span{width:40px;height:40px;border-radius:14px;background:var(--surface-2);display:flex;align-items:center;justify-content:center}
+#mv.sidehid .mdock .hp .i{transform:rotate(180deg)}
+/* zoom only with the slim bar, just above it */
+#mv .mzoom{display:none}
+#mv.sidehid .mzoom{display:flex;bottom:calc(157px + env(safe-area-inset-bottom))}
+#mv .mzoom [data-zoom=turn]{display:none}
+/* no cards fold out on the phone: a tap opens the popup; the chosen row is framed */
+#mv .mside .li.on>.in{display:none}
+#mv .mlist .li.on{padding:0;border-radius:16px;border-color:var(--accent)}
+#mv .mnear.mm .seg2 button{padding:0 8px!important;font-size:12.5px!important}
+/* phone popup (.pop): the shared popup look; X sticky in the top right, title row level with it */
+#bsheet.mpop{display:flex;flex-direction:column;max-height:92vh;padding:0 6px!important;border:1px solid var(--border);border-bottom:0;border-radius:28px 28px 0 0;background:var(--surface);box-shadow:0 24px 60px var(--shadow)}
+#bsheet.mpop .mpx{order:-1;position:sticky;top:12px!important;right:auto!important;z-index:5;align-self:flex-end;flex:none;margin:12px 6px -44px 0}
+#bsheet .mpop{display:flex;flex-direction:column;gap:10px;padding:0}
+#bsheet .mpop>.bd{display:contents}
+#bsheet .mpop .bd>*{margin-left:10px;margin-right:10px}
+#bsheet .mpop .xh{order:-1;min-height:56px;padding:12px 50px 0 0;margin-bottom:0}
+#bsheet .mpop .xh b{font-size:20px}
+#bsheet .mpop .xph{height:180px;border-radius:20px;margin-top:4px}
+#bsheet .mpop .act{position:sticky;bottom:0;z-index:3;margin:4px -6px 0!important;padding:12px 16px calc(16px + env(safe-area-inset-bottom))!important;background:var(--surface);border-top:1px solid var(--border)}
 }
 
 /* ==== New design (design/static.html) 4: Study places (cards, and the popup shared with classrooms and dishes) ==== */
