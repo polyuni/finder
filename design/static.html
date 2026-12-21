@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PolyUni Finder handoff</title>
+<meta name="claude:search" content="Static visual handoff of the PolyUni Finder website for finding study places, free classrooms and mensa dishes on campus. Switch between dark and light, phone and desktop frames, and the Main, Map, Study places, Classrooms, Mensa and Trends pages. Dark green app mock-up with cards, popups, a fake campus map and occupancy heat maps, filled with sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   0. TOKENS — edit colors and sizes here. Dark is the default.
+   Every colored background has a paired text color:
+   --accent/--on-accent, --selected/--on-selected, --link-bg/--link,
+   --fav-bg/--fav, --warn-bg/--warn, --h1..2/--on-h-lo, --h3..5/--on-h-hi
+   ===================================================================== */
+:root{--gap:16px;--radius:20px;--radius-lg:24px;--radius-sm:14px;--control-h:52px;--pill:999px;--font:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{
+  --bg:#0e1311;--surface:#161d1a;--surface-2:#1f2a25;--track:#26332d;
+  --text:#eef3f0;--text-muted:#9fada6;--border:#2e3b35;
+  --accent:#63b583;--on-accent:#0e1311;
+  --selected:#1b3a2a;--on-selected:#8fd4a9;
+  --link:#7db2ff;--link-bg:#16253f;
+  --danger:#ff8a7a;--warn:#f2b84b;--warn-bg:#3a2c0f;
+  --fav:#ff5a97;--fav-bg:#43202f;
+  --scrim:rgba(14,19,17,.72);--canvas:#060908;
+  --h1:#23593d;--h2:#328058;--h3:#41a974;--h4:#5bd295;--h5:#99f6c1;--on-h-lo:#fff;--on-h-hi:#0b1410;
+  --map:#1a221e;--map-st:#26302b;--map-bld:#2c3732;--map-water:#1b2b3b;--map-park:#1c3326}
+body[data-mode=light]{
+  --bg:#f3f6f4;--surface:#fff;--surface-2:#e8eeea;--track:#dde5e0;
+  --text:#14201a;--text-muted:#5a6a62;--border:#d5dfd9;
+  --accent:#237a4b;--on-accent:#fff;
+  --selected:#e0f1e7;--on-selected:#1d6b41;
+  --link:#2457b8;--link-bg:#e3ecfb;
+  --danger:#c63a2e;--warn:#a65508;--warn-bg:#fbe9d2;
+  --fav:#c2306b;--fav-bg:#fbe1ea;
+  --scrim:rgba(255,255,255,.86);--canvas:#d9e0dc;
+  --h1:#96cdaa;--h2:#60af80;--h3:#27905a;--h4:#036d3f;--h5:#004a28;--on-h-lo:#14201a;--on-h-hi:#fff;
+  --map:#eef1ef;--map-st:#fff;--map-bld:#dde2df;--map-water:#cfe2f3;--map-park:#d5ecdb}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ===== 1. BASE ===== */
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--canvas);color:var(--text);font:600 15px/1.35 var(--font)}
+h1,h2,h3,h4,p{margin:0}
+button,input,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none;cursor:pointer}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i.s{width:15px;height:15px}.i.l{width:22px;height:22px}.i.f{fill:currentColor}
+.sp{flex:1}.mu{color:var(--text-muted)}.row{display:flex;align-items:center;gap:8px}
+.cg{color:var(--accent)}.ca{color:var(--warn)}.cr{color:var(--danger)}
+.stage:not(.P) .pp,.P .dt{display:none!important}  /* .pp = phone only, .dt = desktop only */
+
+/* ===== 2. HARNESS (top bar of this handoff, not part of the app) ===== */
+.hb{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.hb>b{font-size:15px;font-weight:900;margin-right:6px}
+.hg{display:flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:var(--pill);background:var(--surface-2);border:1px solid var(--border)}
+.hg button{height:36px;padding:0 13px;border-radius:var(--pill);font-size:13px;font-weight:800;color:var(--text-muted)}
+.hg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.stage{display:flex;justify-content:safe center;padding:28px 24px 60px;overflow-x:auto}
+.pg{display:none;gap:32px;align-items:flex-start}.pg.on{display:flex}
+.fr{margin:0;display:flex;flex-direction:column;gap:10px;flex:none}
+.fr figcaption{font-size:13px;font-weight:800;color:var(--text-muted)}
+/* device frame: desktop 1280×800, phone 390×844 */
+.app{position:relative;width:1280px;height:800px;display:flex;flex-direction:column;background:var(--bg);color:var(--text);border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--border),0 20px 60px rgba(0,0,0,.35)}
+.P .app{width:390px;height:844px;border-radius:40px}
+.scr{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.wrap{padding:0 24px}.P .wrap{padding:0 16px}
+
+/* ===== 3. SHARED COMPONENTS ===== */
+/* --- button --- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--control-h);padding:0 18px;border-radius:var(--radius-sm);font-size:14px;font-weight:800;white-space:nowrap;flex:none}
+.btn.sm{height:40px;padding:0 16px;font-size:13px;background:var(--track);color:var(--text)}
+.btn.acc{background:var(--accent);color:var(--on-accent)}
+.btn.dir{background:var(--link-bg);color:var(--link)}   /* Directions: same everywhere */
+.btn.fav{width:var(--control-h);padding:0;background:var(--fav-bg);color:var(--fav)}
+.btn.ghost{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:var(--text)}
+.btn.sq{width:var(--control-h);padding:0}.btn.grow{flex:1}
+/* --- chip --- */
+.chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:14px;font-size:12.5px;font-weight:800;white-space:nowrap;background:var(--surface-2);color:var(--text);flex:none}
+.chip.sel{background:var(--selected);color:var(--on-selected)}
+.chip.onp{background:var(--scrim);color:var(--text);backdrop-filter:blur(6px)}
+.chip.cnt{height:26px;padding:0 10px;border-radius:7px;background:var(--track);color:var(--text-muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.chip.tag{--tc:var(--accent);background:color-mix(in srgb,var(--tc) 22%,var(--surface));color:var(--tc);box-shadow:0 0 0 1px var(--scrim)}
+.t-fish{--tc:var(--link)!important}.t-meat{--tc:var(--warn)!important}.t-pork{--tc:var(--fav)!important}
+/* --- notice pill --- */
+.notice{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--selected);color:var(--on-selected);font-size:12px;font-weight:800;white-space:nowrap}
+/* --- card + photo placeholder --- */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:6px;display:flex;flex-direction:column;overflow:hidden;text-align:left;cursor:pointer}
+.img{--ic:var(--accent);position:relative;flex:none;height:200px;border-radius:18px;overflow:hidden;background:repeating-linear-gradient(115deg,transparent 0 38px,color-mix(in srgb,var(--ic) 7%,transparent) 38px 76px),linear-gradient(160deg,color-mix(in srgb,var(--ic) 30%,var(--surface-2)),var(--surface-2) 70%)}
+.img.v2{--ic:var(--link)}.img.v3{--ic:var(--warn)}.img.v4{--ic:var(--fav)}
+.img .tl,.img .tr,.img .br{position:absolute;z-index:1}.img .tl{left:10px;top:10px}.img .tr{right:10px;top:10px}.img .br{right:12px;bottom:12px}
+.th{flex:none;border-radius:12px;background:radial-gradient(circle at 30% 30%,var(--accent) 0 18%,transparent 19%),radial-gradient(circle at 70% 65%,color-mix(in srgb,var(--accent) 55%,var(--bg)) 0 16%,transparent 17%),linear-gradient(135deg,var(--surface-2),var(--bg))}
+/* --- round button on photos (favorite) --- */
+.rb{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--fav-bg);color:var(--fav)}
+.rb.on .i,.ft.on .i,.btn.fav.on .i{fill:currentColor}   /* favorite = filled pink heart, same dark pink background */
+/* --- meter bar --- */
+.bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.bar.a i{background:var(--warn)}.bar.r i{background:var(--danger)}
+/* --- rating stars --- */
+.stars{display:flex;align-items:center;gap:2px;color:var(--link);font-size:14px;font-weight:800}.stars .i{width:16px;height:16px;fill:currentColor}.stars .o{color:var(--track)}
+.stars::after{content:attr(data-n);display:none;color:var(--text);margin-left:3px}
+.rate{display:inline-flex;align-items:center;gap:6px;color:var(--link);font-size:15px;font-weight:800}
+/* --- campus box, sort control, fav tile, divider --- */
+.box{display:flex;align-items:center;gap:10px;height:var(--control-h);padding:0 14px 0 6px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);width:320px;flex:none}
+.box .th{width:40px;height:40px}
+.box .k{display:flex;flex-direction:column;flex:1;text-align:left}
+.lbl{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--text-muted);text-transform:uppercase}
+.box b{font-size:15px;font-weight:800}
+.sort{display:flex;align-items:center;gap:8px;height:var(--control-h);padding:0 14px 0 6px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);font-size:14px;font-weight:800;flex:none}
+.ft{width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--fav-bg);color:var(--fav);flex:none}
+.dv{width:1px;height:26px;background:var(--border);margin:0 4px;flex:none}
+.sort.sm{height:40px;border-radius:14px;padding:0 10px 0 3px;gap:6px;font-size:13px}.sort.sm .ft{width:34px;height:34px;border-radius:11px}.sort.sm .dv{height:22px;margin:0 2px}
+/* --- segmented pill --- */
+.seg{display:flex;gap:2px;padding:4px;border-radius:var(--pill);background:var(--surface-2);border:1px solid var(--border)}
+.seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:var(--pill);font-size:14px;font-weight:800;color:var(--text-muted);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.seg.sf{background:var(--surface)}.seg.sf button{height:auto;padding:11px 22px;font-size:15px}
+/* --- underline tabs --- */
+.ut{display:flex;gap:6px;border-bottom:1px solid var(--track)}
+.ut button{padding:8px 18px 10px;font-size:17px;font-weight:800;color:var(--text-muted);border-bottom:3px solid transparent;margin-bottom:-1px}
+.ut button[aria-pressed=true]{color:var(--text);border-color:var(--accent)}
+.ut.s{border:0;gap:20px}.ut.s button{padding:0 0 5px;font-size:14px}
+/* --- section title --- */
+.st{display:flex;align-items:center;gap:12px;margin:36px 0 16px}.st h2{font-size:24px;font-weight:800}.st small{font-size:13px;font-weight:700;color:var(--text-muted)}
+.P .st{margin:28px 0 12px}.P .st h2{font-size:19px}
+/* --- Today control (date/time + location) --- */
+.today{display:flex;align-items:center;gap:4px;height:48px;padding:4px;border-radius:24px;background:var(--surface);border:1px solid var(--border);flex:none}
+.today .tb{height:38px;padding:0 12px;border-radius:19px;display:flex;align-items:center;gap:6px;background:var(--surface-2);font-size:13px;font-weight:800;white-space:nowrap}
+.today .tb.off{background:var(--warn-bg);color:var(--warn)}   /* not the current time */
+.today .ld{width:8px;height:8px;border-radius:50%;background:var(--accent)}   /* live location */
+.today .mn{width:34px;height:38px;display:flex;align-items:center;justify-content:center}
+.P .today .lb{display:none}
+/* --- desktop header --- */
+.top{position:sticky;top:0;z-index:10;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:14px 24px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px)}
+.top .brand{justify-self:start}.top .rt{justify-self:end;display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px 0 5px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--border);font-size:16px;font-weight:900}
+.logo{width:38px;height:38px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;flex:none}
+.tabs{display:flex;gap:2px;padding:4px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--border)}
+.tabs a{display:flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:var(--pill);font-size:14px;font-weight:800;color:var(--text-muted)}
+.tabs a[aria-current]{background:var(--accent);color:var(--on-accent)}
+/* --- notification bell (shown only where .app has .nt) + popover --- */
+.bell{display:none;position:relative;width:38px;height:38px;border-radius:19px;background:var(--surface-2);align-items:center;justify-content:center;flex:none}
+.nt .bell{display:flex}
+.bell b{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:10px;border:2px solid var(--surface);background:var(--warn);color:var(--bg);font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.ntf{position:absolute;inset:0;z-index:40;background:rgba(4,7,6,.45)}.ntf[hidden]{display:none}
+.ntf .pv{position:absolute;right:24px;top:72px;width:400px;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:24px;background:var(--surface);border:1px solid var(--border);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.P .ntf .pv{left:16px;right:16px;top:70px;width:auto}
+.pvh{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 4px}.pvh b{font-size:16px;font-weight:900}.pvh button{font-size:12.5px;font-weight:800;color:var(--on-selected)}
+.nti{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--surface-2)}
+.nti>div{display:flex;align-items:flex-start;gap:12px}.nti b{display:block;font-size:14.5px;font-weight:900}.nti small{display:block;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--text-muted)}
+.nti .ic{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--warn-bg);color:var(--warn)}
+.nti .nd{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:var(--warn)}
+.nti .nb{align-self:flex-start;margin-left:46px;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 16px;border-radius:var(--pill);background:var(--warn);color:var(--bg);font-size:13.5px;font-weight:900}
+.nti.ok .ic{background:var(--selected);color:var(--accent)}.nti.ok .nd{background:var(--accent)}.nti.ok .nb{background:var(--accent);color:var(--on-accent)}
+/* --- phone header --- */
+.phd{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:8px;padding:12px 16px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px)}
+.phd .logo{width:44px;height:44px}
+/* --- page header row (design A10 desktop / A14 phone) --- */
+.head{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"t . n" "c c c";gap:16px 12px;align-items:center;padding-top:8px}
+.head .ht{grid-area:t;display:flex;align-items:center;gap:10px}
+.head .hi{color:var(--accent);display:flex;flex:none}.head .hi .i{width:28px;height:28px}
+.head .tt{display:flex;align-items:center;gap:14px}
+.head h1{font-size:32px;font-weight:800;line-height:36px;white-space:nowrap}
+.head .hs{font-size:18px;font-weight:700;color:var(--text-muted);padding-left:14px;border-left:1px solid var(--border);line-height:27px;white-space:nowrap}
+.head>.notice,.head>.ut{grid-area:n}
+.head .ctl{grid-area:c;display:flex;align-items:center;gap:12px}
+.head>.sort{grid-area:s}
+.head.mn h1{font-size:24px;line-height:34px}.head.mn .hs{font-size:15px;border:0;padding:0}
+.P .head{grid-template-columns:1fr auto;grid-template-areas:"t s" "c c" "u u" "n n";gap:12px 8px}
+.P .head .hi{width:40px;height:40px;border-radius:14px;background:var(--selected);align-items:center;justify-content:center}
+.P .head .hi .i{width:20px;height:20px}.P .head .tt{flex-direction:column;align-items:flex-start;gap:0}
+.P .head h1{font-size:16px;line-height:20px}
+.P .head .hs{font-size:12px;line-height:15px;border:0;padding:0}
+.P .head .box{flex:1;width:auto}.P .head .ctl{gap:8px}
+.P .head>.ut{grid-area:u}.P .head .ut button{flex:1;font-size:15px;padding:8px 4px 10px}
+.P .head>.notice{height:28px}
+/* --- popup (building / study place / dish) ---
+   Desktop: photo first, X over the photo's top-right.
+   Phone: bottom sheet, title row first and sticky, X in its top-right corner (12px from the edges, 44px target). */
+.ov{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,7,6,.55)}
+.ov[hidden]{display:none}
+.pop{position:relative;width:520px;max-height:100%;overflow-y:auto;display:flex;flex-direction:column;border-radius:30px;background:var(--surface);border:1px solid var(--border);padding:6px;box-shadow:0 24px 60px rgba(0,0,0,.4);cursor:default}
+.pop>.img{order:0;height:170px;border-radius:24px}
+.pop>.img.tall{height:240px}
+.pop .ph-h{order:1;display:flex;align-items:center;gap:10px;padding:16px 10px 0}
+.pop h3{flex:1;font-size:24px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .x{order:-1;position:sticky;top:10px;z-index:5;align-self:flex-end;margin:10px 10px -44px 0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}   /* always visible, top-right */
+.pop .x span{width:34px;height:34px;border-radius:50%;background:var(--scrim);display:flex;align-items:center;justify-content:center}
+.pop .sec{order:2;padding:16px 10px 0;display:flex;flex-direction:column;gap:8px}
+.pop .act{order:3;display:flex;gap:8px;padding:16px 10px 10px}
+.pop .sub{font-size:13px;font-weight:600;color:var(--text-muted)}
+.ov.side{justify-content:flex-end;align-items:stretch;padding:16px;background:rgba(4,7,6,.3)}
+.ov.side .pop{width:560px;max-height:none;border-radius:28px}
+.ov.side .act{position:sticky;bottom:-6px;z-index:3;margin:0 -6px -6px;padding:12px 16px 16px;background:var(--surface);border-top:1px solid var(--border)}
+.P .ov{padding:0;align-items:flex-end}
+.P .pop{width:100%;max-height:92%;border-radius:28px 28px 0 0;border-bottom:0;padding:0 6px}
+.P .pop .ph-h{padding:14px 10px 0}
+.P .pop::before{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--border)}
+.P .pop h3{font-size:20px}
+.P .pop .x{margin:12px 6px -44px 0;top:12px}
+.P .pop>.img{height:180px;border-radius:20px;margin-top:14px}
+.P .pop>.img.tall{height:200px}
+.P .ov.side{padding:0;align-items:flex-end}.P .ov.side .pop{width:100%;max-height:92%;border-radius:28px 28px 0 0}.P .ov.side .act{bottom:0;margin:0 -6px}
+.P .pop .act{position:sticky;bottom:0;z-index:3;margin:0 -6px;padding:12px 16px 16px;background:var(--surface);border-top:1px solid var(--border)}
+/* popup pieces */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{border-radius:14px;background:var(--surface-2);border:1px solid var(--border);padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.tile small{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--text-muted)}.tile b{font-size:15px;font-weight:800}
+.feats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;font-weight:700;color:var(--text-muted)}.feats span{display:flex;align-items:center;gap:5px}
+.li{display:flex;justify-content:space-between;gap:10px;padding:12px 4px;border-top:1px solid var(--track);font-size:15px;font-weight:800}
+.big{font-size:32px;font-weight:800;line-height:1.1}
+.pnl.bd{border:1px solid var(--border)}.pnl .gk+.gk{border-top:1px solid var(--border);padding-top:10px}
+.pnl svg.ch{width:100%;height:110px;display:block}.pnl .ax{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--text-muted)}
+.spk{width:100%;height:20px;fill:none;stroke:var(--warn);stroke-width:2.2;stroke-linecap:round}   /* trend sparkline (orange) */
+.pnl{border-radius:18px;background:var(--surface-2);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.cap{font-size:13px;font-weight:800;color:var(--text-muted);padding:16px 10px 0;order:2}
+.gk{display:flex;align-items:center;gap:12px}.gk>span:first-child{width:36px;height:36px;border-radius:12px;background:var(--selected);color:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+.gk b{display:block;font-size:14px}.gk small{font-size:12.5px;font-weight:700;color:var(--text-muted)}
+/* --- bottom navigation (phone) ---
+   Selected: label --text, icon --accent, highlight fully inside the bar (8px on every side). */
+.nav{flex:none;position:relative;z-index:15;display:flex;gap:4px;padding:8px;background:var(--surface);border-top:1px solid var(--border)}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:56px;border-radius:16px;font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.nav a .i{width:22px;height:22px}
+.nav a[aria-current]{background:var(--selected);color:var(--text);font-weight:800}
+.nav a[aria-current] .i{color:var(--accent)}
+
+/* ===== 4. MAIN PAGE ===== */
+.hero{position:relative;margin:0 24px;height:400px;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:32px}
+.hero>.img{position:absolute;inset:0;height:auto;border-radius:0}
+.hero>.img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,color-mix(in srgb,var(--bg) 88%,transparent))}
+.hero h1{position:relative;font-size:60px;font-weight:900;line-height:1.05;letter-spacing:-1px}
+.hero p{position:relative;font-size:17px;font-weight:700}
+.ask{position:relative;display:flex;align-items:center;height:68px;padding:6px;border-radius:24px;background:var(--surface);border:1px solid var(--border);max-width:820px}
+.ask label{flex:1;display:flex;align-items:center;gap:10px;padding:0 16px}
+.ask label+label{border-left:1px solid var(--border)}
+.ask small{display:block;font-size:11px;font-weight:700;color:var(--text-muted)}
+.ask input,.ask select{width:100%;font-size:16px;font-weight:800;outline:0;appearance:none}
+.ask input::placeholder{color:var(--text)}
+.go{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;flex:none}
+.P .hero{margin:0 16px;height:360px;padding:20px;border-radius:24px}.P .hero h1{font-size:34px}.P .hero p{font-size:15px}
+.P .ask{height:60px}.P .go{width:48px;height:48px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.sum .card{padding:16px 18px;gap:8px;border-radius:var(--radius)}
+.sum h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--accent)}.sum p{font-size:15px;font-weight:800}
+.P .sum{grid-template-columns:1fr;gap:8px;margin-top:12px}
+/* place card (study place) */
+.pc .img{height:160px}
+.pc .pb{padding:12px 10px 8px;display:flex;flex-direction:column;gap:6px;flex:1}
+.pc h4{font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .m{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--text-muted)}
+.pc .f{display:flex;align-items:center;gap:10px;margin-top:auto;font-size:14px;font-weight:800}.pc .f .bar{flex:1}.pc .f small{font-size:11.5px;color:var(--text-muted)}
+.P .pc{border-radius:20px;padding:4px}.P .pc .img{height:110px;border-radius:14px}.P .pc h4{font-size:14.5px}.P .pc .m{flex-direction:column;gap:1px;font-size:12px}.P .pc .f small{display:none}.P .pc .rb{width:34px;height:34px}
+.best{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:16px}
+.best .big-c{grid-row:span 2}.best .big-c .img{height:auto;flex:1;min-height:300px}.best .big-c h4{font-size:26px}
+.P .best{grid-template-columns:1fr 1fr;gap:8px}.P .best .big-c{grid-column:span 2;grid-row:auto}.P .best .big-c .img{min-height:180px}.P .best .big-c h4{font-size:19px}
+/* campus band */
+.band{display:grid;grid-template-columns:1fr 1.3fr;gap:28px;margin-top:40px;padding:28px;border-radius:28px;background:var(--surface);border:1px solid var(--border)}
+.band h2{font-size:40px;font-weight:900;line-height:1.05}.band p{margin-top:12px;color:var(--text-muted);font-weight:700}
+.slider{position:relative;height:6px;border-radius:3px;background:var(--track);margin:30px 0 10px}
+.slider b{position:absolute;left:0;top:50%;width:22px;height:22px;margin:-11px 0 0 -4px;border-radius:50%;border:3px solid var(--accent);background:var(--bg)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--text-muted)}
+.lg{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:22px 0}
+.grd{flex:1;min-width:220px;max-width:320px;display:flex;flex-direction:column;gap:5px}.grd i{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--accent),var(--warn) 55%,var(--danger))}
+.grd span{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.band .mapbox{position:relative;min-height:280px;border-radius:20px;overflow:hidden}
+.P .band{grid-template-columns:1fr;gap:16px;padding:18px;border-radius:24px;margin-top:28px}.P .band h2{font-size:28px}.P .band .mapbox{min-height:200px}
+/* free classrooms (building with room timelines) */
+.rm{padding:18px 20px;cursor:pointer}
+.rm .bh{display:flex;align-items:center;gap:14px;margin-bottom:10px}.rm .bh .th{width:72px;height:52px}
+.rm h3{font-size:19px;font-weight:800}.rm .bh small{font-size:13px;font-weight:700;color:var(--text-muted)}
+.tlr{display:grid;grid-template-columns:110px 90px 1fr 150px;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--track);font-size:14px;font-weight:800}
+.tlr.hd{border:0;padding:0 0 2px;font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.tlr.hd .tk{display:flex;justify-content:space-between}
+.tlr .se{font-size:13px;font-weight:700;color:var(--text-muted)}
+.trk{position:relative;height:14px;border-radius:7px;background:var(--track)}.trk i{position:absolute;top:0;bottom:0;border-radius:7px;background:var(--accent)}.trk b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text)}
+.tlr .u{text-align:right}.tlr .u small{display:block;font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.P .rm{padding:14px}.P .rm .bh .th{width:52px;height:44px}.P .rm h3{font-size:16px}
+.P .tlr{grid-template-columns:1fr auto;gap:6px 10px}.P .tlr .se,.P .tlr.hd{display:none}.P .tlr .trk{grid-column:1/-1;order:3;height:10px}
+/* footer */
+.foot{margin-top:56px;padding:32px 24px 40px;border-top:1px solid var(--border);display:grid;grid-template-columns:1.3fr .7fr .7fr 2fr;gap:24px;font-size:13.5px;font-weight:600;color:var(--text-muted)}
+.foot .f1{display:flex;flex-direction:column;gap:12px}.foot h2{font-size:22px;font-weight:900;color:var(--text);line-height:1.15}
+.foot h3{font-size:13px;font-weight:800;color:var(--text);margin-bottom:8px}.foot a{display:block;padding:3px 0}.foot p+p{margin-top:8px}
+.P .foot{grid-template-columns:1fr 1fr;padding:24px 16px 32px;margin-top:40px}.P .foot .f1,.P .foot .ab{grid-column:span 2}
+
+/* ===== 5. STUDY PLACES / CLASSROOMS ===== */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.P .grid{grid-template-columns:1fr 1fr;gap:8px}
+.list{display:flex;flex-direction:column;gap:16px}.P .list{gap:8px}
+.rg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rc{border-radius:14px;background:var(--surface-2);border:1px solid var(--border);padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.rc .row{justify-content:space-between;font-size:13px;font-weight:800}.rc .bar{height:4px}.rc small{font-size:11px;font-weight:700}
+
+/* ===== 6. MENSA ===== */
+.dc .db{padding:16px 14px 12px;display:flex;flex-direction:column;gap:10px;flex:1}
+.dc h4{font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc .r1{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+.ml{display:flex;align-items:center;gap:6px;color:var(--link);font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden}
+.sep{width:4px;height:4px;border-radius:50%;background:var(--text-muted);flex:none}
+.wk{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--text-muted);white-space:nowrap}
+.dc .ds{font-size:13px;font-weight:600;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc .fo{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:12px;border-top:1px solid var(--track)}
+.price{font-size:20px;font-weight:800}
+.mv .dc .img{height:170px}
+.mh{display:flex;align-items:center;gap:14px;margin:28px 0 12px}.mh .th{width:52px;height:52px}
+.mh h3{font-size:20px;font-weight:800}.mh small{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--text-muted)}
+.P .dc{border-radius:20px;padding:4px}.P .dc .img,.P .mv .dc .img{height:122px;border-radius:14px}
+.P .dc .db{padding:10px 6px 6px;gap:7px}
+.P .dc h4{font-size:14.5px;line-height:18px;height:36px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.P .dc .r1{gap:5px;flex-wrap:wrap}.P .dc .ml{gap:3px}.P .dc .ml .i{width:13px;height:13px}.P .dc .sep,.P .dc .ds{display:none}.P .dc .wk{order:5;flex-basis:100%;font-size:12px}.P .ml{font-size:12px}
+.P .dc .chip.cnt{height:18px;padding:0 5px;border-radius:5px;font-size:8.5px;letter-spacing:.04em}.P .dc .fo{padding-top:9px}
+.P .price{font-size:14.5px}.P .rate{font-size:14px}.P .stars .i:not(:first-child){display:none}.P .stars::after{display:inline}
+.P .dc .rb{width:34px;height:34px}.P .dc .img .tr{top:8px;right:8px}.P .dc .img .br{right:8px;bottom:8px}.P .dc .chip.tag{height:24px;padding:0 9px;font-size:11px}
+.P .mh{margin:22px 0 10px}.P .mh .th{width:44px;height:44px}.P .mh h3{font-size:17px}
+.hist{display:flex;gap:4px}.hist i{flex:1;height:10px;border-radius:3px;background:var(--border)}.hist i.on{background:var(--accent)}
+.when{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.when small{display:block;font-size:11px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}.when b{font-size:13.5px}
+.prc{display:flex;gap:8px}.prc>div{flex:1;padding:12px;border-radius:16px;background:var(--surface-2);border:1px solid transparent}
+.prc small{display:block;font-size:12px;font-weight:700;color:var(--text-muted)}.prc b{display:block;margin-top:4px;font-size:20px;font-weight:800}
+.prc .on{background:var(--selected);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}.prc .on small,.prc .on b{color:var(--on-selected)}   /* the price group set in settings */
+.prow{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700}.prow b{font-size:15px}
+
+/* ===== 7. MAP ===== */
+.map{position:absolute;inset:0;overflow:hidden;background:var(--map)}
+.map .gr{position:absolute;inset:-35%;transform:rotate(-14deg);background:repeating-linear-gradient(90deg,transparent 0 150px,var(--map-st) 150px 164px),repeating-linear-gradient(0deg,transparent 0 120px,var(--map-st) 120px 134px)}
+.map .w{position:absolute;left:-10%;top:0;bottom:0;width:12%;background:var(--map-water);transform:skewX(-8deg)}
+.bk{position:absolute;border-radius:6px;background:var(--map-bld);box-shadow:0 3px 0 color-mix(in srgb,var(--map-bld) 70%,#000)}
+.bk.pk{background:var(--map-park);box-shadow:none;border-radius:24px}
+.bk.g{background:color-mix(in srgb,var(--accent) 55%,var(--map-bld))}.bk.r{background:color-mix(in srgb,var(--danger) 55%,var(--map-bld))}.bk.a{background:color-mix(in srgb,var(--warn) 55%,var(--map-bld))}
+.bk.on{outline:3px solid var(--text);outline-offset:2px}
+.pin{position:absolute;z-index:2;transform:translate(-50%,-100%);display:flex;align-items:center;height:30px;padding:0 11px;border-radius:var(--pill);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:800;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.pin::after{content:"";position:absolute;left:50%;top:100%;width:3px;height:9px;margin-left:-1.5px;background:inherit}
+.pin.g{color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent),0 6px 16px rgba(0,0,0,.25)}.pin.r{color:var(--danger);box-shadow:inset 0 0 0 2px var(--danger),0 6px 16px rgba(0,0,0,.25)}.pin.a{color:var(--warn);box-shadow:inset 0 0 0 2px var(--warn),0 6px 16px rgba(0,0,0,.25)}
+.pin.on{height:40px;padding:0 16px;background:var(--text);color:var(--bg);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.mctl{position:absolute;right:16px;bottom:16px;z-index:3;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:18px;background:var(--surface);border:1px solid var(--border)}
+.mctl button{width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.mapf .nav{margin-top:auto}
+.mapf .top,.mapf .phd{position:absolute;left:0;right:0;background:none;backdrop-filter:none}
+/* desktop map panel + edge handle */
+.mp{position:absolute;left:16px;top:84px;bottom:16px;width:400px;z-index:5;display:flex;flex-direction:column;border-radius:24px;background:var(--surface);border:1px solid var(--border);box-shadow:0 14px 40px rgba(0,0,0,.25);transition:transform .35s}
+.mp .in>*,.shp .in>*{flex:none}
+.mp .in{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px;border-radius:inherit}
+.mp.min{transform:translateX(calc(-100% - 16px))}
+.hdl{position:absolute;left:100%;top:50%;margin-top:-32px;width:28px;height:64px;border-radius:0 14px 14px 0;background:var(--surface);border:1px solid var(--border);border-left:0;display:flex;align-items:center;justify-content:center;color:var(--text-muted)}
+.mp.min .hdl .i{transform:rotate(180deg)}
+.seg.sq3{border-radius:16px}.seg.sq3 button{border-radius:12px;padding:0 10px;font-size:13px}
+.cps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cps button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--text-muted)}
+.cps .th{width:100%;height:54px;border:2px solid transparent}.cps [aria-pressed=true]{color:var(--accent)}.cps [aria-pressed=true] .th{border-color:var(--accent)}
+.nr{display:flex;align-items:center;gap:10px}.nr .hi{width:36px;height:36px;border-radius:12px;background:var(--selected);color:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+.nr .tx{flex:1;display:flex;flex-direction:column}.nr b{font-size:14px}.nr small{font-size:12px;font-weight:700;color:var(--text-muted)}
+.nr .ft{width:36px;height:36px;border-radius:12px}
+.ss{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:13px;border:1px solid var(--border);font-size:13px;font-weight:800}
+.lr{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;border:1px solid var(--border);background:var(--surface);text-align:left;width:100%}
+.lr .th{width:48px;height:48px}.lr .tx{flex:1;display:flex;flex-direction:column;gap:3px}.lr b{font-size:15px;font-weight:800}.lr small{font-size:12.5px;font-weight:700;color:var(--text-muted)}
+.lr .row{gap:10px}.lr .bar{flex:1;height:5px}.lr .row span{font-size:13px;font-weight:800}
+.xc{cursor:default;border-radius:20px}.xc .img{height:150px;border-radius:15px}.xc .bd{padding:12px 8px 8px;display:flex;flex-direction:column;gap:10px}
+.xc h4{font-size:18px;font-weight:800}.xc .act{display:flex;gap:8px}.xc .act .btn{height:46px}
+/* phone map sheet: title bar (title + count + handle) is the sheet's bottom edge, so the handle never moves */
+.shp{position:absolute;left:0;right:0;bottom:73px;top:300px;z-index:5;display:flex;flex-direction:column;border-radius:24px 24px 0 0;background:var(--surface);border:1px solid var(--border);border-bottom:0;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+.shp .in{flex:1;overflow-y:auto;padding:14px 12px 12px;display:flex;flex-direction:column;gap:12px}
+.shp.min{top:auto}.shp.min .in,.shp.min .tab,.shp:not(.min) .dock{display:none}
+.tab{position:absolute;bottom:100%;left:50%;margin:0 0 -1px -32px;width:64px;height:28px;border-radius:14px 14px 0 0;background:var(--surface);border:1px solid var(--border);border-bottom:0;display:flex;align-items:center;justify-content:center;color:var(--text)}
+.dock{flex:none;display:flex;align-items:center;gap:10px;height:64px;padding:0 0 0 16px;border-top:1px solid var(--border)}
+.shp.min .dock{border-top:0}
+.dock .tx{flex:1;display:flex;flex-direction:column}.dock b{font-size:15px;font-weight:800}.dock small{font-size:12px;font-weight:700;color:var(--text-muted)}
+.hp{align-self:stretch;width:64px;flex:none;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--border);color:var(--text)}
+.hp span{width:40px;height:40px;border-radius:14px;background:var(--surface-2);display:flex;align-items:center;justify-content:center}
+.shp.min .hp .i{transform:rotate(180deg)}
+
+/* ===== 8. TRENDS ===== */
+.trh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0 26px;margin-bottom:30px;border-bottom:1px solid var(--border)}
+.trh .tl1{display:flex;align-items:baseline;gap:14px}.trh .tl1>.i{align-self:center;width:44px;height:44px;color:var(--accent);stroke-width:2.4}
+.trh h1{font-size:54px;font-weight:900;letter-spacing:-1.5px;line-height:1}.trh .in{font-size:30px;font-weight:700;color:var(--text-muted)}
+.cmp{display:flex;align-items:center;gap:8px;padding-bottom:2px;border-bottom:3px solid var(--accent);color:var(--on-selected);font-size:30px;font-weight:800;white-space:nowrap}
+.cmpp{margin-left:auto;display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:var(--pill);background:var(--surface);border:1px solid var(--border);color:var(--on-selected);font-size:15px;font-weight:800}
+.trh .tr2{display:flex;align-items:center;gap:22px}.wk2{display:flex;align-items:center;gap:12px}
+.cb{width:44px;height:44px;border-radius:50%;flex:none;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+.wt{text-align:center;min-width:150px}.wt small{display:block;font-size:11px;letter-spacing:1.2px;font-weight:800;color:var(--text-muted)}.wt b{font-size:17px;font-weight:800}
+.sh{display:flex;align-items:center;gap:12px;margin-top:38px;padding-top:14px;border-top:1.5px solid var(--border)}
+.sh .n{font-size:12px;font-weight:800;color:var(--on-selected);background:var(--selected);border-radius:var(--pill);padding:3px 9px}
+.sh h2{font-size:23px;font-weight:900;letter-spacing:-.3px}.sh>small{font-size:13px;font-weight:700;color:var(--text-muted)}
+.now{display:flex;gap:40px;margin-top:20px}
+.now .l{width:300px;flex:none;display:flex;flex-direction:column}
+.kl{font-size:12.5px;font-weight:900;letter-spacing:.6px;color:var(--on-selected)}
+.huge{font-size:116px;font-weight:900;letter-spacing:-6px;line-height:.9;margin-top:4px}.huge small{font-size:44px;letter-spacing:0}
+.lvl{font-size:13px;font-weight:800;background:var(--h4);color:var(--on-h-hi);border-radius:var(--pill);padding:3px 11px}
+.cert{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--link);background:var(--link-bg);border:1px solid color-mix(in srgb,var(--link) 40%,transparent);border-radius:var(--pill);padding:4px 12px 4px 10px;white-space:nowrap}
+.cert>span{display:flex;align-items:flex-end;gap:2px}.cert i{width:5px;border-radius:2px;background:currentColor}.cert i.o{opacity:.25}
+.pq{display:flex;margin-top:auto;border-top:1px solid var(--border)}.pq>div{flex:1;padding-top:12px}.pq>div+div{border-left:1px solid var(--border);padding-left:14px}
+.pq small{font-size:11px;font-weight:900;letter-spacing:.6px;color:var(--text-muted)}.pq b{display:block;font-size:21px;font-weight:900}.pq b span{font-size:12.5px;font-weight:700;color:var(--text-muted)}
+.chart{flex:1;display:flex;flex-direction:column;gap:6px}.chart svg{width:100%;height:270px;display:block}
+.chart .ax{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.go3{display:flex;gap:16px;margin-top:18px}
+.gc{flex:1;display:flex;flex-direction:column;gap:14px;padding:18px 20px;border-radius:22px;background:var(--surface);border:1px solid var(--border)}
+.gc.best-p{background:var(--selected);border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)}
+.gc .tp{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:var(--text-muted)}
+.bp{font-size:11.5px;font-weight:800;background:var(--accent);color:var(--on-accent);border-radius:var(--pill);padding:3px 10px}
+.gc h3{font-size:25px;font-weight:900;letter-spacing:-.3px}.gc h3+small{font-size:14px;font-weight:700;color:var(--text-muted)}
+.gc .bt{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.pct{font-size:60px;font-weight:900;letter-spacing:-2px;line-height:.85}.pct small{font-size:26px;letter-spacing:0}
+.gc .bt>div:last-child{display:flex;flex-direction:column;align-items:flex-end;gap:8px;font-size:14px;font-weight:800}
+.mini{display:flex;gap:3px;align-items:flex-end}.mini i{width:11px;border-radius:3px;background:var(--hc)}
+.lgd{display:flex;align-items:center;gap:18px;font-size:12px;font-weight:700;color:var(--text-muted)}.lgd>span{display:flex;align-items:center;gap:6px}
+.scale{display:flex}.scale i{width:24px;height:13px;background:var(--hc)}.scale i:first-child{border-radius:4px 0 0 4px}.scale i:last-child{border-radius:0 4px 4px 0}
+.sw{width:14px;height:13px;border-radius:3px;background:var(--text-muted)}.sw.fc{background:repeating-linear-gradient(135deg,var(--text-muted) 0 2.2px,var(--bg) 2.2px 4.4px);box-shadow:inset 0 0 0 1.5px var(--text-muted)}
+/* heat cells: c1 quiet … c5 full; .fc forecast (hatched), .td today (ringed) */
+.c1{--hc:var(--h1);--ht:var(--on-h-lo)}.c2{--hc:var(--h2);--ht:var(--on-h-lo)}.c3{--hc:var(--h3);--ht:var(--on-h-hi)}.c4{--hc:var(--h4);--ht:var(--on-h-hi)}.c5{--hc:var(--h5);--ht:var(--on-h-hi)}
+.hm,.pp{--line2:color-mix(in srgb,var(--text-muted) 28%,var(--border));margin-top:18px}
+.hm .gh{display:flex;align-items:flex-end;gap:8px;margin-left:220px;margin-bottom:12px}.hm .gh span{display:block;padding-bottom:5px;font-size:11px;font-weight:900;letter-spacing:.6px;color:var(--text-muted)}
+.hm .gh i{display:block;height:3px;border-radius:2px;background:var(--line2)}.hm .gh .t span{color:var(--on-selected)}.hm .gh .t i{background:var(--accent)}
+.hm .gh .f i{background:repeating-linear-gradient(90deg,var(--line2) 0 14px,transparent 14px 22px)}   /* forecast = dashed line */
+.hm .dh.t{color:var(--on-selected)}
+.hm .r{display:flex;align-items:center;gap:8px;padding:7px 0}.hm .r+.r{border-top:1px solid var(--border)}
+.hm .nm{width:212px;flex:none}.hm .nm b{display:block;font-size:16px;font-weight:800}.hm .nm small{font-size:12px;font-weight:700;color:var(--text-muted)}
+.hm .d{width:133px;flex:none;display:flex;gap:3px}.hm .dh{font-size:16px;font-weight:900}.hm .dh small{font-size:12.5px;color:var(--text-muted);margin-left:4px}
+.hm .d>i,.hmp i{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:6px;font-size:12px;font-weight:800;font-style:normal;background:var(--hc);color:var(--ht)}
+.hm .fc>i,.hmp i.fc{background:repeating-linear-gradient(135deg,var(--hc) 0 4.5px,var(--bg) 4.5px 9px);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--hc) 70%,var(--text))}
+.hm .fc>i span,.hmp i.fc span{background:var(--bg);color:var(--text);border-radius:5px;padding:0 4px;line-height:1.35}   /* number box so it stays readable */
+.hm .td>i,.hmp i.td{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
+.hmp{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}.hmp i{width:auto;height:36px}
+.hmp-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:14px}.hmp-g>div{font-size:11px;font-weight:900;letter-spacing:.6px;color:var(--text-muted)}
+.hmp-g i{display:block;height:3px;margin-top:5px;border-radius:2px;background:var(--line2)}.hmp-g .t{color:var(--on-selected)}.hmp-g .t i{background:var(--accent)}.hmp-g .f i{background:repeating-linear-gradient(90deg,var(--line2) 0 14px,transparent 14px 22px)}
+.hmp-h{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px;font-weight:800;color:var(--text-muted);text-align:center;margin-top:12px}
+.hmr{margin-top:14px}.hmr b{font-size:14px;font-weight:800}
+.calm{display:flex;margin-top:18px;padding:28px;border-radius:26px;background:var(--selected);border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)}
+.calm .l{width:360px;flex:none;display:flex;flex-direction:column;gap:6px}
+.calm .dn{font-size:52px;font-weight:900;letter-spacing:-1.5px;line-height:1}.calm .dd{font-size:20px;font-weight:800;color:var(--text-muted)}
+.calm .p{font-size:76px;font-weight:900;letter-spacing:-2.5px;line-height:1;margin:10px 0 12px}.calm .p small{font-size:30px;letter-spacing:0}
+.hrs{flex:1;display:flex;align-items:flex-end;padding-left:28px;border-left:1px solid var(--border)}
+.hrs>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}.hrs small{font-size:10.5px;font-weight:700;color:var(--text-muted)}
+.hrs span{width:25px;height:120px;border-radius:5px;background:var(--bg);display:flex;align-items:flex-end;overflow:hidden}
+.hrs span i{width:100%;border-radius:5px;background:repeating-linear-gradient(135deg,var(--h2) 0 3px,var(--bg) 3px 6px);box-shadow:inset 0 0 0 2px var(--h3)}
+.days{display:flex;gap:12px;margin-top:16px}
+.days>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 0;border-radius:18px;background:var(--surface);border:1px solid var(--border);font-size:14px;font-weight:900}
+.days>div.on{background:var(--selected);border:1.5px solid var(--accent)}.days b{font-size:15px;font-weight:900}
+.days .t{width:34px;height:84px;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--border);display:flex;align-items:flex-end;overflow:hidden}
+.days .t i{width:100%;border-radius:8px;background:var(--hc)}
+.days .fc i{background:repeating-linear-gradient(135deg,var(--hc) 0 3px,var(--bg) 3px 6px);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--hc) 70%,var(--text))}
+.P .trh{flex-direction:column;align-items:stretch;gap:14px;padding:6px 0 18px;margin-bottom:20px}.P .trh .tl1{align-items:center;gap:9px}.P .trh .tl1>.i{width:32px;height:32px}.P .trh h1{font-size:36px;letter-spacing:-1px}
+.P .trh .tr2{flex-direction:column;align-items:stretch;gap:14px}.P .seg.sf button{padding:11px 0}.P .wt{flex:1;min-width:0}.P .wt b{font-size:16px}.P .cb{width:40px;height:40px}
+.P .sh{margin-top:28px}.P .sh h2{font-size:19px}
+.P .now{flex-direction:column;gap:16px;margin-top:14px}.P .now .l{width:auto}.P .huge{font-size:84px;letter-spacing:-4px}.P .chart svg{height:180px}
+.P .go3{flex-direction:column;gap:8px;margin-top:12px}.P .gc{flex-direction:row;align-items:center;gap:12px;padding:14px 16px;border-radius:18px}
+.P .gc .tp,.P .gc .mini{display:none}.P .gc h3{font-size:17px}.P .gc h3+small{font-size:12.5px}.P .gc .bt{margin-left:auto}.P .gc .bt>div:last-child{display:none}.P .pct{font-size:34px;letter-spacing:-1px}.P .pct small{font-size:16px}
+.P .lgd{flex-wrap:wrap;gap:8px 14px;margin-top:12px}
+.P .calm{flex-direction:column;padding:20px;border-radius:22px}.P .calm .l{width:auto}.P .calm .dn{font-size:38px}.P .calm .p{font-size:56px}
+.P .hrs{padding:16px 0 0;margin-top:12px;border-left:0;border-top:1px solid var(--border)}.P .hrs span{width:12px;height:80px}.P .hrs small{font-size:9px}
+.P .days{gap:4px}.P .days>div{padding:10px 0;border-radius:12px;font-size:11px}.P .days .t{width:16px;height:60px;border-radius:5px}.P .days .t i{border-radius:5px}.P .days b{font-size:11.5px}
+
+/* ===== 9. FREE-FLOATING STUDY PLACE CARDS (study page + main page): no box, just picture + text ===== */
+.pc,.P .pc{background:none;border:0;border-radius:0;padding:0;overflow:visible}
+.pc .pb{padding-left:2px;padding-right:2px}
+</style>
+</head>
+<body>
+<!-- ===== ICONS (stroke icons from the live site) ===== -->
+<svg hidden xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7Z"/><path d="M12 6.6v13.3"/></symbol>
+<symbol id="board" viewBox="0 0 24 24"><path d="M4.5 4.5h15V15h-15z"/><path d="M3 4.5h18M12 15v2.6M8.5 21l3.5-3.4 3.5 3.4"/></symbol>
+<symbol id="fork" viewBox="0 0 24 24"><path d="M4.5 3v5.2a3 3 0 0 0 6 0V3M7.5 3v18M17.5 14V3c-2 1.3-3.3 4.2-3.3 8 0 1.9 1.2 3 3.3 3Zm0 0v7"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2Z"/><path d="M9 4.2v13.4M15 6.4v13.4"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M4 20.5h16"/><path d="M5.5 17v-4.5h3V17zM10.5 17V4.5h3V17zM15.5 17V9h3v8z"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.3C6.2 16.6 3 13.2 3 9.4 3 6.7 5 4.7 7.5 4.7c1.9 0 3.5 1 4.5 2.7 1-1.7 2.6-2.7 4.5-2.7C19 4.7 21 6.7 21 9.4c0 3.8-3.2 7.2-9 10.9Z"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 5.1 5.1"/></symbol>
+<symbol id="nav" viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7 7-16Z"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 21c-4.6-4.3-7-7.8-7-11a7 7 0 0 1 14 0c0 3.2-2.4 6.7-7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 7v5.2l3.3 2"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+<symbol id="me" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
+<symbol id="turn" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.7v4.2h-4.2"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 4 6 4 9.5s-1.4 6.9-4 9.5c-2.6-2.6-4-6-4-9.5s1.4-6.9 4-9.5z"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M5 20v-7.5a3 3 0 0 1 3-3h11M14.5 5l4.5 4.5-4.5 4.5"/></symbol>
+<symbol id="walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.7"/><path d="m8.5 21 2.7-6.5L14 17v4M9 12.5l1-4 3-1.2 2.3 3.7 2.7 1M12.5 8l-1.3 6.5"/></symbol>
+<symbol id="filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+<symbol id="vdots" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></symbol>
+<symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M15 9.2a4.2 4.2 0 1 0 0 5.6"/></symbol>
+<symbol id="group" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c0-3.3 2.6-5.5 6-5.5s6 2.2 6 5.5M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.5c2.2.7 3.5 2.5 3.5 5"/></symbol>
+<symbol id="step" viewBox="0 0 24 24"><circle cx="11.5" cy="4.6" r="1.7"/><path d="M11.5 9v5h4.3l2.3 5 1.7-.7M11.5 11.3h4"/><path d="M8.7 12.2a4.8 4.8 0 1 0 5.8 6.2"/></symbol>
+<symbol id="plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/></symbol>
+<symbol id="loud" viewBox="0 0 24 24"><path d="M3.5 9.5v5H7l5 4v-13l-5 4Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M5.8 17.2C4.5 9.7 9.5 4.7 20 4.5c.2 10-4.5 15-11 14.3-1.5-.2-2.6-.7-3.2-1.6Z"/><path d="M4 21c1.5-5 4.5-8.3 9-10.3"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
+<symbol id="screen" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3.5 9.5v5H7l5 4v-13l-5 4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+</defs></svg>
+
+<!-- ===== HARNESS ===== -->
+<div class="hb" role="toolbar" aria-label="Handoff controls">
+  <b>PolyUni Finder · handoff</b>
+  <div class="hg" data-k="mode"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button></div>
+  <div class="hg" data-k="dev"><button data-v="phone" aria-pressed="false">Phone 390</button><button data-v="desktop" aria-pressed="true">Desktop 1280</button></div>
+  <div class="hg" data-k="page"><button data-v="main" aria-pressed="true">Main page</button><button data-v="map" aria-pressed="false">Map</button><button data-v="study" aria-pressed="false">Study places</button><button data-v="rooms" aria-pressed="false">Classrooms</button><button data-v="mensa" aria-pressed="false">Mensa</button><button data-v="trends" aria-pressed="false">Trends</button></div>
+  <span class="mu" style="font-size:12px;font-weight:700">Sample data, static mock-up</span>
+</div>
+
+<div class="stage">
+<!-- =================== PAGE: MAIN =================== -->
+<section class="pg on" id="pg-main"><figure class="fr"><figcaption>Main page</figcaption><div class="app"><div class="scr">
+<div data-hdr="home"></div>
+<!-- hero (live site) -->
+<div class="hero"><div class="img v3"></div>
+  <h1>Find your spot on campus</h1><p>5 places near you have plenty of room right now.</p>
+  <form class="ask" role="search" onsubmit="return false"><label><svg class="i"><use href="#find"/></svg><span style="flex:1"><small>What are you looking for?</small><input id="q-main" type="search" placeholder="Library, room or dish" aria-label="Search places, rooms and dishes"></span></label><label class="dt"><span style="flex:1"><small>I’m at</small><select id="at-main" aria-label="I’m at"><option>ETH main building</option><option>Hönggerberg</option></select></span></label><button class="go" aria-label="Search"><svg class="i"><use href="#find"/></svg></button></form>
+</div>
+<div class="wrap">
+<!-- summary cards -->
+<div class="sum">
+  <div class="card"><h3><svg class="i s"><use href="#book"/></svg>Study places</h3><p>15 of 24 counted places have room</p><div class="bar"><i style="width:62%"></i></div></div>
+  <div class="card"><h3><svg class="i s"><use href="#board"/></svg>Classrooms</h3><p>286 of 334 are free for the next hour</p><div class="bar"><i style="width:86%"></i></div></div>
+  <div class="card"><h3><svg class="i s"><use href="#fork"/></svg>Mensa</h3><p>4 of 6 mensas are open now</p><div class="bar"><i style="width:66%"></i></div></div>
+</div>
+<!-- best place right now -->
+<div class="st"><h2>Best place right now</h2><span class="sp"></span><a class="btn sm">All study places</a></div>
+<div class="best">
+  <article class="card pc big-c"><div class="img v3"><span class="chip onp tl"><svg class="i s"><use href="#walk"/></svg>2 min walk</span><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>Mensa Polyterrasse</h4><div class="m"><span>MM B 79 · study hours 14–17</span></div><div class="f"><div class="bar"><i style="width:8%"></i></div><span class="cg">8% full</span><small>15:25</small></div><div class="row" style="margin-top:6px"><a class="btn acc"><svg class="i"><use href="#walk"/></svg>Show me the way</a><a class="btn dir"><svg class="i"><use href="#go"/></svg>Directions</a></div></div></article>
+  <article class="card pc"><div class="img v2"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>ETH library, reading room</h4><div class="m"><span>HG H 30.1</span><span>Same building</span></div><div class="f"><div class="bar r"><i style="width:80%"></i></div><span class="cr">80% full</span><small>15:25</small></div></div></article>
+  <article class="card pc"><div class="img"><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>Economics library</h4><div class="m"><span>UZH main building</span><span>3 min walk</span></div><div class="f"><div class="bar"><i style="width:10%"></i></div><span class="cg">10% full</span><small>15:21</small></div></div></article>
+  <article class="card pc"><div class="img v3"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>food&amp;lab</h4><div class="m"><span>CAB H 41</span><span>4 min walk</span></div><div class="f"><div class="bar a"><i style="width:62%"></i></div><span class="ca">62% full</span><small>15:25</small></div></div></article>
+  <article class="card pc"><div class="img"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>Digital Library Space</h4><div class="m"><span>UZH, Rämistrasse 69</span><span>5 min walk</span></div><div class="f"><div class="bar"><i style="width:5%"></i></div><span class="cg">5% full</span><small>15:21</small></div></div></article>
+</div>
+<!-- whole campus band -->
+<div class="band"><div>
+  <h2>See the whole campus at once</h2><p>Drag the time to see which buildings still have room later today.</p>
+  <div class="slider"><b></b></div><div class="ticks"><span>Now</span><span>18:00</span><span>20:00</span><span>22:00</span></div>
+  <div class="lg"><span class="chip sel">Now, 15:30</span><div class="grd" role="img" aria-label="Colour scale: green empty, orange half full, red full"><i></i><span><span>0% empty</span><span>50% half full</span><span>100% full</span></span></div></div>
+  <a class="btn acc"><svg class="i"><use href="#map"/></svg>Open the map</a>
+</div><div class="mapbox" data-map></div></div>
+<!-- free classrooms -->
+<div class="st"><h2>Free classrooms close by</h2><span class="sp"></span><a class="btn sm">All free classrooms</a></div>
+<article class="card rm"><div class="bh"><span class="th"></span><div><h3>HG, ETH main building</h3><small>Same building, <span class="cg">35 free</span></small></div></div>
+  <div class="tlr hd"><span></span><span></span><span class="tk"><span>7:00</span><span>10:00</span><span>13:00</span><span>16:00</span><span>19:00</span><span>22:00</span></span><span></span></div>
+  <div class="tlr"><span>HG D 1.1</span><span class="se">158 seats</span><span class="trk"><i style="left:55%;right:0"></i><b style="left:56%"></b></span><span class="u">Until 22:00<small>free for 6 h 19 min</small></span></div>
+  <div class="tlr"><span>HG D 1.2</span><span class="se">158 seats</span><span class="trk"><i style="left:55%;right:0"></i><b style="left:56%"></b></span><span class="u">Until 22:00<small>free for 6 h 19 min</small></span></div>
+  <div class="tlr"><span>HG D 3.1</span><span class="se">28 seats</span><span class="trk"><i style="left:55%;right:20%"></i><b style="left:56%"></b></span><span class="u">Until 19:00<small>free for 3 h 19 min</small></span></div>
+  <div class="tlr"><span>HG E 5</span><span class="se">90 seats</span><span class="trk"><i style="left:66%;right:0"></i><b style="left:56%"></b></span><span class="u ca">From 17:15<small>free for 4 h 45 min</small></span></div>
+</article>
+<!-- mensa today (design P cards) -->
+<div class="st"><h2>Lunch nearby</h2><span class="sp"></span><a class="btn sm">All dishes</a></div>
+<div class="grid">
+<article class="card dc"><div class="img v2"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-fish br">🐟 Fish</span></div><div class="db"><h4>Schlemmerfilet Bordolaise</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Butcher</span></div><p class="ds">Salz Kartoffeln, Mischgemüse</p><div class="fo"><span class="stars" data-n="4" aria-label="Rated 4 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg></span><b class="price">CHF 7.50</b></div></div></article><article class="card dc"><div class="img "><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🌱 Vegan</span></div><div class="db"><h4>Red Curry</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Garden</span></div><p class="ds">Kokosmilch, Kichererbsen</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 6.10</b></div></div></article><article class="card dc"><div class="img v3"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🥦 Vegetarian</span></div><div class="db"><h4>Weihnachtsmenu</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Polyterrasse</span></a><i class="sep"></i><span class="wk" aria-label="5 min walk"><svg class="i s"><use href="#walk"/></svg>5 min</span><span class="sp"></span><span class="chip cnt">Garden</span></div><p class="ds">Zimt, Orange, Rotkohl</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 7.00</b></div></div></article><article class="card dc"><div class="img v2"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-fish br">🐟 Fish</span></div><div class="db"><h4>Teriyaki Bowl</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>FUSION</span></a><i class="sep"></i><span class="wk" aria-label="12 min walk"><svg class="i s"><use href="#walk"/></svg>12 min</span><span class="sp"></span><span class="chip cnt">Bowl</span></div><p class="ds">Saisongemüse, Reis</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 9.20</b></div></div></article>
+</div>
+</div>
+<!-- footer (live site) -->
+<footer class="foot"><div class="f1"><span class="logo"><svg class="i"><use href="#find"/></svg></span><h2>A place to study, a free room, lunch.</h2></div>
+  <nav aria-label="Pages"><h3>Find</h3><a>Study places</a><a>Classrooms</a><a>Mensa</a><a>Campus map</a><a>Trends</a></nav>
+  <nav aria-label="Campuses"><h3>Campuses</h3><a>Zentrum</a><a>Hönggerberg</a><a>Irchel</a><a>Oerlikon</a></nav>
+  <div class="ab"><h3>About</h3><p>All credit goes to bquozon, the original creator of PolyUni Room Finder. This copy only keeps it running. Free-room data builds on roominfo_checker by Oliver Saravanja.</p><p>Data: ETH Zurich, UZH, the mensas. Map from OpenStreetMap data. Unofficial, not affiliated with ETH or UZH.</p></div>
+</footer>
+</div><div data-nav="home"></div></div></figure></section>
+
+<!-- =================== PAGE: MAP =================== -->
+<section class="pg" id="pg-map">
+<!-- DESKTOP: panel with edge handle, expanded building card (fix 1: Directions in --link) -->
+<figure class="fr dt"><figcaption>Map · desktop · the handle on the panel edge collapses the panel</figcaption><div class="app mapf"><div data-map style="position:absolute;inset:0"></div>
+<div data-hdr="map"></div>
+<aside class="mp"><button class="hdl" aria-label="Collapse panel"><svg class="i"><use href="#left"/></svg></button><div class="in">
+  <div class="seg sq3"><button aria-pressed="true"><svg class="i s"><use href="#book"/></svg>Study places</button><button aria-pressed="false"><svg class="i s"><use href="#board"/></svg>Classrooms</button><button aria-pressed="false"><svg class="i s"><use href="#fork"/></svg>Mensa</button></div>
+  <div class="cps"><button aria-pressed="true"><span class="th"></span>Zentrum</button><button aria-pressed="false"><span class="th"></span>Hönggerberg</button><button aria-pressed="false"><span class="th"></span>Irchel</button><button aria-pressed="false"><span class="th"></span>Oerlikon</button></div>
+  <div class="nr"><span class="hi"><svg class="i s"><use href="#nav"/></svg></span><span class="tx"><b>Nearest to you</b><small>Home base</small></span><div class="sort sm"><button class="ft fav-t" aria-label="Favorites only"><svg class="i s"><use href="#heart"/></svg></button><i class="dv"></i><svg class="i s"><use href="#nav"/></svg>Nearest<svg class="i s"><use href="#down"/></svg></div></div>
+  <div class="card xc"><div class="img v3"><span class="chip onp tl"><svg class="i s"><use href="#walk"/></svg>Same building</span></div><div class="bd">
+    <div class="row"><h4 class="sp">ETH main building</h4><small class="mu row" style="gap:5px;font-weight:700"><svg class="i s"><use href="#clock"/></svg>Open 06:00–22:00</small></div>
+    <div class="sub mu" style="font-size:13px;margin-top:-6px">HG · ETH main building</div>
+    <div class="row"><div class="bar r sp"><i style="width:80%"></i></div><b class="cr">80%</b></div>
+    <div class="tiles"><div class="tile"><small><svg class="i s"><use href="#group"/></svg>Free seats</small><b>114 of 570</b></div><div class="tile"><small><svg class="i s"><use href="#clock"/></svg>Busiest</small><b>16:00</b></div><div class="tile"><small><svg class="i s"><use href="#up"/></svg>Trend</small><svg class="spk" viewBox="0 0 60 16" preserveAspectRatio="none" role="img" aria-label="Trend: steady"><path d="M1 10c5-3 9 3 14 1s8-5 13-2 9 4 14 1 9-4 17-1"/></svg></div></div>
+    <div class="feats"><span><svg class="i s"><use href="#step"/></svg>Step-free access</span><span><svg class="i s"><use href="#plug"/></svg>Many sockets</span><span><svg class="i s"><use href="#loud"/></svg>Lively</span></div>
+    <div><div class="li"><span>ETH library, reading room</span><span class="cr">80% full</span></div><div class="li"><span>Risalit HG E Nord</span><span class="mu">24 seats</span></div></div>
+    <div class="act"><a class="btn acc grow"><svg class="i"><use href="#walk"/></svg>Walk there</a><a class="btn dir grow"><svg class="i"><use href="#go"/></svg>Directions</a></div>
+  </div></div>
+  <button class="lr pp"><span class="th"></span><span class="tx"><b>ETH main building</b><small>Same building</small><span class="row"><span class="bar sp r"><i style="width:80%"></i></span><span class="cr">80%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Polyterrasse</b><small>2 min walk</small><span class="row"><span class="bar sp "><i style="width:4%"></i></span><span class="cg">4%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Karl-Schmid-Strasse 4</b><small>2 min walk · 60 seats</small></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Classical Archaeology library</b><small>2 min walk · 20 seats</small></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Universitätsstrasse 2</b><small>3 min walk</small><span class="row"><span class="bar sp a"><i style="width:55%"></i></span><span class="ca">55%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Economics library</b><small>3 min walk</small><span class="row"><span class="bar sp "><i style="width:10%"></i></span><span class="cg">10%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button>
+</div></aside>
+<div class="mctl"><button aria-label="Zoom in"><svg class="i"><use href="#plus"/></svg></button><button aria-label="Zoom out"><svg class="i"><use href="#minus"/></svg></button><button aria-label="Reset view"><svg class="i"><use href="#turn"/></svg></button><button aria-label="My location"><svg class="i"><use href="#me"/></svg></button></div>
+</div></figure>
+
+<!-- PHONE 1: sheet expanded (fix 4) -->
+<figure class="fr pp"><figcaption>Phone · panel expanded · tab on the top edge (arrow down) collapses</figcaption><div class="app mapf"><div data-map style="position:absolute;inset:0 0 400px"></div>
+<div data-hdr="map"></div>
+<section class="shp" aria-label="Places panel"><button class="tab" aria-label="Collapse panel" aria-expanded="true"><svg class="i"><use href="#down"/></svg></button><div class="in">
+  <div class="seg sq3"><button aria-pressed="true">Study places</button><button aria-pressed="false">Classrooms</button><button aria-pressed="false">Mensa</button></div>
+  <div class="cps"><button aria-pressed="true"><span class="th"></span>Zentrum</button><button aria-pressed="false"><span class="th"></span>Hönggerberg</button><button aria-pressed="false"><span class="th"></span>Irchel</button><button aria-pressed="false"><span class="th"></span>Oerlikon</button></div>
+  <div class="nr"><span class="hi"><svg class="i s"><use href="#nav"/></svg></span><span class="tx"><b>Nearest to you</b><small>Home base</small></span><div class="sort sm"><button class="ft fav-t" aria-label="Favorites only"><svg class="i s"><use href="#heart"/></svg></button><i class="dv"></i><svg class="i s"><use href="#nav"/></svg>Nearest<svg class="i s"><use href="#down"/></svg></div></div>
+  <button class="lr pp"><span class="th"></span><span class="tx"><b>ETH main building</b><small>Same building</small><span class="row"><span class="bar sp r"><i style="width:80%"></i></span><span class="cr">80%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Polyterrasse</b><small>2 min walk</small><span class="row"><span class="bar sp "><i style="width:4%"></i></span><span class="cg">4%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Karl-Schmid-Strasse 4</b><small>2 min walk · 60 seats</small></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Classical Archaeology library</b><small>2 min walk · 20 seats</small></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Universitätsstrasse 2</b><small>3 min walk</small><span class="row"><span class="bar sp a"><i style="width:55%"></i></span><span class="ca">55%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button><button class="lr "><span class="th"></span><span class="tx"><b>Economics library</b><small>3 min walk</small><span class="row"><span class="bar sp "><i style="width:10%"></i></span><span class="cg">10%</span></span></span><span class="mu"><svg class="i"><use href="#right"/></svg></span></button>
+</div>
+<div class="dock"><span class="tx"><b>Study places</b><small>24 places · Zentrum</small></span><button class="hp" aria-label="Collapse panel" aria-expanded="true"><span><svg class="i"><use href="#down"/></svg></span></button></div>
+</section>
+<div data-nav="map"></div></div></figure>
+
+<!-- PHONE 2: sheet collapsed to the slim bar, handle at the same spot -->
+<figure class="fr pp"><figcaption>Phone · panel collapsed · slim bar, arrow up expands</figcaption><div class="app mapf"><div data-map style="position:absolute;inset:0"></div>
+<div data-hdr="map"></div>
+<div class="mctl" style="bottom:157px"><button aria-label="Zoom in"><svg class="i"><use href="#plus"/></svg></button><button aria-label="Zoom out"><svg class="i"><use href="#minus"/></svg></button><button aria-label="My location"><svg class="i"><use href="#me"/></svg></button></div>
+<section class="shp min" aria-label="Places panel"><button class="tab" aria-label="Collapse panel" aria-expanded="true"><svg class="i"><use href="#down"/></svg></button><div class="in"></div>
+<div class="dock"><span class="tx"><b>Study places</b><small>24 places · Zentrum</small></span><button class="hp" aria-label="Expand panel" aria-expanded="false"><span><svg class="i"><use href="#down"/></svg></span></button></div>
+</section>
+<div data-nav="map"></div></div></figure>
+
+<!-- PHONE 3: building tapped on the map opens the popup (fix 3: X top-right, aligned with the title row) -->
+<figure class="fr pp"><figcaption>Phone · building tapped · popup</figcaption><div class="app mapf"><div data-map style="position:absolute;inset:0"></div>
+<div data-hdr="map"></div>
+<div data-nav="map"></div>
+<div class="ov side" data-pop="study"><div class="pop" role="dialog" aria-label="ETH library, reading room"><button class="x" aria-label="Close"><span><svg class="i"><use href="#x"/></svg></span></button><div class="ph-h"><h3>ETH library, reading room</h3><a class="btn dir" style="height:40px;padding:0 14px;border-radius:12px;font-size:14px"><svg class="i s"><use href="#globe"/></svg><span class="dt">Website</span></a></div><div class="img v2"><span class="chip onp tl"><svg class="i s"><use href="#walk"/></svg>Same building</span></div><div class="sec"><div class="sub">HG H 30.1 · ETH main building</div><div class="row" style="justify-content:space-between;align-items:baseline;margin-top:8px"><span class="big ca">40% free</span><b class="ca" style="font-size:12.5px">Filling up, −16% free in 30 min</b></div><div class="bar a"><i style="width:60%"></i></div><div class="sub">60 of 150 seats free. Was 67% full at 16:00.</div></div><div class="sec"><div class="pnl bd"><div class="row"><b class="sp">Trend today</b><small class="mu" style="font-weight:700">Best time: 21:00</small></div><svg class="ch" viewBox="0 0 480 110" preserveAspectRatio="none" role="img" aria-label="Trend today: usually and today"><polygon fill="var(--accent)" fill-opacity=".16" points="0,110 0,104 34,96 69,48 103,46 137,52 171,46 206,48 240,40 274,46 309,58 343,76 377,86 411,92 446,100 480,106 480,110"/><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="0,104 34,96 69,48 103,46 137,52 171,46 206,48 240,40 274,46 309,58"/><polyline fill="none" stroke="var(--accent)" stroke-opacity=".45" stroke-width="2.5" vector-effect="non-scaling-stroke" points="309,58 343,76 377,86 411,92 446,100 480,106"/><polyline fill="none" stroke="var(--link)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="0,106 34,90 69,74 103,64 137,52 171,62 206,56 240,52 274,54 300,66"/><line x1="300" y1="0" x2="300" y2="110" stroke="var(--text-muted)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/><circle cx="300" cy="66" r="4" fill="var(--bg)" stroke="var(--link)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="ax"><span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span><span>20:00</span><span>22:00</span></div><div class="lgd"><span><i class="sw" style="background:var(--accent)"></i>Usually</span><span><i class="sw" style="background:var(--link)"></i>Today</span></div></div></div><div class="cap">Good to know</div><div class="sec"><div class="pnl"><div class="gk"><span><svg class="i s"><use href="#clock"/></svg></span><div><b>Opening hours</b><small>Mon – Fri: 08.00 – 22.00 · Sat – Sun: 08.00 – 17.00</small></div></div><div class="gk"><span><svg class="i s"><use href="#group"/></svg></span><div><b>150 seats</b></div></div><div class="gk"><span><svg class="i s"><use href="#screen"/></svg></span><div><b>Monitors</b></div></div><div class="gk"><span><svg class="i s"><use href="#step"/></svg></span><div><b>Step-free access</b></div></div><div class="gk"><span><svg class="i s"><use href="#plug"/></svg></span><div><b>Many sockets</b></div></div><div class="gk"><span><svg class="i s"><use href="#mute"/></svg></span><div><b>Quiet</b></div></div></div></div><div class="cap">In the same building</div><div class="sec"><div><div class="li"><span class="row"><i class="sep"></i>HG E Lernzone</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b class="cg">27% full</b></span></div><div class="li"><span class="row"><i class="sep"></i>Risalit HG E Nord</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b>24 seats</b></span></div><div class="li"><span class="row"><i class="sep"></i>Catering</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b class="ca">64% full</b></span></div><div class="li"><span class="row"><i class="sep"></i>Galerie HG E 27</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b>24 seats</b></span></div></div></div><div class="act"><a class="btn acc grow"><svg class="i"><use href="#map"/></svg>Show on map</a><a class="btn dir grow"><svg class="i"><use href="#go"/></svg>Directions</a><button class="btn fav fav-t" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div></div></div>
+</div></figure>
+</section>
+
+<!-- =================== PAGE: STUDY PLACES =================== -->
+<section class="pg" id="pg-study"><figure class="fr"><figcaption>Study places · tap a card for the popup</figcaption><div class="app"><div class="scr">
+<div data-hdr="study"></div>
+<div class="wrap">
+<div class="head"><div class="ht"><span class="hi"><svg class="i l"><use href="#nav"/></svg></span><div class="tt"><h1>Nearest to you</h1><span class="hs">Home base</span></div></div><div class="sort sm pp"><button class="ft fav-t" aria-label="Favorites only"><svg class="i s"><use href="#heart"/></svg></button><i class="dv"></i><svg class="i s"><use href="#nav"/></svg>Nearest<svg class="i s"><use href="#down"/></svg></div><span class="notice"><svg class="i s"><use href="#cal"/></svg>Weekend · next week’s bookings</span><div class="ctl"><button class="box"><span class="th"></span><span class="k"><span class="lbl">Campus and building</span><b>All</b></span><svg class="i"><use href="#down"/></svg></button><button class="btn ghost dt"><svg class="i"><use href="#filter"/></svg>Filters</button><button class="btn ghost sq pp" aria-label="Filters"><svg class="i"><use href="#filter"/></svg></button><span class="sp dt"></span><div class="sort dt"><button class="ft fav-t" aria-label="Favorites only"><svg class="i"><use href="#heart"/></svg></button><i class="dv"></i><span class="mu" style="font-weight:700">Sort</span><svg class="i s"><use href="#nav"/></svg>Nearest<span class="sp" style="min-width:24px"></span><span class="mu"><svg class="i s"><use href="#down"/></svg></span></div></div></div>
+<div class="st"><h2>How full it is right now</h2><span class="sp"></span><small>Counted live, updated 15:31</small></div>
+<div class="grid">
+<article class="card pc" data-open="study" tabindex="0"><div class="img v2"><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>Same building</span><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>ETH library, reading room</h4><div class="m"><span>HG H 30.1</span><span class="pp">Same building</span></div><div class="f"><div class="bar r"><i style="width:80%"></i></div><span class="cr">80% full</span><small>15:31</small></div></div></article><article class="card pc" data-open="study" tabindex="0"><div class="img "><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>3 min walk</span><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>Economics library</h4><div class="m"><span>UZH main building</span><span class="pp">3 min walk</span></div><div class="f"><div class="bar "><i style="width:10%"></i></div><span class="cg">10% full</span><small>15:31</small></div></div></article><article class="card pc" data-open="study" tabindex="0"><div class="img v3"><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>4 min walk</span><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>food&amp;lab</h4><div class="m"><span>CAB H 41</span><span class="pp">4 min walk</span></div><div class="f"><div class="bar a"><i style="width:62%"></i></div><span class="ca">62% full</span><small>15:31</small></div></div></article><article class="card pc" data-open="study" tabindex="0"><div class="img "><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>5 min walk</span><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>Digital Library Space</h4><div class="m"><span>UZH, Rämistrasse 69</span><span class="pp">5 min walk</span></div><div class="f"><div class="bar "><i style="width:5%"></i></div><span class="cg">5% full</span><small>15:31</small></div></div></article><article class="card pc" data-open="study" tabindex="0"><div class="img v3"><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>2 min walk</span><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>HG E Lernzone</h4><div class="m"><span>HG · E floor</span><span class="pp">2 min walk</span></div><div class="f"><div class="bar "><i style="width:27%"></i></div><span class="cg">27% full</span><small>15:31</small></div></div></article><article class="card pc" data-open="study" tabindex="0"><div class="img v2"><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>6 min walk</span><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>CAB Lounge</h4><div class="m"><span>CAB · H floor</span><span class="pp">6 min walk</span></div><div class="f"><div class="bar "><i style="width:33%"></i></div><span class="cg">33% full</span><small>15:31</small></div></div></article><article class="card pc" data-open="study" tabindex="0"><div class="img "><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>4 min walk</span><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>ETZ Atrium</h4><div class="m"><span>ETZ · E floor</span><span class="pp">4 min walk</span></div><div class="f"><div class="bar "><i style="width:18%"></i></div><span class="cg">18% full</span><small>15:31</small></div></div></article><article class="card pc" data-open="study" tabindex="0"><div class="img v3"><span class="chip onp tl dt"><svg class="i s"><use href="#walk"/></svg>2 min walk</span><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div><div class="pb"><h4>Mensa Polyterrasse</h4><div class="m"><span>MM B 79</span><span class="pp">2 min walk</span></div><div class="f"><div class="bar "><i style="width:8%"></i></div><span class="cg">8% full</span><small>15:31</small></div></div></article>
+</div>
+<div style="height:32px"></div>
+</div></div><div data-nav="study"></div>
+<div class="ov side" data-pop="study" hidden><div class="pop" role="dialog" aria-label="ETH library, reading room"><button class="x" aria-label="Close"><span><svg class="i"><use href="#x"/></svg></span></button><div class="ph-h"><h3>ETH library, reading room</h3><a class="btn dir" style="height:40px;padding:0 14px;border-radius:12px;font-size:14px"><svg class="i s"><use href="#globe"/></svg><span class="dt">Website</span></a></div><div class="img v2"><span class="chip onp tl"><svg class="i s"><use href="#walk"/></svg>Same building</span></div><div class="sec"><div class="sub">HG H 30.1 · ETH main building</div><div class="row" style="justify-content:space-between;align-items:baseline;margin-top:8px"><span class="big ca">40% free</span><b class="ca" style="font-size:12.5px">Filling up, −16% free in 30 min</b></div><div class="bar a"><i style="width:60%"></i></div><div class="sub">60 of 150 seats free. Was 67% full at 16:00.</div></div><div class="sec"><div class="pnl bd"><div class="row"><b class="sp">Trend today</b><small class="mu" style="font-weight:700">Best time: 21:00</small></div><svg class="ch" viewBox="0 0 480 110" preserveAspectRatio="none" role="img" aria-label="Trend today: usually and today"><polygon fill="var(--accent)" fill-opacity=".16" points="0,110 0,104 34,96 69,48 103,46 137,52 171,46 206,48 240,40 274,46 309,58 343,76 377,86 411,92 446,100 480,106 480,110"/><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="0,104 34,96 69,48 103,46 137,52 171,46 206,48 240,40 274,46 309,58"/><polyline fill="none" stroke="var(--accent)" stroke-opacity=".45" stroke-width="2.5" vector-effect="non-scaling-stroke" points="309,58 343,76 377,86 411,92 446,100 480,106"/><polyline fill="none" stroke="var(--link)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="0,106 34,90 69,74 103,64 137,52 171,62 206,56 240,52 274,54 300,66"/><line x1="300" y1="0" x2="300" y2="110" stroke="var(--text-muted)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/><circle cx="300" cy="66" r="4" fill="var(--bg)" stroke="var(--link)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="ax"><span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span><span>20:00</span><span>22:00</span></div><div class="lgd"><span><i class="sw" style="background:var(--accent)"></i>Usually</span><span><i class="sw" style="background:var(--link)"></i>Today</span></div></div></div><div class="cap">Good to know</div><div class="sec"><div class="pnl"><div class="gk"><span><svg class="i s"><use href="#clock"/></svg></span><div><b>Opening hours</b><small>Mon – Fri: 08.00 – 22.00 · Sat – Sun: 08.00 – 17.00</small></div></div><div class="gk"><span><svg class="i s"><use href="#group"/></svg></span><div><b>150 seats</b></div></div><div class="gk"><span><svg class="i s"><use href="#screen"/></svg></span><div><b>Monitors</b></div></div><div class="gk"><span><svg class="i s"><use href="#step"/></svg></span><div><b>Step-free access</b></div></div><div class="gk"><span><svg class="i s"><use href="#plug"/></svg></span><div><b>Many sockets</b></div></div><div class="gk"><span><svg class="i s"><use href="#mute"/></svg></span><div><b>Quiet</b></div></div></div></div><div class="cap">In the same building</div><div class="sec"><div><div class="li"><span class="row"><i class="sep"></i>HG E Lernzone</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b class="cg">27% full</b></span></div><div class="li"><span class="row"><i class="sep"></i>Risalit HG E Nord</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b>24 seats</b></span></div><div class="li"><span class="row"><i class="sep"></i>Catering</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b class="ca">64% full</b></span></div><div class="li"><span class="row"><i class="sep"></i>Galerie HG E 27</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b>24 seats</b></span></div></div></div><div class="act"><a class="btn acc grow"><svg class="i"><use href="#map"/></svg>Show on map</a><a class="btn dir grow"><svg class="i"><use href="#go"/></svg>Directions</a><button class="btn fav fav-t" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div></div></div>
+</div></figure></section>
+
+<!-- =================== PAGE: CLASSROOMS =================== -->
+<section class="pg" id="pg-rooms"><figure class="fr"><figcaption>Classrooms · notifications open (bell next to Today) · tap a building for the popup</figcaption><div class="app nt"><div class="scr">
+<div data-hdr="rooms"></div>
+<div class="wrap">
+<div class="head"><div class="ht"><span class="hi"><svg class="i l"><use href="#nav"/></svg></span><div class="tt"><h1>Nearest to you</h1><span class="hs">Home base</span></div></div><div class="sort sm pp"><button class="ft fav-t" aria-label="Favorites only"><svg class="i s"><use href="#heart"/></svg></button><i class="dv"></i><svg class="i s"><use href="#nav"/></svg>Nearest<svg class="i s"><use href="#down"/></svg></div><span class="notice"><svg class="i s"><use href="#cal"/></svg>Weekend · next week’s bookings</span><div class="ctl"><button class="box"><span class="th"></span><span class="k"><span class="lbl">Campus and building</span><b>All</b></span><svg class="i"><use href="#down"/></svg></button><button class="btn ghost dt"><svg class="i"><use href="#filter"/></svg>Filters</button><button class="btn ghost sq pp" aria-label="Filters"><svg class="i"><use href="#filter"/></svg></button><span class="sp dt"></span><div class="sort dt"><button class="ft fav-t" aria-label="Favorites only"><svg class="i"><use href="#heart"/></svg></button><i class="dv"></i><span class="mu" style="font-weight:700">Sort</span><svg class="i s"><use href="#nav"/></svg>Nearest<span class="sp" style="min-width:24px"></span><span class="mu"><svg class="i s"><use href="#down"/></svg></span></div></div></div>
+<div class="st"><h2>Free classrooms close by</h2><span class="sp"></span><small>Bookings for Monday</small></div>
+<div class="list">
+<article class="card rm" data-open="room" tabindex="0"><div class="bh"><span class="th"></span><div class="sp"><h3>HG, ETH main building</h3><small>Same building, <span class="cg">35 free</span></small></div><span class="mu"><svg class="i"><use href="#right"/></svg></span></div><div class="tlr hd"><span></span><span></span><span class="tk"><span>7:00</span><span>10:00</span><span>13:00</span><span>16:00</span><span>19:00</span><span>22:00</span></span><span></span></div><div class="tlr"><span>HG D 1.1</span><span class="se">158 seats</span><span class="trk"><i style="left:55%;right:0%"></i><b style="left:56%"></b></span><span class="u ">Until 22:00<small>free for 6 h 19 min</small></span></div><div class="tlr"><span>HG D 3.1</span><span class="se">28 seats</span><span class="trk"><i style="left:55%;right:20%"></i><b style="left:56%"></b></span><span class="u ">Until 19:00<small>free for 3 h 19 min</small></span></div><div class="tlr"><span>HG E 5</span><span class="se">90 seats</span><span class="trk"><i style="left:66%;right:0%"></i><b style="left:56%"></b></span><span class="u ca">From 17:15<small>free for 4 h 45 min</small></span></div></article><article class="card rm" data-open="room" tabindex="0"><div class="bh"><span class="th"></span><div class="sp"><h3>LFW, Universitätsstrasse 2</h3><small>2 min walk, <span class="cg">6 of 8 free</span></small></div><span class="mu"><svg class="i"><use href="#right"/></svg></span></div><div class="tlr hd"><span></span><span></span><span class="tk"><span>7:00</span><span>10:00</span><span>13:00</span><span>16:00</span><span>19:00</span><span>22:00</span></span><span></span></div><div class="tlr"><span>LFW B 1</span><span class="se">62 seats</span><span class="trk"><i style="left:55%;right:0%"></i><b style="left:56%"></b></span><span class="u ">Until 22:00<small>free for 6 h 19 min</small></span></div><div class="tlr"><span>LFW C 5</span><span class="se">76 seats</span><span class="trk"><i style="left:55%;right:0%"></i><b style="left:56%"></b></span><span class="u ">Until 22:00<small>free for 6 h 19 min</small></span></div><div class="tlr"><span>LFW C 1</span><span class="se">40 seats</span><span class="trk"><i style="left:77%;right:0%"></i><b style="left:56%"></b></span><span class="u ca">From 18:45<small>free for 3 h 15 min</small></span></div></article><article class="card rm" data-open="room" tabindex="0"><div class="bh"><span class="th"></span><div class="sp"><h3>CAB, Universitätsstrasse 6</h3><small>4 min walk, <span class="cg">12 free</span></small></div><span class="mu"><svg class="i"><use href="#right"/></svg></span></div><div class="tlr hd"><span></span><span></span><span class="tk"><span>7:00</span><span>10:00</span><span>13:00</span><span>16:00</span><span>19:00</span><span>22:00</span></span><span></span></div><div class="tlr"><span>CAB G 11</span><span class="se">120 seats</span><span class="trk"><i style="left:55%;right:13%"></i><b style="left:56%"></b></span><span class="u ">Until 20:00<small>free for 4 h 29 min</small></span></div><div class="tlr"><span>CAB H 52</span><span class="se">48 seats</span><span class="trk"><i style="left:55%;right:33%"></i><b style="left:56%"></b></span><span class="u ">Until 17:00<small>free for 1 h 29 min</small></span></div></article>
+</div>
+<div style="height:32px"></div>
+</div></div><div data-nav="rooms"></div>
+<div class="ov side" data-pop="room" hidden><div class="pop" role="dialog" aria-label="Universitätsstrasse 2"><button class="x" aria-label="Close"><span><svg class="i"><use href="#x"/></svg></span></button><div class="ph-h"><h3>Universitätsstrasse 2</h3><a class="btn dir" style="height:36px;padding:0 13px;border-radius:12px;font-size:13px"><svg class="i s"><use href="#globe"/></svg><span class="dt">Website</span></a></div><div class="img"><span class="chip onp tl"><svg class="i s"><use href="#walk"/></svg>2 min walk</span></div><div class="sec"><div class="sub">LFW · Zentrum · ETH</div></div><div class="sec"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="big cg">6 of 8 free</span><b class="cg" style="font-size:12.5px">Monday, 14:00</b></div><div class="bar"><i style="width:75%"></i></div></div><div class="sec"><div class="rg"><div class="rc"><div class="row"><span>LFW B 1</span><span class="mu">62</span></div><div class="bar "><i style="width:82%"></i></div><small class="cg">free until 20:00</small></div><div class="rc"><div class="row"><span>LFW C 5</span><span class="mu">76</span></div><div class="bar "><i style="width:100%"></i></div><small class="cg">free until 20:00</small></div><div class="rc"><div class="row"><span>LFW C 4</span><span class="mu">50</span></div><div class="bar "><i style="width:70%"></i></div><small class="cg">free until 20:00</small></div><div class="rc"><div class="row"><span>LFW E 13</span><span class="mu">40</span></div><div class="bar "><i style="width:64%"></i></div><small class="cg">free until 20:00</small></div><div class="rc"><div class="row"><span>LFW B 2</span><span class="mu">26</span></div><div class="bar "><i style="width:55%"></i></div><small class="cg">free until 20:00</small></div><div class="rc"><div class="row"><span>LFW C 11</span><span class="mu">30</span></div><div class="bar "><i style="width:60%"></i></div><small class="cg">free until 20:00</small></div><div class="rc"><div class="row"><span>LFW C 1</span><span class="mu">40</span></div><div class="bar a"><i style="width:30%"></i></div><small class="ca">free from 18:45</small></div><div class="rc"><div class="row"><span>LFW B 3</span><span class="mu">26</span></div><div class="bar a"><i style="width:30%"></i></div><small class="ca">free from 18:45</small></div></div></div><div class="cap">Study places in the same building</div><div class="sec"><div><div class="li"><span class="row"><i class="sep"></i>LFW Lernzone</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b class="cg">32% full</b></span></div><div class="li"><span class="row"><i class="sep"></i>LFW E Galerie</span><span class="row"><small class="mu" style="font-size:12px;font-weight:700">Same building</small><b>18 seats</b></span></div></div></div><div class="act"><a class="btn acc grow"><svg class="i"><use href="#map"/></svg>Show on map</a><a class="btn dir grow"><svg class="i"><use href="#go"/></svg>Directions</a><button class="btn fav fav-t" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div></div></div>
+<div class="ntf"><div class="pv" role="dialog" aria-label="Notifications"><div class="pvh"><b>Notifications</b><button>Dismiss all</button></div>
+<div class="nti"><div><span class="ic"><svg class="i s"><use href="#clock"/></svg></span><span class="sp"><b>Data is 1 h 12 min old</b><small>Last updated 14:05 · rooms may have changed</small></span><i class="nd"></i></div><button class="nb"><svg class="i s"><use href="#turn"/></svg>Refresh now</button></div>
+<div class="nti ok"><div><span class="ic"><svg class="i s"><use href="#dl"/></svg></span><span class="sp"><b>New version available</b><small>Reload to get the newest rooms and fixes</small></span><i class="nd"></i></div><button class="nb"><svg class="i s"><use href="#dl"/></svg>Update</button></div></div></div>
+</div></figure></section>
+
+<!-- =================== PAGE: MENSA (Dishes / Mensas) =================== -->
+<section class="pg" id="pg-mensa"><figure class="fr"><figcaption>Mensa · switch Dishes / Mensas, tap a dish for the popup</figcaption><div class="app"><div class="scr">
+<div data-hdr="mensa"></div>
+<div class="wrap">
+<div class="head mn">
+  <div class="ht"><span class="hi"><svg class="i l"><use href="#nav"/></svg></span><div class="tt"><h1>Nearest to you</h1><span class="hs">Home base</span></div></div>
+  <div class="sort sm pp"><button class="ft fav-t" aria-label="Favorites only"><svg class="i s"><use href="#heart"/></svg></button><i class="dv"></i><svg class="i s"><use href="#nav"/></svg>Nearest<svg class="i s"><use href="#down"/></svg></div>
+  <div class="ut"><button aria-pressed="true" data-view="dishes">Dishes</button><button aria-pressed="false" data-view="mensas">Mensas</button></div>
+  <div class="ctl"><button class="box"><span class="th"></span><span class="k"><span class="lbl">Campus and building</span><b>All</b></span><svg class="i"><use href="#down"/></svg></button><button class="btn ghost dt"><svg class="i"><use href="#filter"/></svg>Filters</button><button class="btn ghost sq pp" aria-label="Filters"><svg class="i"><use href="#filter"/></svg></button><span class="notice dt"><svg class="i s"><use href="#cal"/></svg>Weekend · next week’s menus</span><span class="sp dt"></span><div class="sort dt"><button class="ft fav-t" aria-label="Favorites only"><svg class="i"><use href="#heart"/></svg></button><i class="dv"></i><span class="mu" style="font-weight:700">Sort</span><svg class="i s"><use href="#nav"/></svg>Nearest<span class="sp" style="min-width:24px"></span><span class="mu"><svg class="i s"><use href="#down"/></svg></span></div></div>
+  <span class="notice pp"><svg class="i s"><use href="#cal"/></svg>Weekend · next week’s menus</span>
+</div>
+<!-- Dishes view -->
+<div data-vw="dishes"><div style="height:20px"></div><div class="grid">
+<article class="card dc" data-open="dish" tabindex="0"><div class="img v2"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-fish br">🐟 Fish</span></div><div class="db"><h4>Schlemmerfilet Bordolaise</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Butcher</span></div><p class="ds">Salz Kartoffeln, Mischgemüse</p><div class="fo"><span class="stars" data-n="4" aria-label="Rated 4 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg></span><b class="price">CHF 7.50</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img "><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🌱 Vegan</span></div><div class="db"><h4>Red Curry</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Garden</span></div><p class="ds">Kokosmilch, Kichererbsen</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 6.10</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img v4"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🥦 Vegetarian</span></div><div class="db"><h4>Panna Cotta</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Dessert</span></div><p class="ds">Beerencoulis</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 1.80</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img "><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🌱 Vegan</span></div><div class="db"><h4>Zucchetticremesuppe</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Soup</span></div><p class="ds">Rahmsuppe, Brot</p><div class="fo"><span class="stars" data-n="5" aria-label="Rated 5 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg></span><b class="price">CHF 1.80</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img v3"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🥦 Vegetarian</span></div><div class="db"><h4>Weihnachtsmenu</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Polyterrasse</span></a><i class="sep"></i><span class="wk" aria-label="5 min walk"><svg class="i s"><use href="#walk"/></svg>5 min</span><span class="sp"></span><span class="chip cnt">Garden</span></div><p class="ds">Zimt, Orange, Rotkohl</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 7.00</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img v4"><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-pork br">🐖 Pork</span></div><div class="db"><h4>Weihnachtsmenu</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Polyterrasse</span></a><i class="sep"></i><span class="wk" aria-label="5 min walk"><svg class="i s"><use href="#walk"/></svg>5 min</span><span class="sp"></span><span class="chip cnt">Home</span></div><p class="ds">Zimt, Orange, Rotkohl</p><div class="fo"><span class="stars" data-n="3" aria-label="Rated 3 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg></span><b class="price">CHF 8.50</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img v2"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-fish br">🐟 Fish</span></div><div class="db"><h4>Teriyaki Bowl</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>FUSION</span></a><i class="sep"></i><span class="wk" aria-label="12 min walk"><svg class="i s"><use href="#walk"/></svg>12 min</span><span class="sp"></span><span class="chip cnt">Bowl</span></div><p class="ds">Saisongemüse, Reis</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 9.20</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img "><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🌱 Vegan</span></div><div class="db"><h4>Tofu Bowl</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>FUSION</span></a><i class="sep"></i><span class="wk" aria-label="12 min walk"><svg class="i s"><use href="#walk"/></svg>12 min</span><span class="sp"></span><span class="chip cnt">Bowl</span></div><p class="ds">Saisongemüse, Reis</p><div class="fo"><span class="stars" data-n="4" aria-label="Rated 4 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg></span><b class="price">CHF 8.80</b></div></div></article>
+</div></div>
+<!-- Mensas view -->
+<div data-vw="mensas" class="mv" hidden>
+<div class="mh"><span class="th"></span><div class="sp"><h3>Polyterrasse</h3><small><svg class="i s"><use href="#walk"/></svg>5 min<span class="mu">·</span><span class="cg">2 dishes</span><span class="mu">·</span>11:15–13:30</small></div><a class="btn sm"><svg class="i s"><use href="#map"/></svg><span class="dt">Show on map</span></a></div><div class="grid"><article class="card dc" data-open="dish" tabindex="0"><div class="img v3"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🥦 Vegetarian</span></div><div class="db"><h4>Weihnachtsmenu</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Polyterrasse</span></a><i class="sep"></i><span class="wk" aria-label="5 min walk"><svg class="i s"><use href="#walk"/></svg>5 min</span><span class="sp"></span><span class="chip cnt">Garden</span></div><p class="ds">Zimt, Orange, Rotkohl</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 7.00</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img v4"><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-pork br">🐖 Pork</span></div><div class="db"><h4>Weihnachtsmenu</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Polyterrasse</span></a><i class="sep"></i><span class="wk" aria-label="5 min walk"><svg class="i s"><use href="#walk"/></svg>5 min</span><span class="sp"></span><span class="chip cnt">Home</span></div><p class="ds">Zimt, Orange, Rotkohl</p><div class="fo"><span class="stars" data-n="3" aria-label="Rated 3 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg></span><b class="price">CHF 8.50</b></div></div></article></div>
+<div class="mh"><span class="th"></span><div class="sp"><h3>Mensa Irchel</h3><small><svg class="i s"><use href="#walk"/></svg>8 min<span class="mu">·</span><span class="cg">5 dishes</span><span class="mu">·</span>11:00–14:00</small></div><a class="btn sm"><svg class="i s"><use href="#map"/></svg><span class="dt">Show on map</span></a></div><div class="grid"><article class="card dc" data-open="dish" tabindex="0"><div class="img v2"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-fish br">🐟 Fish</span></div><div class="db"><h4>Schlemmerfilet Bordolaise</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Butcher</span></div><p class="ds">Salz Kartoffeln, Mischgemüse</p><div class="fo"><span class="stars" data-n="4" aria-label="Rated 4 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg></span><b class="price">CHF 7.50</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img "><button class="rb tr on" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🌱 Vegan</span></div><div class="db"><h4>Red Curry</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Garden</span></div><p class="ds">Kokosmilch, Kichererbsen</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 6.10</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img v4"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🥦 Vegetarian</span></div><div class="db"><h4>Panna Cotta</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Dessert</span></div><p class="ds">Beerencoulis</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 1.80</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img "><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🌱 Vegan</span></div><div class="db"><h4>Zucchetticremesuppe</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>Irchel</span></a><i class="sep"></i><span class="wk" aria-label="8 min walk"><svg class="i s"><use href="#walk"/></svg>8 min</span><span class="sp"></span><span class="chip cnt">Soup</span></div><p class="ds">Rahmsuppe, Brot</p><div class="fo"><span class="stars" data-n="5" aria-label="Rated 5 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg></span><b class="price">CHF 1.80</b></div></div></article></div>
+<div class="mh"><span class="th"></span><div class="sp"><h3>FUSION meal</h3><small><svg class="i s"><use href="#walk"/></svg>12 min<span class="mu">·</span><span class="cg">3 dishes</span><span class="mu">·</span>11:30–13:30</small></div><a class="btn sm"><svg class="i s"><use href="#map"/></svg><span class="dt">Show on map</span></a></div><div class="grid"><article class="card dc" data-open="dish" tabindex="0"><div class="img v2"><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag t-fish br">🐟 Fish</span></div><div class="db"><h4>Teriyaki Bowl</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>FUSION</span></a><i class="sep"></i><span class="wk" aria-label="12 min walk"><svg class="i s"><use href="#walk"/></svg>12 min</span><span class="sp"></span><span class="chip cnt">Bowl</span></div><p class="ds">Saisongemüse, Reis</p><div class="fo"><span class=rate><svg class="i"><use href="#star"/></svg>Rate</span><b class="price">CHF 9.20</b></div></div></article><article class="card dc" data-open="dish" tabindex="0"><div class="img "><button class="rb tr" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button><span class="chip tag  br">🌱 Vegan</span></div><div class="db"><h4>Tofu Bowl</h4><div class="r1"><a class="ml"><svg class="i s"><use href="#pin"/></svg><span>FUSION</span></a><i class="sep"></i><span class="wk" aria-label="12 min walk"><svg class="i s"><use href="#walk"/></svg>12 min</span><span class="sp"></span><span class="chip cnt">Bowl</span></div><p class="ds">Saisongemüse, Reis</p><div class="fo"><span class="stars" data-n="4" aria-label="Rated 4 of 5"><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i"><use href="#star"/></svg><svg class="i o"><use href="#star"/></svg></span><b class="price">CHF 8.80</b></div></div></article></div>
+</div>
+<div style="height:32px"></div>
+</div></div><div data-nav="mensa"></div>
+<div class="ov" data-pop="dish" hidden><div class="pop" role="dialog" aria-label="Paniertes Schnitzel"><button class="x" aria-label="Close"><span><svg class="i"><use href="#x"/></svg></span></button><div class="ph-h"><h3>Paniertes Schnitzel</h3></div><div class="img v4 tall"><span class="chip onp tl"><svg class="i s"><use href="#walk"/></svg>8 min walk</span></div><div class="sec"><div class="row" style="flex-wrap:wrap"><span class="chip tag t-pork">🐖 Pork</span><a class="ml"><svg class="i s"><use href="#pin"/></svg>Mensa Irchel</a><span class="chip cnt" style="height:20px">Hit</span></div><div class="sub">Monday, lunch 11:00–14:00</div><div class="sub" style="color:var(--text);font-size:14px">Pommes Frites, Ketchup &amp; Zitrone</div><div class="row" style="justify-content:space-between"><b class="price">CHF 9.50</b><span class="rate"><svg class="i"><use href="#star"/></svg>Rate</span></div></div><div class="sec"><div class="pnl"><div class="row"><b class="sp">Your rating</b><small class="mu" style="font-weight:700">Only you can see it</small></div><span class="stars" style="gap:6px"><svg class="i o" style="width:30px;height:30px"><use href="#star"/></svg><svg class="i o" style="width:30px;height:30px"><use href="#star"/></svg><svg class="i o" style="width:30px;height:30px"><use href="#star"/></svg><svg class="i o" style="width:30px;height:30px"><use href="#star"/></svg><svg class="i o" style="width:30px;height:30px"><use href="#star"/></svg></span><small class="mu" style="font-weight:700">Tap a star, then choose: only at this mensa, or at every mensa.</small></div></div><div class="cap">Price in CHF</div><div class="sec"><div class="prc"><div class="on"><small>Students (you)</small><b>9.50</b></div><div><small>Staff</small><b>11.00</b></div><div><small>Guests</small><b>14.50</b></div></div></div><div class="cap">When it’s on</div><div class="sec"><div class="pnl"><div class="when"><div><small>Next</small><b>Not in the next 2 weeks</b></div><div><small>Last</small><b>3 weeks ago</b></div><div><small>Every</small><b>~3 weeks</b></div></div></div></div><div class="cap">Good to know</div><div class="sec"><div class="pnl"><div class="gk"><span><svg class="i s"><use href="#clock"/></svg></span><div><b>Monday, lunch</b><small>Mensa Irchel serves 11:00 to 14:00</small></div></div><div class="gk"><span><svg class="i s"><use href="#leaf"/></svg></span><div><b>Origin</b><small>Schwein CH</small></div></div><div class="gk"><span><svg class="i s"><use href="#info"/></svg></span><div><b>Allergens</b><small>Glutenhaltiges Getreide, Eier, Schwefeldioxid und Sulfite, Weizen</small></div></div></div></div><div class="act"><a class="btn acc grow"><svg class="i"><use href="#map"/></svg>Show on map</a><a class="btn dir grow"><svg class="i"><use href="#go"/></svg>Directions</a><button class="btn fav fav-t" aria-label="Favorite"><svg class="i"><use href="#heart"/></svg></button></div></div></div>
+</div></figure></section>
+
+<!-- =================== PAGE: TRENDS (design TF) =================== -->
+<section class="pg" id="pg-trends"><figure class="fr"><figcaption>Trends</figcaption><div class="app"><div class="scr">
+<div data-hdr="trends"></div>
+<div class="wrap" style="padding-bottom:40px">
+<div class="trh"><div class="tl1"><svg class="i"><use href="#bars"/></svg><h1>Trends</h1><span class="in dt">in</span><button class="cmp dt"><svg class="i"><use href="#pin"/></svg>HG Hauptgebäude<svg class="i"><use href="#down"/></svg></button><button class="cmpp pp"><svg class="i s"><use href="#pin"/></svg>HG<svg class="i s"><use href="#down"/></svg></button></div>
+  <div class="tr2"><div class="seg sf"><button aria-pressed="true">Study places</button><button aria-pressed="false">Classrooms</button></div>
+  <div class="wk2"><button class="cb" aria-label="Previous week"><svg class="i"><use href="#left"/></svg></button><div class="wt"><small class="dt">WEEK 51</small><b><span class="pp">W51 · </span>14–20 Dec</b></div><button class="cb" aria-label="Next week"><svg class="i"><use href="#right"/></svg></button></div></div>
+</div>
+<!-- 01 Today -->
+<div class="sh" style="margin-top:0"><span class="n">01</span><h2>Today</h2><span class="sp"></span><div class="ut s"><button aria-pressed="false">Yesterday</button><button aria-pressed="true">Today</button><button aria-pressed="false">Tomorrow</button></div></div>
+<div class="now"><div class="l">
+  <div class="kl">NOW · 14:20</div><div class="huge">64<small>%</small></div>
+  <div class="row" style="margin-top:14px;gap:10px"><span class="lvl">moderate</span><b style="font-size:16px">↗ Busier again at 16:00</b></div>
+  <div class="mu" style="font-size:13px;font-weight:700;margin-top:6px">HG · all study places</div>
+  <div style="margin-top:10px"><span class="cert"><span><i style="height:5px"></i><i style="height:6.5px"></i><i style="height:8px"></i><i style="height:9.5px"></i><i style="height:11px"></i></span>Certainty 91%</span></div>
+  <div class="pq dt"><div><small>PEAK</small><b>86% <span>12:00</span></b></div><div><small>QUIETEST</small><b>8% <span>22:00</span></b></div></div>
+</div>
+<div class="chart"><svg viewBox="0 0 600 240" preserveAspectRatio="none" role="img" aria-label="Today's occupancy: measured until 14:20, forecast after">
+  <g stroke="var(--border)" stroke-width="1" vector-effect="non-scaling-stroke"><line x1="0" y1="20" x2="600" y2="20"/><line x1="0" y1="86" x2="600" y2="86"/><line x1="0" y1="152" x2="600" y2="152"/><line x1="0" y1="218" x2="600" y2="218"/></g>
+  <polyline fill="none" stroke="var(--text-muted)" stroke-opacity=".45" stroke-width="2" vector-effect="non-scaling-stroke" points="0,230 37.5,218 75,180 112.5,130 150,92 187.5,70 225,78 262.5,96 300,112 337.5,98 375,110 412.5,146 450,176 487.5,196 525,212 562.5,224 600,232"/>
+  <polygon fill="var(--accent)" fill-opacity=".18" points="0,240 0,229 37.5,213.6 75,174 112.5,119 150,75 187.5,50.8 225,64 262.5,94.8 275,99.2 275,240"/>
+  <polyline fill="none" stroke="var(--accent)" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="0,229 37.5,213.6 75,174 112.5,119 150,75 187.5,50.8 225,64 262.5,94.8 275,99.2"/>
+  <polyline fill="none" stroke="var(--accent)" stroke-opacity=".55" stroke-width="3" stroke-dasharray="6 6" vector-effect="non-scaling-stroke" points="275,99.2 300,108 337.5,86 375,103.6 412.5,141 450,174 487.5,191.6 525,209 562.5,222.4 600,229"/>
+  <line x1="275" y1="0" x2="275" y2="240" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+</svg>
+<div class="ax"><span>07</span><span>09</span><span>11</span><span>13</span><span class="cg">14:20</span><span>17</span><span>19</span><span>21</span><span>23</span></div>
+<div class="lgd"><span><i class="sw" style="background:var(--accent)"></i>Today, measured</span><span><i class="sw fc" style="--text-muted:var(--accent)"></i>Forecast</span><span><i class="sw" style="opacity:.5"></i>Yesterday</span></div>
+</div></div>
+<!-- 02 Go now -->
+<div class="sh"><span class="n">02</span><h2>Go now</h2><span class="sp"></span><small>from HG E floor</small></div>
+<div class="go3">
+  <div class="gc best-p"><div class="tp"><span class="bp">Best pick</span><span class="row" style="gap:5px"><svg class="i s"><use href="#walk"/></svg>4 min walk</span></div><div><h3>ETZ Atrium</h3><small>ETZ · E floor<span class="pp"> · 4 min · quiet until 17:00</span></small></div><div class="bt"><div class="pct">18<small>%</small></div><div><span class="mini"><i class="c1" style="height:11px"></i><i class="c2" style="height:12px"></i><i class="c2" style="height:13px"></i><i class="c2" style="height:14px"></i></span>quiet until 17:00</div></div></div>
+  <div class="gc"><div class="tp"><span>02</span><span class="row" style="gap:5px"><svg class="i s"><use href="#walk"/></svg>2 min walk</span></div><div><h3>HG E Lernzone</h3><small>HG · E floor<span class="pp"> · 2 min · quiet until 15:30</span></small></div><div class="bt"><div class="pct">27<small>%</small></div><div><span class="mini"><i class="c2" style="height:11px"></i><i class="c2" style="height:12px"></i><i class="c3" style="height:15px"></i><i class="c3" style="height:17px"></i></span>quiet until 15:30</div></div></div>
+  <div class="gc"><div class="tp"><span>03</span><span class="row" style="gap:5px"><svg class="i s"><use href="#walk"/></svg>6 min walk</span></div><div><h3>CAB Lounge</h3><small>CAB · H floor<span class="pp"> · 6 min · fills from 16:00</span></small></div><div class="bt"><div class="pct">33<small>%</small></div><div><span class="mini"><i class="c2" style="height:11px"></i><i class="c3" style="height:14px"></i><i class="c4" style="height:17px"></i><i class="c4" style="height:19px"></i></span>fills from 16:00</div></div></div>
+</div>
+<!-- 03 This week -->
+<div class="sh"><span class="n">03</span><h2>This week</h2><span class="sp"></span>
+  <div class="lgd dt"><span>quiet <span class="scale"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i></span> full</span><span><i class="sw"></i>measured</span><span><i class="sw fc"></i>forecast</span></div></div>
+<div class="hm dt"><div class="gh"><div style="width:274px"><span>MEASURED</span><i></i></div><div class="t" style="width:133px"><span>TODAY</span><i></i></div><div class="f" style="width:556px"><span>FORECAST</span><i></i></div></div><div class="r" style="border:0"><div class="nm"><small>am · pm · eve</small></div><div class="d dh">Mon<small>14</small></div><div class="d dh">Tue<small>15</small></div><div class="d dh t">Wed<small>16</small></div><div class="d dh">Thu<small>17</small></div><div class="d dh">Fri<small>18</small></div><div class="d dh">Sat<small>19</small></div><div class="d dh">Sun<small>20</small></div></div><div class="r"><div class="nm"><b>HG E Lernzone</b><small>HG · E floor</small></div><div class="d "><i class="c3">47</i><i class="c5">82</i><i class="c2">37</i></div><div class="d "><i class="c3">54</i><i class="c4">79</i><i class="c3">43</i></div><div class="d td"><i class="c3">47</i><i class="c5">83</i><i class="c2">36</i></div><div class="d fc"><i class="c3"><span>53</span></i><i class="c5"><span>90</span></i><i class="c3"><span>41</span></i></div><div class="d fc"><i class="c3"><span>48</span></i><i class="c4"><span>68</span></i><i class="c2"><span>38</span></i></div><div class="d fc"><i class="c1"><span>16</span></i><i class="c2"><span>33</span></i><i class="c1"><span>12</span></i></div><div class="d fc"><i class="c1"><span>17</span></i><i class="c1"><span>21</span></i><i class="c1"><span>13</span></i></div></div><div class="r"><div class="nm"><b>HG D Library</b><small>HG · D floor</small></div><div class="d "><i class="c3">57</i><i class="c5">84</i><i class="c3">45</i></div><div class="d "><i class="c3">53</i><i class="c5">93</i><i class="c3">51</i></div><div class="d td"><i class="c3">57</i><i class="c5">97</i><i class="c3">44</i></div><div class="d fc"><i class="c4"><span>63</span></i><i class="c5"><span>94</span></i><i class="c3"><span>50</span></i></div><div class="d fc"><i class="c3"><span>46</span></i><i class="c5"><span>81</span></i><i class="c2"><span>35</span></i></div><div class="d fc"><i class="c1"><span>22</span></i><i class="c3"><span>40</span></i><i class="c1"><span>17</span></i></div><div class="d fc"><i class="c1"><span>22</span></i><i class="c2"><span>28</span></i><i class="c1"><span>18</span></i></div></div><div class="r"><div class="nm"><b>CAB Lounge</b><small>CAB · H floor</small></div><div class="d "><i class="c3">42</i><i class="c3">59</i><i class="c2">34</i></div><div class="d "><i class="c2">37</i><i class="c4">67</i><i class="c2">29</i></div><div class="d td"><i class="c3">41</i><i class="c4">60</i><i class="c2">33</i></div><div class="d fc"><i class="c2"><span>36</span></i><i class="c4"><span>66</span></i><i class="c2"><span>38</span></i></div><div class="d fc"><i class="c2"><span>33</span></i><i class="c3"><span>59</span></i><i class="c2"><span>25</span></i></div><div class="d fc"><i class="c1"><span>18</span></i><i class="c1"><span>21</span></i><i class="c1"><span>14</span></i></div><div class="d fc"><i class="c1"><span>15</span></i><i class="c1"><span>19</span></i><i class="c1"><span>12</span></i></div></div><div class="r"><div class="nm"><b>ETZ Atrium</b><small>ETZ · E floor</small></div><div class="d "><i class="c1">22</i><i class="c3">41</i><i class="c1">18</i></div><div class="d "><i class="c2">25</i><i class="c3">44</i><i class="c1">16</i></div><div class="d td"><i class="c1">18</i><i class="c2">39</i><i class="c1">15</i></div><div class="d fc"><i class="c1"><span>24</span></i><i class="c3"><span>47</span></i><i class="c1"><span>19</span></i></div><div class="d fc"><i class="c1"><span>21</span></i><i class="c2"><span>36</span></i><i class="c1"><span>14</span></i></div><div class="d fc"><i class="c1"><span>8</span></i><i class="c1"><span>12</span></i><i class="c1"><span>6</span></i></div><div class="d fc"><i class="c1"><span>7</span></i><i class="c1"><span>10</span></i><i class="c1"><span>5</span></i></div></div><div class="r"><div class="nm"><b>ML F Study hall</b><small>ML · F floor</small></div><div class="d "><i class="c2">38</i><i class="c4">71</i><i class="c2">30</i></div><div class="d "><i class="c3">41</i><i class="c4">75</i><i class="c2">33</i></div><div class="d td"><i class="c2">36</i><i class="c4">70</i><i class="c2">28</i></div><div class="d fc"><i class="c3"><span>44</span></i><i class="c4"><span>78</span></i><i class="c2"><span>35</span></i></div><div class="d fc"><i class="c2"><span>35</span></i><i class="c4"><span>62</span></i><i class="c2"><span>26</span></i></div><div class="d fc"><i class="c1"><span>12</span></i><i class="c1"><span>20</span></i><i class="c1"><span>9</span></i></div><div class="d fc"><i class="c1"><span>11</span></i><i class="c1"><span>16</span></i><i class="c1"><span>8</span></i></div></div><div class="r"><div class="nm"><b>LEE Ground floor</b><small>LEE · G floor</small></div><div class="d "><i class="c2">29</i><i class="c3">55</i><i class="c1">21</i></div><div class="d "><i class="c2">31</i><i class="c3">58</i><i class="c1">24</i></div><div class="d td"><i class="c2">27</i><i class="c3">52</i><i class="c1">20</i></div><div class="d fc"><i class="c2"><span>33</span></i><i class="c4"><span>60</span></i><i class="c2"><span>25</span></i></div><div class="d fc"><i class="c2"><span>26</span></i><i class="c3"><span>48</span></i><i class="c1"><span>19</span></i></div><div class="d fc"><i class="c1"><span>9</span></i><i class="c1"><span>15</span></i><i class="c1"><span>7</span></i></div><div class="d fc"><i class="c1"><span>8</span></i><i class="c1"><span>12</span></i><i class="c1"><span>6</span></i></div></div></div>
+<div class="pp"><div class="hmp-g"><div style="grid-column:span 2">PAST<i></i></div><div class="t">NOW<i></i></div><div class="f" style="grid-column:span 4">FORECAST<i></i></div></div><div class="hmp-h" style="margin-top:4px"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="hmr"><b>HG E Lernzone</b><div class="hmp"><i class="c3 ">55</i><i class="c3 ">59</i><i class="c3 td">55</i><i class="c4 fc"><span>61</span></i><i class="c3 fc"><span>51</span></i><i class="c1 fc"><span>20</span></i><i class="c1 fc"><span>17</span></i></div></div><div class="hmr"><b>HG D Library</b><div class="hmp"><i class="c4 ">62</i><i class="c4 ">66</i><i class="c4 td">66</i><i class="c4 fc"><span>69</span></i><i class="c3 fc"><span>54</span></i><i class="c2 fc"><span>26</span></i><i class="c1 fc"><span>23</span></i></div></div><div class="hmr"><b>CAB Lounge</b><div class="hmp"><i class="c3 ">45</i><i class="c3 ">44</i><i class="c3 td">45</i><i class="c3 fc"><span>47</span></i><i class="c2 fc"><span>39</span></i><i class="c1 fc"><span>18</span></i><i class="c1 fc"><span>15</span></i></div></div><div class="hmr"><b>ETZ Atrium</b><div class="hmp"><i class="c2 ">27</i><i class="c2 ">28</i><i class="c1 td">24</i><i class="c2 fc"><span>30</span></i><i class="c1 fc"><span>24</span></i><i class="c1 fc"><span>9</span></i><i class="c1 fc"><span>7</span></i></div></div><div class="hmr"><b>ML F Study hall</b><div class="hmp"><i class="c3 ">46</i><i class="c3 ">50</i><i class="c3 td">45</i><i class="c3 fc"><span>52</span></i><i class="c3 fc"><span>41</span></i><i class="c1 fc"><span>14</span></i><i class="c1 fc"><span>12</span></i></div></div><div class="hmr"><b>LEE Ground floor</b><div class="hmp"><i class="c2 ">35</i><i class="c2 ">38</i><i class="c2 td">33</i><i class="c2 fc"><span>39</span></i><i class="c2 fc"><span>31</span></i><i class="c1 fc"><span>10</span></i><i class="c1 fc"><span>9</span></i></div></div></div>
+<div class="lgd pp"><span>quiet <span class="scale"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i></span> full</span><span><i class="sw"></i>measured</span><span><i class="sw fc"></i>forecast</span></div>
+<!-- 04 Calmest day -->
+<div class="sh"><span class="n">04</span><h2>Calmest day</h2></div>
+<div class="calm"><div class="l"><div class="dn">Sunday</div><div class="dd">20 Dec</div><div class="p">16<small>%</small></div><div><span class="cert"><span><i style="height:5px"></i><i style="height:6.5px"></i><i style="height:8px"></i><i style="height:9.5px"></i><i class="o" style="height:11px"></i></span>Certainty 77%</span></div></div>
+<div class="hrs"><div><span><i style="height:6px"></i></span><small>08</small></div><div><span><i style="height:12px"></i></span><small>09</small></div><div><span><i style="height:18px"></i></span><small>10</small></div><div><span><i style="height:24px"></i></span><small>11</small></div><div><span><i style="height:30px"></i></span><small>12</small></div><div><span><i style="height:34px"></i></span><small>13</small></div><div><span><i style="height:30px"></i></span><small>14</small></div><div><span><i style="height:27px"></i></span><small>15</small></div><div><span><i style="height:24px"></i></span><small>16</small></div><div><span><i style="height:20px"></i></span><small>17</small></div><div><span><i style="height:17px"></i></span><small>18</small></div><div><span><i style="height:14px"></i></span><small>19</small></div><div><span><i style="height:10px"></i></span><small>20</small></div><div><span><i style="height:7px"></i></span><small>21</small></div><div><span><i style="height:5px"></i></span><small>22</small></div></div></div>
+<div class="days"><div class=""><span>Mon</span><span class="t c3"><i style="height:39px"></i></span><b>47%</b></div><div class=""><span>Tue</span><span class="t c3"><i style="height:42px"></i></span><b>50%</b></div><div class=""><span>Wed</span><span class="t c3"><i style="height:42px"></i></span><b>50%</b></div><div class=""><span>Thu</span><span class="t c3 fc"><i style="height:44px"></i></span><b>52%</b></div><div class=""><span>Fri</span><span class="t c3 fc"><i style="height:36px"></i></span><b>43%</b></div><div class=""><span>Sat</span><span class="t c1 fc"><i style="height:16px"></i></span><b>19%</b></div><div class="on"><span>Sun</span><span class="t c1 fc"><i style="height:13px"></i></span><b>16%</b></div></div>
+</div></div><div data-nav="trends"></div>
+</div></figure></section>
+
+</div>
+
+<!-- ===== SHARED TEMPLATES (cloned into [data-hdr], [data-nav], [data-map]) ===== -->
+<template id="t-hdr">
+  <header class="top dt"><a class="brand" aria-label="Room Finder, start page"><span class="logo"><svg class="i"><use href="#find"/></svg></span>Room Finder</a>
+    <nav class="tabs" aria-label="Main"><a data-t="study"><svg class="i s"><use href="#book"/></svg>Study places</a><a data-t="rooms"><svg class="i s"><use href="#board"/></svg>Classrooms</a><a data-t="mensa"><svg class="i s"><use href="#fork"/></svg>Mensa</a><a data-t="map"><svg class="i s"><use href="#map"/></svg>Map</a><a data-t="trends"><svg class="i s"><use href="#bars"/></svg>Trends</a></nav>
+    <div class="rt">
+    <div class="today"><button class="bell" aria-label="Notifications, 2 new"><svg class="i s"><use href="#bell"/></svg><b>2</b></button><button class="tb cal" aria-label="Date and time"><svg class="i s"><use href="#cal"/></svg><span class="lb">Today</span><svg class="i s"><use href="#down"/></svg></button><button class="tb" aria-label="Location, live"><svg class="i s"><use href="#pin"/></svg><span class="lb">Live</span><i class="ld"></i></button><i class="dv"></i><button class="mn" aria-label="Menu"><svg class="i"><use href="#vdots"/></svg></button></div></div>
+  </header>
+  <header class="phd pp"><a class="logo" aria-label="Room Finder, start page"><svg class="i l"><use href="#find"/></svg></a><span class="sp"></span>
+    <div class="today"><button class="bell" aria-label="Notifications, 2 new"><svg class="i s"><use href="#bell"/></svg><b>2</b></button><button class="tb cal" aria-label="Date and time"><svg class="i s"><use href="#cal"/></svg><span class="lb">Today</span><svg class="i s"><use href="#down"/></svg></button><button class="tb" aria-label="Location, live"><svg class="i s"><use href="#pin"/></svg><i class="ld"></i></button><i class="dv"></i><button class="mn" aria-label="Menu"><svg class="i"><use href="#vdots"/></svg></button></div>
+  </header>
+</template>
+<template id="t-nav">
+  <nav class="nav pp" aria-label="Main"><a data-t="study"><svg class="i"><use href="#book"/></svg>Study</a><a data-t="rooms"><svg class="i"><use href="#board"/></svg>Rooms</a><a data-t="map"><svg class="i"><use href="#map"/></svg>Map</a><a data-t="mensa"><svg class="i"><use href="#fork"/></svg>Mensa</a><a data-t="trends"><svg class="i"><use href="#bars"/></svg>Trends</a></nav>
+</template>
+<template id="t-map">
+  <div class="map"><div class="gr">
+    <div class="bk pk" style="left:30%;top:52%;width:15%;height:12%"></div><div class="bk pk" style="left:58%;top:30%;width:9%;height:16%"></div>
+    <div class="bk r on" style="left:41%;top:38%;width:9.5%;height:7%"></div><div class="bk g" style="left:35%;top:44%;width:5.5%;height:6%"></div>
+    <div class="bk g" style="left:47%;top:46.5%;width:7%;height:6%"></div><div class="bk a" style="left:54%;top:36%;width:3.5%;height:5%"></div>
+    <div class="bk" style="left:35%;top:37%;width:4%;height:4%"></div><div class="bk" style="left:47%;top:31%;width:6%;height:5%"></div><div class="bk" style="left:41%;top:31%;width:4%;height:5%"></div>
+    <div class="bk" style="left:51%;top:54%;width:5%;height:5%"></div><div class="bk g" style="left:57%;top:47%;width:4%;height:5%"></div><div class="bk" style="left:62%;top:39%;width:5%;height:6%"></div>
+    <div class="bk" style="left:30%;top:31%;width:4%;height:5%"></div><div class="bk r" style="left:38%;top:55%;width:4%;height:4%"></div><div class="bk" style="left:45%;top:57%;width:4%;height:4%"></div>
+    <div class="bk" style="left:63%;top:51%;width:4%;height:4%"></div><div class="bk" style="left:26%;top:44%;width:4%;height:6%"></div><div class="bk a" style="left:60%;top:58%;width:4%;height:4%"></div>
+  </div><div class="w"></div>
+  <span class="pin on" style="left:47%;top:38%">ETH main building · 80%</span>
+  <span class="pin g" style="left:33%;top:50%">0%</span><span class="pin g" style="left:60%;top:57%">10%</span><span class="pin a" style="left:69%;top:30%">60%</span>
+  <span class="pin r" style="left:26%;top:72%">81%</span><span class="pin" style="left:73%;top:48%">20 seats</span><span class="pin" style="left:52%;top:76%">200 seats</span><span class="pin" style="left:36%;top:22%">236 seats</span>
+  </div>
+</template>
+
+
+<!-- ===== SCRIPT: only toggles ===== -->
+<script>
+{
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const stage=document.querySelector('.stage');
+// shared header / nav / map
+for(const e of $$('[data-hdr],[data-nav]')){
+  const k=e.dataset.hdr!==undefined?'hdr':'nav',c=document.getElementById('t-'+k).content.cloneNode(true);
+  for(const a of $$('a[data-t="'+e.dataset[k]+'"]',c))a.setAttribute('aria-current','page');
+  e.replaceWith(c);
+}
+for(const e of $$('[data-map]'))e.prepend(document.getElementById('t-map').content.cloneNode(true));
+// harness
+for(const g of $$('.hg'))g.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  for(const x of $$('button',g))x.setAttribute('aria-pressed',x===b);
+  const v=b.dataset.v,k=g.dataset.k;
+  if(k==='mode')document.body.dataset.mode=v;
+  if(k==='dev')stage.classList.toggle('P',v==='phone');
+  if(k==='page')for(const p of $$('.pg'))p.classList.toggle('on',p.id==='pg-'+v);
+});
+// app toggles
+document.addEventListener('click',ev=>{
+  const t=ev.target;
+  const cal=t.closest('.cal');
+  if(cal){const off=cal.classList.toggle('off');cal.querySelector('.lb').textContent=off?'Mon 22 Dec · 10:00':'Today';return}
+  const fav=t.closest('.rb,.fav-t');
+  if(fav){fav.classList.toggle('on');return}
+  const x=t.closest('.x');
+  if(x||t.classList.contains('ov')){(x?x.closest('.ov'):t).hidden=true;return}
+  const bell=t.closest('.bell');if(bell){const n=bell.closest('.app').querySelector('.ntf');if(n)n.hidden=!n.hidden;return}
+  if(t.classList.contains('ntf')||t.closest('.pvh button')){(t.closest('.ntf')||t).hidden=true;return}
+  const pr=t.closest('.seg button,.ut button,.cps button');
+  if(pr){for(const s of $$('button',pr.parentElement))if(!s.classList.contains('ft'))s.setAttribute('aria-pressed',s===pr);
+    if(pr.dataset.view)for(const v of $$('[data-vw]',pr.closest('.scr')))v.hidden=v.dataset.vw!==pr.dataset.view;return}
+  const h=t.closest('.hdl,.hp,.tab');
+  if(h){const m=h.closest('.mp,.shp').classList.toggle('min');h.setAttribute('aria-expanded',!m);h.setAttribute('aria-label',(m?'Expand':'Collapse')+' panel');return}
+  const o=t.closest('[data-open]');
+  if(o){const p=o.closest('.app').querySelector('[data-pop="'+o.dataset.open+'"]');if(p)p.hidden=false}
+});
+}
+</script>
+</body>
+</html>
