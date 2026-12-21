@@ -945,3 +945,47 @@ dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:
 .pd .xph{margin-top:14px}
 dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-color:var(--surface-2)!important;color:var(--text)!important}
 }
+
+/* ==== New design (design/static.html) 5: Classrooms ==== */
+/* building card: thumb, name, free count in green, a chevron (the card opens the popup) */
+.bld{padding:18px 20px!important;border-radius:var(--radius-lg)!important}
+.bhd img{width:72px;height:52px;border-radius:12px;object-fit:cover}
+.bhd h3{font-size:19px;font-weight:800}
+.bhd p{font-size:13px;font-weight:700;color:var(--text-muted)}.bhd p strong{color:var(--accent);font-weight:800}
+.bhd .btn{display:none}
+.bgo{display:grid;place-items:center;flex:none;margin-left:auto;color:var(--text-muted)}
+/* rows: name, seats, day track, until */
+.bld .row{font-size:14px;font-weight:800}
+.bld .row>.st{font-size:13px;font-weight:700;color:var(--text-muted)}
+.bld .day,.day{height:14px;border-radius:7px;background:var(--track)}
+.day i{border-radius:7px}
+.day s{top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text);box-shadow:none}
+.till b{font-size:14px}.till small{font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.key i{height:10px}
+/* notifications: bell with a badge in the Today control, the list in a popover */
+.tools .bell{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:19px;background:var(--surface-2);color:var(--text)}
+.tools .bell[hidden]{display:none}
+.tools .bell b{position:absolute;top:-5px;right:-5px;display:flex;align-items:center;justify-content:center;min-width:19px;height:19px;border-radius:10px;border:2px solid var(--surface);background:var(--warn);color:var(--bg);font-size:11.5px;font-weight:900}
+.ntf{inset:auto;position:fixed;top:84px;right:24px;width:400px;max-width:calc(100vw - 32px);margin:0;padding:0;border:0;background:none;color:var(--text)}
+.ntf::backdrop{background:var(--overlay)}
+.ntf .pv{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:24px;background:var(--surface);border:1px solid var(--border);box-shadow:0 24px 60px var(--shadow)}
+.pvh{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 4px}.pvh b{font-size:16px;font-weight:900}.pvh button{font-size:12.5px;font-weight:800;color:var(--on-selected)}
+.nti{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--surface-2)}
+.nti>div{display:flex;align-items:flex-start;gap:12px}.nti .tx{flex:1}.nti b{display:block;font-size:14.5px;font-weight:900}.nti small{display:block;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--text-muted)}
+.nti .ic{display:flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--warn-bg);color:var(--warn)}
+.nti .nd{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--warn)}
+.nti .nb{align-self:flex-start;display:inline-flex;align-items:center;gap:7px;height:34px;margin-left:46px;padding:0 16px;border-radius:var(--pill);background:var(--warn);color:var(--bg);font-size:13.5px;font-weight:900}
+.nti .nb .i{width:16px;height:16px}
+@media(max-width:760px){
+.bld{padding:14px!important}.bhd img{width:52px;height:44px}.bhd h3{font-size:16px}
+.ntf{top:70px;left:16px;right:16px;width:auto}
+.tools .bell{width:34px}
+}
+/* building popup: rooms as a two-column grid of tiles */
+.pd .rl2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pd .rl2 li{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n s" "e e";gap:4px 8px;padding:9px 11px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
+.pd .rl2 li .dot{display:none}
+.pd .rl2 li a{grid-area:n;font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd .rl2 li small{grid-area:s;font-size:12px;font-weight:700;color:var(--text-muted)}
+.pd .rl2 li em{grid-area:e;font-size:11px;font-weight:700;color:var(--accent);text-align:left}
+.pd .rl2 li em.r{color:var(--warn)}
