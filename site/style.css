@@ -352,7 +352,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 @media(max-width:760px){.mboxes{max-width:none}}
 .seg2 button,.seg3 button,.pkuni button{display:flex;align-items:center;justify-content:center;text-align:center}
 /* detail card for places and classrooms (design: drawer on the right, sheet on phones) */
-dialog.sheet:has(.pd){padding:0!important;background:var(--s1)!important;color:var(--tx);border:1px solid var(--ln)!important;border-radius:24px!important;overflow:hidden auto}
+dialog.sheet:has(.pd){padding:0;background:var(--s1);color:var(--tx);border:1px solid var(--ln);border-radius:24px;overflow:hidden auto}
 @media(min-width:761px){dialog.sheet:has(.pd){position:fixed;inset:16px 16px 16px auto!important;margin:0!important;width:440px!important;max-width:calc(100vw - 32px)!important;height:auto!important;max-height:none!important;transform:none!important}}
 .pd{padding:16px 16px 0;display:grid;gap:4px}.pd .xph{aspect-ratio:16/7;border-radius:16px}.pd .xph img{width:100%;height:100%;object-fit:cover}
 .wpill{position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--photo-veil);color:var(--on-photo);font-size:12px;font-weight:700}.wpill .i{width:13px;height:13px}
@@ -451,7 +451,7 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .mdl{display:grid;gap:10px}.mdl .dcard{background:var(--s1)}
 @media(max-width:760px){.mlow{margin:0;padding:12px 0 0;border-radius:20px 20px 0 0;background:none;box-shadow:none}}
 /* Detail drawer: close at the top right, walking time at the top left, wider on desktop */
-dialog.sheet:has(.pd)>.close{left:auto!important;right:26px!important}
+
 .pd .wpill{right:auto;left:10px}
 @media(min-width:761px){dialog.sheet:has(.pd){width:560px!important}}
 .pdh .btn.web{height:42px;padding:0 16px;font-size:14.5px;gap:8px}.pdh .btn.web .i{width:18px;height:18px}
@@ -577,7 +577,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .pd .xph .nopic{position:absolute;inset:0}
 
 /* popups: the close button sits in the top right corner, Directions is light blue everywhere */
-dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:26px!important;right:26px!important;left:auto!important;float:none;width:40px;height:40px}
+
 .btn.dir,.li .act .btn.dir,.pfoot .btn.dir,:root[data-mode=dark] .btn.dir,:root[data-mode=dark] .li .act .btn.dir{background:var(--blb)!important;color:var(--bl)!important}
 .bhd{position:relative}.bhd h3 a::after{content:"";position:absolute;inset:-6px;border-radius:16px;z-index:1}.bhd .btn{position:relative;z-index:2}.bhd:hover h3 a{color:var(--gr)}.bgo{display:none}
 .rl2 li{grid-template-columns:10px minmax(0,1fr) auto auto}.rlist em.r{color:var(--rd)}
@@ -943,7 +943,7 @@ dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:
 .pd{display:flex;flex-direction:column}
 .pd .pdh{order:-1;min-height:44px;padding-right:48px}
 .pd .xph{margin-top:14px}
-dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-color:var(--surface-2)!important;color:var(--text)!important}
+
 }
 
 /* ==== New design (design/static.html) 5: Classrooms ==== */
@@ -1228,4 +1228,60 @@ dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-
 }
 @media (max-width: 760px) {
   .ctl2 .ctlA { gap: 8px; }
+}
+
+/* --- popup X (all popups): top right, 12px inset, 44px target, 34px visible circle --- */
+:is(dialog.sheet>.close, .schx, .pkx, .mpx, .bsx, .pvx) {
+  width: 44px; height: 44px; padding: 5px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--scrim); background-clip: content-box; color: var(--text);
+}
+.bsx, .pvx { position: absolute; z-index: 5; top: 12px; right: 12px; }
+.pset>.close { top: 12px; right: 12px; }
+@media (max-width: 760px) {
+  .pset>.close { top: calc(12px + env(safe-area-inset-top)); }
+}
+
+/* --- popup (building / study place / dish) = design .ov.side .pop --- */
+dialog.sheet:has(.pd) { padding: 0; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px var(--shadow); cursor: default; }
+dialog.sheet:has(.pd)::backdrop { background: color-mix(in srgb, var(--overlay) 55%, transparent); }
+dialog.sheet:has(.pd)>.close {
+  position: sticky; top: 12px; left: auto; right: auto; z-index: 5;
+  float: right; margin: 12px 12px -56px 0;   /* takes no room: sits over the photo / title row */
+}
+.pd { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 0; }
+.pd>:not(.xph, .pfoot) { margin-left: 10px; margin-right: 10px; }
+.pd .xph { aspect-ratio: auto; height: 240px; border-radius: 24px; }
+.pd .pdh { margin-top: 16px; }
+.pdh h2 { flex: 1; font-size: 24px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfoot { display: flex; gap: 8px; margin: 14px -6px 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+@media (min-width: 761px) {
+  dialog.sheet:has(.pd) { border-radius: 28px; }
+}
+@media (max-width: 760px) {
+  dialog.sheet:has(.pd) { border-radius: 28px 28px 0 0; border-bottom: 0; }
+  dialog.sheet:has(.pd)::before { content: ""; position: absolute; z-index: 6; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
+  dialog.sheet:has(.pd)>.close { background-color: var(--scrim); color: var(--text); }   /* over the title row, not the photo */
+  .pd { padding: 0 6px; }
+  /* title row first, same 12px..56px band as the X */
+  .pd .pdh { order: -1; margin-top: 0; min-height: 56px; padding: 12px 44px 0 0; }
+  .pd .xph { height: 180px; border-radius: 20px; margin-top: 14px; }
+  .pdh h2 { font-size: 20px; }
+}
+
+/* --- popup pieces --- */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.tile small { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.tile b { font-size: 15px; font-weight: 800; }
+.pd .big3 b { font-weight: 800; }
+.pd .gk li { display: flex; align-items: center; gap: 12px; }
+.pd .tcard { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 0; border-radius: 18px; background: var(--surface-2); }
+.spk { width: 100%; height: 20px; fill: none; stroke: var(--warn); stroke-width: 2.2; stroke-linecap: round; }
+
+/* --- bottom popups (.bsheet): X top right, title row level with it --- */
+.bsheet, .bsheet.anch { padding-top: 12px; }
+.bsheet>.bsx+h3, .bsheet>.bsx+*>h3:first-child { min-height: 44px; display: flex; align-items: center; margin-top: 0; padding-right: 48px; }
+@media (max-width: 760px) {
+  .bsheet .grab { position: absolute; left: 50%; top: 5px; width: 36px; height: 4px; margin: 0 0 0 -18px; border-radius: 2px; background: var(--border); }
 }
