@@ -70,10 +70,10 @@ node tools/port-diff.mjs --verbose > design/port-diff.txt   # every finding
 | [x] | map | Expanded building card | `.xc .xc .act .xc .act .btn` | app.js xcard(), cardBtns() | **differs** | missing: .xc |
 | [x] | map | Map bottom bar (phone sheet + handle) | `.shp .tab .dock .hp` | app.js FIG markup, pick() | **differs** | phone .shp -> .mside: bottom: 73px (live: calc(72px + env(safe-area-inset-bottom))); top: 300px (live: auto); … |
 | [x] | map | Map popup (phone) | `.pop .pop .ph-h .pop h3 .pop .x` | app.js pick() (#bsheet.mpop) | **differs** | phone .pop -> #bsheet.mpop .mpop: position: relative (live: unset); width: 100% (live: unset); max-height: 92%… |
-| [ ] | study | Study grid / list | `.grid .list` | app.js studyBase(), card() | **differs** | desktop .grid -> .grid: grid-template-columns: repeat(4,minmax(0,1fr)) (live: repeat(auto-fill,minmax(min(270p… |
-| [ ] | study | Study place card (free-floating, no box) | `.pc .pc .img .pc .pb .pc h4 .pc .m .pc .f .pc .rb` | app.js card() | **differs** | desktop .pc -> .card: background: none (live: var(--surface)); border: 0 (live: 1px solid var(--border)); bord… |
-| [ ] | classrooms | Building card with room timelines | `.rm .rm .bh .rm .bh .th .rm h3 .rm .bh small .tlr .trk .trk i .tlr .u` | app.js roomsNow(), RSORT, bar(), row() | **differs** | desktop .rm -> .bld: cursor: pointer (live: unset); border-radius: unset (live: var(--radius-lg)); background:… |
-| [ ] | classrooms | Room tiles in building popup | `.rg .rc .rc small` | app.js DETAIL (.rl2) | **differs** | desktop .rc -> .pd .rl2 li: display: flex (live: grid); flex-direction: column (live: unset); gap: 6px (live: … |
+| [x] | study | Study grid / list | `.grid .list` | app.js studyBase(), card() | **differs** | desktop .grid -> .grid: grid-template-columns: repeat(4,minmax(0,1fr)) (live: repeat(auto-fill,minmax(min(270p… |
+| [x] | study | Study place card (free-floating, no box) | `.pc .pc .img .pc .pb .pc h4 .pc .m .pc .f .pc .rb` | app.js card() | **differs** | desktop .pc -> .card: background: none (live: var(--surface)); border: 0 (live: 1px solid var(--border)); bord… |
+| [x] | classrooms | Building card with room timelines | `.rm .rm .bh .rm .bh .th .rm h3 .rm .bh small .tlr .trk .trk i .tlr .u` | app.js roomsNow(), RSORT, bar(), row() | **differs** | desktop .rm -> .bld: cursor: pointer (live: unset); border-radius: unset (live: var(--radius-lg)); background:… |
+| [x] | classrooms | Room tiles in building popup | `.rg .rc .rc small` | app.js DETAIL (.rl2) | **differs** | desktop .rc -> .pd .rl2 li: display: flex (live: grid); flex-direction: column (live: unset); gap: 6px (live: … |
 | [x] | mensa | Dish card | `.dc .db .dc h4 .dc .r1 .ml .sep .wk .dc .ds .dc .fo .price .chip.tag` | app.js dcard(), mensa.js card() | **differs** | phone .dc .db -> .dc .db: padding: 10px 6px 6px (live: 8px 6px 6px); gap: 7px (live: 5px) |
 | [x] | mensa | Mensas view header | `.mh .mh .th .mh h3 .mh small` | app.js mprev(), mensa.js oneHead() | **differs** | desktop .mh .th -> .mh>img: background: radial-gradient(circle at 30% 30%,var(--accent)0 18%,transparent 19%),… |
 | [x] | mensa | Dish popup (price tiles, history, when) | `.prc .prc>div .prc small .prc b .prc .on .when .hist .prow` | app.js DETAIL (.prc), mensa.js dishHtml() | **differs** | desktop .hist -> .hist: gap: 4px (live: 5px) |
@@ -156,3 +156,25 @@ so it wins over the older map rounds. Markup changes are in `V.map`
 - Expanded card: the list of places inside scrolls after 236px.
 - Labels: `placePins()` keeps the live marker's box first; labels try small
   shifts (16px up, 30% sideways) before larger ones, then shrink to a dot.
+
+## Sections 4 + 5 port notes (Study places, Classrooms)
+
+Lives in parts 4 and 5 of `site/style.css`. Markup changes are in `card()`
+(`.pc` class, `.pb` text block, `noLive()`), `R.rooms` (legend), `roomTile()`
+(building popup) and `noneBtns()` (empty states). On purpose not like the design:
+
+- `.grid` is 4 columns from 1000px (3 between 761 and 999px), scoped to grids of
+  study cards (`.grid:has(>.pc)`) so the Mensa grid is untouched.
+- Card without live data (no design frame for it): opening hours today, seats,
+  and a quiet "No live data" pill in place of the bar. A card whose count is
+  missing at the picked time hides the empty bar too.
+- `.list` was mapped to `.rlist`, but the live `.rlist` is the popup list; the
+  classroom list is the `section.bld` sequence, so the 16px / 8px gap goes there.
+- Classroom rows keep the heart as a 5th `auto` column; the room name still opens
+  the room popup, the rest of the card opens the building popup. Free blocks are
+  all `--accent` (design), so the legend is just Free / Booked.
+- Room tiles: the bar is the share of the rest of the day (now to closing) the
+  room is free; tone green / amber (free later) / red (booked).
+- Phone popup is sized to its content (max 92dvh) instead of filling the screen,
+  so sparse buildings stay small and the page above closes it on tap.
+

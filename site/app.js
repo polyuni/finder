@@ -184,10 +184,18 @@ const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : bpic(s.
 /* ---- Start page ---- */
 const V = {}, R = {};
 const card = (s, eager, big, home) => {
-  const t = S.t, p = isNow(t) ? s.pct : full(s, t), f = ["Plenty of sockets", "Quiet", "Daylight", "Café", "Mensa"].filter((q) => s.q.includes(q)).slice(0, 1).map((q) => FEAT[q]), o = openAt(s, t);
-  return `<article class="card${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}<span class="chip onp wchip">${ic("walk")}${near(s.b)}</span>${home ? "" : heart(s.key, s.name)}</div>
-    <h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
-    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : `<p class="has">${o === false ? `<span class="shut">${ic("clock")}Closed${isNow(t) ? " now" : ` at ${hm(t)}`}</span>` : ""}${s.s ? `<span>${ic("chair")}${s.s} seats</span>` : ""}${f.map(([i, x]) => `<span>${ic(i)}${x}</span>`).join("")}</p>`}${big ? `<div class="acts"><a class="btn main" href="#map-study-${s.b}">${ic("walk")}Show me the way</a></div>` : ""}</article>`;
+  const t = S.t, p = isNow(t) ? s.pct : full(s, t), o = openAt(s, t);
+  return `<article class="card pc${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}<span class="chip onp wchip">${ic("walk")}${near(s.b)}</span>${home ? "" : heart(s.key, s.name)}</div>
+    <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
+    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}${big ? `<div class="acts"><a class="btn main" href="#map-study-${s.b}">${ic("walk")}Show me the way</a></div>` : ""}</div></article>`;
+};
+// card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
+// empty state buttons: clear the filters; "Reset to now" when another day or time is picked
+const noneBtns = (act) => `<div class="nyb"><button class="btn main" type="button" data-act="${act}" data-k="clear">Clear filters</button>${isNow(S.t) ? "" : `<button class="btn ghost" type="button" data-act="whennow">${ic("refresh")}Reset to now</button>`}</div>`;
+const hoursTxt = (s) => s.n ? "Day and night" : s.h ? `${hm(s.h[0])}–${hm(s.h[1])}` : s.h === null ? "Closed today" : "";
+const noLive = (s, t, o) => {
+  const h = o === false ? `<span class="shut">${ic("clock")}Closed${isNow(t) ? " now" : ` at ${hm(t)}`}</span>` : hoursTxt(s) ? `<span>${ic("clock")}${hoursTxt(s)}</span>` : "";
+  return `<div class="nolive">${h}${s.s ? `<span>${ic("chair")}${s.s} seats</span>` : ""}<small>No live data</small></div>`;
 };
 const hist = (s, from) => { const T = []; for (let t = from; t <= 1290; t += 30) if (full(s, t) != null) T.push(t); if (!T.length) return `<p class="none-yet-s">No usual level for the rest of today yet.</p>`; return `<div class="hist" role="img" aria-label="${T.map((t) => `${hm(t)} ${full(s, t)}%`).join(", ")}">${T.map((t, j) => `<div class="${tone3(full(s, t))}${t === from ? " on" : ""}" title="${hm(t)}, ${full(s, t)}% full" style="--p:${Math.max(.1, full(s, t) / 100)};--j:${j}"><i></i></div>`).join("")}</div><div class="axis" aria-hidden="true"><span>${hm(T[0])}</span><span>${hm(T[T.length >> 1])}</span><span>${hm(T.at(-1))}</span></div>`; };
 const eatOpen = (m, t = NOW, day = WD) => { const h = m.hd[day]; return day < 5 && !!h && t >= h[0] && t < h[1]; };
@@ -212,7 +220,7 @@ R.study = () => {
   const lu = META.updated ? hm(META.updated.getHours() * 60 + META.updated.getMinutes()) : "";
   return `${live.length ? `<div class="head"><h2>${isNow(S.t) ? "How full it is right now" : `How full it usually is at ${hm(S.t)}`}${where}</h2><p>${S.t === T0() ? `Counted live${lu ? `, updated ${lu}` : ""}` : "From the counts of the past weeks"}</p></div><div class="grid">${live.slice(0, all ? 999 : 8).map((s, i) => card(s, i < 4)).join("")}</div>${live.length > 8 && !all ? `<p class="more"><button class="btn ghost" type="button" data-act="live" data-k="live">Show all ${live.length} with a count</button></p>` : ""}` : ""}
     ${rest.length ? `<div class="head sec0"><h2>${live.length ? "More places" : "Places"}${where || " to study"}</h2><p>No count here yet</p></div><div class="grid">${rest.slice(0, n).map((s) => card(s)).join("")}</div>${rest.length > n ? `<p class="more"><button class="btn ghost" type="button" data-act="more" data-k="more">Show all ${rest.length} places</button></p>` : ""}` : ""}
-    ${list.length ? "" : `<div class="none-yet"><h2>No study place fits</h2><p>Remove a filter or allow fuller places.</p><button class="btn main" type="button" data-act="clear" data-k="clear">Clear filters</button></div>`}`;
+    ${list.length ? "" : `<div class="none-yet"><h2>No study place fits</h2><p>Remove a filter or allow fuller places.</p>${noneBtns("clear")}</div>`}`;
 };
 
 /* ---- Design: page controls (Filters button, sort row with favourites-first heart, campus card) and bottom sheets ---- */
@@ -260,6 +268,13 @@ const bar = (r, day, at) => `<span class="day" aria-hidden="true">${pieces(r, da
 const HOURS = [7, 10, 13, 16, 19, 22], ticks = `<div class="ticks">${HOURS.map((h) => `<i style="left:${pct(h * 60)}%">${h}:00</i>`).join("")}</div>`;
 const rname = (r) => `${r.b} ${roomNo(r)}`;
 const row = (r, t = S.from, day = S.day, noHeart) => { const e = freeTo(r, t, day), n = e ? 0 : freeFrom(r, t, day); return `<li class="row" data-id="r${r.i}"><a href="#room-${r.i}">${esc(rname(r))}${r.s ? `<span class="st"> ${r.s} seats</span>` : ""}</a><span class="st">${r.s ? `${r.s} seats` : ""}</span>${bar(r, day, t)}<span class="till"><b>${e ? `Until ${hm(e)}` : n ? `From ${hm(n)}` : "Booked today"}</b><small>${e ? `free for ${dur(e - t)}` : "booked now"}</small></span>${noHeart ? "" : heart(r.key, rname(r), "flat")}</li>`; };
+// share of the rest of the day (t to closing) that a room is free, 0..100
+const restFree = (r, t, day) => pieces(r, day).filter((p) => p[2]).reduce((n, [a, b]) => n + Math.max(0, Math.min(b, CLOSE) - Math.max(a, t)), 0) / Math.max(1, CLOSE - t) * 100;
+const roomTile = (r, e, t, d) => {
+  const ok = e - t >= 30, f = ok ? 0 : freeFrom(r, t, d), tone = ok ? "g" : f ? "a" : "r";
+  const txt = ok ? (e >= CLOSE ? "free all day" : `free until ${hm(e)}`) : f ? `free from ${hm(f)}` : "booked";
+  return `<li><p class="rch"><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s || ""}</small></p>${meter(restFree(r, t, d), 1).replace("meter g", `meter ${tone}`)}<em class="${tone}">${txt}</em></li>`;
+};
 const freeRooms = (day, t, min = 60) => D.rooms.filter((r) => ofUni(r) && freeTo(r, t, day) - t >= min);
 const roomHits = () => { const f = rf(); return freeRooms(S.day, S.from, S.dur).filter((r) => r.s >= SEATS[S.seats] && RF.every(([k, , , test]) => triOk(tri(f[k]), test(r)))); };
 const RSORT = { near: (a, b, g) => dist(a) - dist(b), most: (a, b, g) => g[b].length - g[a].length || dist(a) - dist(b), seats: (a, b, g) => Math.max(...g[b].map((r) => r.s)) - Math.max(...g[a].map((r) => r.s)) || dist(a) - dist(b), fav: (a, b, g) => g[b].some((r) => favs.has(r.key)) - g[a].some((r) => favs.has(r.key)) || dist(a) - dist(b) };
@@ -267,7 +282,7 @@ R.rooms = () => {
   const hits = roomHits().filter((r) => (!S.ra || areaOf(r.b) === S.ra) && (!S.rbf || r.b === S.rbf)), g = {}; hits.forEach((r) => (g[r.b] ??= []).push(r));
   const B = Object.keys(g).sort((a, b) => (RSORT[S.rsort] || RSORT.near)(a, b, g)), show = S.bmore ? B : B.slice(0, 5);
   if (!D.rooms.length) return `<div class="none-yet"><h2>The bookings couldn’t be loaded</h2><p>Try again in a moment.</p></div>`;
-  return `${hits.length ? `<div class="head"><h2>${plural(hits.length, "free classroom")}</h2><div class="key"><span><i class="a0"></i>Free at ${hm(S.from)}</span><span><i class="b0"></i>Free at another time</span><span><i></i>Booked</span></div></div>` : `<div class="none-yet"><h2>No classroom fits</h2><p>Try a shorter stay, fewer seats or another time.</p><button class="btn main" type="button" data-act="clearrooms" data-k="clear">Start over</button></div>`}
+  return `${hits.length ? `<div class="head"><h2>${plural(hits.length, "free classroom")}</h2><div class="key"><span><i class="a0"></i>Free</span><span><i></i>Booked</span></div></div>` : `<div class="none-yet"><h2>No classroom fits</h2><p>Try a shorter stay, fewer seats or another time.</p>${noneBtns("clearrooms")}</div>`}
     ${show.map((b, i) => { const L = g[b].sort((x, y) => favs.has(y.key) - favs.has(x.key) || freeTo(y, S.from, S.day) - freeTo(x, S.from, S.day) || y.s - x.s), few = L.length > 5 ? 4 : 5, all = S.open.has(b) ? L : L.slice(0, few); return `<section class="bld"${i ? "" : ' style="margin-top:0"'}><header class="bhd">${bpic(b, "thumb")}<div><h3><a href="#bld-${b}">${esc(btitle(b))}</a></h3><p>${near(b)}, <strong>${L.length} free</strong></p></div><a class="btn ghost" href="#map-rooms-${b}" data-act="showmap">${ic("map")}<span>Show on map</span></a><span class="bgo" aria-hidden="true">${ic("left")}</span></header>
       <ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${all.map((r) => row(r)).join("")}</ul>${L.length > few ? `<button class="all" type="button" data-act="open" data-b="${b}" data-k="open${b}">${S.open.has(b) ? "Show fewer" : `Show all ${L.length} in ${b}`}</button>` : ""}</section>`; }).join("")}
     ${B.length > show.length ? `<p class="more"><button class="btn ghost" type="button" data-act="bmore" data-k="bmore">Show ${B.length - show.length} more buildings</button></p>` : ""}`;
@@ -658,7 +673,7 @@ const DETAIL = {
     return `<div class="pd"><div class="xph">${bpic(b)}<span class="wpill">${ic("walk")}${esc(near(b))}</span></div>
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(bname(b))}</h2></div><p class="xs">${esc(b)} · ${esc(D.b[b].c)} · ${D.b[b].u === "uzh" ? "UZH" : "ETH"}</p>
       <div class="big3 ${tone}"><b>${n} of ${L.length} free</b><small>${esc(when)}</small></div><div class="xbar ${tone}">${meter(p, 1).replace("meter g", `meter ${tone}`)}</div><p class="xs">Free means no booking for at least 30 minutes from ${hm(t)}.</p>
-      <h3 class="gkh">Classrooms</h3><ul class="rlist rl2">${L.map(([r, e]) => { const ok = e - t >= 30, f = ok ? 0 : freeFrom(r, t, d); return `<li><i class="dot ${ok ? "g" : "r"}"></i><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s ? `${r.s} seats` : ""}</small><em class="${ok ? "" : "r"}">${ok ? (e >= CLOSE ? "free all day" : `free until ${hm(e)}`) : f ? `free from ${hm(f)}` : "booked"}</em></li>`; }).join("") || `<li><span></span><span>No classrooms listed</span></li>`}</ul>
+      <h3 class="gkh">Classrooms</h3><ul class="rlist rl2">${L.map(([r, e]) => roomTile(r, e, t, d)).join("") || `<li class="none">No classrooms listed</li>`}</ul>
       ${pfoot(b, "", bname(b), "rooms")}</div>`;
   },
   // TODO(data): "When it’s on" (next / last / every) needs d.when = { next, last, every } from the menu history; the panel stays hidden until then

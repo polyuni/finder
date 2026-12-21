@@ -1032,8 +1032,38 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .pd .big3 b{font-size:32px;line-height:1.1}
 .pfoot .btn{height:var(--control-h);min-height:0;border-radius:var(--radius-sm);font-weight:800}
 .pfoot .heart.sq{flex:none;width:var(--control-h);height:var(--control-h);border-radius:var(--radius-sm);background:var(--fav-bg);color:var(--fav)}
+/* study grid: 4 columns (design .grid) */
+@media(min-width:1000px){.grid:has(>.pc){grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.duo .grid:has(>.pc){grid-template-columns:1fr 1fr}}
+@media(min-width:761px) and (max-width:999px){.grid:has(>.pc){grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* study place card (design .pc): free-floating, no box: just the picture and the text under it */
+.card.pc{background:none;border:0;border-radius:0;padding:0;overflow:visible}
+.card.pc:not(.big1) .ph{flex:none;height:160px}
+.pc .pb{display:flex;flex-direction:column;gap:6px;flex:1;padding:12px 2px 8px}
+.pc:not(.big1) .pb h3{margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc:not(.big1) .pb .line{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:13px;font-weight:700;color:var(--text-muted)}
+.pc .pb .occ,.card.pc:not(.big1) .occ{display:flex;align-items:center;gap:10px;margin:auto 0 0;padding:0;font-size:14px;font-weight:800}
+.pc .occ .meter{flex:1}
+.pc .occ .upd{font-size:11.5px;color:var(--text-muted)}
+.pc .heart{box-shadow:none}
+/* no count for this time: no empty bar, a quiet label instead */
+.pc .occ.n .meter{display:none}.pc .occ.n b{flex:1;text-align:left;font-size:12px;font-weight:700;color:var(--text-muted)}
+/* card without live data: opening hours + seats, and a quiet "No live data" label */
+.nolive{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:auto;font-size:13px;font-weight:700;color:var(--text)}
+.nolive span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.nolive .i{width:15px;height:15px;color:var(--text-muted)}
+.nolive .shut,.nolive .shut .i{color:var(--danger)}
+.nolive small{margin-left:auto;padding:2px 8px;border-radius:var(--pill);background:var(--surface-2);color:var(--text-muted);font-size:11.5px;font-weight:700;white-space:nowrap}
 @media(max-width:760px){
 .card .ph .wchip{display:none}.card .line .wl{display:block}
+.card.pc{padding:0;border-radius:0}
+.card.pc:not(.big1) .ph{height:110px}
+.pc .pb{gap:5px;padding:8px 2px 6px}
+.pc:not(.big1) .pb h3{font-size:14.5px}
+.pc:not(.big1) .pb .line{flex-direction:column;gap:1px;font-size:12px}
+.pc .occ .upd{display:none}
+.pc .heart{width:34px;height:34px}
+.nolive{gap:3px 10px;font-size:12px}
+.nolive small{margin-left:0}
 /* phone popup: the title row comes first, the X sits in its top right corner */
 .pd{display:flex;flex-direction:column}
 .pd .pdh{order:-1;min-height:44px;padding-right:48px}
@@ -1049,14 +1079,27 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .bhd p{font-size:13px;font-weight:700;color:var(--text-muted)}.bhd p strong{color:var(--accent);font-weight:800}
 .bhd .btn{display:none}
 .bgo{display:grid;place-items:center;flex:none;margin-left:auto;color:var(--text-muted)}
+/* the whole card opens the building popup; room names and hearts keep their own action */
+#res>.bld{margin-top:16px}
+.bld{position:relative;cursor:pointer}
+.bld .bhd{position:static;display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.bld .bhd h3{margin:0}
+.bld .bhd h3 a::after{inset:0;border-radius:var(--radius-lg)}
+.bhd img{flex:none;background:radial-gradient(circle at 30% 30%,var(--accent) 0 18%,transparent 19%),radial-gradient(circle at 70% 65%,color-mix(in srgb,var(--accent) 55%,var(--bg)) 0 16%,transparent 17%),linear-gradient(135deg,var(--surface-2),var(--bg))}
+.bld .row>a,.bld .row .heart,.bld .all{position:relative;z-index:2}
+.bld .row>a::after{display:none}
 /* rows: name, seats, day track, until */
-.bld .row{font-size:14px;font-weight:800}
+.bld .row{grid-template-columns:110px 90px minmax(0,1fr) 150px auto;gap:14px;min-height:0;padding:9px 0;border-top:1px solid var(--track);font-size:14px;font-weight:800}
+.bld .row.ticks{padding:0 0 2px;border:0;font-size:11.5px;font-weight:700;color:var(--text-muted)}
+.bld .row .ticks{font-size:11.5px;font-weight:700;color:var(--text-muted)}
 .bld .row>.st{font-size:13px;font-weight:700;color:var(--text-muted)}
 .bld .day,.day{height:14px;border-radius:7px;background:var(--track)}
-.day i{border-radius:7px}
+.day i{border-radius:7px;background:var(--accent)}
+/* the home tiles .now (grid, margin-top) must not reach the "now" piece of a track: that squashed it to 0px */
+.day i,.day i.now{display:block;margin:0;padding:0}
 .day s{top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text);box-shadow:none}
 .till b{font-size:14px}.till small{font-size:11.5px;font-weight:700;color:var(--text-muted)}
-.key i{height:10px}
+.key i{height:10px}.key .a0{background:var(--accent)}
 /* notifications: bell with a badge in the Today control, the list in a popover */
 .tools .bell{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:19px;background:var(--surface-2);color:var(--text)}
 .tools .bell[hidden]{display:none}
@@ -1073,17 +1116,24 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .nti .nb .i{width:16px;height:16px}
 @media(max-width:760px){
 .bld{padding:14px!important}.bhd img{width:52px;height:44px}.bhd h3{font-size:16px}
+#res>.bld{margin-top:8px}
+.bld .row{grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px}
+.bld .row.ticks{display:none}
+.bld .row .day{height:10px}
 .ntf{top:70px;left:16px;right:16px;width:auto}
 .tools .bell{width:34px}
 }
-/* building popup: rooms as a two-column grid of tiles */
-.pd .rl2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pd .rl2 li{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n s" "e e";gap:4px 8px;padding:9px 11px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
-.pd .rl2 li .dot{display:none}
-.pd .rl2 li a{grid-area:n;font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pd .rl2 li small{grid-area:s;font-size:12px;font-weight:700;color:var(--text-muted)}
-.pd .rl2 li em{grid-area:e;font-size:11px;font-weight:700;color:var(--accent);text-align:left}
-.pd .rl2 li em.r{color:var(--warn)}
+/* building popup: rooms as a two-column grid of tiles (design .rg / .rc) */
+.pd .rl2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 10px}
+.pd .rl2 li{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:9px 11px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
+.pd .rl2 li:last-child{border:1px solid var(--border)}
+.pd .rl2 li.none{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--text-muted)}
+.rch{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:13px;font-weight:800}
+.rch a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.rch small{flex:none;font-size:13px;font-weight:700;color:var(--text-muted)}
+.pd .rl2 .meter{flex:none;height:4px}
+.pd .rl2 li em{font-size:11px;font-weight:700;font-style:normal;text-align:left}
+.pd .rl2 li em.g{color:var(--accent)}.pd .rl2 li em.a{color:var(--warn)}.pd .rl2 li em.r{color:var(--danger)}
 
 /* ==== New design (design/static.html) 6: Trends and Prediction ==== */
 /* page title: icon and a big name over a rule */
@@ -1349,11 +1399,17 @@ dialog.sheet:has(.pd)>.close {
 .pd .pdh { margin-top: 16px; }
 .pdh h2 { flex: 1; font-size: 24px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pfoot { display: flex; gap: 8px; margin: 14px -6px 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+/* buttons shrink to fit; nothing sticks out of the popup */
+.pfoot .btn:not(.heart) { flex: 1 1 0; min-width: 0; padding: 0 10px; gap: 6px; white-space: nowrap; overflow: hidden; }
 @media (min-width: 761px) {
   dialog.sheet:has(.pd) { border-radius: 28px; }
 }
 @media (max-width: 760px) {
   dialog.sheet:has(.pd) { border-radius: 28px 28px 0 0; border-bottom: 0; }
+  /* only as tall as its content (design .P .pop: max-height 92%): little data = small popup, and the page above stays tappable to close */
+  dialog.sheet:has(.pd) { top: auto; bottom: 0; height: auto; max-height: 92dvh; }
+  .pfoot { padding-left: 12px; padding-right: 12px; }
+  .pfoot .btn:not(.heart) { font-size: 14px; }
   dialog.sheet:has(.pd)::before { content: ""; position: absolute; z-index: 6; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
   dialog.sheet:has(.pd)>.close { background-color: var(--scrim); color: var(--text); }   /* over the title row, not the photo */
   .pd { padding: 0 6px; }
@@ -1361,6 +1417,10 @@ dialog.sheet:has(.pd)>.close {
   .pd .pdh { order: -1; margin-top: 0; min-height: 56px; padding: 12px 44px 0 0; }
   .pd .xph { height: 180px; border-radius: 20px; margin-top: 14px; }
   .pdh h2 { font-size: 20px; }
+}
+
+@media (max-width: 380px) {
+  .pfoot .btn:not(.heart) .i { display: none; }
 }
 
 /* --- popup pieces --- */
