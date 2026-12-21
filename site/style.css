@@ -1032,8 +1032,38 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .pd .big3 b{font-size:32px;line-height:1.1}
 .pfoot .btn{height:var(--control-h);min-height:0;border-radius:var(--radius-sm);font-weight:800}
 .pfoot .heart.sq{flex:none;width:var(--control-h);height:var(--control-h);border-radius:var(--radius-sm);background:var(--fav-bg);color:var(--fav)}
+/* study grid: 4 columns (design .grid) */
+@media(min-width:1000px){.grid:has(>.pc){grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.duo .grid:has(>.pc){grid-template-columns:1fr 1fr}}
+@media(min-width:761px) and (max-width:999px){.grid:has(>.pc){grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* study place card (design .pc): free-floating, no box: just the picture and the text under it */
+.card.pc{background:none;border:0;border-radius:0;padding:0;overflow:visible}
+.card.pc:not(.big1) .ph{flex:none;height:160px}
+.pc .pb{display:flex;flex-direction:column;gap:6px;flex:1;padding:12px 2px 8px}
+.pc:not(.big1) .pb h3{margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc:not(.big1) .pb .line{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:13px;font-weight:700;color:var(--text-muted)}
+.pc .pb .occ,.card.pc:not(.big1) .occ{display:flex;align-items:center;gap:10px;margin:auto 0 0;padding:0;font-size:14px;font-weight:800}
+.pc .occ .meter{flex:1}
+.pc .occ .upd{font-size:11.5px;color:var(--text-muted)}
+.pc .heart{box-shadow:none}
+/* no count for this time: no empty bar, a quiet label instead */
+.pc .occ.n .meter{display:none}.pc .occ.n b{flex:1;text-align:left;font-size:12px;font-weight:700;color:var(--text-muted)}
+/* card without live data: opening hours + seats, and a quiet "No live data" label */
+.nolive{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:auto;font-size:13px;font-weight:700;color:var(--text)}
+.nolive span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.nolive .i{width:15px;height:15px;color:var(--text-muted)}
+.nolive .shut,.nolive .shut .i{color:var(--danger)}
+.nolive small{margin-left:auto;padding:2px 8px;border-radius:var(--pill);background:var(--surface-2);color:var(--text-muted);font-size:11.5px;font-weight:700;white-space:nowrap}
 @media(max-width:760px){
 .card .ph .wchip{display:none}.card .line .wl{display:block}
+.card.pc{padding:0;border-radius:0}
+.card.pc:not(.big1) .ph{height:110px}
+.pc .pb{gap:5px;padding:8px 2px 6px}
+.pc:not(.big1) .pb h3{font-size:14.5px}
+.pc:not(.big1) .pb .line{flex-direction:column;gap:1px;font-size:12px}
+.pc .occ .upd{display:none}
+.pc .heart{width:34px;height:34px}
+.nolive{gap:3px 10px;font-size:12px}
+.nolive small{margin-left:0}
 /* phone popup: the title row comes first, the X sits in its top right corner */
 .pd{display:flex;flex-direction:column}
 .pd .pdh{order:-1;min-height:44px;padding-right:48px}
