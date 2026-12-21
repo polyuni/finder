@@ -1183,6 +1183,10 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 @media (max-width: 760px) {
   .tools .tchip.when.set span { display: inline; }
 }
+.brand { white-space: nowrap; }
+@media (max-width: 1360px) {
+  .tools .tchip.back span { display: none; }   /* icon only; the label stays in aria-label and title */
+}
 
 /* --- header row: desktop top bar + phone header ---
    Stays position:fixed (the page under it is not a flex column), drawn as
