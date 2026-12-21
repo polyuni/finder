@@ -365,26 +365,106 @@ V.mensa = () => `<div class="wrap view">${ctlHead("mensa", WEEKEND() ? wknote("W
 /* ---- Trends: from the counts of the past weeks ---- */
 const stay = (s, t, d, wd = S.tday) => { const v = []; for (let m = t; m < Math.min(1320, t + d); m += 30) { const p = full(s, m, wd); if (p == null) return null; v.push(p); } return v.length ? Math.max(...v) : null; };
 const ranked = () => D.spaces.filter((s) => ofUni(s) && (s.fc || s.pct != null)).map((s) => [s, stay(s, S.t, S.td)]).filter((x) => x[1] != null).sort((a, b) => a[1] - b[1] || dist(a[0].b) - dist(b[0].b));
-// Heat cells (design): one deep-green ramp, c1 quiet … c5 full
-const heatCell = (p) => p == null ? "n" : `c${Math.min(5, 1 + Math.floor(p / 20))}`;
+// Heat cells (design): one deep-green ramp, q1 quiet … q5 full
+const heatCell = (p) => p == null ? "q0" : `q${Math.min(5, 1 + Math.floor(p / 20))}`;
+const pctOr = (v) => v == null ? "–" : Math.round(v);
+const range30 = (a, b) => Array.from({ length: Math.floor((b - a) / 30) + 1 }, (_, i) => a + i * 30);
+
+// The days shown on the Trends page: Mon–Sun of the chosen week (classrooms: Mon–Fri, there are no bookings at weekends)
+const trendDays = () => (S.tr === "rooms" ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5, 6]).map((wd) => {
+  const d = new Date(`${D.days[0]}T12:00`); d.setDate(d.getDate() + wd);
+  return { wd, day: d.getDate(), date: d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), rel: Math.sign(ddays(iso(d), iso(NOWD))) };
+});
+const inTrends = (b) => S.tb ? b === S.tb : !S.tra || areaOf(b) === S.tra;
+// How many percent of these classrooms are taken at minute t: not free for the next hour (or until closing)
+const booked = (L, t, wd) => L.length ? L.filter((r) => freeTo(r, t, wd) - t < Math.min(60, CLOSE - t)).length / L.length * 100 : null;
+const trendAt = (L, t, wd) => S.tr === "rooms" ? booked(L, t, wd) : avgOf(L, (s) => usual(s, t, wd));
+const trendMean = (L, a, b, wd) => avgOf(range30(a, b), (t) => trendAt(L, t, wd));
+
+// Go now: the best pick and two more (.go3 .gc)
+const BUSY = 50;
+const quietTill = (s) => {
+  const T = range30(S.t, 1290).map((t) => [t, full(s, t)]).filter(([, v]) => v != null);
+  if (!T.length) return "";
+  if (T[0][1] >= BUSY) return level(T[0][1])[1].toLowerCase();
+  const end = T.find(([, v]) => v >= BUSY);
+  return end ? `quiet until ${hm(end[0])}` : "quiet all day";
+};
+const miniBars = (s) => [0, 60, 120, 180].map((d) => full(s, S.t + d)).filter((v) => v != null)
+  .map((v) => `<i class="${heatCell(v)}" style="height:${Math.round(8 + v * .16)}px"></i>`).join("");
+const goCard = ([s, p], i) => {
+  const till = quietTill(s), way = near(s.b);
+  return `<article class="gc${i ? "" : " best-p"}" data-id="k${s.i}">
+    <div class="tp">${i ? `<span>0${i + 1}</span>` : `<span class="bp">Best pick</span>`}<span class="way">${ic("walk")}${way}</span></div>
+    <div class="ttl"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><small>${esc(s.sub || s.b)}<span class="onlyp"> · ${way}${till ? ` · ${till}` : ""}</span></small></div>
+    <div class="bt"><div class="pct" title="At most this full while you stay">${p}<small>%</small></div><div><span class="mini" aria-hidden="true">${miniBars(s)}</span>${till}</div></div></article>`;
+};
+const goNow = () => {
+  const all = ranked().filter(([s]) => inTrends(s.b) && (!S.tlive || s.pct != null));
+  const close = all.filter(([s]) => walk(S.at, s.b) <= 15), L = (close.length ? close : all).slice(0, 3);
+  const title = isNow(S.t) ? "Go now" : `Best picks ${dayWord(S.tday)}, ${hm(S.t)}`;
+  return `<div class="head sec0"><h2>${title}</h2><small>from ${esc(S.at)}</small></div>
+    ${L.length ? `<div class="go3">${L.map(goCard).join("")}</div>` : `<div class="none-yet"><h2>Nothing was counted that long</h2><p>Try a shorter stay, an earlier time or another day.</p></div>`}`;
+};
+
+// Legend: the heat scale, and what is counted or predicted
+const legend = (cls = "") => `<div class="lgd ${cls}"><span>quiet <span class="scale">${[1, 2, 3, 4, 5].map((i) => `<i class="q${i}"></i>`).join("")}</span> full</span>
+  <span><i class="swa"></i>${S.tr === "rooms" ? "bookings" : "measured"}</span><span><i class="swa fc"></i>forecast</span></div>`;
+
+// This week: a row for each place (classrooms: each building) near you, am / pm / eve for each day (.hm; phone: .hmp)
+const SLOTS = [["am", 480, 690, 600], ["pm", 720, 990, 840], ["eve", 1020, 1260, 1140]];
+const heatRows = () => {
+  if (S.tr === "places") return tspaces().sort((a, b) => dist(a.b) - dist(b.b)).slice(0, 6).map((s) => ({ name: s.name, sub: s.sub || s.b, L: [s] }));
+  const by = {}; for (const r of trooms()) (by[r.b] ??= []).push(r);
+  return Object.keys(by).filter((b) => by[b].length > 2).sort((a, b) => dist(a) - dist(b)).slice(0, 6).map((b) => ({ name: btitle(b), sub: plural(by[b].length, "classroom"), L: by[b] }));
+};
+const cell = (r, d, [slot, a, b, at]) => {
+  // measured: today's counts up to now (classrooms: real bookings); the rest is the usual level.
+  // TODO(data): counts of the past days of this week, so they can show as measured too
+  const live = S.tr === "places" && !d.rel && isToday() && at <= NOW ? avgOf(range30(a, Math.min(b, NOW)), (t) => full(r.L[0], t, WD)) : null;
+  const v = live ?? trendMean(r.L, a, b, d.wd), sure = live != null || (S.tr === "rooms" && !D.rpred?.[d.wd]);
+  const cls = [heatCell(v), sure || v == null ? "" : "fc", d.rel ? "" : "td"].filter(Boolean).join(" "), say = `${r.name}, ${DAYNAMES[d.wd]} ${slot}: ${v == null ? "no data" : `${pctOr(v)}%`}`;
+  return d.wd > 4 ? `<span class="hc ${cls}" title="${esc(say)}"><span>${pctOr(v)}</span></span>`
+    : `<button type="button" class="hc ${cls}" data-wk="${d.wd}:${at}" title="${esc(say)}" aria-label="${esc(say)}"><span>${pctOr(v)}</span></button>`;
+};
 const weekGrid = () => {
-  const H = []; for (let h = 8; h <= 21; h++) H.push(h * 60);
-  if (S.tr === "places") { const L = D.spaces.filter((s) => ofUni(s) && s.fc); if (!L.length) return ""; const avg = (wd, t) => { const v = L.map((s) => usual(s, t, wd)).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
-    return `<div class="head sec0"><h2>The week at a glance</h2><p>How full the counted places usually are, on average. Tap a square.</p></div><div class="panel wk"><div class="wkg" style="--c:${H.length}"><span></span>${H.map((t) => `<small>${t / 60}</small>`).join("")}${[0, 1, 2, 3, 4].map((wd) => `<b>${DAYNAMES[wd].slice(0, 3)}</b>${H.map((t) => { const p = avg(wd, t); return `<button type="button" class="${heatCell(p)}${wd === S.tday && t === S.t ? " on" : ""}" data-wk="${wd}:${t}" title="${DAYNAMES[wd]} ${hm(t)}: ${p == null ? "no data" : `${p}%`}" style="--p:${(p ?? 0) / 100}" aria-label="${DAYNAMES[wd]} ${hm(t)}, ${p == null ? "no data" : `usually ${p}% full`}"></button>`; }).join("")}`).join("")}</div></div>`; }
-  const hi = D.rooms.filter(ofUni).length || 1;
-  return `<div class="head sec0"><h2>The week at a glance</h2><p>Share of classrooms free for the next hour. Tap a square.</p></div><div class="panel wk"><div class="wkg" style="--c:${H.length}"><span></span>${H.map((t) => `<small>${t / 60}</small>`).join("")}${[0, 1, 2, 3, 4].map((wd) => `<b>${DAYNAMES[wd].slice(0, 3)}</b>${H.map((t) => { const n = freeRooms(wd, t, 60).length, p = 100 - Math.round(n / hi * 100); return `<button type="button" class="${heatCell(p)}" data-wk="${wd}:${t}" title="${DAYNAMES[wd]} ${hm(t)}: ${n} free" style="--p:${(1 - p / 100).toFixed(2)}" aria-label="${DAYNAMES[wd]} ${hm(t)}, ${n} classrooms free"></button>`; }).join("")}`).join("")}</div></div>`;
+  const R0 = heatRows(), W = trendDays(); if (!R0.length) return "";
+  const G = [[-1, "", S.tr === "rooms" ? "BOOKED" : "USUALLY", "PAST"], [0, "t", "TODAY", "NOW"], [1, "f", "FORECAST", "FORECAST"]].map(([rel, cls, t, short]) => ({ n: W.filter((d) => d.rel === rel).length, cls, t, short })).filter((g) => g.n);
+  const groups = (k) => G.map((g) => `<div class="${g.cls}" style="grid-column:span ${g.n}"><span>${g[k]}</span><i></i></div>`).join("");
+  const day = ["all day", 480, 1260, 720];
+  return `<div class="head sec0"><h2>This week</h2>${legend("onlyd")}</div>
+    <div class="hm onlyd" style="--d:${W.length}"><div class="r gh"><span></span>${groups("t")}</div>
+      <div class="r dhs"><div class="nm"><small>am · pm · eve</small></div>${W.map((d) => `<div class="dh${d.rel ? "" : " t"}">${DAYNAMES[d.wd].slice(0, 3)}<small>${d.day}</small></div>`).join("")}</div>
+      ${R0.map((r) => `<div class="r"><div class="nm"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div>${W.map((d) => `<div class="d">${SLOTS.map((x) => cell(r, d, x)).join("")}</div>`).join("")}</div>`).join("")}</div>
+    <div class="hmp onlyp" style="--d:${W.length}"><div class="hmp-r gh">${groups("short")}</div><div class="hmp-r hmp-h">${W.map((d) => `<span>${DAYNAMES[d.wd][0]}</span>`).join("")}</div>
+      ${R0.map((r) => `<div class="hmr"><b>${esc(r.name)}</b><div class="hmp-r">${W.map((d) => cell(r, d, day)).join("")}</div></div>`).join("")}</div>
+    ${legend("onlyp")}`;
+};
+
+// How sure the usual level is: one bar for each past day it is made of (up to five).
+// TODO(data): a certainty in percent, as in the design; forecast.json has only the number of days counted
+const cert = (L, wd) => {
+  const n = S.tr === "rooms" ? 5 : Math.round(avgOf(L, (s) => s.fc?.n?.[wd] ?? null) ?? 0); if (!n) return "";
+  const bars = [5, 6.5, 8, 9.5, 11].map((h, i) => `<i${i < n ? "" : ` class="o"`} style="height:${h}px"></i>`).join("");
+  return `<span class="cert"><span aria-hidden="true">${bars}</span>${S.tr === "rooms" ? "From the bookings" : `From ${plural(n, "past day")}`}</span>`;
+};
+
+// Calmest day: the day with the lowest level from 8 to 20, its hours, and all days next to each other
+const calmestDay = () => {
+  const L = S.tr === "rooms" ? trooms() : tspaces(), W = trendDays().map((d) => ({ ...d, v: trendMean(L, 480, 1200, d.wd) })), known = W.filter((d) => d.v != null);
+  if (known.length < 2) return "";
+  const c = known.reduce((a, b) => b.v < a.v ? b : a), H = range30(480, 1260).filter((t) => t % 60 === 0).map((t) => [t, trendAt(L, t, c.wd)]);
+  return `<div class="head sec0"><h2>Calmest day</h2></div>
+    <div class="calm"><div class="l"><div class="dn">${DAYNAMES[c.wd]}</div><div class="dd">${c.date}</div><div class="p">${pctOr(c.v)}<small>%</small></div><div>${cert(L, c.wd)}</div></div>
+      <div class="hrs" role="img" aria-label="${DAYNAMES[c.wd]}, hour by hour">${H.map(([t, v]) => `<div title="${hm(t)}: ${pctOr(v)}%"><span><i style="height:${pctOr(v ?? 0)}%"></i></span><small>${hm(t).slice(0, 2)}</small></div>`).join("")}</div></div>
+    <div class="days">${W.map((d) => `<div class="${d === c ? "on" : ""}"><span>${DAYNAMES[d.wd].slice(0, 3)}</span><span class="t ${heatCell(d.v)}${S.tr === "rooms" ? "" : " fc"}"><i style="height:${pctOr(d.v ?? 0)}%"></i></span><b>${pctOr(d.v)}${d.v == null ? "" : "%"}</b></div>`).join("")}</div>`;
 };
 R.trends = () => {
-  if (S.tr === "places") {
-    const all = ranked(), one = all.find(([s]) => walk(S.at, s.b) <= 15) || all[0]; if (!one) return `<div class="none-yet"><h2>Nothing was counted that long</h2><p>Try a shorter stay, an earlier time or another day.</p></div>${weekGrid()}`;
-    const [b, bp] = one, till = S.td > 30 ? `from ${hm(S.t)} to ${hm(Math.min(1320, S.t + S.td))}` : `at ${hm(S.t)}`;
-    return `<div class="plan"><article class="card bet" data-id="bet${b.i}"><div class="ph">${spic(b, 1)}<span class="bp">Best pick</span>${heart(b.key, b.name)}</div><h3><a href="#place-${b.i}">${esc(b.name)}</a></h3><p>Your best bet near you ${dayWord(S.tday)} ${till}. ${near(b.b)}.</p><div class="occ ${tone3(bp)}">${meter(bp)}<b>at most ${bp}% full</b></div></article>
-      <ol class="rank">${all.slice(0, 30).map(([s, p], i) => `<li data-id="k${s.i}"><span class="no">${i + 1}</span>${s.pic ? img(s.pic, render3(s.b)) : `<span class="ic">${ic("book")}</span>`}<div><a href="#place-${s.i}">${esc(s.name)}</a><small>${near(s.b)}</small></div>${meter(p)}<em class="${tone3(p)}">${p}% full</em></li>`).join("")}</ol></div>${weekGrid()}`;
-  }
+  if (S.tr === "places") return goNow() + weekGrid() + calmestDay();
   const T = []; for (let h = 8; h <= 21; h++) T.push(h * 60); const N = T.map((t) => freeRooms(S.tday, t, 60).length), hi = D.rooms.filter(ofUni).length || 1;
   const L = D.rooms.filter(ofUni).map((r) => [r, D.days.reduce((a, _, d) => a + pieces(r, d).filter((p) => p[2]).reduce((x, [f, t]) => x + Math.max(0, Math.min(t, 1080) - Math.max(f, 480)), 0), 0) / 30]).filter(([r]) => r.s >= 20).sort((a, b) => b[1] - a[1] || dist(a[0].b) - dist(b[0].b)).slice(0, 8);
   return `<div class="head"><h2>Free classrooms on ${DAYNAMES[S.tday]}</h2><p>Out of ${hi}, free for at least an hour. Tap an hour to see them.</p></div><div class="panel"><div class="cols">${T.map((t, i) => `<button class="col" type="button" data-hour="${t}" aria-label="${hm(t)}: ${N[i]} classrooms free" style="--p:${(N[i] / hi).toFixed(3)}">${N[i]}<span class="v"><i></i></span><small>${t / 60}</small></button>`).join("")}</div></div>
-    <div class="head sec0"><h2>Classrooms that are nearly always free</h2><p>Share of the week free, 08:00 to 18:00, 20 seats or more</p></div><ol class="rank">${L.map(([r, p], i) => `<li><span class="no">${i + 1}</span><span class="ic">${ic("board")}</span><div><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s} seats, ${near(r.b).toLowerCase()}</small></div>${meter(p, 1)}<em class="g">${Math.round(p)}% free</em></li>`).join("")}</ol>${weekGrid()}`;
+    <div class="head sec0"><h2>Classrooms that are nearly always free</h2><p>Share of the week free, 08:00 to 18:00, 20 seats or more</p></div><ol class="rank">${L.map(([r, p], i) => `<li><span class="no">${i + 1}</span><span class="ic">${ic("board")}</span><div><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s} seats, ${near(r.b).toLowerCase()}</small></div>${meter(p, 1)}<em class="g">${Math.round(p)}% free</em></li>`).join("")}</ol>${weekGrid()}${calmestDay()}`;
 };
 
 /* ---- Predictions: what the counts of the past weeks say about today ---- */
@@ -406,24 +486,57 @@ const predictBody = () => {
 
 
 /* ---- Trends and Prediction: one page, a switch, one graph (from the design) ---- */
-const tstat = (h, v, sub) => `<div class="tstat"><small>${h}</small><b>${v}</b><span>${sub}</span></div>`;
-const tspaces = () => D.spaces.filter((s) => ofUni(s) && s.fc && (!S.tlive || s.pct != null) && (S.tb ? s.b === S.tb : !S.tra || areaOf(s.b) === S.tra));
-const trooms = () => D.rooms.filter((r) => ofUni(r) && (S.tb ? r.b === S.tb : !S.tra || areaOf(r.b) === S.tra));
+const tstat = (h, v) => `<div class="wt"><small>${h}</small><b>${v}</b></div>`;
+const tspaces = () => D.spaces.filter((s) => ofUni(s) && s.fc && (!S.tlive || s.pct != null) && inTrends(s.b));
+const trooms = () => D.rooms.filter((r) => ofUni(r) && inTrends(r.b));
 const avgOf = (L, fn) => { const v = L.map(fn).filter((x) => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+// The minute the graphs stop at: now, or the time set in the Today control
+const cutTime = () => isNow(S.t) ? Math.min(CLOSE, Math.max(OPEN, NOW)) : S.t;
+
+// What comes after minute t, in words: the next peak or low of the day
+const trendNext = (pts, t) => {
+  const P = pts.filter(([m, v]) => v != null && m >= t), i = P.findIndex(([, v]) => Math.abs(v - P[0][1]) >= 5);
+  if (P.length < 2) return "";
+  if (i < 0) return "→ Stays about the same";
+  const up = P[i][1] > P[0][1]; let top = P[i];
+  for (const p of P.slice(i)) { if (up ? p[1] > top[1] : p[1] < top[1]) top = p; else if (Math.abs(p[1] - top[1]) >= 5) break; }
+  return `${up ? "↗ Busier" : "↘ Quieter"} until ${hm(top[0])}`;
+};
+// ISO week number: the week of the year its Thursday is in
+const weekNo = (d) => { const x = new Date(`${d}T12:00`); x.setDate(x.getDate() + 3 - wdOf(d)); return Math.ceil((Math.round((x - new Date(x.getFullYear(), 0, 1, 12)) / 864e5) + 1) / 7); };
+
+// Page title: name, campus and building, Study places / Classrooms, the week, filters
+const trendTop = (pred) => {
+  const W = trendDays(), n = fcount("trends"), place = S.tb || (S.tra ? AREA[S.tra] : "");
+  return `<div class="trh"><div class="tl1">${ic(pred ? "spark" : "bars")}<h1>${pred ? "Prediction" : "Trends"}</h1><span class="in onlyd">in</span>
+      <button type="button" class="cmp" data-act="campsheet" data-for="trends" aria-label="Campus and building: ${esc(place || "all")}">${ic("pin")}<span class="onlyd">${esc(S.tb ? btitle(S.tb) : place || "All campuses")}</span><span class="onlyp">${esc(place || "All")}</span>${ic("down")}</button></div>
+    <div class="tr2"><div class="seg2" role="group" aria-label="Trends for">${[["places", "Study places"], ["rooms", "Classrooms"]].map(([v, t]) => `<button type="button" data-sub="tr:${v}" data-k="tr:${v}" aria-pressed="${S.tr === v}">${t}</button>`).join("")}</div>
+      <div class="wk2 onlyd">${tstat(`WEEK ${weekNo(D.days[0])}`, `${W[0].date} – ${W.at(-1).date}`)}</div>
+      <button type="button" class="fbtn3${n ? " on" : ""}" data-act="fsheet" data-for="trends" aria-label="Filters${n ? `, ${n} on` : ""}">${ic("filter")}<span class="ft">Filters</span>${n ? `<b>${n}</b>` : ""}</button></div></div>`;
+};
+
+// 01: the big number at the chosen time, next to the graph of the day
+const trendDay = (pred) => {
+  const rooms = S.tr === "rooms", L = rooms ? trooms() : tspaces(), wd = S.tday, isT = wd === WD && isToday(), t0 = cutTime(), T = range30(OPEN, CLOSE);
+  const at = rooms ? (t) => booked(L, t, wd) : (t) => avgOf(L, (s) => full(s, t, wd));
+  const day = [...new Set([...T, t0, ...(isT && NOW > OPEN && NOW < CLOSE ? [NOW] : [])])].sort((a, b) => a - b).map((t) => [t, at(t)]);
+  const v = day.find(([t]) => t === t0)?.[1], ok = day.filter(([t, x]) => x != null && t >= 480 && t <= 1260);
+  const hi = ok.reduce((a, b) => !a || b[1] > a[1] ? b : a, null), lo = ok.reduce((a, b) => !a || b[1] < a[1] ? b : a, null);
+  const pq = (h, x) => `<div><small>${h}</small><b>${x ? `${Math.round(x[1])}% <span>${hm(x[0])}</span>` : "–"}</b></div>`;
+  const word = rooms ? `${pctOr(v)}% booked` : { g: "quiet", a: "moderate", r: "busy" }[tone3(v)], where = S.tb || (S.tra ? AREA[S.tra] : "All campuses");
+  const meas = rooms ? CLOSE : isT ? NOW : null;
+  return `<div class="head"><h2>${isT ? "Today" : `${DAYNAMES[wd]} ${+D.days[wd].slice(8)}`}</h2><div class="tswitch" role="tablist"><a href="#trends" role="tab" aria-selected="${!pred}">Trends</a><a href="#predict" role="tab" aria-selected="${pred}">Prediction</a></div></div>
+  <div class="nowbox"><div class="l"><div class="kl">${isNow(S.t) ? "NOW" : isT ? "TODAY" : DAYNAMES[wd].toUpperCase()} · ${hm(t0)}</div>
+      <div class="huge">${pctOr(v)}${v == null ? "" : "<small>%</small>"}</div>
+      ${v == null ? "" : `<div class="lv"><span class="lvl ${heatCell(v)}">${word}</span><b>${trendNext(day, t0)}</b></div>`}
+      <div class="who">${esc(where)} · ${rooms ? plural(L.length, "classroom") : plural(L.length, "study place")}</div>
+      <div class="ce">${cert(L, wd)}</div>
+      <div class="pq onlyd">${pq("PEAK", hi)}${pq("QUIETEST", lo)}</div></div>
+    ${lchart(day, { meas, cut: t0, usual: isT && !rooms ? T.map((t) => [t, avgOf(L, (s) => usual(s, t, wd))]) : null, word: rooms ? "Booked" : isT ? "Today, measured" : "", label: "How full, by time of day" })}</div>`;
+};
 V.trends = () => {
-  const pred = S.tab === "predict", rooms = S.tr === "rooms", T = []; for (let t = 480; t <= 1320; t += 30) T.push(t);
-  const day = S.tday, isT = day === WD && isToday(), L = tspaces(), RM = trooms();
-  const us = rooms ? T.map((t) => [t, RM.length ? (1 - RM.filter((r) => freeTo(r, t, day) - t >= 60).length / RM.length) * 100 : null]) : T.map((t) => [t, avgOf(L, (s) => usual(s, t, day))]);
-  const td = !rooms && isT ? [...T.filter((t) => t <= NOW).map((t) => [t, avgOf(L, (s) => full(s, t, WD))]), ...(NOW % 30 && NOW > 480 && NOW < 1320 ? [[NOW, avgOf(L, (s) => full(s, NOW, WD))]] : [])] : [];
-  const ok = us.filter(([t, p]) => p != null && t <= 1260), lo = ok.length ? ok.reduce((x, y) => y[1] < x[1] ? y : x) : null, hi = ok.length ? ok.reduce((x, y) => y[1] > x[1] ? y : x) : null;
-  const nowT = isT && NOW >= 480 && NOW <= 1320 ? NOW : null, un = nowT == null ? null : us.find(([t]) => t >= nowT - 29)?.[1], tn = td.at(-1)?.[1] ?? un;
-  const w = Math.round(Math.min(1340, Math.max(330, innerWidth - (innerWidth > 760 ? 140 : 70))));
-  return `<div class="wrap view trendsv"><div class="trh"><div class="tl1">${ic(pred ? "spark" : "bars")}<h1>${pred ? "Prediction" : "Trends"}</h1></div></div><div class="tctl2"><div class="tA"><div class="tswitch" role="tablist"><a href="#trends" role="tab" aria-selected="${!pred}">Trends</a><a href="#predict" role="tab" aria-selected="${pred}">Prediction</a></div><div class="seg2 sm" role="group" aria-label="Trends for">${[["places", "Study places", "Places"], ["rooms", "Classrooms", "Rooms"]].map(([v, t, sh]) => `<button type="button" data-sub="tr:${v}" data-k="tr:${v}" aria-pressed="${S.tr === v}"><span class="lg">${t}</span><span class="shn">${sh}</span></button>`).join("")}</div></div><div class="tB"><button type="button" class="campcard" data-act="campsheet" data-for="trends">${S.tb && render3(S.tb) ? `<img class="c1" src="${render3(S.tb)}" alt="">` : `<span class="c4">${["HG", "HPH", "Y15", "OCT"].map((x) => `<img src="${render3(x)}" alt="" width="20" height="20">`).join("")}</span>`}<span class="st"><small>CAMPUS AND BUILDING</small><b>${esc(campLabel("trends"))}</b></span><span class="cv">${ic("down")}</span></button><button type="button" class="fbtn3${fcount("trends") ? " on" : ""}" data-act="fsheet" data-for="trends" aria-label="Filters">${ic("filter")}<span class="ft">Filters</span>${fcount("trends") ? `<b>${fcount("trends")}</b>` : ""}</button></div></div>
-  <section class="tbig"><div class="tbh"><h2>${pred ? "How busy will it be today?" : rooms ? "How booked are the classrooms?" : "How busy is it usually?"}</h2><span class="tchip2 on">${ic(pred ? "spark" : "clock")}${pred ? "From the past weeks" : rooms ? `${DAYNAMES[day]}, bookings` : isT ? "Last 4 weeks" : `${DAYNAMES[day]}s, last 4 weeks`}</span></div>
-  ${lchart([{ pts: us, cls: "us", fill: 1 }, { pts: td, cls: "td" }], { axis: 1, w, h: innerWidth > 760 ? 300 : 220, now: nowT, keep: 1, label: "How full, by time of day" })}
-  <p class="key2"><span><i class="us"></i>${rooms ? "Share of classrooms booked" : pred ? "Expected today" : "Usually"}</span>${td.length ? `<span><i class="td"></i>Today so far</span>` : ""}</p>
-  <div class="tstats">${tstat("Busiest", hi ? hm(hi[0]) : "–", hi ? `${Math.round(hi[1])}% ${rooms ? "booked" : "full"} on average` : "No data")}${tstat("Quietest", lo ? hm(lo[0]) : "–", lo ? `${Math.round(lo[1])}% ${rooms ? "booked" : "full"}` : "No data")}${nowT != null && tn != null ? tstat(`Now, ${hm(NOW)}`, `<em class="${tone3(tn)}">${Math.round(tn)}% ${rooms ? "booked" : "full"}</em>`, un == null || rooms ? "" : tn > un + 3 ? "busier than usual" : tn < un - 3 ? "quieter than usual" : "as usual") : tstat("Selected day", DAYNAMES[day], "pick another under Today")}</div></section>
-  ${pred ? predictBody() : `<div class="tbody">${only()}<div id="res">${R.trends()}</div></div>`}</div>`;
+  const pred = S.tab === "predict";
+  return `<div class="wrap view trendsv">${trendTop(pred)}${trendDay(pred)}${pred ? predictBody() : `<div class="tbody">${only()}<div id="res">${R.trends()}</div></div>`}</div>`;
 };
 V.predict = V.trends;
 
@@ -624,27 +737,50 @@ const saveBtn = (key, name) => `<button class="btn ghost" type="button" data-sav
 const route = (b) => `<a class="btn dir" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}Directions</a>`;
 const bigPic = (src, fb, alt, cap) => src ? `<figure class="big">${img(src, fb, "", true).replace('alt=""', `alt="${esc(alt)}"`)}<figcaption>${cap}</figcaption></figure>` : "";
 let lcN = 0;
-const lchart = (series, o = {}) => { const W = o.w || 400, H = o.h || 150, x0 = o.x0 ?? 480, x1 = o.x1 ?? 1320, pl = o.axis ? 36 : 18, pr = 20, pb = 22, X = (t) => pl + (t - x0) / (x1 - x0) * (W - pl - pr), Y = (v) => 8 + (1 - v / 100) * (H - pb - 12), id = `lc${++lcN}`;
-  const cut = o.now != null && o.now > x0 && o.now < x1 ? o.now : null;
-  const fo = cut == null ? 0 : Math.min(.4, 50 / Math.max(1, W - X(cut))).toFixed(3);
-  let g = cut == null ? "" : `<defs><linearGradient id="${id}g" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="${fo}" stop-color="#5a5a5a"/><stop offset="1" stop-color="#5a5a5a"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${X(cut).toFixed(1)}" height="${H}" fill="#fff"/><rect x="${X(cut).toFixed(1)}" y="0" width="${(W - X(cut)).toFixed(1)}" height="${H}" fill="url(#${id}g)"/></mask></defs>`;
-  if (o.axis) for (const v of [0, 25, 50, 75, 100]) g += `<line x1="${pl}" x2="${W - pr + 4}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${pl - 6}" y="${Y(v) + 4}" class="ya">${v}%</text>`;
-  else g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" class="gl"/>`;
-  for (let t = Math.ceil(x0 / 120) * 120; t <= x1; t += 120) g += `<text x="${X(t)}" y="${H - 5}" class="xa">${hm(t)}</text>`;
-  let tip = null, sg = "";
-  for (const s of series) { const P = s.pts.filter(([, v]) => v != null); if (P.length < 2) continue; const d = P.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(""); if (s.fill) sg += `<path d="${d}L${X(P.at(-1)[0]).toFixed(1)} ${Y(0)}L${X(P[0][0]).toFixed(1)} ${Y(0)}Z" class="ar ${s.cls}"/>`; sg += `<path d="${d}" class="ln2 ${s.cls}"/>`; if (s.cls === "td") tip = P.at(-1); }
-  g += cut == null ? sg : `<g mask="url(#${id})">${sg}</g>`;
-  // what comes after the chosen time is only the usual level: it fades out behind a soft veil, the line of the day ends in a dot
-  if (cut != null) { g += `<line x1="${X(cut)}" x2="${X(cut)}" y1="4" y2="${Y(0)}" class="nowl"/>`;
-    const right = X(cut) > W - pr - 44; g += `<text x="${X(cut) + (right ? -6 : 6)}" y="16" class="nowt${right ? " r" : ""}">${o.nowLabel || "Now"}</text>`; }
-  if (tip) g += `<circle cx="${X(tip[0]).toFixed(1)}" cy="${Y(tip[1]).toFixed(1)}" r="7" class="tiph"/><circle cx="${X(tip[0]).toFixed(1)}" cy="${Y(tip[1]).toFixed(1)}" r="3.6" class="tipd"/>`;
-  return `<svg class="lchart${o.keep ? " big" : ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(o.label || "Chart")}">${g}</svg>`; };
+// The value of a line at minute t, on the straight line between its two nearest points
+const lcAt = (P, t) => {
+  const j = P.findIndex(([m]) => m >= t); if (j < 0) return null;
+  const [m1, v1] = P[j]; if (m1 === t) return v1; if (!j) return null;
+  const [m0, v0] = P[j - 1]; return v0 + (v1 - v0) * (t - m0) / (m1 - m0);
+};
+// The part of a line from a to b, with a point exactly at both ends, so it never stops short
+const lcPart = (P, a, b) => {
+  const ends = [a, b].map((t) => [t, lcAt(P, t)]).filter(([, v]) => v != null);
+  return [...P.filter(([t]) => t > a && t < b), ...ends].sort((x, y) => x[0] - y[0]).filter(([t], i, L) => !i || t !== L[i - 1][0]);
+};
+/* The day as a line (design .chart): solid as far as it was measured (o.meas), dashed after that. It is cut at o.cut
+   (now, or the time in the Today control): a marker there, then line and area fade out. o.usual: the usual level, muted. */
+const LCW = 600, LCH = 240, LCFADE = 80;
+const lchart = (pts, o) => {
+  const P = pts.filter(([, v]) => v != null), U = (o.usual || []).filter(([, v]) => v != null); if (P.length < 2) return `<div class="chart"><p class="none-yet-s">No counts for this day yet.</p></div>`;
+  const x0 = Math.min(o.cut, P[0][0], ...U.slice(0, 1).map((p) => p[0])), x1 = Math.max(o.cut, P.at(-1)[0], ...U.slice(-1).map((p) => p[0]));
+  const X = (t) => (t - x0) / (x1 - x0) * LCW, Y = (v) => LCH - v / 100 * (LCH - 12), pc = (t) => (t - x0) / (x1 - x0) * 100, id = `lc${++lcN}`, xc = X(o.cut);
+  const xy = (Q) => Q.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(" "), line = (Q, cls) => Q.length > 1 ? `<polyline class="${cls}" points="${xy(Q)}"/>` : "";
+  const m = Math.min(x1, Math.max(x0, o.meas ?? x0)), base = U.length ? U : P, dot = lcAt(P, o.cut);
+  const fade = `<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${xc}" x2="${xc + LCFADE}" y1="0" y2="0"><stop offset="0" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="${id}" maskUnits="userSpaceOnUse" x="-5" y="-5" width="${LCW + 10}" height="${LCH + 10}"><rect x="-5" y="-5" width="${LCW + 10}" height="${LCH + 10}" fill="url(#${id}g)"/></mask></defs>`;
+  const svg = `<svg viewBox="0 0 ${LCW} ${LCH}" preserveAspectRatio="none" role="img" aria-label="${esc(o.label || "Chart")}, until ${hm(o.cut)}">${fade}
+    ${[0, 25, 50, 75, 100].map((v) => `<line class="gl" x1="0" x2="${LCW}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("")}${line(base, "us")}
+    <g mask="url(#${id})"><polygon class="ar" points="${X(P[0][0]).toFixed(1)},${LCH} ${xy(P)} ${X(P.at(-1)[0]).toFixed(1)},${LCH}"/>${line(lcPart(P, x0, m), "ln")}${line(lcPart(P, m, x1), "ln fc")}</g>
+    <line class="cutl" x1="${xc}" x2="${xc}" y1="0" y2="${LCH}"/></svg>`;
+  const end = (p) => p < 4 ? " a" : p > 96 ? " z" : "", tick = (t, cls, s) => `<span class="${cls}${end(pc(t))}" style="left:${pc(t).toFixed(2)}%">${s}</span>`;
+  const hours = []; for (let h = Math.ceil(x0 / 60); h * 60 <= x1; h++) if (h % 2 && Math.abs(h * 60 - o.cut) >= 75) hours.push(tick(h * 60, "", String(h).padStart(2, "0")));
+  const key = [o.word && m > x0 ? `<span><i class="swa day"></i>${o.word}</span>` : "", m < x1 && (o.meas == null || o.cut > m) ? `<span><i class="swa day fc"></i>Forecast</span>` : "", `<span><i class="swa us"></i>${U.length ? "Usually" : "Rest of the day"}</span>`].join("");
+  return `<div class="chart"><div class="plot">${svg}<span class="ya" style="top:${Y(100) / LCH * 100}%">100%</span><span class="ya" style="top:${Y(50) / LCH * 100}%">50%</span>
+    ${dot == null ? "" : `<i class="cutd" style="left:${pc(o.cut).toFixed(2)}%;top:${(Y(dot) / LCH * 100).toFixed(2)}%"></i>`}</div>
+    <div class="ax">${hours.join("")}${tick(o.cut, "cg", hm(o.cut))}</div><div class="lgd">${key}</div></div>`; };
 const gk = (i, t, s) => `<li><span class="sic gr">${ic(i)}</span><div><b>${t}</b>${s ? `<small>${s}</small>` : ""}</div></li>`;
 const pfoot = (b, key, name, kind) => `<div class="pfoot"><a class="btn main" href="#map-${kind}-${b}" data-act="showmap">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}Directions</a>${key ? heart(key, name, "sq") : ""}</div>`;
+// The graph in a study place's popup: the same as on the Trends page, for one place
+const placeChart = (s, T, C, U) => {
+  const isT = isToday() && S.tday === WD, live = isT && full(s, NOW) != null && NOW > OPEN && NOW < CLOSE;
+  const pts = [...T.map((t, j) => [t, C[j]]).filter(([t]) => t !== NOW || !live), ...(live ? [[NOW, full(s, NOW)]] : [])].sort((a, b) => a[0] - b[0]);
+  return lchart(pts, { meas: isT ? NOW : null, cut: cutTime(), usual: isT ? T.map((t, j) => [t, U[j]]) : null, word: isT ? "Today" : "", label: "How full it is" });
+};
 const DETAIL = {
   place(i) {
     const s = D.spaces[i]; if (!s) return ""; const p = s.pct, was = full(s, NS * 30 - 30), T = []; for (let t = 420; t <= 1320; t += 30) T.push(t);
-    const C = T.map((t) => full(s, t)), U = T.map((t) => usual(s, t)), also = D.spaces.filter((o) => o !== s && ofUni(o)).sort((a, b) => metres(s.b, a.b) - metres(s.b, b.b) || (a.pct ?? 200) - (b.pct ?? 200)).slice(0, 4);
+    const C = T.map((t) => full(s, t)), U = T.map((t) => usual(s, t, S.tday)), also = D.spaces.filter((o) => o !== s && ofUni(o)).sort((a, b) => metres(s.b, a.b) - metres(s.b, b.b) || (a.pct ?? 200) - (b.pct ?? 200)).slice(0, 4);
     let best = null; T.forEach((t, j) => { const v = U[j] ?? C[j]; if (v != null && t >= Math.max(480, NOW) && t <= 1260 && (!best || v < best[1])) best = [t, v]; });
     const nx = usual(s, NOW + 30), note = p == null || nx == null ? "" : nx > p + 3 ? `Filling up, -${Math.round(nx - p)}% free in 30 min` : nx < p - 3 ? `Emptying, +${Math.round(p - nx)}% free in 30 min` : "Steady for the next 30 min";
     const o = openAt(s, NOW), hrs = s.hours.filter((h) => !/24-hour/i.test(h)), w = near(s.b);
@@ -652,7 +788,7 @@ const DETAIL = {
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(s.name)}</h2>${s.u ? `<a class="btn web" href="${esc(s.u)}" target="_blank" rel="noopener">${ic("globe")}Website</a>` : ""}</div><p class="xs">${esc(s.sub || s.b)} · ${esc(bname(s.b))}</p>
       ${p == null ? `<div class="big3 n"><b>${o === false ? "Closed now" : s.s ? `${s.s} seats` : "Not counted"}</b></div><p class="xs">${s.uni === "uzh" && s.t === "Zentralbibliothek" ? "The ZB shows its count on its home page; right now it shows none." : "Nobody counts how full it is right now."}${usual(s, NOW) != null ? ` Usually ${usual(s, NOW)}% full at this time.` : ""}</p>`
         : `<div class="big3 ${tone3(p)}"><b>${100 - p}% free</b><small>${note}</small></div><div class="xbar ${tone3(p)}">${meter(p)}</div><p class="xs">${s.s ? `${Math.round(s.s * (1 - p / 100))} of ${s.s} seats free.` : ""}${was != null ? ` Was ${was}% full at ${hm(NS * 30 - 30)}.` : ""}</p>`}
-      ${C.some((v) => v != null) || U.some((v) => v != null) ? `<div class="tcard"><div class="tch"><b>Trend today</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${lchart([{ pts: T.map((t, j) => [t, U[j]]), cls: "us", fill: 1 }, { pts: [...T.map((t, j) => [t, t <= NOW ? C[j] : null]), ...(NOW % 30 && full(s, NOW) != null ? [[NOW, full(s, NOW)]] : [])].sort((a, b) => a[0] - b[0]), cls: "td" }], { now: NOW, x0: 480, x1: 1320, w: innerWidth > 760 ? 640 : Math.max(300, innerWidth - 64), h: innerWidth > 760 ? 170 : 160, keep: 1, label: "How full it is today and usually" })}<p class="key2"><span><i class="us"></i>Usually</span><span><i class="td"></i>Today</span></p></div>` : ""}
+      ${C.some((v) => v != null) || U.some((v) => v != null) ? `<div class="tcard"><div class="tch"><b>Trend ${isToday() ? "today" : dayWord(S.tday)}</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${placeChart(s, T, C, U)}</div>` : ""}
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", s.closed ? "Closed today" : "Opening hours", hrs.length ? hrs.map(esc).join("<br>") + (s.n ? "<br>Day and night with an ETH card" : "") : "On the library’s page")}${s.s ? gk("chair", `${s.s} seats`, "") : ""}${s.q.filter((q) => FEAT[q]).map((q) => gk(FEAT[q][0], FEAT[q][1], "")).join("")}</ul>
       ${also.length ? `<h3 class="gkh">Close to it</h3><ul class="rlist">${also.map((x) => `<li><i class="dot ${tone3(x.pct)}"></i><a href="#place-${x.i}">${esc(x.name)}</a><small>${esc(near(x.b))}</small><em class="${tone3(x.pct)}">${x.pct == null ? (x.s ? `${x.s} seats` : "") : `${100 - x.pct}% free`}</em></li>`).join("")}</ul>` : ""}
       ${pfoot(s.b, s.key, s.name, "study")}</div>`;
@@ -974,7 +1110,7 @@ document.addEventListener("click", (e) => {
   else if (d.act) { if (ACT[d.act]) ACT[d.act](b); }
   else if (d.hit) take(+d.hit);
   else if (d.hour) { S.day = S.tday; S.from = Math.min(1260, Math.max(480, +d.hour)); S.dur = 60; S.seats = 0; S.ra = ""; go("#rooms"); }
-  else if (d.wk) { const [w, t] = d.wk.split(":").map(Number); S.tday = w; if (S.tr === "places") { S.t = t; render("tday:" + w); } else { S.day = w; S.from = Math.min(1260, Math.max(480, t)); S.dur = 60; go("#rooms"); } }
+  else if (d.wk) { const [w, t] = d.wk.split(":").map(Number); if (S.tr === "places") setWhen(D.days[w], t); else { S.tday = S.day = w; S.from = Math.min(1260, Math.max(480, t)); S.dur = 60; go("#rooms"); } }
   else if (d.lab) { const [k, v] = d.lab.split(":"); LB[k] = k === "area" ? v : v === "" ? null : +v; if (k === "day") LB.t = null; render(); const det = b.closest("details"); if (det) det.open = false; }
   else if (d.sub) { const [k, v] = d.sub.split(":"); if (String(S[k]) === v) return; set(k, v); if (R[S.tab] && !["tr", "meal", "saved", "pg"].includes(k) && !(S.tab === "trends" && k === "tday" && S.tr === "places")) { for (const x of $$(`[data-subs="${k}"] button`)) x.setAttribute("aria-pressed", x === b); b.scrollIntoView({ block: "nearest", inline: "center", behavior: calm.matches ? "auto" : "smooth" }); if (k === "day") { if (S.day === WD) S.from = Math.max(480, Math.min(1260, T0())); const s = $("#sl-from"); if (s) { s.value = S.from; knob(s); } } if (k === "tday" && S.tr === "rooms") fillCols(); else fill(1); $("#say").textContent = count() || ""; } else render(d.k); }
   else if (d.tchip) { const [st, k] = d.tchip.split(":"), f = store.get(st, {}) || {}, v = tri(f[k]); f[k] = v === 0 ? 1 : v === 1 ? -1 : 0; setF(st, f); const n = tri(f[k]), lbl = b.textContent.trim(); b.outerHTML = tchip(st, k, st === "mensaHide" ? mensa.TAG_LABEL[k] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[1], st === "mensaHide" ? MTAG[k][0] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[2], n, st === "mensaHide" ? MTAG[k][1] : ""); void lbl; if (prefs.open) return; fill(1); fcnt(); if (S.tab === "study") numbers(); $("#say").textContent = count() || ""; }
