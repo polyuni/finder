@@ -989,3 +989,41 @@ dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-
 .pd .rl2 li small{grid-area:s;font-size:12px;font-weight:700;color:var(--text-muted)}
 .pd .rl2 li em{grid-area:e;font-size:11px;font-weight:700;color:var(--accent);text-align:left}
 .pd .rl2 li em.r{color:var(--warn)}
+
+/* ==== New design (design/static.html) 6: Trends and Prediction ==== */
+/* page title: icon and a big name over a rule */
+.trh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0 26px;margin-bottom:30px;border-bottom:1px solid var(--border)}
+.trh .tl1{display:flex;align-items:center;gap:14px}
+.trh .tl1>.i{width:44px;height:44px;color:var(--accent);stroke-width:2.4}
+.trh h1{font-size:54px;font-weight:900;letter-spacing:-1.5px;line-height:1}
+/* Trends / Prediction: small underline tabs; Study places / Classrooms: pill switch */
+.trendsv .tswitch{gap:20px;padding:0;margin:0;border-radius:0;background:none;max-width:none}
+.trendsv .tswitch a{flex:none;height:auto;padding:0 0 5px;border-radius:0;border-bottom:3px solid transparent;background:none!important;font-size:14px;color:var(--text-muted)!important}
+.trendsv .tswitch a[aria-selected=true]{color:var(--text)!important;border-color:var(--accent)}
+.trendsv .seg2{border-radius:var(--pill);background:var(--surface);border:1px solid var(--border)}
+.trendsv .seg2 button{border-radius:var(--pill);font-weight:800}
+.trendsv .seg2 button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)!important}
+/* numbered section headers */
+.trendsv{counter-reset:sec}
+.trendsv .tbh h2,.trendsv .head h2{display:flex;align-items:center;gap:12px;font-size:23px!important;font-weight:900;letter-spacing:-.3px}
+.trendsv .tbh h2::before,.trendsv .head h2::before{counter-increment:sec;content:counter(sec,decimal-leading-zero);padding:3px 9px;border-radius:var(--pill);background:var(--selected);color:var(--on-selected);font-size:12px;font-weight:800;letter-spacing:0}
+.trendsv .head{margin-top:38px;padding-top:14px;border-top:1.5px solid var(--border)}
+.trendsv .head p{font-size:13px;font-weight:700;color:var(--text-muted)}
+/* stats: small caps label, big number */
+.tstat{border-radius:16px;background:var(--surface-2)}
+.tstat small{font-size:11px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--text-muted)}
+.tstat b{font-size:21px;font-weight:900}
+/* best bet: the "best pick" card */
+.bet{padding:6px;border-radius:22px;background:var(--selected);border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)}
+.bet h3,.bet>p,.bet .occ{margin-left:10px;margin-right:10px}
+.bet .occ{margin-bottom:10px}
+.bet .bp{position:absolute;z-index:1;left:10px;top:10px;padding:3px 10px;border-radius:var(--pill);background:var(--accent);color:var(--on-accent);font-size:11.5px;font-weight:800}
+.rank li{border-radius:16px}
+/* week at a glance: deep-green ramp, quiet → full */
+.wkg button.c1{background:var(--h1)}.wkg button.c2{background:var(--h2)}.wkg button.c3{background:var(--h3)}.wkg button.c4{background:var(--h4)}.wkg button.c5{background:var(--h5)}
+.wkg button.on{outline:2px solid var(--text);outline-offset:2px}
+@media(max-width:760px){
+.trh{padding:6px 0 18px;margin-bottom:20px}.trh .tl1{gap:9px}.trh .tl1>.i{width:32px;height:32px}.trh h1{font-size:36px;letter-spacing:-1px}
+.trendsv .tbh h2,.trendsv .head h2{font-size:19px!important}
+.trendsv .head{margin-top:28px}
+}
