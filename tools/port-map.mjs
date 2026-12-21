@@ -185,7 +185,7 @@ export const COMPONENTS = [
   { section: "mensa", name: "Dish popup (price tiles, history, when)",
     live: "app.js DETAIL (.prc), mensa.js dishHtml()", map: {
       ".prc": ".prc", ".prc>div": ".prc>div", ".prc small": ".prc small", ".prc b": ".prc b",
-      ".prc .on": ".prc .on", ".when": ".tcard.when", ".hist": [".pd .hist", ".hist"],
+      ".prc .on": ".prc .on", ".when": ".when", ".hist": [".pd .hist", ".hist"],
       ".prow": [".prow"] } },
 
   // ---------- trends ----------
