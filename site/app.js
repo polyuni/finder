@@ -509,6 +509,8 @@ const sizeMap = () => { const el = $("#gl"); if (!el || !E3) return; const s = s
 const paintMap = (fresh) => { const t = {}; for (const b of spots().sort((a, b) => (state(b)[0] === "n") - (state(a)[0] === "n"))) { const [k, p] = state(b); t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]]; } E3.tint(t, fresh); E3.night = document.documentElement.dataset.mode === "dark" ? .84 + dusk(S.t) * .16 : 0; E3.lights = dusk(S.t); if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240); if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; }  };
 const drawPins = () => { const el = $("#pins"); if (!el) return; el.innerHTML = spots().map((b) => `<button class="pin ${state(b)[0]}${S.mapb === b ? " on" : ""}" type="button" data-pin="${b}" aria-label="${esc(spotName(b))}: ${state(b)[3]}">${pinIn(b)}</button>`).join("") + (door3 ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>` : ""); $$(".meter", el).forEach((m) => m.classList.add("in")); wide3 = null; placePins(); };
 let wide3 = null, door3 = null;
+// where a label may go when its own spot is taken: a little up or sideways first, then further
+const NUDGE = [[0, 0], [0, -16], [-.3, 0], [.3, 0], [-.3, -16], [.3, -16], [0, -32], [-.6, 0], [.6, 0], [-.6, -32], [.6, -32], [0, -56]];
 const placePins = () => {
   const el = $("#pins"); if (!el || !E3?.q) return; const P = $$(".pin", el); wide3 ??= new Map(P.map((p) => { p.classList.remove("mini"); return [p, $(".b", p).offsetWidth || 40]; })); const used = [];
   const me = $(".me", el); if (me && door3) { const w = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(w ? w.at : door3)); if (w) { me.classList.toggle("go", w.k < 1); me.classList.toggle("there", w.k >= 1); const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * w.k))} min`, o = $("b", me); if (o.textContent !== v) o.textContent = v; } else me.className = "me"; me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; for (const r of $$(".rl", el)) { const q = E3.point(door3[0] + +r.dataset.r * .707, door3[1] - +r.dataset.r * .707); r.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; }
@@ -519,8 +521,8 @@ const placePins = () => {
   for (const [p, at] of L) {
     if (!at) { p.hidden = true; continue; } p.hidden = false; const [x, y] = at, w = wide3.get(p) / 2 + 3, on = p.classList.contains("on"), empty = !$(".b", p).textContent.trim(); p.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     // try the label where it belongs, then a little higher, then to the sides: only when nothing fits does it shrink to a dot
-    let pick = null; if (!empty) for (const [fx, dy] of on ? [[0, 0], [0, -28], [-.6, 0], [.6, 0]] : [[0, 0], [0, -28], [-.6, 0], [.6, 0], [-.6, -28], [.6, -28], [0, -56]]) { const dx = fx * w * 2, q = [x - w + dx, y - 44 + dy, x + w + dx, y - 10 + dy]; if (!hits(q)) { pick = [dx, dy, q]; break; } }
-    if (on && !pick) pick = [0, 0, [x - w, y - 44, x + w, y - 10]];
+    let pick = null; if (!empty) for (const [fx, dy] of on ? [[0, 0], [0, -16], [-.3, 0], [.3, 0], [0, -32], [-.6, 0], [.6, 0]] : NUDGE) { const dx = fx * w * 2, q = [x - w + dx, y - (on ? 51 : 41) + dy, x + w + dx, y - 7 + dy]; if (!hits(q)) { pick = [dx, dy, q]; break; } }
+    if (on && !pick) pick = [0, 0, [x - w, y - 51, x + w, y - 7]];
     p.classList.toggle("mini", !pick); p.classList.toggle("sh", !!pick && pick[0] !== 0); p.style.setProperty("--dx", `${pick ? pick[0].toFixed(0) : 0}px`); p.style.setProperty("--dy", `${pick ? pick[1] : 0}px`);
     if (pick) used.push(pick[2]); else used.push([x - 9, y - 18, x + 9, y]);
   }
