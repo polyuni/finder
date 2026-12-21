@@ -1171,3 +1171,15 @@ dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-
 
 /* --- section title --- */
 #hero.tall~#main .head h2 { margin: 0; letter-spacing: normal; }
+
+/* --- Today control (date/time + location) --- */
+.tools { flex: none; }
+.tools .tchip { display: flex; }
+.tools .tchip[hidden] { display: none; }
+.tools .ldot { box-shadow: none; }
+.tools .tdiv { margin: 0 4px; }
+.tools .tchip.when.set { background: var(--warn-bg); color: var(--warn); }   /* not the current time */
+.tools .tchip.back { background: var(--warn); color: var(--bg); }           /* "Back to now" */
+@media (max-width: 760px) {
+  .tools .tchip.when.set span { display: inline; }
+}
