@@ -1147,3 +1147,27 @@ dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-
 .stars { font-size: 14px; font-weight: 800; }
 .stars::after { font-size: 14px; font-weight: 800; }
 .rt .stars .i { stroke: currentColor; stroke-width: 2; }
+
+/* --- campus box, sort control, fav tile, divider --- */
+.ctl2 .sortpill .fh { display: flex; align-items: center; justify-content: center; }
+.ctl2 .sortpill .sep { flex: none; }
+@media (min-width: 761px) {
+  .ctl2 .campcard { gap: 10px; width: 320px; flex: none; }
+  .ctl2 .sortpill { gap: 8px; font-size: 14px; }
+}
+
+/* --- segmented pill --- */
+.trendsv .seg2 { display: flex; gap: 2px; height: auto; background: var(--surface-2); }
+.trendsv .seg2 button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-height: 0; white-space: nowrap; color: var(--text-muted); }
+.trendsv .seg2 button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+@media (min-width: 761px) {
+  .trendsv .seg2 button { padding: 0 16px; font-size: 14px; }
+}
+
+/* --- underline tabs --- */
+.vsw button[aria-pressed=true] { background: none; box-shadow: none; }
+.trendsv .tswitch { border: 0; }
+.trendsv .tswitch a { cursor: pointer; }
+
+/* --- section title --- */
+#hero.tall~#main .head h2 { margin: 0; letter-spacing: normal; }
