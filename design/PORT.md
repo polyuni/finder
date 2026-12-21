@@ -74,9 +74,9 @@ node tools/port-diff.mjs --verbose > design/port-diff.txt   # every finding
 | [ ] | study | Study place card (free-floating, no box) | `.pc .pc .img .pc .pb .pc h4 .pc .m .pc .f .pc .rb` | app.js card() | **differs** | desktop .pc -> .card: background: none (live: var(--surface)); border: 0 (live: 1px solid var(--border)); bord… |
 | [ ] | classrooms | Building card with room timelines | `.rm .rm .bh .rm .bh .th .rm h3 .rm .bh small .tlr .trk .trk i .tlr .u` | app.js roomsNow(), RSORT, bar(), row() | **differs** | desktop .rm -> .bld: cursor: pointer (live: unset); border-radius: unset (live: var(--radius-lg)); background:… |
 | [ ] | classrooms | Room tiles in building popup | `.rg .rc .rc small` | app.js DETAIL (.rl2) | **differs** | desktop .rc -> .pd .rl2 li: display: flex (live: grid); flex-direction: column (live: unset); gap: 6px (live: … |
-| [ ] | mensa | Dish card | `.dc .db .dc h4 .dc .r1 .ml .sep .wk .dc .ds .dc .fo .price .chip.tag` | app.js dcard(), mensa.js card() | **differs** | desktop .dc h4 -> .dc h3: font-weight: 800 (live: 700); white-space: nowrap (live: unset); overflow: hidden (l… |
-| [ ] | mensa | Mensas view header | `.mh .mh .th .mh h3 .mh small` | app.js mprev(), mensa.js oneHead() | **differs** | desktop .mh .th -> .mh>img: background: radial-gradient(circle at 30% 30%,var(--accent)0 18%,transparent 19%),… |
-| [ ] | mensa | Dish popup (price tiles, history, when) | `.prc .prc>div .prc small .prc b .prc .on .when .hist .prow` | app.js DETAIL (.prc), mensa.js dishHtml() | **differs** | desktop .when -> .tcard.when: border-radius: unset (live: 18px); background: unset (live: var(--surface-2)); b… |
+| [x] | mensa | Dish card | `.dc .db .dc h4 .dc .r1 .ml .sep .wk .dc .ds .dc .fo .price .chip.tag` | app.js dcard(), mensa.js card() | **differs** | phone .dc .db -> .dc .db: padding: 10px 6px 6px (live: 8px 6px 6px); gap: 7px (live: 5px) |
+| [x] | mensa | Mensas view header | `.mh .mh .th .mh h3 .mh small` | app.js mprev(), mensa.js oneHead() | **differs** | desktop .mh .th -> .mh>img: background: radial-gradient(circle at 30% 30%,var(--accent)0 18%,transparent 19%),… |
+| [x] | mensa | Dish popup (price tiles, history, when) | `.prc .prc>div .prc small .prc b .prc .on .when .hist .prow` | app.js DETAIL (.prc), mensa.js dishHtml() | **differs** | desktop .hist -> .hist: gap: 4px (live: 5px) |
 | [ ] | trends | Trends page title | `.trh .trh .tl1 .trh .tl1>.i .trh h1` | app.js avgOf() trends view, trends.js head() | **differs** | phone .trh -> .trh: align-items: stretch (live: center); gap: 14px (live: 16px); flex-direction: column (live:… |
 | [ ] | trends | Numbered section headers | `.sh .sh h2 .sh .n` | app.js trends view (.tbh / .head) | **differs** | desktop .sh -> .trendsv .head: align-items: center (live: end); gap: 12px (live: 6px 24px) |
 | [ ] | trends | Stats (label + big number) | `.wt .wt small .wt b` | app.js tstat() | **differs** | desktop .wt -> .tstat: text-align: center (live: unset); min-width: 150px (live: 0); border-radius: unset (liv… |
@@ -115,7 +115,22 @@ Not ported, or ported differently:
   to the Study section port.
 - Shadows use `var(--shadow)` instead of the design's rgba values (no
   hard-coded colors); the side-popup backdrop uses `--overlay` at 55%.
-- Scope popup (mensa ♥) shows a heart button where the X would be: left for
-  the Mensa section.
+
+## Section 2 port notes (Mensa)
+
+Lives in part 2 ("Mensa") of `site/style.css`. The old `.dcard` rules are gone;
+the card is `.card.dc`. On purpose not like the design:
+
+- Card order is mensa, counter, name, tags, price, rating, description (as
+  asked), so the diet tags sit under the name and not on the photo.
+- Phone card is more compact (photo 104px, smaller gaps, mensa on its own line)
+  to show more dishes; the description is hidden there, as in the design.
+- `.mh .th` shows the real building picture instead of the placeholder gradient.
+- `.hist` and `.prow` have CSS in the design but no markup, so there is nothing
+  to port (`.hist` in the live CSS is an older chart).
+- "When it’s on" has the new look but stays hidden until dishes get `d.when`
+  (`TODO(data)` in app.js).
+- Not used by the app any more: `mprev()` in app.js; `card()`, `oneHead()` and
+  `dishHtml()` in mensa.js. Left as they are.
 
 **Count:** missing 2 · differs 48 · identical 2
