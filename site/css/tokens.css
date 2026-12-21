@@ -1,0 +1,135 @@
+/* Design tokens: the only place colors are defined (source: design/static.html).
+   Light is :root, dark is :root[data-mode=dark] (index.html sets data-mode).
+   Every colored background has a paired text color:
+   --accent/--on-accent, --selected/--on-selected, --link-bg/--link,
+   --fav-bg/--fav, --warn-bg/--warn, --danger-bg/--danger,
+   --h1..2/--on-h-lo, --h3..5/--on-h-hi */
+
+:root {
+  --gap: 16px;
+  --radius: 20px;
+  --radius-lg: 24px;
+  --radius-sm: 14px;
+  --control-h: 52px;
+  --pill: 999px;
+  --font: Nunito, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --bg: #f3f6f4;
+  --surface: #fff;
+  --surface-2: #e8eeea;
+  --track: #dde5e0;
+  --text: #14201a;
+  --text-muted: #5a6a62;
+  --border: #d5dfd9;
+  --accent: #237a4b;
+  --on-accent: #fff;
+  --selected: #e0f1e7;
+  --on-selected: #1d6b41;
+  --link: #2457b8;
+  --link-bg: #e3ecfb;
+  --danger: #c63a2e;
+  --danger-bg: #fbe3e0;
+  --warn: #a65508;
+  --warn-bg: #fbe9d2;
+  --fav: #c2306b;
+  --fav-bg: #fbe1ea;
+  --scrim: rgba(255, 255, 255, .86);
+  --overlay: rgba(4, 7, 6, .55);
+  --h1: #96cdaa;
+  --h2: #60af80;
+  --h3: #27905a;
+  --h4: #036d3f;
+  --h5: #004a28;
+  --on-h-lo: #14201a;
+  --on-h-hi: #fff;
+  --map: #eef1ef;
+  --map-st: #fff;
+  --map-bld: #dde2df;
+  --map-water: #cfe2f3;
+  --map-park: #d5ecdb;
+  /* photos: text on a photo is always light on a dark veil, in both modes */
+  --photo-veil: rgba(12, 16, 14, .72);
+  --on-photo: #fff;
+  --logo-lens: #8ff3c4;
+  /* QR codes stay black on white in both modes so they scan */
+  --paper: #fff;
+  /* building tints on the 3D campus (same values as the WebGL scene in app.js) */
+  --map-free: #1fb573;
+  --map-mid: #f6a93b;
+  --map-full: #ef6a50;
+  --glow: rgba(255, 255, 255, .7);
+  --shadow: rgba(0, 0, 0, .12);
+  --sh: 0 8px 24px rgba(0, 0, 0, .12);
+  --sh2: 0 8px 24px rgba(0, 0, 0, .28);
+  color-scheme: light;
+}
+
+:root[data-mode=dark] {
+  --bg: #0e1311;
+  --surface: #161d1a;
+  --surface-2: #1f2a25;
+  --track: #26332d;
+  --text: #eef3f0;
+  --text-muted: #9fada6;
+  --border: #2e3b35;
+  --accent: #63b583;
+  --on-accent: #0e1311;
+  --selected: #1b3a2a;
+  --on-selected: #8fd4a9;
+  --link: #7db2ff;
+  --link-bg: #16253f;
+  --danger: #ff8a7a;
+  --danger-bg: #3d1c18;
+  --warn: #f2b84b;
+  --warn-bg: #3a2c0f;
+  --fav: #ff5a97;
+  --fav-bg: #43202f;
+  --scrim: rgba(14, 19, 17, .72);
+  --overlay: rgba(4, 7, 6, .55);
+  --h1: #23593d;
+  --h2: #328058;
+  --h3: #41a974;
+  --h4: #5bd295;
+  --h5: #99f6c1;
+  --on-h-lo: #fff;
+  --on-h-hi: #0b1410;
+  --map: #1a221e;
+  --map-st: #26302b;
+  --map-bld: #2c3732;
+  --map-water: #1b2b3b;
+  --map-park: #1c3326;
+  --glow: rgba(255, 255, 255, .06);
+  --shadow: rgba(0, 0, 0, .35);
+  --sh: 0 8px 24px rgba(0, 0, 0, .28);
+  --sh2: 0 8px 24px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+
+/* Older names used across style.css, pointed at the tokens above */
+:root {
+  --s1: var(--surface);
+  --s2: var(--surface-2);
+  --s3: var(--surface);
+  --ln: var(--border);
+  --tx: var(--text);
+  --mu: var(--text-muted);
+  --gr: var(--accent);
+  --grb: var(--selected);
+  --bl: var(--link);
+  --blb: var(--link-bg);
+  --rd: var(--danger);
+  --rdb: var(--danger-bg);
+  --or: var(--warn);
+  --orb: var(--warn-bg);
+  --vi: var(--link);
+  --vib: var(--link-bg);
+  --pk: var(--fav);
+  --pkb: var(--fav-bg);
+  --hp: var(--fav);
+  --gl: color-mix(in srgb, var(--surface) 90%, transparent);
+  --g: var(--accent);
+  --a: var(--warn);
+  --r: var(--danger);
+  --onkey: var(--on-accent);
+  --lens: var(--logo-lens);
+}
