@@ -1183,3 +1183,33 @@ dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-
 @media (max-width: 760px) {
   .tools .tchip.when.set span { display: inline; }
 }
+
+/* --- header row: desktop top bar + phone header ---
+   Stays position:fixed (the page under it is not a flex column), drawn as
+   the design's full-width sticky band. The blur sits on ::before so the
+   header does not become the containing block of the fixed phone nav. */
+.nav { inset: 0 0 auto; gap: 12px; padding: 14px 24px; pointer-events: auto; }
+.nav::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.brand .logo { border-radius: 50%; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+@media (min-width: 761px) {
+  .brand.glass { border-radius: var(--pill); letter-spacing: normal; box-shadow: none; }
+  .tabs { border-radius: var(--pill); }
+  .tabs a { gap: 7px; border-radius: var(--pill); cursor: pointer; }
+  .tabs a[aria-current] { background: var(--accent); color: var(--on-accent); }
+  .tabs .pill { display: none; }
+}
+@media (max-width: 760px) {
+  .nav { display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+  .nav::before { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+  .brand span { display: none; }
+  .brand .logo { width: 44px; height: 44px; }
+  .tools { margin-left: auto; }
+}
+
+/* --- notification bell popover --- */
+.ntf { top: 72px; }
+.ntf .pv { position: relative; padding-top: 12px; }
+.pvh { min-height: 44px; padding: 0 48px 0 4px; }
+@media (max-width: 760px) {
+  .ntf { top: 70px; }
+}
