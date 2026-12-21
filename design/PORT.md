@@ -77,15 +77,15 @@ node tools/port-diff.mjs --verbose > design/port-diff.txt   # every finding
 | [x] | mensa | Dish card | `.dc .db .dc h4 .dc .r1 .ml .sep .wk .dc .ds .dc .fo .price .chip.tag` | app.js dcard(), mensa.js card() | **differs** | phone .dc .db -> .dc .db: padding: 10px 6px 6px (live: 8px 6px 6px); gap: 7px (live: 5px) |
 | [x] | mensa | Mensas view header | `.mh .mh .th .mh h3 .mh small` | app.js mprev(), mensa.js oneHead() | **differs** | desktop .mh .th -> .mh>img: background: radial-gradient(circle at 30% 30%,var(--accent)0 18%,transparent 19%),… |
 | [x] | mensa | Dish popup (price tiles, history, when) | `.prc .prc>div .prc small .prc b .prc .on .when .hist .prow` | app.js DETAIL (.prc), mensa.js dishHtml() | **differs** | desktop .hist -> .hist: gap: 4px (live: 5px) |
-| [ ] | trends | Trends page title | `.trh .trh .tl1 .trh .tl1>.i .trh h1` | app.js avgOf() trends view, trends.js head() | **differs** | phone .trh -> .trh: align-items: stretch (live: center); gap: 14px (live: 16px); flex-direction: column (live:… |
-| [ ] | trends | Numbered section headers | `.sh .sh h2 .sh .n` | app.js trends view (.tbh / .head) | **differs** | desktop .sh -> .trendsv .head: align-items: center (live: end); gap: 12px (live: 6px 24px) |
-| [ ] | trends | Stats (label + big number) | `.wt .wt small .wt b` | app.js tstat() | **differs** | desktop .wt -> .tstat: text-align: center (live: unset); min-width: 150px (live: 0); border-radius: unset (liv… |
-| [ ] | trends | Now / big number / certainty | `.now .l .huge .cert .pq` | app.js trends view (.tbig) | **missing** | missing: .now .l |
-| [ ] | trends | Graphs (line chart) | `.chart .chart svg .chart .ax` | app.js lchart() | **differs** | desktop .chart -> .lchart: flex: 1 (live: unset); display: flex (live: block); flex-direction: column (live: u… |
-| [ ] | trends | Go-now cards (best pick) | `.go3 .gc .gc.best-p .bp .gc .bt .pct` | app.js weekGrid() (.bet, .rank) | **differs** | missing: .go3 |
-| [ ] | trends | Week heat map | `.hm .hm .d>i .hm .td>i .hm .fc>i` | app.js weekGrid(), heatCell() | **differs** | desktop .hm -> .wkg: margin-top: 18px (live: unset) |
-| [ ] | trends | Calmest day + hours/days bars | `.calm .hrs .days` | trends.js calmestDay(), weekly() | **missing** | missing: .calm |
-| [ ] | trends | Legend / scale | `.lgd .scale .sw` | trends.js details() (.trkey) | **differs** | missing: .lgd |
+| [x] | trends | Trends page title | `.trh .trh .tl1 .trh .tl1>.i .trh h1` | app.js trendTop() | **ported** | see section 6 port notes |
+| [x] | trends | Numbered section headers | `.sh .sh h2 .sh .n` | app.js trends sections (.head) | **ported** | see section 6 port notes |
+| [x] | trends | Stats (label + big number) | `.wt .wt small .wt b` | app.js tstat() | **ported** | see section 6 port notes |
+| [x] | trends | Now / big number / certainty | `.now .l .huge .cert .pq` | app.js trendDay(), cert() | **ported** | see section 6 port notes |
+| [x] | trends | Graphs (line chart) | `.chart .chart svg .chart .ax` | app.js lchart() | **ported** | see section 6 port notes |
+| [x] | trends | Go-now cards (best pick) | `.go3 .gc .gc.best-p .bp .gc .bt .pct` | app.js goNow(), goCard() | **ported** | see section 6 port notes |
+| [x] | trends | Week heat map | `.hm .hm .d>i .hm .td>i .hm .fc>i` | app.js weekGrid(), cell() | **ported** | see section 6 port notes |
+| [x] | trends | Calmest day + hours/days bars | `.calm .hrs .days` | app.js calmestDay() | **ported** | see section 6 port notes |
+| [x] | trends | Legend / scale | `.lgd .scale .sw` | app.js legend() | **ported** | see section 6 port notes |
 
 ## Section 1 port notes (tokens + shared components)
 
@@ -178,3 +178,19 @@ Lives in parts 4 and 5 of `site/style.css`. Markup changes are in `card()`
 - Phone popup is sized to its content (max 92dvh) instead of filling the screen,
   so sparse buildings stay small and the page above closes it on tap.
 
+## Section 6 port notes (Trends)
+
+Lives in part 6 of `site/style.css` and the Trends part of `site/app.js`
+(`site/trends.js` is not imported by any page, so nothing was ported there).
+On purpose not like the design:
+
+- The first section's tabs are Trends / Prediction (live feature) instead of
+  Yesterday / Today / Tomorrow; the day comes from the Today control.
+- The week label has no arrows: the counts are kept per weekday, not per week.
+- The filter button stays (desktop: with word, phone: only the symbol).
+- Graph: the accent line and area are cut at the Today control's time and fade
+  out after it; the muted line keeps showing the usual level of the whole day.
+  Today's line is `--accent` (was `--link`), like in the design.
+- Heat colors are `.q1`-`.q5` (design `.c1`-`.c5`; `.c1`/`.c4` are the campus
+  pictures live). Classrooms: one row for each building, Mon-Fri.
+- "Certainty" shows how many past days the level comes from, not a percentage.
