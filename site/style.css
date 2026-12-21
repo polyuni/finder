@@ -352,7 +352,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 @media(max-width:760px){.mboxes{max-width:none}}
 .seg2 button,.seg3 button,.pkuni button{display:flex;align-items:center;justify-content:center;text-align:center}
 /* detail card for places and classrooms (design: drawer on the right, sheet on phones) */
-dialog.sheet:has(.pd){padding:0!important;background:var(--s1)!important;color:var(--tx);border:1px solid var(--ln)!important;border-radius:24px!important;overflow:hidden auto}
+dialog.sheet:has(.pd){padding:0;background:var(--s1);color:var(--tx);border:1px solid var(--ln);border-radius:24px;overflow:hidden auto}
 @media(min-width:761px){dialog.sheet:has(.pd){position:fixed;inset:16px 16px 16px auto!important;margin:0!important;width:440px!important;max-width:calc(100vw - 32px)!important;height:auto!important;max-height:none!important;transform:none!important}}
 .pd{padding:16px 16px 0;display:grid;gap:4px}.pd .xph{aspect-ratio:16/7;border-radius:16px}.pd .xph img{width:100%;height:100%;object-fit:cover}
 .wpill{position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--photo-veil);color:var(--on-photo);font-size:12px;font-weight:700}.wpill .i{width:13px;height:13px}
@@ -451,7 +451,7 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .mdl{display:grid;gap:10px}.mdl .dcard{background:var(--s1)}
 @media(max-width:760px){.mlow{margin:0;padding:12px 0 0;border-radius:20px 20px 0 0;background:none;box-shadow:none}}
 /* Detail drawer: close at the top right, walking time at the top left, wider on desktop */
-dialog.sheet:has(.pd)>.close{left:auto!important;right:26px!important}
+
 .pd .wpill{right:auto;left:10px}
 @media(min-width:761px){dialog.sheet:has(.pd){width:560px!important}}
 .pdh .btn.web{height:42px;padding:0 16px;font-size:14.5px;gap:8px}.pdh .btn.web .i{width:18px;height:18px}
@@ -577,7 +577,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .pd .xph .nopic{position:absolute;inset:0}
 
 /* popups: the close button sits in the top right corner, Directions is light blue everywhere */
-dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:26px!important;right:26px!important;left:auto!important;float:none;width:40px;height:40px}
+
 .btn.dir,.li .act .btn.dir,.pfoot .btn.dir,:root[data-mode=dark] .btn.dir,:root[data-mode=dark] .li .act .btn.dir{background:var(--blb)!important;color:var(--bl)!important}
 .bhd{position:relative}.bhd h3 a::after{content:"";position:absolute;inset:-6px;border-radius:16px;z-index:1}.bhd .btn{position:relative;z-index:2}.bhd:hover h3 a{color:var(--gr)}.bgo{display:none}
 .rl2 li{grid-template-columns:10px minmax(0,1fr) auto auto}.rlist em.r{color:var(--rd)}
@@ -943,7 +943,7 @@ dialog.sheet:has(.pd)>.close{position:absolute!important;margin:0!important;top:
 .pd{display:flex;flex-direction:column}
 .pd .pdh{order:-1;min-height:44px;padding-right:48px}
 .pd .xph{margin-top:14px}
-dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-color:var(--surface-2)!important;color:var(--text)!important}
+
 }
 
 /* ==== New design (design/static.html) 5: Classrooms ==== */
@@ -1087,4 +1087,215 @@ dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-
 .band .pic{inset:auto;margin:18px 18px 0;height:200px;top:0;border-radius:20px}
 .band .tx{width:auto;padding:18px}
 .band h2{font-size:28px}
+}
+
+/* =====================================================================
+   SHARED COMPONENTS — port of design/parts/shared-components.css
+   (section 1 of design/PORT.md). Last in the file on purpose: these are
+   the single definitions of the shared pieces and win over older layers.
+   Colors only through css/tokens.css variables.
+   ===================================================================== */
+
+/* --- icons + utilities --- */
+.i { width: 18px; height: 18px; stroke-width: 2; }
+.i.s { width: 15px; height: 15px; }
+.i.l { width: 22px; height: 22px; }
+.i.f { fill: currentColor; }
+.sp { flex: 1; }
+.mu { color: var(--text-muted); }
+.cg { color: var(--accent); }
+.ca { color: var(--warn); }
+
+/* --- button (+ Directions) --- */
+.btn { gap: 8px; height: var(--control-h); min-height: 0; flex: none; background: none; }
+.btn.main { box-shadow: none; }
+.btn.sm { flex: none; }
+.btn.dir { background: var(--link-bg); color: var(--link); }   /* Directions: same everywhere */
+.btn.fav { width: var(--control-h); padding: 0; background: var(--fav-bg); color: var(--fav); }
+.btn.ghost { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); }
+.btn.sq { width: var(--control-h); padding: 0; }
+.btn.grow { flex: 1; }
+/* compact buttons that keep their own min-height (not in the design set yet) */
+.btn.web, .geoask .btn, .mpinfo .btn, .li .act .btn { height: auto; }
+
+/* --- chip --- */
+.chip { gap: 5px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12.5px; font-weight: 800; flex: none; }
+.chip.sel, .chip[aria-pressed=true] { background: var(--selected); color: var(--on-selected); }
+.chip.onp { background: var(--scrim); color: var(--text); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.cnt { gap: 5px; white-space: nowrap; }
+
+/* --- card + photo placeholder --- */
+.card { text-align: left; cursor: pointer; }
+.card .ph {
+  --ic: var(--accent);
+  background:
+    repeating-linear-gradient(115deg, transparent 0 38px, color-mix(in srgb, var(--ic) 7%, transparent) 38px 76px),
+    linear-gradient(160deg, color-mix(in srgb, var(--ic) 30%, var(--surface-2)), var(--surface-2) 70%);
+}
+@media (min-width: 761px) {
+  .card:not(.big1) .ph { flex: none; height: 200px; aspect-ratio: auto; }
+}
+
+/* --- favorite heart (round button) --- */
+.heart { display: flex; align-items: center; justify-content: center; box-shadow: none; }
+[data-save][aria-pressed=true] .i { fill: currentColor; stroke: currentColor; }
+
+/* --- meter bar (tone comes from --c: .g / .a / .r) --- */
+.meter i { display: block; height: 100%; }
+
+/* --- rating stars --- */
+.stars { font-size: 14px; font-weight: 800; }
+.stars::after { font-size: 14px; font-weight: 800; }
+.rt .stars .i { stroke: currentColor; stroke-width: 2; }
+
+/* --- campus box, sort control, fav tile, divider --- */
+.ctl2 .sortpill .fh { display: flex; align-items: center; justify-content: center; }
+.ctl2 .sortpill .sep { flex: none; }
+@media (min-width: 761px) {
+  .ctl2 .campcard { gap: 10px; width: 320px; flex: none; }
+  .ctl2 .sortpill { gap: 8px; font-size: 14px; }
+}
+
+/* --- segmented pill --- */
+.trendsv .seg2 { display: flex; gap: 2px; height: auto; background: var(--surface-2); }
+.trendsv .seg2 button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-height: 0; white-space: nowrap; color: var(--text-muted); }
+.trendsv .seg2 button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+@media (min-width: 761px) {
+  .trendsv .seg2 button { padding: 0 16px; font-size: 14px; }
+}
+
+/* --- underline tabs --- */
+.vsw button[aria-pressed=true] { background: none; box-shadow: none; }
+.trendsv .tswitch { border: 0; }
+.trendsv .tswitch a { cursor: pointer; }
+
+/* --- section title --- */
+#hero.tall~#main .head h2 { margin: 0; letter-spacing: normal; }
+
+/* --- Today control (date/time + location) --- */
+.tools { flex: none; }
+.tools .tchip { display: flex; }
+.tools .tchip[hidden] { display: none; }
+.tools .ldot { box-shadow: none; }
+.tools .tdiv { margin: 0 4px; }
+.tools .tchip.when.set { background: var(--warn-bg); color: var(--warn); }   /* not the current time */
+.tools .tchip.back { background: var(--warn); color: var(--bg); }           /* "Back to now" */
+@media (max-width: 760px) {
+  .tools .tchip.when.set span { display: inline; }
+}
+.brand { white-space: nowrap; }
+@media (max-width: 1360px) {
+  .tools .tchip.back span { display: none; }   /* icon only; the label stays in aria-label and title */
+}
+
+/* --- header row: desktop top bar + phone header ---
+   Stays position:fixed (the page under it is not a flex column), drawn as
+   the design's full-width sticky band. The blur sits on ::before so the
+   header does not become the containing block of the fixed phone nav. */
+.nav { inset: 0 0 auto; gap: 12px; padding: 14px 24px; pointer-events: auto; }
+.nav::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.brand .logo { border-radius: 50%; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+@media (min-width: 761px) {
+  .brand.glass { border-radius: var(--pill); letter-spacing: normal; box-shadow: none; }
+  .tabs { border-radius: var(--pill); }
+  .tabs a { gap: 7px; border-radius: var(--pill); cursor: pointer; }
+  .tabs a[aria-current] { background: var(--accent); color: var(--on-accent); }
+  .tabs .pill { display: none; }
+}
+@media (max-width: 760px) {
+  .nav { display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+  .nav::before { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+  .brand span { display: none; }
+  .brand .logo { width: 44px; height: 44px; }
+  .tools { margin-left: auto; }
+}
+
+/* --- notification bell popover --- */
+.ntf { top: 72px; }
+.ntf .pv { position: relative; padding-top: 12px; }
+.pvh { min-height: 44px; padding: 0 48px 0 4px; }
+@media (max-width: 760px) {
+  .ntf { top: 70px; }
+}
+
+/* --- page header row (title + controls) --- */
+.ctl2 { align-items: center; }
+.ctl2 .ctlC .sic { display: flex; align-items: center; justify-content: center; }
+.ctl2 .ctlC b { margin: 0; }
+@media (min-width: 761px) {
+  /* design: "t . n" / "c c c" — title and notice on top, campus box and sort side by side below */
+  .ctl2 { grid-template-columns: max-content max-content minmax(0, 1fr); grid-template-areas: none; }
+  .ctl2 .ctlC { grid-area: 1 / 1 / 2 / 4; }
+  .ctl2 .ctlN { grid-area: 1 / 3 / 2 / 4; justify-self: end; }
+  .ctl2 .ctlA { grid-area: 2 / 1 / 3 / 2; gap: 12px; }
+  .ctl2 .sortpill { grid-area: 2 / 2 / 3 / 3; }
+}
+@media (max-width: 760px) {
+  .ctl2 .ctlA { gap: 8px; }
+}
+
+/* --- popup X (all popups): top right, 12px inset, 44px target, 34px visible circle --- */
+:is(dialog.sheet>.close, .schx, .pkx, .mpx, .bsx, .pvx) {
+  width: 44px; height: 44px; padding: 5px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--scrim); background-clip: content-box; color: var(--text);
+}
+.bsx, .pvx { position: absolute; z-index: 5; top: 12px; right: 12px; }
+.pset>.close { top: 12px; right: 12px; }
+@media (max-width: 760px) {
+  .pset>.close { top: calc(12px + env(safe-area-inset-top)); }
+}
+
+/* --- popup (building / study place / dish) = design .ov.side .pop --- */
+dialog.sheet:has(.pd) { padding: 0; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px var(--shadow); cursor: default; }
+dialog.sheet:has(.pd)::backdrop { background: color-mix(in srgb, var(--overlay) 55%, transparent); }
+dialog.sheet:has(.pd)>.close {
+  position: sticky; top: 12px; left: auto; right: auto; z-index: 5;
+  float: right; margin: 12px 12px -56px 0;   /* takes no room: sits over the photo / title row */
+}
+.pd { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 0; }
+.pd>:not(.xph, .pfoot) { margin-left: 10px; margin-right: 10px; }
+.pd .xph { aspect-ratio: auto; height: 240px; border-radius: 24px; }
+.pd .pdh { margin-top: 16px; }
+.pdh h2 { flex: 1; font-size: 24px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfoot { display: flex; gap: 8px; margin: 14px -6px 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+@media (min-width: 761px) {
+  dialog.sheet:has(.pd) { border-radius: 28px; }
+}
+@media (max-width: 760px) {
+  dialog.sheet:has(.pd) { border-radius: 28px 28px 0 0; border-bottom: 0; }
+  dialog.sheet:has(.pd)::before { content: ""; position: absolute; z-index: 6; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
+  dialog.sheet:has(.pd)>.close { background-color: var(--scrim); color: var(--text); }   /* over the title row, not the photo */
+  .pd { padding: 0 6px; }
+  /* title row first, same 12px..56px band as the X */
+  .pd .pdh { order: -1; margin-top: 0; min-height: 56px; padding: 12px 44px 0 0; }
+  .pd .xph { height: 180px; border-radius: 20px; margin-top: 14px; }
+  .pdh h2 { font-size: 20px; }
+}
+
+/* --- popup pieces --- */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.tile small { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.tile b { font-size: 15px; font-weight: 800; }
+.pd .big3 b { font-weight: 800; }
+.pd .gk li { display: flex; align-items: center; gap: 12px; }
+.pd .tcard { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 0; border-radius: 18px; background: var(--surface-2); }
+.spk { width: 100%; height: 20px; fill: none; stroke: var(--warn); stroke-width: 2.2; stroke-linecap: round; }
+
+/* --- bottom popups (.bsheet): X top right, title row level with it --- */
+.bsheet, .bsheet.anch { padding-top: 12px; }
+.bsheet>.bsx+h3, .bsheet>.bsx+*>h3:first-child { min-height: 44px; display: flex; align-items: center; margin-top: 0; padding-right: 48px; }
+@media (max-width: 760px) {
+  .bsheet .grab { position: absolute; left: 50%; top: 5px; width: 36px; height: 4px; margin: 0 0 0 -18px; border-radius: 2px; background: var(--border); }
+}
+
+/* --- bottom navigation (phone) ---
+   Selected: label --text, icon --accent, highlight fully inside the bar (8px on every side). */
+@media (max-width: 760px) {
+  .tabs { height: auto; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); gap: 4px; overflow: visible; }
+  :root[data-mode] .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 56px; border-radius: 16px; cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+  :root[data-mode] .tabs a .i { width: 22px; height: 22px; stroke-width: 2; }
+  :root[data-mode] .tabs a[aria-current] { background: var(--selected); color: var(--text); font-weight: 800; }
+  :root[data-mode] .tabs a[aria-current] .i { color: var(--accent); stroke-width: 2; }
 }
