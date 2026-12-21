@@ -1095,6 +1095,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .bld .row>.st{font-size:13px;font-weight:700;color:var(--text-muted)}
 .bld .day,.day{height:14px;border-radius:7px;background:var(--track)}
 .day i{border-radius:7px;background:var(--accent)}
+/* the home tiles .now (grid, margin-top) must not reach the "now" piece of a track: that squashed it to 0px */
+.day i,.day i.now{display:block;margin:0;padding:0}
 .day s{top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text);box-shadow:none}
 .till b{font-size:14px}.till small{font-size:11.5px;font-weight:700;color:var(--text-muted)}
 .key i{height:10px}.key .a0{background:var(--accent)}
@@ -1123,7 +1125,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 }
 /* building popup: rooms as a two-column grid of tiles (design .rg / .rc) */
 .pd .rl2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 10px}
-.pd .rl2 li{display:flex;flex-direction:column;gap:6px;min-width:0;padding:9px 11px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
+.pd .rl2 li{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:9px 11px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
 .pd .rl2 li:last-child{border:1px solid var(--border)}
 .pd .rl2 li.none{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--text-muted)}
 .rch{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:13px;font-weight:800}
