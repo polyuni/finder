@@ -1088,3 +1088,62 @@ dialog.sheet:has(.pd)>.close{top:33px!important;right:12px!important;background-
 .band .tx{width:auto;padding:18px}
 .band h2{font-size:28px}
 }
+
+/* =====================================================================
+   SHARED COMPONENTS — port of design/parts/shared-components.css
+   (section 1 of design/PORT.md). Last in the file on purpose: these are
+   the single definitions of the shared pieces and win over older layers.
+   Colors only through css/tokens.css variables.
+   ===================================================================== */
+
+/* --- icons + utilities --- */
+.i { width: 18px; height: 18px; stroke-width: 2; }
+.i.s { width: 15px; height: 15px; }
+.i.l { width: 22px; height: 22px; }
+.i.f { fill: currentColor; }
+.sp { flex: 1; }
+.mu { color: var(--text-muted); }
+.cg { color: var(--accent); }
+.ca { color: var(--warn); }
+
+/* --- button (+ Directions) --- */
+.btn { gap: 8px; height: var(--control-h); min-height: 0; flex: none; background: none; }
+.btn.main { box-shadow: none; }
+.btn.sm { flex: none; }
+.btn.dir { background: var(--link-bg); color: var(--link); }   /* Directions: same everywhere */
+.btn.fav { width: var(--control-h); padding: 0; background: var(--fav-bg); color: var(--fav); }
+.btn.ghost { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); }
+.btn.sq { width: var(--control-h); padding: 0; }
+.btn.grow { flex: 1; }
+/* compact buttons that keep their own min-height (not in the design set yet) */
+.btn.web, .geoask .btn, .mpinfo .btn, .li .act .btn { height: auto; }
+
+/* --- chip --- */
+.chip { gap: 5px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12.5px; font-weight: 800; flex: none; }
+.chip.sel, .chip[aria-pressed=true] { background: var(--selected); color: var(--on-selected); }
+.chip.onp { background: var(--scrim); color: var(--text); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.cnt { gap: 5px; white-space: nowrap; }
+
+/* --- card + photo placeholder --- */
+.card { text-align: left; cursor: pointer; }
+.card .ph {
+  --ic: var(--accent);
+  background:
+    repeating-linear-gradient(115deg, transparent 0 38px, color-mix(in srgb, var(--ic) 7%, transparent) 38px 76px),
+    linear-gradient(160deg, color-mix(in srgb, var(--ic) 30%, var(--surface-2)), var(--surface-2) 70%);
+}
+@media (min-width: 761px) {
+  .card:not(.big1) .ph { flex: none; height: 200px; aspect-ratio: auto; }
+}
+
+/* --- favorite heart (round button) --- */
+.heart { display: flex; align-items: center; justify-content: center; box-shadow: none; }
+[data-save][aria-pressed=true] .i { fill: currentColor; stroke: currentColor; }
+
+/* --- meter bar (tone comes from --c: .g / .a / .r) --- */
+.meter i { display: block; height: 100%; }
+
+/* --- rating stars --- */
+.stars { font-size: 14px; font-weight: 800; }
+.stars::after { font-size: 14px; font-weight: 800; }
+.rt .stars .i { stroke: currentColor; stroke-width: 2; }
