@@ -1285,3 +1285,13 @@ dialog.sheet:has(.pd)>.close {
 @media (max-width: 760px) {
   .bsheet .grab { position: absolute; left: 50%; top: 5px; width: 36px; height: 4px; margin: 0 0 0 -18px; border-radius: 2px; background: var(--border); }
 }
+
+/* --- bottom navigation (phone) ---
+   Selected: label --text, icon --accent, highlight fully inside the bar (8px on every side). */
+@media (max-width: 760px) {
+  .tabs { height: auto; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); gap: 4px; overflow: visible; }
+  :root[data-mode] .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 56px; border-radius: 16px; cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+  :root[data-mode] .tabs a .i { width: 22px; height: 22px; stroke-width: 2; }
+  :root[data-mode] .tabs a[aria-current] { background: var(--selected); color: var(--text); font-weight: 800; }
+  :root[data-mode] .tabs a[aria-current] .i { color: var(--accent); stroke-width: 2; }
+}
