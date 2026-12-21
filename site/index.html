@@ -20,6 +20,7 @@
 <link rel="manifest" href="site.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Room Finder">
 <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -70,7 +71,7 @@
 <symbol id="moon" viewBox="0 0 24 24"><path d="M19.800 14.600A8.300 8.300 0 0 1 9.400 4.200a8.300 8.300 0 1 0 10.400 10.400Z"/></symbol>
 <symbol id="dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01" stroke-width="2.600"/></symbol>
 <symbol id="flake" viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.800 4.500 12 6.700l2.200-2.200M9.800 19.500l2.200-2.200 2.200 2.200M4.300 11l3-.8-.8-3M19.700 13l-3 .8.8 3M19.700 11l-3-.8.8-3M4.300 13l3 .8-.8 3"/></symbol>
-<symbol id="logo" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="#3f7a56"/><g transform="translate(1 1)"><circle cx="19" cy="19" r="11" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M13.88 18.1A5.2 5.2 0 0 1 18.28 13.85" stroke="#bfe8cf" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M28.146 28.209L37.529 37.17" stroke="#fff" stroke-width="6" stroke-linecap="round"/></g></symbol>
+<symbol id="logo" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" style="fill:var(--accent)"/><g transform="translate(1 1)"><circle cx="19" cy="19" r="11" fill="none" style="stroke:var(--on-accent)" stroke-width="3.5"/><path d="M13.88 18.1A5.2 5.2 0 0 1 18.28 13.85" style="stroke:color-mix(in srgb,var(--on-accent) 70%,var(--accent))" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M28.146 28.209L37.529 37.17" style="stroke:var(--on-accent)" stroke-width="6" stroke-linecap="round"/></g></symbol>
 <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.3 3.3 0 0 0 7 18.5Z"/></symbol>
 <symbol id="cloudok" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.3 3.3 0 0 0 7 18.5Z"/><path d="m9.3 13.6 2 2 3.6-3.8"/></symbol>
 <symbol id="filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol><symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
@@ -79,12 +80,13 @@
 <symbol id="vdots" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></symbol><symbol id="dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
 <symbol id="refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.7v4.2h-4.2"/></symbol>
 <symbol id="still" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M10 9v6M14 9v6"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
 <symbol id="flat" viewBox="0 0 24 24"><path d="M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2Z"/></symbol>
 </defs></svg>
 <header class="nav" id="nav">
   <a class="brand glass" href="#home" aria-label="Room Finder, start page"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>Room Finder</span></a>
   <nav class="tabs glass" id="tabs" aria-label="Main"></nav>
-  <div class="tools glass"><button class="tchip when" type="button" data-act="today" id="todayBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#cal"/></svg><span id="todayL">Today</span><svg class="i cv" aria-hidden="true"><use href="#down"/></svg></button><button class="tchip loc" type="button" data-act="livechip" id="liveBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#pin"/></svg><span>Live</span><i class="ldot"></i></button><button class="tool" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false" hidden><b id="nsaved" hidden></b></button><span class="tdiv" aria-hidden="true"></span><button class="tool" type="button" data-act="menu" id="menuBtn" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#vdots"/></svg></button></div>
+  <div class="tools glass"><button class="bell" type="button" id="bellBtn" popovertarget="stale" aria-label="Notifications, 1 new" hidden><svg class="i" aria-hidden="true"><use href="#bell"/></svg><b>1</b></button><button class="tchip when" type="button" data-act="today" id="todayBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#cal"/></svg><span id="todayL">Today</span><svg class="i cv" aria-hidden="true"><use href="#down"/></svg></button><button class="tchip loc" type="button" data-act="livechip" id="liveBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#pin"/></svg><span>Live</span><i class="ldot"></i></button><button class="tool" type="button" data-act="saved" id="savedBtn" aria-label="Saved" aria-pressed="false" hidden><b id="nsaved" hidden></b></button><span class="tdiv" aria-hidden="true"></span><button class="tool" type="button" data-act="menu" id="menuBtn" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#vdots"/></svg></button></div>
 </header>
 <section class="hero" id="hero">
   <div class="pics" id="pics" aria-hidden="true"></div>
@@ -96,7 +98,7 @@
   </form></div></div>
   <div class="plates" id="plates" aria-hidden="true"></div>
 </section>
-<p class="stale wrap" id="stale" role="status" hidden></p>
+<div class="ntf" id="stale" popover role="dialog" aria-label="Notifications"></div>
 <main id="main" tabindex="-1"></main>
 <p class="vh" id="say" aria-live="polite"></p><div class="toast" id="toast" aria-hidden="true"></div>
 <footer id="foot"><div class="wrap">
