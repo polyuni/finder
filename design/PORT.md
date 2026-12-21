@@ -60,16 +60,16 @@ node tools/port-diff.mjs --verbose > design/port-diff.txt   # every finding
 | [ ] | main | Best place right now (big card + grid) | `.best .best .big-c .best .big-c .img .best .big-c h4` | app.js roomsNow() (.duo), card(big) | **differs** | desktop .best -> .duo: grid-template-columns: 1.5fr 1fr 1fr (live: 1.5fr 2fr) |
 | [ ] | main | Campus band (time slider + map) | `.band .band h2 .band p .slider .band .mapbox .grd .lg` | app.js bandHtml(), bandPaint() | **differs** | desktop .band -> .band: display: grid (live: flex); grid-template-columns: 1fr 1.3fr (live: unset); gap: 28px … |
 | [ ] | main | Footer | `.foot .foot h2 .foot a` | index.html footer#foot | **differs** | desktop .foot -> footer: margin-top: 56px (live: unset); padding: 32px 24px 40px (live: 64px 0 54px); border-t… |
-| [ ] | map | Map canvas + buildings | `.map .bk .map .w` | app.js paintMap(), map3d.js | **differs** | desktop .map -> .mapv: position: absolute (live: fixed); color: unset (live: var(--text)) |
-| [ ] | map | Map pins (building labels) | `.pin .pin.g .pin.a .pin.r .pin.on` | app.js drawPins(), placePins() | **differs** | desktop .pin -> #pins .pin .b: position: absolute (live: unset); z-index: 2 (live: unset); transform: translat… |
-| [ ] | map | Map zoom controls | `.mctl .mctl button` | app.js FIG markup (.mzoom) | **differs** | desktop .mctl -> .mzoom: right: 16px (live: 28px); bottom: 16px (live: 28px); z-index: 3 (live: 6); display: f… |
-| [ ] | map | Desktop map panel + edge handle | `.mp .hdl .seg.sq3 .seg.sq3 button` | app.js FIG markup (.mside, .mhide) | **differs** | desktop .mp -> .mside: left: 16px (live: 28px); top: 84px (live: 92px); bottom: 16px (live: 28px); width: 400p… |
-| [ ] | map | Campus picker in panel | `.cps .cps button .cps [aria-pressed=true] .cps .th` | app.js FIG markup (.camp) | **differs** | desktop .cps button -> .camp button: display: flex (live: unset); flex-direction: column (live: unset); align-… |
-| [ ] | map | Nearest card in panel | `.nr .nr .hi .nr b .nr small` | app.js reMapList() (.mnear) | **differs** | desktop .nr .hi -> .mnear .sic: display: flex (live: grid); align-items: center (live: unset); justify-content… |
-| [ ] | map | List rows in panel | `.lr .lr .th .lr b .lr small .lr .bar` | app.js reMapList(), li() | **differs** | desktop .lr -> .mlist .li: display: flex (live: unset); align-items: center (live: unset); gap: 12px (live: un… |
-| [ ] | map | Expanded building card | `.xc .xc .act .xc .act .btn` | app.js xcard(), cardBtns() | **differs** | missing: .xc |
-| [ ] | map | Map bottom bar (phone sheet + handle) | `.shp .tab .dock .hp` | app.js FIG markup, pick() | **differs** | phone .shp -> .mside: bottom: 73px (live: calc(72px + env(safe-area-inset-bottom))); top: 300px (live: auto); … |
-| [ ] | map | Map popup (phone) | `.pop .pop .ph-h .pop h3 .pop .x` | app.js pick() (#bsheet.mpop) | **differs** | phone .pop -> #bsheet.mpop .mpop: position: relative (live: unset); width: 100% (live: unset); max-height: 92%… |
+| [x] | map | Map canvas + buildings | `.map .bk .map .w` | app.js paintMap(), map3d.js | **differs** | desktop .map -> .mapv: position: absolute (live: fixed); color: unset (live: var(--text)) |
+| [x] | map | Map pins (building labels) | `.pin .pin.g .pin.a .pin.r .pin.on` | app.js drawPins(), placePins() | **differs** | desktop .pin -> #pins .pin .b: position: absolute (live: unset); z-index: 2 (live: unset); transform: translat… |
+| [x] | map | Map zoom controls | `.mctl .mctl button` | app.js FIG markup (.mzoom) | **differs** | desktop .mctl -> .mzoom: right: 16px (live: 28px); bottom: 16px (live: 28px); z-index: 3 (live: 6); display: f… |
+| [x] | map | Desktop map panel + edge handle | `.mp .hdl .seg.sq3 .seg.sq3 button` | app.js FIG markup (.mside, .mhide) | **differs** | desktop .mp -> .mside: left: 16px (live: 28px); top: 84px (live: 92px); bottom: 16px (live: 28px); width: 400p… |
+| [x] | map | Campus picker in panel | `.cps .cps button .cps [aria-pressed=true] .cps .th` | app.js FIG markup (.camp) | **differs** | desktop .cps button -> .camp button: display: flex (live: unset); flex-direction: column (live: unset); align-… |
+| [x] | map | Nearest card in panel | `.nr .nr .hi .nr b .nr small` | app.js reMapList() (.mnear) | **differs** | desktop .nr .hi -> .mnear .sic: display: flex (live: grid); align-items: center (live: unset); justify-content… |
+| [x] | map | List rows in panel | `.lr .lr .th .lr b .lr small .lr .bar` | app.js reMapList(), li() | **differs** | desktop .lr -> .mlist .li: display: flex (live: unset); align-items: center (live: unset); gap: 12px (live: un… |
+| [x] | map | Expanded building card | `.xc .xc .act .xc .act .btn` | app.js xcard(), cardBtns() | **differs** | missing: .xc |
+| [x] | map | Map bottom bar (phone sheet + handle) | `.shp .tab .dock .hp` | app.js FIG markup, pick() | **differs** | phone .shp -> .mside: bottom: 73px (live: calc(72px + env(safe-area-inset-bottom))); top: 300px (live: auto); … |
+| [x] | map | Map popup (phone) | `.pop .pop .ph-h .pop h3 .pop .x` | app.js pick() (#bsheet.mpop) | **differs** | phone .pop -> #bsheet.mpop .mpop: position: relative (live: unset); width: 100% (live: unset); max-height: 92%… |
 | [ ] | study | Study grid / list | `.grid .list` | app.js studyBase(), card() | **differs** | desktop .grid -> .grid: grid-template-columns: repeat(4,minmax(0,1fr)) (live: repeat(auto-fill,minmax(min(270p… |
 | [ ] | study | Study place card (free-floating, no box) | `.pc .pc .img .pc .pb .pc h4 .pc .m .pc .f .pc .rb` | app.js card() | **differs** | desktop .pc -> .card: background: none (live: var(--surface)); border: 0 (live: 1px solid var(--border)); bord… |
 | [ ] | classrooms | Building card with room timelines | `.rm .rm .bh .rm .bh .th .rm h3 .rm .bh small .tlr .trk .trk i .tlr .u` | app.js roomsNow(), RSORT, bar(), row() | **differs** | desktop .rm -> .bld: cursor: pointer (live: unset); border-radius: unset (live: var(--radius-lg)); background:… |
@@ -134,3 +134,25 @@ the card is `.card.dc`. On purpose not like the design:
   `dishHtml()` in mensa.js. Left as they are.
 
 **Count:** missing 2 · differs 48 · identical 2
+
+## Section 3 port notes (Map)
+
+Lives in part 3 ("Map") of `site/style.css`, scoped under `#mv` / `#bsheet`
+so it wins over the older map rounds. Markup changes are in `V.map`
+(`.msin` scroll body, `.mdock` slim bar), `li()` (right arrow) and `xcard()`
+(`.xph` + `.bd`, `.tiles`, `.feats`).
+
+- `.mapv` stays `position: fixed` (full-screen view); the design's `absolute`
+  only fits its frame. `.map .gr/.w/.bk` are the mockup's fake map; the live
+  map is the 3D model, so they are not ported.
+- Phone sheet: the title bar (`.dock` -> `.mdock`) is shown in both states,
+  so the handle (`.hp`) never moves; the design's top-edge `.tab` is not used.
+- Phone popup: title row first, X level with it, like the live study popup
+  (`.pd`), not the design's photo-first order.
+- Dishes/Mensas `.seg` buttons are 30px so the switch is as tall as the 40px
+  sort control next to it.
+- Selected pins: `--accent` / `--on-accent` (design: `--text` / `--bg`), so
+  they light up instead of turning black.
+- Expanded card: the list of places inside scrolls after 236px.
+- Labels: `placePins()` keeps the live marker's box first; labels try small
+  shifts (16px up, 30% sideways) before larger ones, then shrink to a dot.
