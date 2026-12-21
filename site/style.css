@@ -929,7 +929,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 #mv .mnear{display:flex;align-items:center;gap:10px;min-height:0}
 #mv .mnear .sic{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:12px;background:var(--selected)!important;color:var(--accent)!important}
 #mv .mnear .st{flex:1;min-width:0;display:flex;flex-direction:column}
-#mv .mnear .st b{font-size:14px;font-weight:700}#mv .mnear .st small{font-size:12px;font-weight:700;color:var(--text-muted)}
+#mv .mnear .st b{font-size:14px;font-weight:700;color:var(--text)}#mv .mnear .st small{display:block;font-size:12px;font-weight:700;color:var(--text-muted)}
 #mv .mnear .sp2{display:none}
 #mv .mnear .spill{display:flex;align-items:center;gap:6px;flex:none;height:40px;padding:0 10px 0 3px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13px;font-weight:800}
 #mv .mnear .spill .fh{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:var(--fav-bg);color:var(--fav)}
@@ -1009,7 +1009,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 #bsheet .mpop{display:flex;flex-direction:column;gap:10px;padding:0}
 #bsheet .mpop>.bd{display:contents}
 #bsheet .mpop .bd>*{margin-left:10px;margin-right:10px}
-#bsheet .mpop .xh{order:-1;min-height:56px;padding:12px 50px 0 0;margin-bottom:0}
+#bsheet .mpop .xh{order:-1;flex-wrap:wrap;gap:2px 8px;min-height:56px;padding:12px 50px 0 0;margin-bottom:0}
+#bsheet .mpop .xh b{flex:1 1 100%}
 #bsheet .mpop .xh b{font-size:20px}
 #bsheet .mpop .xph{height:180px;border-radius:20px;margin-top:4px}
 #bsheet .mpop .act{position:sticky;bottom:0;z-index:3;margin:4px -6px 0!important;padding:12px 16px calc(16px + env(safe-area-inset-bottom))!important;background:var(--surface);border-top:1px solid var(--border)}
