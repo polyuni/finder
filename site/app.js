@@ -184,11 +184,23 @@ const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : bpic(s.
 
 /* ---- Start page ---- */
 const V = {}, R = {};
+// today in steps of 2 hours, a rough overview: full bars were measured, hatched ones are the forecast
+const avg5 = (L) => { const V = L.filter((v) => v != null); return V.length ? Math.round(V.reduce((a, b) => a + b, 0) / V.length / 5) * 5 : null; };
+const dayBars = (s) => {
+  const H = [8, 10, 12, 14, 16, 18, 20].map((h) => {
+    const K = [0, 1, 2, 3].map((i) => h * 2 + i), was = avg5(K.map((k) => k === NS ? s.pct : k < NS ? s.today?.[k] : null));
+    return { h, fc: was == null, v: was ?? avg5(K.map((k) => s.fc?.days?.[WD]?.[k])) };
+  });
+  if (H.every((x) => x.v == null)) return "";
+  const say = H.filter((x) => x.v != null).map((x) => `${x.h}:00 ${x.v}%${x.fc ? " expected" : ""}`).join(", ");
+  return `<div class="day2"><div class="dl"><b>Today</b><span><i class="swa"></i>Measured</span><span><i class="swa fc"></i>Forecast</span></div>
+    <div class="hrs" role="img" aria-label="${say}">${H.map((x) => `<div class="${x.fc ? "fc" : ""}"><span><i style="height:${x.v ?? 0}%"></i></span><small>${String(x.h).padStart(2, "0")}</small></div>`).join("")}</div></div>`;
+};
 const card = (s, eager, big) => {
   const t = S.t, p = isNow(t) ? s.pct : full(s, t), o = openAt(s, t);
   return `<article class="card pc${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}</div>
     <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
-    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}</div></article>`;
+    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}${big ? dayBars(s) : ""}</div></article>`;
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
