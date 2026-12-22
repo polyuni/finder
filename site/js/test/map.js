@@ -28,13 +28,19 @@ export function effects(app, v) {
   app.S.wx = v ? v === "on" : JSON.parse(localStorage.getItem("weather")) ?? !matchMedia("(prefers-reduced-motion: reduce)").matches;
   app.showWhen();
 }
+export function seasonEffects(app, v) {
+  if (v) appSet("seasons", v === "on"); else appReal("seasons");
+  app.S.seasons = JSON.parse(localStorage.getItem("seasons")) ?? true;
+  app.showWhen();
+}
 // Shows the map without some of what moves or was added to it: the camera only sees layer 0
 const PARTS = {
   lamps: ({ lamps }) => lamps.meshes,
   stops: ({ life }) => [...life.station.meshes, life.shelters.mesh],
   vehicles: ({ life }) => [...life.vehicles.fleets.map((f) => f.mesh), ...life.vehicles.lights || []],
-  people: ({ life }) => [life.people.folk, life.people.hats],
+  people: ({ life }) => [life.people, ...life.extra.map((x) => x.people)].flatMap((p) => [p?.folk, p?.hats]),
   boats: ({ life }) => life.boats,
+  falling: ({ life }) => life.extra.map((x) => x.points),
 };
 export function leaveOut(app) {
   const q = app.map3d()?.q; if (!q?.life) return;
