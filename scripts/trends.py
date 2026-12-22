@@ -5,7 +5,8 @@ Reads the history forecast.py records (site/data/.history/YYYY-MM-DD.jsonl, one 
 DAYS days back, and keeps a day only if
   - it is Monday to Friday,
   - it falls inside a period in periods.txt (days between periods, like the week before Christmas, don't count),
-  - it is not in special_days.txt; a line with "pm" there (Sechseläuten, Knabenschiessen) drops only 12:00 onwards.
+  - it is not in special_days.txt; a line with "pm" there (Sechseläuten, Knabenschiessen) drops only 12:00 onwards,
+  - the place wasn't closed on it (closures.txt).
 Each day first becomes one mean per hour, then every hour is the plain mean over the days that have it, so a day with
 many samples counts no more than one with few.
 
@@ -20,6 +21,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import closures
 
 ZH = ZoneInfo("Europe/Zurich")
 HERE = Path(__file__).resolve().parent
@@ -82,7 +85,7 @@ def hourly(f, until=24):
     return {k: {h: t / n for h, (t, n) in hs.items()} for k, hs in sums.items()}
 
 
-def build(history, today, spans, skip):
+def build(history, today, spans, skip, closed=lambda k, day: False):
     acc = defaultdict(lambda: defaultdict(lambda: [[[0.0, 0] for _ in HOURS] for _ in range(5)]))
     ndays = defaultdict(lambda: defaultdict(lambda: [0] * 5))
     counted = {k: 0 for k in KINDS}
@@ -98,7 +101,7 @@ def build(history, today, spans, skip):
         if (today - day).days > DAYS or day > today or day.weekday() >= 5 or not kind or skip.get(day) == "day":
             continue
         wd = day.weekday()
-        hs = hourly(f, 12 if skip.get(day) == "pm" else 24)
+        hs = {k: v for k, v in hourly(f, 12 if skip.get(day) == "pm" else 24).items() if not closed(k, day)}
         if hs:
             counted[kind] += 1
         for k, vals in hs.items():
@@ -137,7 +140,7 @@ def main():
     spans = periods((HERE / "periods.txt").read_text())
     skip = special((HERE / "special_days.txt").read_text()) if (HERE / "special_days.txt").exists() else {}
     trim(DATA / ".history", now.date(), spans, skip)
-    out = build(DATA / ".history", now.date(), spans, skip)
+    out = build(DATA / ".history", now.date(), spans, skip, closures.load())
     out.update(generated=now.isoformat(), current=kind_of(now.date(), spans), hours=HOURS,
                periods=[{"from": a.isoformat(), "to": b.isoformat(), "kind": k} for a, b, k in spans])
     tmp = DATA / "trends.json.tmp"

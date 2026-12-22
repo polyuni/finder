@@ -1,4 +1,18 @@
-# Single places or buildings that are closed for some days. The site shows "Closed until <last day>" on them.
-# One per line: "YYYY-MM-DD YYYY-MM-DD who note" (first and last closed day). who: a building code (HG) or a study
-# place's id from data/spaces.json (HGH30.1). All of ETH closed: that line is in special_days.txt ("ETH closed ...").
-2026-12-22 2027-01-03 HGH30.1 ETH library, reading room, over Christmas and New Year
+# Study places, buildings or a university that are closed for some days. The site shows "Closed until 3 Jan · Christmas" on
+# them, puts them last and doesn't suggest them. The forecast and the Trends tab leave those days out for them.
+# All of ETH closed: that line is in special_days.txt, in the same form.
+#
+# One per line:  first last who [key=value ...] note      (what follows a # is a comment)
+#   first last  first and last closed day, YYYY-MM-DD; a single date for a single day
+#   who         a study place's id from data/spaces.json (HGH30.1), at UZH "uzh:" and its title with _ for spaces
+#               (uzh:UB_Law); a building code (HG); or UZH, ETH or ALL (both universities)
+#   uni=        eth, uzh or all: whose places the line counts for, e.g. "HG uni=eth" only ETH's places in HG
+#   reason=     holiday, renovation, exam or other: shown as Holiday, Renovation or Exams when there is no note
+#   reopen=     HH:MM-HH:MM, the hours on the day it opens again: "Opens 4 Jan, 08:00 to 20:00"
+#   src=        poster, web or manual: where you have it from (not shown)
+#   note        what visitors read after the date, at most 24 characters: Christmas
+#
+# If several lines cover a day, the one that names the place most closely counts: id, building, UZH or ALL, ETH.
+# UZH, ETH and ALL don't close the Zentralbibliothek, it has its own holidays: only a line for ZB does.
+# They don't close the places an ETH card opens day and night either: only a line for the place or its building does.
+2026-12-22 2027-01-03 HGH30.1 reason=holiday src=manual Christmas  # ETH library, reading room
