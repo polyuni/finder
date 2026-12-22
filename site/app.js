@@ -3,7 +3,7 @@
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
 import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn } from "./logic.js";
 import { nowMs, nowDate } from "./clock.js";
-import { SEASONS, seasonLook } from "./seasons.js";
+import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
 import * as mensa from "./mensa.js";
@@ -169,7 +169,7 @@ const mapsTo = (b) => `https://www.google.com/maps/dir/?api=1&travelmode=walking
 
 /* ---- What you chose: kept on this device (the same keys as before the redesign, so nothing is lost) ---- */
 const uni0 = store.get("uni", "both");
-const S = { mmv: store.get("mmv", "dishes"), tlive: "", tra: "", tb: "", tab: "", prev: "home", at: store.get("at", "HG"), uni: uni0 === "eth" || uni0 === "uzh" ? uni0 : "", area: "", sort: store.get("ssort", "near"), more: false, live: false, day: 0, from: 540, dur: 60, seats: 0, ra: "", rsort: store.get("rsort", "near"), open: new Set(), bmore: false, md: 0, pg: [0, 1, 2].includes(store.get("priceGroup", 0)) ? store.get("priceGroup", 0) : 0, mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null, tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", false), wx: store.get("weather", !matchMedia("(prefers-reduced-motion: reduce)").matches), fopen: "", geo: null, opts: false, saved: store.get("savedTab", "") };
+const S = { mmv: store.get("mmv", "dishes"), tlive: "", tra: "", tb: "", tab: "", prev: "home", at: store.get("at", "HG"), uni: uni0 === "eth" || uni0 === "uzh" ? uni0 : "", area: "", sort: store.get("ssort", "near"), more: false, live: false, day: 0, from: 540, dur: 60, seats: 0, ra: "", rsort: store.get("rsort", "near"), open: new Set(), bmore: false, md: 0, pg: [0, 1, 2].includes(store.get("priceGroup", 0)) ? store.get("priceGroup", 0) : 0, mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null, tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", false), seasons: store.get("seasons", true), wx: store.get("weather", !matchMedia("(prefers-reduced-motion: reduce)").matches), fopen: "", geo: null, opts: false, saved: store.get("savedTab", "") };
 let favs = new Set(store.get("favs", []));
 const sf = () => store.get("spaceF", {}) || {}, rf = () => store.get("roomF", {}) || {}, mh = () => { const { trucks, ...f } = store.get("mensaHide", {}) || {}; return f; }; // trucks: an older filter, now only the switch
 const setF = (k, f) => { for (const [x, v] of Object.entries(f)) if (v === 0 || v === "" || v == null) delete f[x]; store.set(k, f); };
@@ -802,9 +802,10 @@ V.saved = () => {
 
 /* ---- Map: the campus as a 3D model ---- */
 const LAND = { Zentrum: "zentrum", "Hönggerberg": "hoenggerberg", Irchel: "irchel", Oerlikon: "oerlikon" }, C3 = { g: ["#1fb573", "#4fe39b"], a: ["#f6a93b", "#ffb84d"], r: ["#ef6a50", "#ff6a52"], n: ["#b4bac6", "#c9d2e4", null, .3] };
-// What the season turns on in the 3D campus (seasons.js) on the day the page shows
+// What the season turns on in the 3D campus (seasons.js) on the day the page shows. Nothing when it is switched off in the
+// settings, unless one was picked by hand (?season=, test mode)
 const shownDay = () => S.auto && weekdayPage() ? D.days[S.day] || todayIso() : viewDate();
-const look3 = (day = shownDay()) => seasonLook(new Date(`${day}T12:00`));
+const look3 = (day = shownDay()) => S.seasons || pickedSeason() ? seasonLook(new Date(`${day}T12:00`)) : {};
 const lessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches; // then the season only shows in colors
 // The weather for the map: only for the current half hour of today, else null. The box always says it; what the 3D
 // scene makes of it (mapWeather) can be switched off in the settings
@@ -1355,7 +1356,7 @@ const prefsHtml = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.s
     <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>`)}
   ${smallMap() ? sec("app", "Phone app", appRows()) : ""}
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
-  ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button></div>`)}</form>
+  ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="seasons" aria-checked="${!!S.seasons}"><span class="sic gr">${ic("leaf")}</span><span class="st"><b>Season effects</b><small>Blossom, autumn leaves and winter on the map</small></span><i class="sw2"></i></button></div>`)}</form>
   ${syncHtml()}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
   ${sec("about", "About", `${aboutHtml()}${dataHtml()}`)}</div></div>`; };
@@ -1414,6 +1415,12 @@ const ACT = {
   showmap() { S.showOnly = smallMap(); if (sheet.open && !smallMap()) closeSheet(); },
   snow() { S.snow = !snowOn(); store.set("snow", S.snow); if (E3) { E3.snowy = S.snow ? 1 : 0; if (calm.matches || S.still) E3.snow.value = E3.snowy; E3.dirty = true; } $$("[data-act=snow]").forEach((x) => x.setAttribute("aria-checked", snowOn())); },
   wx() { S.wx = !S.wx; store.set("weather", S.wx); if (E3 && S.tab === "map") paintMap(); $$("[data-act=wx]").forEach((x) => x.setAttribute("aria-checked", S.wx)); $$("[data-act=snow]").forEach((x) => x.setAttribute("aria-checked", snowOn())); toast(S.wx ? "Weather effects on" : "Weather effects off"); },
+  seasons() {
+    S.seasons = !S.seasons; store.set("seasons", S.seasons);
+    if (E3?.q) { if (S.tab === "map") paintMap(); else if (S.tab === "home") bandPaint(); }
+    $$("[data-act=seasons]").forEach((x) => x.setAttribute("aria-checked", S.seasons)); $$("[data-act=snow]").forEach((x) => x.setAttribute("aria-checked", snowOn()));
+    toast(S.seasons ? "Season effects on" : "Season effects off");
+  },
   still() { S.still = !S.still; store.set("still", S.still); document.documentElement.classList.toggle("still", S.still); if (E3) { E3.o.calm = calm.matches; E3.dirty = true; } $$("[data-act=still]").forEach((x) => x.setAttribute("aria-checked", !S.still)); toast(S.still ? "Animations off" : "Animations on"); },
   both() { set("uni", ""); render("both", "Both universities are shown"); head(); },
   askx() { shut(); q.value = ""; q.blur(); unfloat(); },
