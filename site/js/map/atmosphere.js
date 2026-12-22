@@ -11,6 +11,9 @@ const WEATHER = {
   snow: { sun: .45, sky: 1.08, cool: .25, mist: .15, rain: 0 },
   fog: { sun: .3, sky: 1.05, cool: .1, mist: 1, rain: 0 },
 };
+// Switched off: with grey light or fog the map is hard to read, and looks broken to someone who doesn't expect it. The
+// weather box still says it. To bring one back, take it out of this list.
+const OFF = ["cloudy", "fog"];
 // The light in the pictures of the buildings, and at night (the moon): from the south-west, half way up
 const STILL = { azimuth: 238, elevation: 38 };
 const LOWEST = 5; // degrees: with a lower sun the shadows would cross the whole map
@@ -22,7 +25,7 @@ export class Atmosphere {
   }
 
   // sun: { azimuth, elevation, dark } from sun.js; sky: a key of WEATHER, or null for none
-  set(sun, sky) { this.sun = sun; this.fixed = false; this.dark = sun.dark; this.goal = WEATHER[sky] || WEATHER.clear; }
+  set(sun, sky) { this.sun = sun; this.fixed = false; this.dark = sun.dark; this.goal = OFF.includes(sky) ? WEATHER.clear : WEATHER[sky] || WEATHER.clear; }
   jump() { this.now = { ...this.goal }; }
 
   // Moves towards the weather it should be; true while it still changes

@@ -79,7 +79,7 @@ async function part(name, step) {
       if (["places", "rooms", "mensas"].includes(id)) for (const h of ["#rooms", "#mensa", "#trends", "#predict", "#study"]) await goTo(h, 100);
       if (MAP.includes(id)) {
         await goTo("#map", 700);
-        if (id === "weather" && v) check(await page.evaluate(() => !document.querySelector("#wxchip").hidden) === !["stale", "missing"].includes(v), `${where}: the weather chip is ${["stale", "missing"].includes(v) ? "shown" : "missing"}`);
+        if (id === "weather" && v) check(await page.evaluate(() => !document.querySelector("#wxbox").hidden) === !["stale", "missing"].includes(v), `${where}: the weather box is ${["stale", "missing"].includes(v) ? "shown" : "missing"}`);
         await goTo("#study", 100);
       }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;

@@ -4,7 +4,7 @@ import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, c
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
 import { darkness, lampLevel, sunPosition } from "../site/sun.js";
-import { forcedSky, weatherNow, weatherText } from "../site/weather.js";
+import { forcedSky, weatherNow, weatherTemp, weatherWord } from "../site/weather.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -262,13 +262,14 @@ assert.equal(lampLevel(20), 0); assert.equal(lampLevel(-2), 1); assert.equal(dar
 
 // The weather
 const wxAt = Date.parse("2026-12-22T19:00:00Z"), wxFile = { generated: "2026-12-22T18:45:00Z", temp: 6.1, rain: .2, sky: "rain", time: "2026-12-22T18:40:00Z", areas: { "Hönggerberg": { temp: -.4, rain: .2, sky: "snow" } } };
+const wxText = (w) => `${weatherTemp(w)}|${weatherWord(w)}`;
 const wx = (file, area = "Zentrum", more = {}) => weatherNow(file, area, { now: wxAt, forced: null, ...more });
-assert.equal(weatherText(wx(wxFile)), "6 °C · light rain");
-assert.equal(weatherText(wx(wxFile, "Hönggerberg")), "0 °C · snow");
+assert.equal(wxText(wx(wxFile)), "6 °C|Light rain");
+assert.equal(wxText(wx(wxFile, "Hönggerberg")), "0 °C|Snow");
 assert.equal(wx({ ...wxFile, generated: "2026-12-22T18:29:00Z" }), null); // older than 30 minutes
 assert.equal(wx(null), null); assert.equal(wx({}), null);
-assert.equal(weatherText({ temp: -3.6, sky: null }), "−4 °C"); assert.equal(weatherText({ temp: null, sky: "fog" }), "possible fog");
-assert.equal(weatherText({ temp: 9, rain: 1.2, sky: "rain" }), "9 °C · rain");
+assert.equal(wxText({ temp: -3.6, rain: 0, sky: null }), "−4 °C|Dry"); assert.equal(wxText({ temp: 3, rain: null, sky: null }), "3 °C|"); assert.equal(wxText({ temp: null, sky: "fog" }), "|Possible fog");
+assert.equal(wxText({ temp: 9, rain: 1.2, sky: "rain" }), "9 °C|Rain");
 assert.equal(wx(null, "Zentrum", { forced: "fog" }).sky, "fog");
 assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(forcedSky("?weather=hail"), null); assert.equal(forcedSky(""), null);
 console.log("logic ok");

@@ -31,7 +31,7 @@ Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; 
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
-- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system, and trees that follow the seasons (`site/seasons.js`). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows the weather as measured (rain, snow, possible fog; Settings → Map → Weather effects). Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
+- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system, and trees that follow the seasons (`site/seasons.js`). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows rain and snow as measured (Settings → Map → Weather effects); a small box says what the weather is like. Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
 - **Near me**: uses your browser's location. Distances are computed on your device, and your location never reaches the server.
 
 ## How it works
