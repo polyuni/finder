@@ -202,7 +202,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .st{flex:1;min-width:0}.st b{display:block;font-weight:800;font-size:15px}.st small{display:block;color:var(--mu);font-size:12.5px;font-weight:600}.srow select{max-width:48%;height:36px;border:0;border-radius:12px;background:var(--s2);color:var(--tx);padding:0 10px;font-weight:700;font-size:13px}.srow>.i{color:var(--mu)}
 .seg{display:flex;padding:3px;border-radius:12px;background:var(--s2)}.seg button{width:38px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--mu)}.seg button .i{width:17px;height:17px}.seg [aria-pressed=true]{background:var(--gr);color:var(--bg)}
 .sw2{width:48px;height:28px;border-radius:14px;background:var(--s2);border:1px solid var(--ln);position:relative;flex:none}.sw2::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mu);transition:transform .2s}.sw2.on,[aria-checked=true]>.sw2{background:var(--gr);border-color:var(--gr)}.sw2.on::after,[aria-checked=true]>.sw2::after{transform:translateX(20px);background:var(--bg)}
-.sbtn{font-weight:800;font-size:13px;color:var(--gr)}.srow input[type=checkbox]{width:22px;height:22px;accent-color:var(--gr)}.scard .qrbox{padding:0 16px 16px}
+.sbtn{font-weight:800;font-size:13px;color:var(--gr)}.scard .qrbox{padding:0 16px 16px}
 .srow.wrap{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px}.srow.wrap .field{min-width:0}.srow.wrap select{width:100%;max-width:none}
 /* ---- Design: Trends and Prediction ---- */
 .tswitch{display:flex;padding:4px;border-radius:999px;background:var(--s2);margin:12px 0;max-width:420px}.tswitch a{flex:1;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:var(--mu)}.tswitch [aria-selected=true]{background:var(--gr);color:var(--bg)}
@@ -368,9 +368,9 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .pnav button[aria-pressed=true]{background:var(--grb);color:var(--gr)}.pnav button[aria-pressed=true] .i{color:var(--gr)}
 .pbody{padding:26px 26px 30px;overflow:auto;max-height:calc(100dvh - 60px)}.pt2{display:none}
 @media(min-width:761px){.prefs:has(.pset){width:min(820px,100vw - 40px)!important;max-width:none}.pset .pg{display:none}.pset[data-on=sync] .pg[data-pg=sync],.pset[data-on=look] .pg[data-pg=look],.pset[data-on=loc] .pg[data-pg=loc],.pset[data-on=map] .pg[data-pg=map],.pset[data-on=share] .pg[data-pg=share],.pset[data-on=about] .pg[data-pg=about]{display:block}}
-.pgh{display:flex;align-items:center;gap:12px;margin-bottom:10px}.pgh h3{font-size:22px;font-weight:800;margin:0}.ok2{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mu);font-weight:600}.ok2 i{width:8px;height:8px;border-radius:50%;background:var(--gr)}
+.pgh,.psh{display:flex;align-items:center;gap:12px;margin-bottom:10px}.psh h3{font-size:22px;font-weight:800;margin:0}.ok2{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mu);font-weight:600}.ok2 i{width:8px;height:8px;border-radius:50%;background:var(--gr)}
 .pset .cap{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--mu);margin:16px 2px 8px}
-.pset .scard{background:var(--s2);border-radius:18px;overflow:hidden}.pset .srow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;border-bottom:1px solid var(--ln);text-align:left;color:var(--tx)}.pset .srow:last-child{border:0}.pset .srow .st{flex:1;min-width:0}.pset .srow select{max-width:48%;background:var(--s3);color:var(--tx);border:0;border-radius:10px;padding:8px 10px;font:inherit;font-size:13.5px}
+.pset .scard{background:var(--s2);border-radius:18px;overflow:hidden}.pset .srow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;text-align:left;color:var(--tx)}.pset .srow .st{flex:1;min-width:0}.pset .srow select{max-width:48%;background:var(--s3);color:var(--tx);border:0;border-radius:10px;padding:8px 10px;font:inherit;font-size:13.5px}
 .codebox{display:flex;gap:8px}.codebox code{flex:1;display:flex;align-items:center;padding:0 16px;min-height:46px;border-radius:12px;background:var(--s2);font:700 17px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--ln);font-size:14px;font-weight:600}.kv span:last-child{color:var(--mu);font-weight:500;text-align:right;white-space:nowrap}.kvl .kv:last-child{border:0}.pg>.kv{border:0}
 .pbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:16px}.pbtns .btn{min-height:46px;border-radius:12px;font-weight:700;justify-content:center}
@@ -381,8 +381,8 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .pset .pg+.pg{margin-top:0}
 @media(max-width:760px){.prefs:has(.pset){position:fixed;inset:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;border:0;border-radius:0!important;animation:none}
 .pset{display:block;min-height:100%}.pnav{display:none}.pbody{max-height:none;padding:calc(18px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom))}.pt2{display:block;font-size:30px;font-weight:800;margin:0 0 6px}
-.pset .pg{margin-top:18px}.pgh h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);font-weight:800}.pset>.close{top:calc(14px + env(safe-area-inset-top))}.pbtns{grid-template-columns:1fr}}
-.pset form{display:block!important;min-width:0}.pset .pg,.pset .scard{min-width:0;max-width:100%}.pset .srow select{min-width:0;flex:0 1 auto;max-width:45%;text-overflow:ellipsis}.pset .srow .st small{white-space:normal}
+.pbtns{grid-template-columns:1fr}}
+.pset form:not(.join){display:block!important;min-width:0}.pset .pg,.pset .scard{min-width:0;max-width:100%}.pset .srow select{min-width:0;flex:0 1 auto;max-width:45%;text-overflow:ellipsis}.pset .srow .st small{white-space:normal}
 .pset .srow b{color:var(--tx)}
 /* ---- One design: the older parts take the design's surfaces, radii, spacing and type ---- */
 :root{--r1:12px;--r2:18px;--r3:24px}
@@ -1875,4 +1875,36 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
   /* the page behind stays where it is */
   html:has(.bsheet.addhow) { overflow: hidden; }
   .bsback:has(+.addhow), .addhow>:not(.addbody) { touch-action: none; }
+}
+
+/* ==== Settings (#prefs .pset): one left edge, section titles close to their cards; on the phone the title row stays on top ==== */
+.pset:focus { outline: 0; }
+.pset .pbody { margin-top: 0; }
+.pset>.close { width: 44px; height: 44px; margin: 0; }
+.pset .cap { margin-left: 0; margin-right: 0; }
+.pset .psh+.cap { margin-top: 0; }
+.pset .seg { background: var(--surface); }
+/* both kinds of switch look the same */
+.pset .switch { width: 48px; }
+.pset .switch:checked::after { transform: translateX(20px); }
+.pset .srow:not([aria-checked=true])>.sw2:not(.on) { border-color: transparent; background: color-mix(in srgb, var(--text-muted) 35%, transparent); }
+.psel { position: relative; display: flex; flex: 0 1 auto; min-width: 0; max-width: 50%; }
+.pset .psel select { appearance: none; width: 100%; max-width: none; height: 40px; padding: 0 32px 0 12px; font-weight: 700; }
+.psel .i { position: absolute; right: 10px; top: 12px; width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
+.pset .join { align-items: stretch; }
+.pset .join .btn { margin: 0; }
+.pset .join .pks { padding: 0 14px; }
+.pset .join input { height: 44px; padding: 0; background: none; border-radius: 0; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .pset>.close { position: sticky; float: right; z-index: 3; top: calc(12px + env(safe-area-inset-top)); margin: calc(12px + env(safe-area-inset-top)) 12px 0 0; background: var(--surface-2); padding: 0; }
+  .pset .pbody { padding: 0 16px calc(32px + env(safe-area-inset-bottom)); overflow: visible; }
+  .pset .pt2 { position: sticky; z-index: 2; top: 0; margin: 0 -16px; padding: calc(12px + env(safe-area-inset-top)) 72px 12px 16px; background: var(--surface); font-size: 28px; line-height: 44px; }
+  .pset .pg { scroll-margin-top: calc(68px + env(safe-area-inset-top)); }
+  .pset form>.pg:first-child { margin-top: 8px; }
+  .pset :is(.pg+.pg, form+.pg) { margin-top: 32px; }
+  .psh h3 { font-size: 20px; }
+  .pset .join { flex-direction: column; gap: 10px; }
+  /* below 16px Safari zooms the page in when a field is tapped */
+  .pset :is(.psel select, .join input) { font-size: 16px; }
+  .pset .join input::placeholder { font-size: 14px; }
 }
