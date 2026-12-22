@@ -83,6 +83,11 @@ async function part(name, step) {
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
       await settled(); if (id === "age" && v === "slow") await page.waitForTimeout(5200);
       if (["places", "rooms", "mensas"].includes(id)) for (const h of ["#rooms", "#mensa", "#trends", "#predict", "#study"]) await goTo(h, 100);
+      if (v === "reopen" && id !== "mensas") {
+        await goTo(id === "rooms" ? "#rooms" : "#study", 100);
+        const L = await page.$$eval("#res .off", (E) => E.map((e) => `${e.querySelector(".shutwhy")?.textContent} | ${e.querySelector(".opens")?.textContent}`));
+        check(L.length && L.every((x) => /^· \w+ \| Opens \d+ \w+, \d\d:\d\d to \d\d:\d\d$/.test(x)), `${where}: closed places without a reason and opening hours: ${L[0]}`);
+      }
       if (MAP.includes(id)) {
         await goTo("#map", 700);
         if (id === "weather" && v) check(await page.evaluate(() => !document.querySelector("#wxbox").hidden) === !["stale", "missing"].includes(v), `${where}: the weather box is ${["stale", "missing"].includes(v) ? "shown" : "missing"}`);
@@ -99,6 +104,10 @@ async function part(name, step) {
     const [t, u] = await page.evaluate(async () => { const a = testMode.now(); await new Promise((ok) => setTimeout(ok, 300)); return [a, testMode.now()]; });
     check(u - t >= 250, `${where}: the clock stands still`); count++;
     if (k === "sunday") check(await page.evaluate(() => { location.hash = "#rooms"; return new Promise((ok) => setTimeout(() => ok(/Weekend/.test(document.querySelector("#main").textContent)), 400)); }), "Sunday: no weekend message");
+    if (k === "closure") {
+      const off = await page.evaluate(() => { document.querySelector("[data-act=more]")?.click(); return [...document.querySelectorAll("#res .card")].map((e) => e.classList.contains("off")); });
+      check(off.includes(true) && off.lastIndexOf(false) < off.indexOf(true), `${where}: the closed study places are not the last ones`);
+    }
     if (k === "sunday" || k === "closure") await shot(`clock-${k}`);
   }
   }

@@ -19,7 +19,8 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Lunch or dinner, "Dinner nearby" | from 15:00 | Clock: Weekday evening |
 | Classrooms closed at night, "Buildings are closing" | before 7:00, from 22:00 | Clock: Outside opening hours |
 | Place closed by its opening hours | outside its hours | Clock: Outside opening hours |
-| "Closed until …" on ETH places and rooms | `closures.txt` (from `special_days.txt`) | Clock: Closure day |
+| "Closed until 3 Jan · Christmas" on ETH's places and classrooms, grey labels with the date on the map; closed ones last in every list and in no suggestion | `closures.txt` (with the ETH lines of `special_days.txt`) | Clock: Closure day |
+| The same on another day, while today is open | a closure day picked | Clock: 23 Dec 2026, then Another day: Next weekday |
 | "Go now", "Full now", "usually room again from …" | time of day and forecast | Clock; Forecast: Usually full |
 | Measured, forecast and "Now" in the charts | time of day | Clock |
 | Light on the map: high sun, low warm sun, dusk, night | the sun over Zurich at the shown time (`site/sun.js`) | 3D map, Sun; or the Clock |
@@ -45,9 +46,11 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "The menus couldn't be loaded" | the same for menus | the same, Applies to: Menus |
 | Full, Almost full, Filling up, Plenty of room | live count | Study places: Full … Empty |
 | "No live data" cards, "No live count right now" | no count | Study places: No live data |
-| Closed badge, with and without a date | feed, or `closures.txt` | Study places: Closed … |
-| All rooms free, all booked, closed until a date | bookings, `closures.txt` | Classrooms |
-| "No menu", "No menus are published for that day", mensa closed | no dishes, no hours, `closures.txt` | Mensas |
+| Closed badge without a date | feed, opening hours | Study places or Mensas: Closed, no end date |
+| Closed badge with a date only | `closures.txt` | Study places, Classrooms or Mensas: Closed until a date |
+| Closed badge with a reason ("· Christmas") and a second line, "Opens 4 Jan, 08:00 to 20:00": card, popups, card on the map | `reason=`, `reopen=` and the note in `closures.txt` | Study places, Classrooms or Mensas: Closed, with reason and opening hours |
+| All rooms free, all booked | bookings | Classrooms |
+| "No menu", "No menus are published for that day" | no dishes, no hours | Mensas |
 | Menus on a day that has none (e.g. at Christmas) | | Mensas: Menus every day |
 | Food trucks: open until, times, "was here", "sold out", none | plan and time | Food trucks (also turns their switch on) |
 | "Usually full", "Fills up today", no usual level | forecast | Forecast |

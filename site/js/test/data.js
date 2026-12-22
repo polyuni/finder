@@ -38,10 +38,10 @@ const restamp = (file, data) => {
 };
 
 /* ---- Study places ---- */
-const shutNow = () => ["closed", "until"].includes(fake("places"));
+const dated = (id) => ["until", "reopen"].includes(fake(id)); // closed until a date: closures() below
 const EDIT = {
   "availability.json"(data) {
-    const p = fake("places"), pct = LEVEL[p]; if (!p || p === "until") return;
+    const p = fake("places"), pct = LEVEL[p]; if (!p || dated("places")) return;
     for (const { attributes: a } of data.data) {
       for (const k of ["occupancy", "occupancyPercentage", "timestamp", "maxPeople"]) delete a[k];
       a.status = p === "closed" ? "closed" : p === "none" ? "unknown" : "green";
@@ -49,7 +49,7 @@ const EDIT = {
     }
   },
   "uzh_spaces.json"(data) {
-    const p = fake("places"); if (!p || p === "until") return;
+    const p = fake("places"); if (!p || dated("places")) return;
     for (const s of data.spaces) { s.pct = LEVEL[p] ?? null; s.closed = p === "closed"; }
   },
   "eth_extra.json"(data) { if (fake("places")) data.places = {}; },
@@ -90,22 +90,35 @@ const EDIT = {
 
 /* ---- Closures with an end date go into data/closures.txt, as real ones do ---- */
 const real = async (fetchReal, file) => { try { return await (await fetchReal(`data/${file}`, { cache: "no-store" })).json(); } catch { return {}; } };
+// "reopen": the lines also say why it is closed, by a note or only a reason, and when it opens again
+const DETAILS = { places: "reason=holiday reopen=08:00-20:00 Christmas", rooms: "reason=renovation reopen=07:00-22:00", mensas: "reopen=11:00-14:00 New kitchen" };
+const WHO = { // whom a line names: each place by its id, else the buildings
+  places: async (get) => [...((await get("spaces.json")).data || []).map((x) => x.attributes.roomGlobalIdentifier),
+    ...((await get("uzh_spaces.json")).spaces || []).map((x) => `uzh:${x.title.replace(/ /g, "_")}`)],
+  rooms: async (get) => ((await get("rooms.json")).rooms || []).map((r) => r.building),
+  mensas: async (get) => Object.values((await get("menus.json")).mensas || {}).map((m) => m.building),
+};
+// Six more days, or longer while a real closure would follow right after: otherwise the site shows the end of that one
+function lastDay(text) {
+  const byStart = [...text.matchAll(/^(\S+)\s+(?:(\d{4}-\S+)\s+)?\S/gm)].sort(([, a], [, b]) => a.localeCompare(b));
+  let to = dayFrom(5);
+  for (const [, a, b = a] of byStart) if (b > to && a <= iso(new Date(+new Date(`${to}T12:00`) + DAY))) to = b;
+  return to;
+}
 async function closures(text, fetchReal) {
-  const who = new Set();
-  if (fake("places") === "until") {
-    for (const { attributes: a } of (await real(fetchReal, "spaces.json")).data || []) who.add(a.roomGlobalIdentifier);
-    for (const s of (await real(fetchReal, "uzh_spaces.json")).spaces || []) who.add(s.building);
+  const lines = [], days = `${dayFrom(-1)} ${lastDay(text)}`;
+  for (const id of Object.keys(WHO).filter(dated)) {
+    const details = fake(id) === "reopen" ? DETAILS[id] : "";
+    for (const who of new Set(await WHO[id]((file) => real(fetchReal, file)))) lines.push(`${days} ${who} ${details}`);
   }
-  if (fake("rooms") === "until") for (const r of (await real(fetchReal, "rooms.json")).rooms || []) who.add(r.building);
-  if (fake("mensas") === "until") for (const m of Object.values((await real(fetchReal, "menus.json")).mensas || {})) who.add(m.building);
-  return `${text}\n${[...who].map((w) => `${dayFrom(-1)} ${dayFrom(5)} ${w} test mode`).join("\n")}\n`;
+  return [...lines, text].join("\n"); // of two alike the first one counts
 }
 
 // Is anything about this file faked? If not, the app gets the real answer as it is.
 const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
   "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast"),
   "rooms.json": fake("rooms"), "menus.json": fake("mensas"), "menu_history.json": fake("mensas"), "foodtrucks.json": fake("trucks"),
-  "closures.txt": shutNow() || fake("rooms") === "until" || fake("mensas") === "until",
+  "closures.txt": dated("places") || dated("rooms") || dated("mensas"),
 }[file];
 
 export async function fakeFile(file, res, fetchReal) {
