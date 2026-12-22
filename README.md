@@ -166,6 +166,10 @@ python3 scripts/test_forecast.py         # occupancy forecast
 python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
 ```
 
+## Test mode (temporary)
+
+Open the site with `?test=1` to fake the time, season, data, location and more: see [docs/TESTING.md](docs/TESTING.md), also for how to remove it before release.
+
 ## Deploy (the original server setup)
 
 This is how the original site ran on its creator's server. It isn't used here, but it's kept for reference. Same layout as Poly+Uni Agenda on the same VPS:

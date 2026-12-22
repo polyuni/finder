@@ -24,6 +24,8 @@ Repo: polyuni/finder (GitHub Pages, no build step, plain files + ES modules).
 - Code is split by feature (see "Code structure" in README.md). Put new
   code in the matching module; keep functions short and readable.
 - Don't minify or write long one-line functions.
+- Remove test mode before release; new time- or event-based features need a
+  test control until then (docs/TESTING.md).
 
 ## Design
 - Colors only through CSS variables in css/tokens.css (light + dark):
