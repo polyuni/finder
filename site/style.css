@@ -1311,22 +1311,50 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .lead { z-index: 5; }
 .hits { z-index: 20; overscroll-behavior: contain; border: 1px solid var(--border); }
 
-/* --- search on a phone: the whole screen, above the tab bar --- */
-body.asking { overflow: hidden; }
-body.asking #hero .lead { z-index: 65; }
+/* the right side of a result: Closed badge, then the value in the color of its level */
+.hits .ht { flex: 1; min-width: 0; }
+.hits em { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; font-style: normal; font-weight: 800; }
+.hits em.g { color: var(--accent); }
+.hits em.a { color: var(--warn); }
+.hits em.r { color: var(--danger); }
+.hits em .shuttag { align-self: flex-end; height: 22px; padding: 0 8px; font-size: 12px; }
+.hits em .shuttag+span { font-size: 12.5px; line-height: 1.2; }
+.hits .hg { padding: 18px 8px 6px; font-size: 13px; font-weight: 800; color: var(--text-muted); cursor: default; }
+.hits .hg:first-child { padding-top: 8px; }
+/* the blinking cursor: only once you type, in the accent color, and not cut off at the left edge */
+.ask input { margin-left: -2px; padding-left: 2px; caret-color: var(--accent); }
+.ask input:placeholder-shown { caret-color: transparent; }
+
+/* --- search on a phone: the whole screen. The page behind it is hidden, so nothing shows through the keyboard or the browser bars --- */
+body.asking { overflow: hidden; background: var(--bg); }
+body.asking :is(.nav, #hero, #main, #foot) { visibility: hidden; }
+.ask:not(.full) .atp { display: none; }
 .ask.full {
-  position: fixed; z-index: 65; inset: 0 0 auto; transform: none; animation: none;
-  flex-direction: column; align-items: stretch; gap: 8px; width: 100%; max-width: none; height: var(--view, 100dvh); margin: 0;
-  padding: calc(12px + env(safe-area-inset-top)) 16px 0; border: 0; border-radius: 0; background: var(--bg);
+  position: fixed; z-index: 65; inset: 0; visibility: visible; transform: none; animation: none;
+  flex-direction: column; align-items: stretch; gap: 0; width: 100%; max-width: none; height: auto; margin: 0;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 0; border: 0; border-radius: 0; background: var(--bg);
 }
 .ask.full:focus-within { box-shadow: none; }
-.ask.full :is(label, .at) { flex: none; height: 56px; padding: 0 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
-.ask.full label { margin-right: 52px; }
+.ask.full label { flex: none; height: 52px; margin-right: 52px; padding: 0 16px; gap: 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .ask.full label:focus-within { border-color: var(--accent); }
-.ask.full :is(label, .at) .i { display: block; }
+.ask.full label small { display: none; }
+.ask.full label .i { display: block; color: var(--text-muted); }
+.ask.full input { height: 28px; font-size: 17px; line-height: 28px; }
+/* I'm at: one quiet line under the field */
+.ask.full .at { flex: none; justify-content: flex-start; gap: 8px; height: 48px; margin: 0; padding: 0 8px; border: 0; background: none; }
+.ask.full .at .i { display: block; flex: none; }
+.ask.full .at .atp { width: 18px; height: 18px; color: var(--accent); }
+.ask.full .at .two { flex: 0 1 auto; flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 6px; }
+.ask.full .at small { font-size: 14px; line-height: 22px; }
+.ask.full .at b { width: auto; min-width: 0; font-size: 14px; }
 .ask.full .go { display: none; }
-.ask.full .askx { display: flex; top: calc(18px + env(safe-area-inset-top)); right: 10px; }
-.ask.full .hits { position: static; flex: 1; min-height: 0; max-height: none !important; margin: 0 -8px; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ask.full .askx { display: flex; top: calc(14px + env(safe-area-inset-top)); right: 10px; }
+.ask.full .hits {
+  position: static; flex: 1; min-height: 0; max-height: none !important; margin: 0 -8px;
+  padding: 6px 0 calc(24px + env(safe-area-inset-bottom) + var(--kb, 0px)); border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none;
+}
+.ask.full .hits li { min-height: 60px; }
+.ask.full .hits .hg { min-height: 0; }
 .ask .go { flex: none; background: var(--accent); color: var(--on-accent); }
 
 /* --- summary cards --- */

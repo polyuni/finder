@@ -1044,12 +1044,16 @@ const DETAIL = {
 /* ---- Search: places, classrooms, dishes, mensas and buildings in one field ---- */
 const plainText = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), tight = (s) => plainText(s).replace(/[^a-z0-9]/g, "");
 let INDEX = [];
+// The right side of a result: its value in the colour of its level, under a Closed badge when the place is closed
+const hitEnd = (text, tone = "", shut = null) => `<em${tone ? ` class="${tone}"` : ""}>${shut ? shutTag({ word: shut.word }) : ""}${text ? `<span>${esc(text)}</span>` : ""}</em>`;
+const placeEnd = (s) => { const p = isNow(S.t) ? s.pct : full(s, S.t); return hitEnd(p == null ? "" : `${p}% full`, tone3(p), closedAt(s)); };
+const roomEnd = (r) => { const e = freeTo(r, roomT(), S.day); return hitEnd(e ? `Free until ${hm(e)}` : "Booked", e ? "g" : "r", roomsShut(r.b)); };
 const index = () => { INDEX = [
-  ...D.spaces.map((s) => ({ h: `#place-${s.i}`, n: s.name, s: `Study place, ${s.photo ? s.sub : bname(s.b)}`, e: () => { const p = isNow(S.t) ? s.pct : full(s, S.t); return p == null ? "" : `${p}% full`; }, img: s.pic || render3(s.b), b: s.b, u: s.uni, w: `${s.name} ${s.t} ${s.b} ${D.b[s.b].n} ${/UB |Biblio|Library|MathBib/.test(s.t + s.d) ? "library Bibliothek" : ""}`, r: 3 })),
-  ...[...new Map(D.mensas.map((m) => [m.n, m])).values()].map((m) => ({ h: `#map-mensa-${m.b}`, n: m.n, s: `Mensa${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}`, e: () => near(m.b), ic: "fork", b: m.b, u: m.u, w: `${m.n} mensa ${m.b}`, r: 4 })),
-  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, n: d.n, s: `${D.mensas[d.m].n}, ${d.d}`, e: () => price(d) && `CHF ${price(d)}`, img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
-  ...D.rooms.map((r) => ({ h: `#room-${r.i}`, n: rname(r), s: `Classroom${r.s ? `, ${r.s} seats` : ""}`, e: () => { const e = freeTo(r, roomT(), S.day); return e ? `Free until ${hm(e)}` : "Booked"; }, ic: "board", b: r.b, u: r.uni, w: rname(r), r: 1 })),
-  ...[...new Set([...D.spaces, ...D.rooms].map((x) => x.b))].map((b) => ({ h: `#map-study-${b}`, n: btitle(b), s: `Building, ${D.b[b].c}`, e: () => near(b), img: render3(b), ic: "pin", b, u: D.b[b].u, k: tight(b), w: `${b} ${bname(b)} ${b === "HG" || b === "KOL" ? "Hauptgebäude" : ""}`, r: 0 })),
+  ...D.spaces.map((s) => ({ h: `#place-${s.i}`, n: s.name, s: `Study place, ${s.photo ? s.sub : bname(s.b)}`, e: () => placeEnd(s), img: s.pic || render3(s.b), b: s.b, u: s.uni, w: `${s.name} ${s.t} ${s.b} ${D.b[s.b].n} ${/UB |Biblio|Library|MathBib/.test(s.t + s.d) ? "library Bibliothek" : ""}`, r: 3 })),
+  ...[...new Map(D.mensas.map((m) => [m.n, m])).values()].map((m) => ({ h: `#map-mensa-${m.b}`, n: m.n, s: `Mensa${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}`, e: () => hitEnd(near(m.b), "", mensaShut(m)), ic: "fork", b: m.b, u: m.u, w: `${m.n} mensa ${m.b}`, r: 4 })),
+  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, n: d.n, s: `${D.mensas[d.m].n}, ${d.d}`, e: () => hitEnd(price(d) && `CHF ${price(d)}`), img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
+  ...D.rooms.map((r) => ({ h: `#room-${r.i}`, n: rname(r), s: `Classroom${r.s ? `, ${r.s} seats` : ""}`, e: () => roomEnd(r), ic: "board", b: r.b, u: r.uni, w: rname(r), r: 1 })),
+  ...[...new Set([...D.spaces, ...D.rooms].map((x) => x.b))].map((b) => ({ h: `#map-study-${b}`, n: btitle(b), s: `Building, ${D.b[b].c}`, e: () => hitEnd(near(b)), img: render3(b), ic: "pin", b, u: D.b[b].u, k: tight(b), w: `${b} ${bname(b)} ${b === "HG" || b === "KOL" ? "Hauptgebäude" : ""}`, r: 0 })),
 ].map((x) => ({ ...x, a: tight(x.n), p: plainText(x.n), t: plainText(x.w), c: tight(x.w) })); };
 const lookUp = (q) => {
   const t = tight(q), W = plainText(q).split(/[^a-z0-9]+/).filter(Boolean); if (!t) return [];
@@ -1057,31 +1061,46 @@ const lookUp = (q) => {
   return INDEX.filter((x) => !S.uni || x.u === S.uni).map((x) => { const v = x.a === t || x.k === t ? 100 : x.a.startsWith(t) ? 70 : all(x.p) ? 55 : all(x.t) ? 35 : t.length > 2 && x.c.includes(t) ? 15 : 0; return [x, v && v + x.r]; })
     .filter((x) => x[1]).sort((a, b) => b[1] - a[1] || dist(a[0].b) - dist(b[0].b)).slice(0, 8).map((x) => x[0]);
 };
+// The full-screen search before you type: what you opened last, then what is open and has room near you
+const hitKey = (x) => `${x.h.split("-")[0]}|${x.n}`; // the numbers in the links change with the data, the names don't
+const recent = () => (store.get("recent", []) || []).map((k) => INDEX.find((x) => hitKey(x) === k)).filter(Boolean).slice(0, 3);
+const remember = (x) => store.set("recent", [hitKey(x), ...(store.get("recent", []) || []).filter((k) => k !== hitKey(x))].slice(0, 6));
+const closest = (L, n) => L.filter(ofUni).sort((a, b) => dist(a.b) - dist(b.b)).slice(0, n);
+const ideas = () => {
+  const hit = (type) => (x) => INDEX.find((y) => y.h === `#${type}-${x.i}`), level = (s) => isNow(S.t) ? s.pct : full(s, S.t);
+  const last = recent(), places = closest(D.spaces.filter((s) => !closedAt(s) && level(s) != null && level(s) < 80), 4);
+  const rooms = closest(D.rooms.filter((r) => !roomsShut(r.b) && freeTo(r, roomT(), S.day)), 3);
+  return [["Last opened", last], ["Study places with room", places.map(hit("place"))], ["Free classrooms", rooms.map(hit("room"))]]
+    .map(([title, L]) => [title, L.filter((x) => x && (L === last || !last.includes(x)))]).filter(([, L]) => L.length);
+};
 // The field sits in the header picture; from the menu it floats over the page, and on a phone it fills the screen
 const ask = $("#ask"), q = $("#q"), hits = $("#hits"); let found = [], on = -1;
-const askFull = () => { ask.classList.add("full"); document.body.classList.add("asking"); fitHits(); };
+const askFull = () => { ask.classList.add("full"); document.body.classList.add("asking"); fitHits(); showHits(); };
 const unfloat = () => {
   ask.classList.remove("full"); document.body.classList.remove("asking");
   if (ask.classList.contains("float")) { ask.classList.remove("float"); $("#askhome").append(ask); }
 };
 // The list ends above the edge of the window (phone: above the tab bar or the keyboard) and scrolls inside
 const fitHits = () => {
-  const view = visualViewport?.height || innerHeight; ask.style.setProperty("--view", `${Math.round(view)}px`); if (ask.classList.contains("full")) return;
+  const view = visualViewport?.height || innerHeight; ask.style.setProperty("--kb", `${Math.max(0, Math.round(document.documentElement.clientHeight - view))}px`); if (ask.classList.contains("full")) return;
   const r = ask.getBoundingClientRect(), edge = smallMap() ? 100 : 16, want = 330, room = view - r.bottom - 10 - edge;
   const up = ask.classList.contains("float") || room >= want ? 0 : Math.max(0, Math.min(want - room, r.top - 84));
   if (up) scrollBy(0, up); hits.style.maxHeight = `${Math.round(Math.max(180, Math.min(430, room + up)))}px`;
 };
+const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? `<img src="${esc(x.img)}" width="48" height="48" alt="">` : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span>${x.e()}</li>`;
 const showHits = () => {
-  found = lookUp(q.value); on = found.length ? 0 : -1; const open = !!tight(q.value), was = !hits.hidden; hits.hidden = !open; q.setAttribute("aria-expanded", open); if (open && !was) fitHits();
-  hits.innerHTML = found.map((x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? `<img src="${esc(x.img)}" width="48" height="48" alt="">` : `<span class="ic">${ic(x.ic)}</span>`}<span style="min-width:0"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span><em>${esc(x.e())}</em></li>`).join("") || `<li class="none" role="option" aria-disabled="true">Nothing found. Try a building like HG, or a dish like curry.</li>`; mark();
+  const typed = !!tight(q.value), groups = typed ? [["", lookUp(q.value)]] : ask.classList.contains("full") ? ideas() : [], was = !hits.hidden;
+  found = groups.flatMap(([, L]) => L); on = typed && found.length ? 0 : -1; let i = 0;
+  hits.hidden = !typed && !found.length; q.setAttribute("aria-expanded", !hits.hidden); if (!hits.hidden && !was) fitHits();
+  hits.innerHTML = groups.map(([title, L]) => (title ? `<li class="hg" role="presentation">${title}</li>` : "") + L.map((x) => hitRow(x, i++)).join("")).join("") || `<li class="none" role="option" aria-disabled="true">Nothing found. Try a building like HG, or a dish like curry.</li>`; mark();
 };
 const mark = () => { $$("[data-hit]", hits).forEach((li, i) => li.setAttribute("aria-selected", i === on)); on >= 0 && !hits.hidden ? q.setAttribute("aria-activedescendant", `hit${on}`) : q.removeAttribute("aria-activedescendant"); $(`#hit${on}`)?.scrollIntoView({ block: "nearest" }); };
 const shut = () => { hits.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); };
-const take = (i) => { const x = found[i]; if (!x) return; shut(); q.value = ""; unfloat(); $("#main").focus({ preventScroll: true }); go(x.h); };
-q.addEventListener("input", showHits); q.addEventListener("focus", () => { if (smallMap()) askFull(); if (q.value) showHits(); });
+const take = (i) => { const x = found[i]; if (!x) return; remember(x); shut(); q.value = ""; unfloat(); $("#main").focus({ preventScroll: true }); go(x.h); };
+q.addEventListener("input", showHits); q.addEventListener("focus", () => { if (smallMap()) askFull(); else if (q.value) showHits(); });
 addEventListener("resize", () => { if (!hits.hidden) fitHits(); }); visualViewport?.addEventListener("resize", () => { if (ask.classList.contains("full")) fitHits(); });
 q.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.hidden) return showHits(); if (found.length) { on = (on + (e.key === "ArrowDown" ? 1 : found.length - 1)) % found.length; mark(); } } else if (e.key === "Escape") { if (!hits.hidden) { e.preventDefault(); shut(); } else unfloat(); } });
-$("#ask").addEventListener("submit", (e) => { e.preventDefault(); if (tight(q.value)) take(on); else q.focus(); });
+$("#ask").addEventListener("submit", (e) => { e.preventDefault(); if (on >= 0) take(on); else if (ask.classList.contains("full")) q.blur(); else q.focus(); });
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#ask,#bsheet,#bsback")) { shut(); if (!e.target.closest("[data-act=find]")) unfloat(); } });
 $("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !ask.classList.contains("full")) shut(); });
 
