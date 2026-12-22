@@ -1088,6 +1088,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .trh .tr2 { display: flex; align-items: center; gap: 22px; flex: none; }
 .trh .fbtn3 { height: 44px; border-radius: var(--pill); }
 .wk2 { display: flex; align-items: center; gap: 12px; }
+.wk2 .cb { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); }
+.wk2 .flip .i { transform: scaleX(-1); }
 .wt { min-width: 150px; text-align: center; }
 .wt small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: var(--text-muted); }
 .wt b { font-size: 17px; font-weight: 800; }
@@ -1210,6 +1212,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .hc.fc span { padding: 0 4px; border-radius: 5px; background: var(--bg); color: var(--text); line-height: 1.35; }   /* number box so it stays readable */
 .hc.td { outline: 1.5px solid var(--text); outline-offset: 1.5px; }
 .hm .td { margin: 0 1px; }
+.hc[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1.5px; }   /* the chosen day */
+.hm .dh.on, .hmp-h .on { color: var(--on-selected); text-decoration: underline 3px var(--accent); text-underline-offset: 5px; }
 .hc:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 
 /* calmest day: its number and hours, then all days */
@@ -1225,8 +1229,9 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .hrs span { display: flex; align-items: flex-end; width: 25px; height: 120px; border-radius: 5px; background: var(--bg); overflow: hidden; }
 .hrs span i { width: 100%; border-radius: 5px; background: repeating-linear-gradient(135deg, var(--h2) 0 3px, var(--bg) 3px 6px); box-shadow: inset 0 0 0 2px var(--h3); }
 .days { display: flex; gap: 12px; margin-top: 16px; }
-.days>div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 0; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); font-size: 14px; font-weight: 900; }
-.days>div.on { background: var(--selected); border: 1.5px solid var(--accent); }
+.days>button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 0; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 900; }
+.days>.on { background: var(--selected); border: 1.5px solid var(--accent); }
+.days>[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1.5px; }
 .days b { font-size: 15px; font-weight: 900; }
 .days .t { display: flex; align-items: flex-end; width: 34px; height: 84px; border-radius: 8px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
 .days .t i { width: 100%; border-radius: 8px; background: var(--hc); }
@@ -1257,7 +1262,11 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
   .cmp { margin-left: auto; gap: 6px; height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--pill); background: var(--surface); font-size: 15px; }
   .cmp .i { width: 16px; height: 16px; }
   /* second row: the switch takes the width, the filter is only its symbol */
-  .trh .tr2 { align-items: center; gap: 10px; }
+  .trh .tr2 { flex-wrap: wrap; align-items: center; gap: 10px; }
+  .trh .wk2 { order: 3; flex: 1 1 100%; }
+  .wk2 .cb { width: 40px; height: 40px; }
+  .wt { flex: 1; min-width: 0; }
+  .wt b { font-size: 16px; }
   .trh .tr2>:first-child { flex: 1; min-width: 0; margin: 0; }
   .trendsv .seg2 button { min-width: 0; padding: 11px 0; }
   .trh .fbtn3 { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; }
@@ -1298,7 +1307,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
   .hrs span { width: 12px; height: 80px; }
   .hrs small { font-size: 9px; }
   .days { gap: 4px; }
-  .days>div { padding: 10px 0; border-radius: 12px; font-size: 11px; }
+  .days>button { padding: 10px 0; border-radius: 12px; font-size: 11px; }
   .days .t { width: 16px; height: 60px; border-radius: 5px; }
   .days .t i { border-radius: 5px; }
   .days b { font-size: 11.5px; }
