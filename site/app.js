@@ -153,9 +153,10 @@ const dayWord = (i) => i === WD ? "today" : `on ${DAYNAMES[i]}`;
 /* ---- One shape for everything: the rounded bar that fills up, and the slider with the same shape ---- */
 const tone3 = (p) => p == null ? "n" : p >= 80 ? "r" : p >= 50 ? "a" : "g";
 const meter = (p, share) => `<span class="meter ${share ? "g" : tone3(p)}" style="--p:${((p ?? 0) / 100).toFixed(3)}" aria-hidden="true"><i></i></span>`;
-const upd = (s, t) => !isNow(t) ? `<small class="upd">${t > T0() || !isToday() ? "predicted" : "usually"}</small>` : s.upd ? `<small class="upd">${s.upd.toDateString() === NOWD.toDateString() ? hm(s.upd.getHours() * 60 + s.upd.getMinutes()) : "earlier"}</small>` : "";
-const occ = (s, t = T0()) => { const p = isNow(t) ? s.pct : full(s, t); return `<div class="occ ${tone3(p)}" data-full="${s.i}">${meter(p)}<b>${p == null ? "No count" : `${p}% full`}</b>${p == null ? "" : upd(s, t)}</div>`; };
-const patchFull = (t) => { for (const e of $$("#main [data-full]")) { const s = D.spaces[+e.dataset.full], p = isNow(t) ? s.pct : full(s, t), m = $(".meter", e); e.className = `occ ${tone3(p)}`; m.className = `meter in ${tone3(p)}`; m.style.setProperty("--p", (p ?? 0) / 100); $("b", e).textContent = p == null ? "No count" : `${p}% full`; const u = $(".upd", e); if (u) u.outerHTML = p == null ? "<small class=\"upd\"></small>" : upd(s, t) || "<small class=\"upd\"></small>"; } };
+// next to "% full": says when the number is not a live count (empty for now)
+const upd = (t) => `<small class="upd">${isNow(t) ? "" : t > T0() || !isToday() ? "predicted" : "usually"}</small>`;
+const occ = (s, t = T0()) => { const p = isNow(t) ? s.pct : full(s, t); return `<div class="occ ${tone3(p)}" data-full="${s.i}">${meter(p)}<b>${p == null ? "No count" : `${p}% full`}</b>${p == null ? "" : upd(t)}</div>`; };
+const patchFull = (t) => { for (const e of $$("#main [data-full]")) { const s = D.spaces[+e.dataset.full], p = isNow(t) ? s.pct : full(s, t), m = $(".meter", e); e.className = `occ ${tone3(p)}`; m.className = `meter in ${tone3(p)}`; m.style.setProperty("--p", (p ?? 0) / 100); $("b", e).textContent = p == null ? "No count" : `${p}% full`; const u = $(".upd", e); if (u) u.outerHTML = p == null ? `<small class="upd"></small>` : upd(t); } };
 const SEATS = [0, 10, 20, 30, 60, 100, 150, 200], atNow = (t) => t === T0() && !WEEKEND() && NOW >= 420 && NOW < 1320 ? `Now, ${hm(NOW)}` : hm(t);
 const SAY = { t: atNow, mt: atNow, teaser: atNow, max: (v) => v >= 100 ? "Any" : `Up to ${v}%`, from: (v) => S.day === WD && v === T0() ? `Now, ${hm(NOW)}` : hm(v), dur: (v) => dur(v).replace(" h", v === 60 ? " hour" : " hours").replace("hours 30 min", "h 30"), seats: (v) => SEATS[v] ? `${SEATS[v]} or more` : "Any size", maxp: (v) => v >= 20 ? "Any price" : `CHF ${(+v).toFixed(2)}`, td: (v) => dur(v).replace(/ h$/, v === 60 ? " hour" : " hours") };
 const HOURT = () => { const a = T0(), L = [[a, a === T0() && !WEEKEND() && NOW >= 420 && NOW < 1320 ? "Now" : hm(a)]]; for (let h = Math.ceil((a + 90) / 120) * 2; h * 60 <= 1290; h += 2) L.push([h * 60, `${h}:00`]); return L; };
@@ -185,9 +186,9 @@ const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : bpic(s.
 const V = {}, R = {};
 const card = (s, eager, big) => {
   const t = S.t, p = isNow(t) ? s.pct : full(s, t), o = openAt(s, t);
-  return `<article class="card pc${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}<span class="chip onp wchip">${ic("walk")}${near(s.b)}</span>${heart(s.key, s.name)}</div>
+  return `<article class="card pc${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}</div>
     <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
-    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}${big ? `<div class="acts"><a class="btn main" href="#map-study-${s.b}">${ic("walk")}Show me the way</a>${route(s.b)}</div>` : ""}</div></article>`;
+    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}</div></article>`;
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
@@ -213,8 +214,8 @@ V.home = () => {
   return `<div class="wrap view"><div class="now">${tile("study", "book", "Study places", roomy, L.length, "counted places have room", "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, WEEKEND() || NOW >= CLOSE ? 0 : RM.length, "are free for the next hour", WEEKEND() ? "Weekend: see Monday’s free rooms" : "Buildings are closing")}${tile("mensa", "fork", "Mensa", open, ME.length, "mensas are open now", WEEKEND() ? "Weekend: menus for Monday" : "No menus for today")}</div>${only()}
     ${one ? `<div class="head sec0"><h2>Best place right now</h2><a class="btn sm" href="#study">All study places</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>No live count right now</h2><p>${META.updated ? `The last count came in at ${hm(META.updated.getHours() * 60 + META.updated.getMinutes())}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${META.updated.toLocaleDateString("en-GB")}`}.` : "The counts couldn’t be loaded."} The places and their usual levels are still there.</p><div class="nyb"><a class="btn main" href="#study">Look at study places</a>${resetBtn()}</div></div>`}
     ${bandHtml()}
-    ${rooms.length ? `<div class="head sec0"><h2>Free classrooms close by</h2><a class="btn sm" href="#rooms">All free classrooms</a></div><section class="bld" style="margin-top:0"><header>${bpic(hb, "thumb")}<div><h3>${esc(btitle(hb))}</h3><p>${near(hb)}, <strong>${free.filter((r) => r.b === hb).length} free</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, NOW, WD, 1)).join("")}</ul></section>` : homeNone("Free classrooms close by", "No classroom is free right now.")}
-    ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${WEEKEND() ? " on Monday" : ""}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", "No dishes with a photo at this time.")}</div>`;
+    ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${WEEKEND() ? " on Monday" : ""}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", "No dishes with a photo at this time.")}
+    ${rooms.length ? `<div class="head sec0"><h2>Free classrooms close by</h2><a class="btn sm" href="#rooms">All free classrooms</a></div><section class="bld" style="margin-top:0"><header>${bpic(hb, "thumb")}<div><h3>${esc(btitle(hb))}</h3><p>${near(hb)}, <strong>${free.filter((r) => r.b === hb).length} free</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, NOW, WD, 1)).join("")}</ul></section>` : homeNone("Free classrooms close by", "No classroom is free right now.")}</div>`;
 };
 
 /* ---- Study places ---- */
@@ -664,19 +665,20 @@ const loop3 = () => { cancelAnimationFrame(raf3); let t0 = performance.now(); co
 let force3 = 0;
 // home: the whole campus as a 3D model, tinted by how full the study buildings are at the time on the slider
 const bandT0 = () => (WEEKEND() ? 720 : Math.min(1260, Math.max(480, Math.ceil(T0() / 30) * 30)));
-const bandLab = (t) => `${t === bandT0() && !WEEKEND() ? "Now" : WEEKEND() ? "Mon" : "Today"}, ${hm(t === bandT0() && !WEEKEND() ? T0() : t)}`;
+const bandLab = (t) => WEEKEND() ? `Mon, ${hm(t)}` : t === bandT0() ? `Now, ${hm(T0())}` : hm(t);
 const BANDEND = 1290;
-const bandTicks = (t0) => [t0, ...[840, 960, 1080, 1200].filter((t) => t > t0 + 45), BANDEND].map((t) => `<span style="--x:${(t - t0) / (BANDEND - t0)}">${t === t0 && !WEEKEND() ? "Now" : hm(t)}</span>`).join("");
+const bandTicks = (t0) => [t0, ...[840, 960, 1080, 1200].filter((t) => t > t0 + 45)].map((t) => `<span style="--x:${(t - t0) / (BANDEND - t0)}">${t === t0 && !WEEKEND() ? "Now" : hm(t)}</span>`).join("");
 const bandHtml = () => {
   const t0 = bandT0(), dir = document.documentElement.dataset.mode === "dark" ? "bd" : "b";
   return `<section class="band"><div class="tx">
     <h2>See the whole campus at once</h2><p>Drag the time to see which buildings still have room ${WEEKEND() ? "on Monday" : "later today"}.</p>
-    <div class="slider"><input type="range" id="bandT" min="${t0}" max="${BANDEND}" step="30" value="${t0}" aria-label="Time" aria-valuetext="${bandLab(t0)}"><div class="ticks" aria-hidden="true">${bandTicks(t0)}</div></div>
-    <div class="lg"><span class="chip sel" id="bandL">${bandLab(t0)}</span><div class="grd" role="img" aria-label="Color scale: green empty, orange half full, red full"><i></i><span><span>0% empty</span><span>50% half full</span><span>100% full</span></span></div></div>
+    <div class="sl" style="--v:0"><div class="slh"><label for="bandT">Time</label><output id="bandL">${bandLab(t0)}</output></div>
+      <div class="slt"><i></i><input type="range" id="bandT" min="${t0}" max="${BANDEND}" step="30" value="${t0}" aria-valuetext="${bandLab(t0)}"></div>
+      <div class="slk" aria-hidden="true">${bandTicks(t0)}</div></div>
     <a class="btn main" href="#map">${ic("map")}Open the map</a></div>
     <a class="pic" id="band3" href="#map" aria-label="Open the campus map"><img src="img/${dir}/HG.webp" alt="" loading="lazy" onerror="this.src='img/b/HG.webp'"></a></section>`;
 };
-// a building's color: green when empty, orange half full, red from 80% on (j: 0 by day, 1 lit at night). Same stops as .grd
+// a building's color: green when empty, orange half full, red from 80% on (j: 0 by day, 1 lit at night). 80% is "full" everywhere
 const mixHex = (a, b, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
 const heat3 = (p, j) => p == null ? C3.n[j] : p < 50 ? mixHex(C3.g[j], C3.a[j], p / 50) : mixHex(C3.a[j], C3.r[j], Math.min(1, (p - 50) / 30));
 let bandRaf = 0, bandSeen = null;
@@ -693,7 +695,7 @@ const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset
     E3.fly({ x: (h[0] * 2 + u[0]) / 3, y: (h[1] * 2 + u[1]) / 3, d: smallMap() ? 1300 : 1050, az: 24, tilt: 50 }, true); bandPaint(true); E3.N.value = E3.night; E3.L.value = E3.lights; bandLoop();
   } catch (e) { console.warn(e); } };
 const bandWatch = () => { const box = $("#band3"); if (!box) return; bandSeen?.disconnect(); if (!("IntersectionObserver" in window)) { bandStart(); return; } bandSeen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { bandSeen.disconnect(); bandStart(); } }, { rootMargin: "300px" }); bandSeen.observe(box); };
-document.addEventListener("input", (e) => { if (e.target.id !== "bandT") return; const el = e.target, t = +el.value; el.setAttribute("aria-valuetext", bandLab(t)); $("#bandL").textContent = bandLab(t); bandPaint(false); });
+document.addEventListener("input", (e) => { if (e.target.id !== "bandT") return; const el = e.target, t = +el.value; el.closest(".sl").style.setProperty("--v", (t - el.min) / (el.max - el.min)); el.setAttribute("aria-valuetext", bandLab(t)); $("#bandL").textContent = bandLab(t); bandPaint(false); });
 addEventListener("resize", () => { if (S.tab === "home") bandSize(); });
 const startMap = async () => {
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");

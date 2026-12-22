@@ -740,7 +740,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .card h3{margin:10px 6px 0;font-size:14.5px}
 .card .line{flex-direction:column;gap:1px;margin:2px 6px 0;font-size:12px}
 .card .occ{margin:auto 6px 6px;padding-top:8px}
-.card .occ .upd{display:none}
 .card .heart{top:8px;right:8px;width:34px;height:34px}
 }
 
@@ -808,7 +807,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .ctl2.mn .vsw{grid-area:1/3/2/4;justify-self:end}
 .ctl2.mn .ctlN{grid-area:2/2/3/3;justify-self:start}
 .ctl2.mn .sortpill{grid-area:2/3/3/4;justify-self:end}
-.mv .dgrid .dc .ph{height:170px}
+.mv .dgrid .dc .ph{height:200px}
 }
 @media(max-width:760px){
 .ctl2.mn{grid-template-areas:"c b" "a a" "u u"}
@@ -818,7 +817,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .ctl2.mn .ctlC>span:not([class]){font-size:12px}
 .vsw button{flex:1;padding:8px 4px 10px;font-size:15px;text-align:center}
 /* two compact cards side by side: mensa, counter, name, tags, price and rating */
-.dc .ph{height:104px}
+.dc .ph{height:120px}
 .dc .db{padding:8px 6px 6px;gap:5px}
 .dc h3{font-size:14.5px;line-height:18px;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* line 1: mensa; line 2: counter and walk */
@@ -960,10 +959,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 }
 
 /* ==== New design (design/static.html) 4: Study places (cards, and the popup shared with classrooms and dishes) ==== */
-/* card: walking time on the photo on wide screens, in the meta line on phones */
-.card .ph .wchip{position:absolute;z-index:1;left:10px;top:10px;height:28px;padding:0 11px;gap:5px;font-size:12.5px;background:var(--scrim);color:var(--text);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.card .ph .wchip .i{width:15px;height:15px}
-.card .line .wl{display:none}
 /* popup pieces: panels on --surface-2, small caption headings, big number, sticky action row */
 .pd .gkh{margin:16px 0 8px;font-size:13px;font-weight:800;color:var(--text-muted)}
 .pd ul.gk{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:var(--surface-2)}
@@ -979,13 +974,14 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 @media(min-width:761px) and (max-width:999px){.grid:has(>.pc){grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* study place card (design .pc): free-floating, no box: just the picture and the text under it */
 .card.pc{background:none;border:0;border-radius:0;padding:0;overflow:visible}
-.card.pc:not(.big1) .ph{flex:none;height:160px}
+.card.pc:not(.big1) .ph{flex:none;height:210px}
 .pc .pb{display:flex;flex-direction:column;gap:6px;flex:1;padding:12px 2px 8px}
 .pc:not(.big1) .pb h3{margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pc:not(.big1) .pb .line{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:13px;font-weight:700;color:var(--text-muted)}
-.pc .pb .occ,.card.pc:not(.big1) .occ{display:flex;align-items:center;gap:10px;margin:auto 0 0;padding:0;font-size:14px;font-weight:800}
-.pc .occ .meter{flex:1}
-.pc .occ .upd{font-size:11.5px;color:var(--text-muted)}
+.pc .pb .line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 8px;margin:0;font-size:14px;font-weight:700;color:var(--text-muted)}
+.pc .pb .occ,.card.pc:not(.big1) .occ{display:flex;align-items:center;gap:10px;margin:auto 0 0;padding:4px 0 0;font-size:14px;font-weight:800}
+.card.pc .occ b{min-width:0;font-size:17px}
+.pc .occ .meter{flex:1;height:12px;border-radius:6px}
+.pc .occ .upd{font-size:11.5px;color:var(--text-muted)}.pc .occ .upd:empty{display:none}
 .pc .heart{box-shadow:none}
 /* no count for this time: no empty bar, a quiet label instead */
 .pc .occ.n .meter{display:none}.pc .occ.n b{flex:1;text-align:left;font-size:12px;font-weight:700;color:var(--text-muted)}
@@ -996,13 +992,12 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .nolive .shut,.nolive .shut .i{color:var(--danger)}
 .nolive small{margin-left:auto;padding:2px 8px;border-radius:var(--pill);background:var(--surface-2);color:var(--text-muted);font-size:11.5px;font-weight:700;white-space:nowrap}
 @media(max-width:760px){
-.card .ph .wchip{display:none}.card .line .wl{display:block}
 .card.pc{padding:0;border-radius:0}
-.card.pc:not(.big1) .ph{height:110px}
+.card.pc:not(.big1) .ph{height:130px}
 .pc .pb{gap:5px;padding:8px 2px 6px}
+.card.pc .occ b{font-size:14px}.pc .occ .meter{height:10px}
 .pc:not(.big1) .pb h3{font-size:14.5px}
-.pc:not(.big1) .pb .line{flex-direction:column;gap:1px;font-size:12px}
-.pc .occ .upd{display:none}
+.pc .pb .line{flex-direction:row;font-size:12px}
 .pc .heart{width:34px;height:34px}
 .nolive{gap:3px 10px;font-size:12px}
 .nolive small{margin-left:0}
@@ -1315,14 +1310,14 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .tcard .swa.fc { --bg: var(--surface-2); }
 
 /* ==== New design (design/static.html) 7: Main page ==== */
-/* --- hero: framed card. The hero itself must not clip, or the search results would be cut off --- */
-#hero.tall { display: flex; flex-direction: column; justify-content: flex-end; margin: 94px 24px 0; height: 400px; min-height: 0; padding: 32px; border-radius: 28px; color: var(--text); background: var(--surface-2); }
-#hero.tall .pics { border-radius: inherit; }
-:root[data-mode] #hero.tall .pics::after { background: linear-gradient(180deg, transparent 20%, color-mix(in srgb, var(--bg) 88%, transparent)); }
-#hero.tall .lead { position: relative; z-index: 5; bottom: auto; width: auto; margin: 0; }
+/* --- hero: the photo fills the width and runs under the top bar; text and search start where the cards start.
+   The hero itself must not clip, or the search results would be cut off --- */
+#hero.tall { display: flex; flex-direction: column; justify-content: flex-end; height: min(640px, 78vh); min-height: 480px; padding-bottom: 56px; color: var(--text); background: var(--surface-2); }
+:root[data-mode] #hero.tall .pics::after { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 40%, transparent) 45%, color-mix(in srgb, var(--bg) 94%, transparent)); }
+#hero.tall .lead { position: relative; z-index: 5; inset: auto; }
 #hero.tall .lead h1 { font-size: 60px; font-weight: 900; line-height: 1.05; letter-spacing: -1px; text-shadow: none; }
 #hero.tall .lead>p { margin-top: 12px; font-size: 17px; font-weight: 700; color: var(--text); text-shadow: none; }
-#hero.tall~#main { margin-top: 0; }
+#hero.tall~#main { margin-top: 0; border-radius: 0; }
 #hero.tall~#main .view { padding-top: 0; }
 
 /* --- search --- */
@@ -1334,12 +1329,12 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .ask .go { flex: none; background: var(--accent); color: var(--on-accent); }
 
 /* --- summary cards --- */
-.now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
-.now a { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); transition: background .25s; }
+.now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; padding-top: 32px; }
+.now a { display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); transition: background .25s; }
 .now a:hover { background: var(--surface-2); }
 .now span.t { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--accent); }
 .now p { margin: 0; font-size: 15px; font-weight: 800; }
-.now .meter { flex: none; }
+.now .meter { flex: none; height: 12px; border-radius: 6px; }
 
 /* --- section titles --- */
 #hero.tall~#main .head { flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 12px; margin: 36px 0 16px; }
@@ -1353,10 +1348,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .duo .big1 .ph { flex: 1; height: auto; min-height: 300px; aspect-ratio: auto; }
 .duo .big1 .pb { flex: none; }
 .duo .big1 h3 { margin: 0; font-size: 26px; letter-spacing: normal; }
-.duo .big1 .line { margin: 0; }
-.duo .big1 .acts { position: relative; z-index: 2; margin-top: 6px; }
 
-/* --- campus band: text, time slider and legend on the left, the campus on the right --- */
+/* --- campus band: text and time slider on the left, the campus on the right --- */
 .band { display: grid; grid-template-columns: 1fr 1.3fr; gap: 28px; margin-top: 40px; padding: 28px; border-radius: 28px; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .band .tx { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .band h2 { font-size: 40px; font-weight: 900; line-height: 1.05; letter-spacing: normal; }
@@ -1367,24 +1360,9 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .band .pic.live canvas { opacity: 1; }
 .band .pic.live img { opacity: 0; }
 
-/* time slider: a thin track with a 22px knob; the input is 34px high so it is easy to grab */
-.slider { width: 100%; margin: 16px 0 0; }
-.slider input { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 34px; margin: 0; background: none; cursor: pointer; }
-.slider input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
-.slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
-.slider input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 22px; height: 22px; margin-top: -8px; border: 3px solid var(--accent); border-radius: 50%; background: var(--bg); }
-.slider input::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border: 3px solid var(--accent); border-radius: 50%; background: var(--bg); }
-/* each label sits under the knob's place for that time (--x: 0 to 1) */
-.slider .ticks { position: relative; height: 18px; margin: 0 11px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
-.slider .ticks span { position: absolute; left: calc(var(--x) * 100%); transform: translateX(-50%); white-space: nowrap; }
-.slider .ticks span:first-child { transform: translateX(-11px); }
-.slider .ticks span:last-child { transform: translateX(calc(11px - 100%)); }
-
-/* legend: chosen time + color scale (same stops as heat3() in app.js) */
-.band .lg { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; gap: 10px 16px; margin: 22px 0; }
-.band .grd { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 220px; max-width: 320px; }
-.band .grd i { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--map-free), var(--map-mid) 50%, var(--map-full) 80%); }
-.band .grd span { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+/* the time slider is the shared one (.sl) */
+.band .sl { width: 100%; margin: 24px 0 22px; }
+.band .slk span:last-child:not(:first-child) { transform: translateX(-50%); }
 
 /* --- footer (every page) --- */
 .wrap.view { padding-bottom: 56px; }
@@ -1400,7 +1378,7 @@ footer p+p { margin-top: 8px; }
 footer p a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 760px) {
-  #hero.tall { margin: 72px 16px 0; height: 360px; padding: 20px; border-radius: 24px; }
+  #hero.tall { height: 500px; min-height: 0; padding-bottom: 28px; }
   #hero.tall .lead h1 { font-size: 34px; }
   #hero.tall .lead>p { font-size: 15px; }
   /* one row: the magnifier is left out here, the round button already shows it */
@@ -1411,14 +1389,13 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
   .ask label .i { display: none; }
   .ask small { white-space: nowrap; }
   .ask .go { width: 48px; height: 48px; }
-  .now { grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+  .now { grid-template-columns: 1fr; gap: 8px; padding-top: 20px; }
+  .now a { padding: 18px; }
   #hero.tall~#main .head { margin: 28px 0 12px; }
-  #hero.tall~#main .head h2 { font-size: 19px; }
+  #hero.tall~#main .head h2 { font-size: 19px !important; }
   .duo { grid-template-columns: 1fr 1fr; gap: 8px; }
   .duo .big1 { grid-column: span 2; grid-row: auto; }
   .duo .big1 .ph { min-height: 180px; border-radius: 18px !important; }
-  .duo .big1 .ph .wchip { display: flex; }
-  .duo .big1 .line .wl { display: none; }
   .duo .big1 h3 { font-size: 19px; }
   .band { grid-template-columns: 1fr; gap: 16px; margin-top: 28px; padding: 18px; border-radius: 24px; }
   .band h2 { font-size: 28px; }
@@ -1474,7 +1451,7 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
     linear-gradient(160deg, color-mix(in srgb, var(--ic) 30%, var(--surface-2)), var(--surface-2) 70%);
 }
 @media (min-width: 761px) {
-  .card:not(.big1) .ph { flex: none; height: 200px; aspect-ratio: auto; }
+  .card:not(.big1) .ph { flex: none; height: 225px; aspect-ratio: auto; }
 }
 
 /* --- favorite heart (round button) --- */
