@@ -920,7 +920,7 @@ const bandPaint = (fresh) => {
 const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now(); const f = () => { const box = $("#band3"); if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return; bandRaf = requestAnimationFrame(f); const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000)); t0 = t; if (!document.hidden && E3) E3.step(dt); }; bandRaf = requestAnimationFrame(f); };
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
 const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
-  try { await Promise.all([script("vendor/three.min.js"), script("map3d.js"), script("img/model/zentrum.js")]); if (S.tab !== "home" || !$("#band3")) return;
+  try { await Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script("img/model/zentrum.js")]); if (S.tab !== "home" || !$("#band3")) return;
     if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: look3().tree, winter: !!look3().snowGround }); }
     if (smallMap()) Object.keys(E3.S).forEach((k) => k !== "zentrum" && E3.free(k)); await E3.load("zentrum", window.MODEL.zentrum); const b2 = $("#band3"); if (S.tab !== "home" || !b2) return;
     b2.append(cv3); b2.classList.add("live"); bandSize(); const h = E3.q.M.spots.HG || [0, 0], u = E3.q.M.spots.KOL || h; E3.up.value = 1; E3.snowy = 0; E3.snow.value = 0;
@@ -932,7 +932,7 @@ addEventListener("resize", () => { if (S.tab === "home") bandSize(); });
 const startMap = async () => {
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
-    await Promise.all([script("vendor/three.min.js"), script("map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
+    await Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
     if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: look3().tree, winter: !!look3().snowGround }); }
     const first = !E3.S[key]; $("#gl").append(cv3); if (smallMap()) Object.keys(E3.S).forEach((k) => k !== key && E3.free(k)); await E3.load(key, window.MODEL[key]); if (me !== seq3 || !$("#gl")) return;
     E3.o.calm = calm.matches; sizeMap(); door3 = S.geo ? geoDoor() : homeDoor(); const b = S.mapb, v = fit(spots()); E3.fly(v, true); if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: v.d * 1.5, az: v.az - 34, tilt: 32 }); } else E3.up.value = 1;

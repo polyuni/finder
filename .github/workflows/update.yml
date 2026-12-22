@@ -128,8 +128,8 @@ jobs:
           # or script (GitHub Pages lets browsers keep files for 10 minutes).
           v=${GITHUB_SHA::7}
           sed -i -E "s#(href|src)=\"(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js)\"#\1=\"\2?v=$v\"#g" _site/*.html
-          sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" _site/*.js
-          sed -i -E "s#\"map3d\.js\"#\"map3d.js?v=$v\"#g" _site/app.js
+          sed -i -E "s#from \"\./([a-z/-]+\.js)\"#from \"./\1?v=$v\"#g" _site/*.js _site/js/map/*.js
+          sed -i -E "s#\"\./map3d\.js\"#\"./map3d.js?v=$v\"#g" _site/app.js
           # TEST MODE: remove before release (docs/TESTING.md)
           sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" _site/index.html
           sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" _site/js/test/*.js

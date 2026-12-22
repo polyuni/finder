@@ -58,10 +58,13 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       profiles.js: saved filter profiles, per page
                       clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events
                       addapp.js: "Add the app to your phone", when and what it shows
+                      js/map/: what moves on the 3D map. lines.js (which lines run where), network.js (finds their way on
+                      the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
+                      geometry.js and mesh.js (helpers)
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, forecast.py, special_days.txt, closures.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_menus.py, test_foodtrucks.py
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, forecast.py, special_days.txt, closures.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_menus.py, test_foodtrucks.py, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -160,6 +163,7 @@ Needs Python 3, curl and (for the tests) Node.
 ./scripts/fetch_live.sh && python3 scripts/scrape_rooms.py
 python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
+node scripts/check_paths.mjs             # 3D map: nothing drives or walks through walls, water, the ground or each other
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
