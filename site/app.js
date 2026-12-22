@@ -184,11 +184,23 @@ const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : bpic(s.
 
 /* ---- Start page ---- */
 const V = {}, R = {};
+// today in steps of 2 hours, a rough overview: full bars were measured, hatched ones are the forecast
+const avg5 = (L) => { const V = L.filter((v) => v != null); return V.length ? Math.round(V.reduce((a, b) => a + b, 0) / V.length / 5) * 5 : null; };
+const dayBars = (s) => {
+  const H = [8, 10, 12, 14, 16, 18, 20].map((h) => {
+    const K = [0, 1, 2, 3].map((i) => h * 2 + i), was = avg5(K.map((k) => k === NS ? s.pct : k < NS ? s.today?.[k] : null));
+    return { h, fc: was == null, v: was ?? avg5(K.map((k) => s.fc?.days?.[WD]?.[k])) };
+  });
+  if (H.every((x) => x.v == null)) return "";
+  const say = H.filter((x) => x.v != null).map((x) => `${x.h}:00 ${x.v}%${x.fc ? " expected" : ""}`).join(", ");
+  return `<div class="day2"><div class="dl"><b>Today</b><span><i class="swa"></i>Measured</span><span><i class="swa fc"></i>Forecast</span></div>
+    <div class="hrs" role="img" aria-label="${say}">${H.map((x) => `<div class="${x.fc ? "fc" : ""}"><span><i style="height:${x.v ?? 0}%"></i></span><small>${String(x.h).padStart(2, "0")}</small></div>`).join("")}</div></div>`;
+};
 const card = (s, eager, big) => {
   const t = S.t, p = isNow(t) ? s.pct : full(s, t), o = openAt(s, t);
   return `<article class="card pc${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}</div>
     <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
-    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}</div></article>`;
+    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}${big ? dayBars(s) : ""}</div></article>`;
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
@@ -514,7 +526,7 @@ const weekNo = (d) => { const x = new Date(`${d}T12:00`); x.setDate(x.getDate() 
 // Page title: name, campus and building, Study places / Classrooms, the week, filters
 const trendTop = (pred) => {
   const W = trendDays(), n = fcount("trends"), place = S.tb || (S.tra ? AREA[S.tra] : "");
-  return `<div class="trh"><div class="tl1">${ic(pred ? "spark" : "bars")}<h1>${pred ? "Prediction" : "Trends"}</h1><span class="in onlyd">in</span>
+  return `<div class="trh"><div class="tl1">${ic(pred ? "spark" : "trend")}<h1>${pred ? "Prediction" : "Trends"}</h1><span class="in onlyd">in</span>
       <button type="button" class="cmp" data-act="campsheet" data-for="trends" aria-label="Campus and building: ${esc(place || "all")}">${ic("pin")}<span class="onlyd">${esc(S.tb ? btitle(S.tb) : place || "All campuses")}</span><span class="onlyp">${esc(place || "All")}</span>${ic("down")}</button></div>
     <div class="tr2"><div class="seg2" role="group" aria-label="Trends for">${[["places", "Study places"], ["rooms", "Classrooms"]].map(([v, t]) => `<button type="button" data-sub="tr:${v}" data-k="tr:${v}" aria-pressed="${S.tr === v}">${t}</button>`).join("")}</div>
       <div class="wk2 onlyd">${tstat(`WEEK ${weekNo(D.days[0])}`, `${W[0].date} – ${W.at(-1).date}`)}</div>
@@ -678,13 +690,25 @@ const bandHtml = () => {
     <a class="btn main" href="#map">${ic("map")}Open the map</a></div>
     <a class="pic" id="band3" href="#map" aria-label="Open the campus map"><img src="img/${dir}/HG.webp" alt="" loading="lazy" onerror="this.src='img/b/HG.webp'"></a></section>`;
 };
-// a building's color: green when empty, orange half full, red from 80% on (j: 0 by day, 1 lit at night). 80% is "full" everywhere
+// a building's color: green when empty, orange half full, red from 80% on (80% is "full" everywhere)
 const mixHex = (a, b, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
-const heat3 = (p, j) => p == null ? C3.n[j] : p < 50 ? mixHex(C3.g[j], C3.a[j], p / 50) : mixHex(C3.a[j], C3.r[j], Math.min(1, (p - 50) / 30));
+const heat3 = (p, [g, a, r]) => p < 50 ? mixHex(g, a, p / 50) : mixHex(a, r, Math.min(1, (p - 50) / 30));
+// the three colors by day: strong ones (--map-*) in daylight, the softer ones of the Map page towards the evening
+const heatStops = (day) => { const css = getComputedStyle(document.documentElement); return [["g", "free"], ["a", "mid"], ["r", "full"]].map(([k, n]) => mixHex(C3[k][0], css.getPropertyValue(`--map-${n}`).trim(), day)); };
 let bandRaf = 0, bandSeen = null;
-const bandPaint = (fresh) => { if (!E3?.q || E3.key !== "zentrum") return; const el = $("#bandT"), t = el ? +el.value : bandT0(), day = WEEKEND() ? 0 : WD, tint = {};
-  for (const b of new Set(D.spaces.filter((x) => D.b[x.b]?.c === "Zentrum").map((x) => x.b))) { const P = inB("study", b).map((x) => (t === bandT0() && !WEEKEND() ? x.pct : full(x, t, day))).filter((v) => v != null), p = P.length ? Math.min(...P) : null, k = tone3(p); tint[b] = [heat3(p, 0), heat3(p, 1), p == null ? null : p / 100, C3[k][3]]; }
-  E3.tint(tint, fresh); E3.way(); E3.rings(null); E3.night = document.documentElement.dataset.mode === "dark" ? .84 + dusk(t) * .16 : 0; E3.lights = dusk(t); E3.dirty = true; };
+// how full a building is at a time: its emptiest open place. Now: the live count; later: the forecast from the counts of the past weeks
+const bandFull = (b, t, wd) => {
+  const now = t === bandT0() && !WEEKEND(), P = inB("study", b).filter((s) => openAt(s, t, wd) !== false).map((s) => now ? s.pct : usual(s, t, wd)).filter((v) => v != null);
+  return P.length ? Math.min(...P) : null;
+};
+const bandPaint = (fresh) => {
+  if (!E3?.q || E3.key !== "zentrum") return;
+  const el = $("#bandT"), t = el ? +el.value : bandT0(), wd = WEEKEND() ? 0 : WD, dark = document.documentElement.dataset.mode === "dark", day = dark ? 1 - dusk(t) : 1, stops = heatStops(day), lit = ["g", "a", "r"].map((k) => C3[k][1]), tint = {};
+  for (const b of new Set(D.spaces.filter((x) => D.b[x.b]?.c === "Zentrum").map((x) => x.b))) {
+    const p = bandFull(b, t, wd);
+    tint[b] = p == null ? C3.n : [heat3(p, stops), heat3(p, lit), p / 100, undefined, day];
+  }
+  E3.tint(tint, fresh); E3.way(); E3.rings(null); E3.night = dark ? .84 + dusk(t) * .16 : 0; E3.lights = dusk(t); E3.dirty = true; };
 const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now(); const f = () => { const box = $("#band3"); if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return; bandRaf = requestAnimationFrame(f); const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000)); t0 = t; if (!document.hidden && E3) E3.step(dt); }; bandRaf = requestAnimationFrame(f); };
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
 const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
@@ -916,7 +940,7 @@ scope.addEventListener("click", (e) => {
 });
 
 /* ---- Header, tabs and moving between pages ---- */
-const TABS = [["study", "book", "Study places", "Study"], ["rooms", "board", "Classrooms", "Rooms"], ["mensa", "fork", "Mensa", "Mensa"], ["map", "map", "Map", "Map"], ["trends", "bars", "Trends", "Trends"]];
+const TABS = [["study", "book", "Study places", "Study"], ["rooms", "board", "Classrooms", "Rooms"], ["mensa", "fork", "Mensa", "Mensa"], ["map", "map", "Map", "Map"], ["trends", "trend", "Trends", "Trends"]];
 const HEAD = { home: "Find your spot on campus", study: "Find a place to study", rooms: "Find a free classroom", mensa: () => `What’s for ${S.meal === "dinner" ? "dinner" : "lunch"} ${S.md === WD ? "today" : `on ${DAYNAMES[S.md]}`}`, map: "Campus map", trends: "Know when it’s quiet", predict: "What’s likely today", lab: "Try new ideas", saved: "Saved" };
 const sub = () => {
   const P = D.spaces.filter(ofUni), L = P.filter(TEST.live), roomy = L.filter((s) => s.pct < 50), close = roomy.filter((s) => walk(S.at, s.b) <= 15).length, mo = D.mensas.filter((m) => ofUni(m) && eatOpen(m)).length;

@@ -208,9 +208,11 @@ Lives in part 7 of `site/style.css`; markup in `V.home`, `card()` and
   round button already shows it), so both fields fit.
 - Study cards everywhere: the walking time is on the right of the text line, not on
   the photo; no update time next to "% full"; bigger bar and taller photo.
-- The big card has no buttons; lunch comes before the classrooms.
-- The campus picture is the live 3D model. Buildings go from green to
-  orange to red (`heat3()` in app.js), red from 80%, the "full" level used
+- The big card shows today in 2-hour bars (`dayBars()`): full = measured, hatched =
+  forecast. It has no buttons; lunch comes before the classrooms.
+- The campus picture is the live 3D model. Tracked buildings go from
+  green to orange to red (`heat3()` in app.js) in strong colors by day (`--map-*`);
+  in dark mode they get softer in the evening. Red from 80%, the "full" level used
   everywhere else. There is no legend.
 - The time slider is the shared slider (`.sl`), not the design's thin `.slider`.
 - Footer: the grid is on `footer .wrap`; the 56px / 40px above it is the bottom
