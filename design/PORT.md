@@ -211,8 +211,7 @@ Lives in part 7 of `site/style.css`; markup in `V.home`, `card()` and
 - The big card shows today in 2-hour bars (`dayBars()`): full = measured, hatched =
   forecast. It has no buttons; lunch comes before the classrooms.
 - The campus picture is the live 3D model. Tracked buildings go from
-  green to orange to red (`heat3()` in app.js) in strong colors by day (`--map-*`);
-  in dark mode they get softer in the evening. Red from 80%, the "full" level used
+  green to orange to red (`heat3()` in app.js), red from 80%, the "full" level used
   everywhere else. There is no legend.
 - The time slider is the shared slider (`.sl`), not the design's thin `.slider`.
 - Footer: the grid is on `footer .wrap`; the 56px / 40px above it is the bottom
