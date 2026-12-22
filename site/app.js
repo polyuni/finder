@@ -153,9 +153,10 @@ const dayWord = (i) => i === WD ? "today" : `on ${DAYNAMES[i]}`;
 /* ---- One shape for everything: the rounded bar that fills up, and the slider with the same shape ---- */
 const tone3 = (p) => p == null ? "n" : p >= 80 ? "r" : p >= 50 ? "a" : "g";
 const meter = (p, share) => `<span class="meter ${share ? "g" : tone3(p)}" style="--p:${((p ?? 0) / 100).toFixed(3)}" aria-hidden="true"><i></i></span>`;
-const upd = (s, t) => !isNow(t) ? `<small class="upd">${t > T0() || !isToday() ? "predicted" : "usually"}</small>` : s.upd ? `<small class="upd">${s.upd.toDateString() === NOWD.toDateString() ? hm(s.upd.getHours() * 60 + s.upd.getMinutes()) : "earlier"}</small>` : "";
-const occ = (s, t = T0()) => { const p = isNow(t) ? s.pct : full(s, t); return `<div class="occ ${tone3(p)}" data-full="${s.i}">${meter(p)}<b>${p == null ? "No count" : `${p}% full`}</b>${p == null ? "" : upd(s, t)}</div>`; };
-const patchFull = (t) => { for (const e of $$("#main [data-full]")) { const s = D.spaces[+e.dataset.full], p = isNow(t) ? s.pct : full(s, t), m = $(".meter", e); e.className = `occ ${tone3(p)}`; m.className = `meter in ${tone3(p)}`; m.style.setProperty("--p", (p ?? 0) / 100); $("b", e).textContent = p == null ? "No count" : `${p}% full`; const u = $(".upd", e); if (u) u.outerHTML = p == null ? "<small class=\"upd\"></small>" : upd(s, t) || "<small class=\"upd\"></small>"; } };
+// next to "% full": says when the number is not a live count (empty for now)
+const upd = (t) => `<small class="upd">${isNow(t) ? "" : t > T0() || !isToday() ? "predicted" : "usually"}</small>`;
+const occ = (s, t = T0()) => { const p = isNow(t) ? s.pct : full(s, t); return `<div class="occ ${tone3(p)}" data-full="${s.i}">${meter(p)}<b>${p == null ? "No count" : `${p}% full`}</b>${p == null ? "" : upd(t)}</div>`; };
+const patchFull = (t) => { for (const e of $$("#main [data-full]")) { const s = D.spaces[+e.dataset.full], p = isNow(t) ? s.pct : full(s, t), m = $(".meter", e); e.className = `occ ${tone3(p)}`; m.className = `meter in ${tone3(p)}`; m.style.setProperty("--p", (p ?? 0) / 100); $("b", e).textContent = p == null ? "No count" : `${p}% full`; const u = $(".upd", e); if (u) u.outerHTML = p == null ? `<small class="upd"></small>` : upd(t); } };
 const SEATS = [0, 10, 20, 30, 60, 100, 150, 200], atNow = (t) => t === T0() && !WEEKEND() && NOW >= 420 && NOW < 1320 ? `Now, ${hm(NOW)}` : hm(t);
 const SAY = { t: atNow, mt: atNow, teaser: atNow, max: (v) => v >= 100 ? "Any" : `Up to ${v}%`, from: (v) => S.day === WD && v === T0() ? `Now, ${hm(NOW)}` : hm(v), dur: (v) => dur(v).replace(" h", v === 60 ? " hour" : " hours").replace("hours 30 min", "h 30"), seats: (v) => SEATS[v] ? `${SEATS[v]} or more` : "Any size", maxp: (v) => v >= 20 ? "Any price" : `CHF ${(+v).toFixed(2)}`, td: (v) => dur(v).replace(/ h$/, v === 60 ? " hour" : " hours") };
 const HOURT = () => { const a = T0(), L = [[a, a === T0() && !WEEKEND() && NOW >= 420 && NOW < 1320 ? "Now" : hm(a)]]; for (let h = Math.ceil((a + 90) / 120) * 2; h * 60 <= 1290; h += 2) L.push([h * 60, `${h}:00`]); return L; };
@@ -185,9 +186,9 @@ const spic = (s, eager) => s.pic ? img(s.pic, render3(s.b), "", eager) : bpic(s.
 const V = {}, R = {};
 const card = (s, eager, big) => {
   const t = S.t, p = isNow(t) ? s.pct : full(s, t), o = openAt(s, t);
-  return `<article class="card pc${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}<span class="chip onp wchip">${ic("walk")}${near(s.b)}</span>${heart(s.key, s.name)}</div>
+  return `<article class="card pc${big ? " big1" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}</div>
     <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
-    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}${big ? `<div class="acts"><a class="btn main" href="#map-study-${s.b}">${ic("walk")}Show me the way</a>${route(s.b)}</div>` : ""}</div></article>`;
+    ${s.pct != null || (!isNow(t) && p != null) ? occ(s, t) : noLive(s, t, o)}</div></article>`;
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
