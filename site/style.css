@@ -1685,7 +1685,7 @@ dialog.sheet:has(.pd)>.close {
 .dc.b2 .fo { height: 18px; margin-top: 5px; padding: 0; border: 0; }
 .dc.b2 .price { font-size: 14px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc.b2 .price small { font-size: 10.5px; }
-.dc.b2 .rt, .dc.b2 .stars { color: var(--star); }
+.dc.b2 .rt, .dc.b2 .stars, .dc.b2 .rt.mine .stars .i { color: var(--star); }
 .dc.b2 .rt .i { width: 15px; height: 15px; }
 .dc.b2 .stars .i:not(:first-child) { display: none; }
 .dc.b2 .stars::after { display: inline; font-size: 13px; font-weight: 900; }
