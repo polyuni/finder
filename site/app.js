@@ -942,6 +942,7 @@ const lchart = (pts, o) => {
     ${dot == null ? "" : `<i class="cutd" style="left:${pc(o.cut).toFixed(2)}%;top:${(Y(dot) / LCH * 100).toFixed(2)}%"></i>`}</div>
     <div class="ax">${hours.join("")}${tick(o.cut, "cg", hm(o.cut))}</div><div class="lgd">${key}</div></div>`; };
 const gk = (i, t, s) => `<li><span class="sic gr">${ic(i)}</span><div><b>${t}</b>${s ? `<small>${s}</small>` : ""}</div></li>`;
+// The buttons at the bottom of a popup: they stay in place while the .pd above them scrolls
 const pfoot = (b, key, name, kind) => `<div class="pfoot"><a class="btn main" href="#map-${kind}-${b}" data-act="showmap">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}Directions</a>${key ? heart(key, name, "sq") : ""}</div>`;
 // The graph in a study place's popup: the same as on the Trends page, for one place
 const placeChart = (s, T, C, U) => {
@@ -964,7 +965,7 @@ const DETAIL = {
       ${!c?.to && (C.some((v) => v != null) || U.some((v) => v != null)) ? `<div class="tcard"><div class="tch"><b>Trend ${isToday() ? "today" : dayWord(S.tday)}</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${placeChart(s, T, C, U)}</div>` : ""}
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", c ? shutText(c) : "Opening hours", hrs.length ? hrs.map(esc).join("<br>") + (s.n ? "<br>Day and night with an ETH card" : "") : "On the library’s page")}${s.s ? gk("chair", `${s.s} seats`, "") : ""}${s.q.filter((q) => FEAT[q]).map((q) => gk(FEAT[q][0], FEAT[q][1], "")).join("")}</ul>
       ${also.length ? `<h3 class="gkh">Close to it</h3><ul class="rlist">${also.map((x) => [x, closedAt(x) ? null : x.pct, closedAt(x)]).map(([x, xp, xc]) => `<li><i class="dot ${tone3(xp)}"></i><a href="#place-${x.i}">${esc(x.name)}</a><small>${esc(near(x.b))}</small><em class="${tone3(xp)}">${xc ? shutText(xc) : xp == null ? (x.s ? `${x.s} seats` : "") : `${100 - xp}% free`}</em></li>`).join("")}</ul>` : ""}
-      ${pfoot(s.b, s.key, s.name, "study")}</div>`;
+      </div>${pfoot(s.b, s.key, s.name, "study")}`;
   },
   room(i) {
     const r = D.rooms[i]; if (!r) return ""; const c = roomsShut(r.b), d = TD(), t = WEEKEND() ? OPEN : Math.max(OPEN, Math.min(CLOSE, NOW)), e = freeTo(r, t, d), n = freeFrom(r, t, d), more = D.rooms.filter((o) => o !== r && o.b === r.b).map((o) => [o, freeTo(o, t, d)]).filter((x) => x[1] - t >= 30).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -974,7 +975,7 @@ const DETAIL = {
       <p class="xs">${r.s ? `${r.s} seats. ` : ""}${r.flex ? "Tables can be moved." : ""}</p>
       <div class="tcard"><div class="tch"><b>This week</b></div><div class="week">${ticks}${D.days.map((_, k) => `<b>${DAYNAMES[k].slice(0, 3)}</b><span>${bar(r, k, k === WD ? NOW : null).replace(/class=""/g, 'class="now"')}<span class="vh">Free ${pieces(r, k).filter((p) => p[2]).map(([a, b]) => `${hm(a)} to ${hm(b)}`).join(", ") || "never"}</span></span>`).join("")}</div><p class="key2"><span><i class="td"></i>Free</span><span><i></i>Booked</span></p></div>
       ${more.length && !c ? `<h3 class="gkh">Also free in ${r.b} ${WEEKEND() ? "on Monday" : "now"}</h3><ul class="rlist">${more.map(([o, x]) => `<li><i class="dot g"></i><a href="#room-${o.i}">${esc(rname(o))}</a><small>${o.s ? `${o.s} seats` : ""}</small><em>free until ${hm(x)}</em></li>`).join("")}</ul>` : ""}
-      ${pfoot(r.b, r.key, rname(r), "rooms")}</div>`;
+      </div>${pfoot(r.b, r.key, rname(r), "rooms")}`;
   },
   bld(b) {
     if (!D.b[b]) return ""; const c = roomsShut(b, D.days[S.day]), d = S.day, t = S.from, L = D.rooms.filter((r) => r.b === b && ofUni(r)).map((r) => [r, freeTo(r, t, d)]).sort((x, y) => (y[1] - t >= 30) - (x[1] - t >= 30) || y[1] - x[1] || y[0].s - x[0].s);
@@ -983,7 +984,7 @@ const DETAIL = {
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(bname(b))}</h2></div><p class="xs">${esc(b)} · ${esc(D.b[b].c)} · ${D.b[b].u === "uzh" ? "UZH" : "ETH"}</p>
       ${c ? `<div class="xshut">${shutTag(c)}</div>` : `<div class="big3 ${tone}"><b>${n} of ${L.length} free</b><small>${esc(when)}</small></div><div class="xbar ${tone}">${meter(p, 1).replace("meter g", `meter ${tone}`)}</div><p class="xs">Free means no booking for at least 30 minutes from ${hm(t)}.</p>`}
       <h3 class="gkh">Classrooms</h3><ul class="rlist rl2">${L.map(([r, e]) => roomTile(r, e, t, d)).join("") || `<li class="none">No classrooms listed</li>`}</ul>
-      ${pfoot(b, "", bname(b), "rooms")}</div>`;
+      </div>${pfoot(b, "", bname(b), "rooms")}`;
   },
   // TODO(data): "When it’s on" (next / last / every) needs d.when = { next, last, every } from the menu history; the panel stays hidden until then
   dish(i) {
@@ -999,7 +1000,7 @@ const DETAIL = {
       ${d.when ? `<h3 class="gkh">When it’s on</h3><div class="tcard"><div class="when">${[["Next", d.when.next], ["Last", d.when.last], ["Every", d.when.every]].map(([k, v]) => `<div><small>${k}</small><b>${esc(v || "–")}</b></div>`).join("")}</div></div>` : ""}
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", `${DAYNAMES[d.i]}, ${d.meal}`, h ? `${esc(m.n)} serves ${hm(h[0])} to ${hm(h[1])}` : "Closed that day")}${d.raw.orig ? gk("leaf", "Origin", esc(d.raw.orig)) : ""}${d.raw.allerg?.length ? gk("list", "Allergens", d.raw.allerg.map(esc).join(", ")) : ""}${m.link ? `<li><span class="sic gr">${ic("globe")}</span><div><b><a class="where" href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.n)}’s own page</a></b></div></li>` : ""}</ul>
       ${rest.length ? `<h3 class="gkh">More at ${esc(m.n)}</h3><ul class="rlist">${rest.map((o) => `<li><i class="dot" style="background:${MTAG[o.tags[0]]?.[1] || "var(--mu)"}"></i><a href="#dish-${o.id}">${esc(o.n)}</a><small>${o.l ? esc(o.l) : ""}</small><em>${price(o) ? `CHF ${price(o)}` : ""}</em></li>`).join("")}</ul>` : ""}
-      <div class="pfoot"><a class="btn main" href="#map-mensa-${m.b}" data-mfirst="${m.i}" data-act="showmap" data-k="mensa" data-b="${m.b}">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(m.b)}" target="_blank" rel="noopener">${ic("go")}Directions</a><button class="heart sq" type="button" data-dfav="${esc(id)}" aria-pressed="${mine.fav}" aria-label="Heart ${esc(d.n)}">${ic("heart")}</button></div></div>`;
+      </div><div class="pfoot"><a class="btn main" href="#map-mensa-${m.b}" data-mfirst="${m.i}" data-act="showmap" data-k="mensa" data-b="${m.b}">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(m.b)}" target="_blank" rel="noopener">${ic("go")}Directions</a><button class="heart sq" type="button" data-dfav="${esc(id)}" aria-pressed="${mine.fav}" aria-label="Heart ${esc(d.n)}">${ic("heart")}</button></div>`;
   },
 };
 
@@ -1037,7 +1038,7 @@ $("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.curren
 const sheet = $("#sheet"), prefs = $("#prefs"), scope = $("#scope"), X0 = `<button class="close" type="button" data-act="close" aria-label="Close">${ic("x")}</button>`; let tapped = null;
 const openSheet = (kind, id) => {
   const html = DETAIL[kind](kind === "bld" ? id : +id); if (!html) return false; const from = tapped?.isConnected ? tapped : null; tapped = null;
-  const put = () => { if (from) from.style.viewTransitionName = ""; sheet.innerHTML = X0 + html; if (!sheet.open) sheet.showModal(); $("#st").focus({ preventScroll: true }); sheet.scrollTop = 0; watch(sheet); };
+  const put = () => { if (from) from.style.viewTransitionName = ""; sheet.innerHTML = X0 + html; if (!sheet.open) sheet.showModal(); $("#st").focus({ preventScroll: true }); watch(sheet); };
   if (!from || sheet.open || !document.startViewTransition || calm.matches) { put(); return true; }
   from.style.viewTransitionName = "pic"; const v = document.startViewTransition(() => { put(); const im = $(".big img", sheet); if (im) im.style.viewTransitionName = "pic"; }); v.finished.finally(() => { const im = $(".big img", sheet); if (im) im.style.viewTransitionName = ""; }); v.ready.catch(() => {}); return true;
 };

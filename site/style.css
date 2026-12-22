@@ -1601,16 +1601,16 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
 /* --- popup (building / study place / dish) = design .ov.side .pop --- */
 dialog.sheet:has(.pd) { padding: 0; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px var(--shadow); cursor: default; }
 dialog.sheet:has(.pd)::backdrop { background: color-mix(in srgb, var(--overlay) 55%, transparent); }
-dialog.sheet:has(.pd)>.close {
-  position: sticky; top: 12px; left: auto; right: auto; z-index: 5;
-  float: right; margin: 12px 12px -56px 0;   /* takes no room: sits over the photo / title row */
-}
-.pd { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 0; }
-.pd>:not(.xph, .pfoot) { margin-left: 10px; margin-right: 10px; }
+/* .pd scrolls; the X above it and the buttons (.pfoot) below it stay in place */
+dialog.sheet[open]:has(.pd) { display: flex; flex-direction: column; overflow: hidden; }
+dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right: 12px; z-index: 5; float: none; margin: 0; }
+.pd { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 4px; padding: 6px 6px 16px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--track) transparent; }
+.pd>* { flex: none; }
+.pd>:not(.xph) { margin-left: 10px; margin-right: 10px; }
 .pd .xph { aspect-ratio: auto; height: 240px; border-radius: 24px; }
 .pd .pdh { margin-top: 16px; }
 .pdh h2 { flex: 1; font-size: 24px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pfoot { display: flex; gap: 8px; margin: 14px -6px 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+.pfoot { position: static; flex: none; display: flex; gap: 8px; margin: 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
 /* buttons shrink to fit; nothing sticks out of the popup */
 .pfoot .btn:not(.heart) { flex: 1 1 0; min-width: 0; padding: 0 10px; gap: 6px; white-space: nowrap; overflow: hidden; }
 @media (min-width: 761px) {
@@ -1624,7 +1624,7 @@ dialog.sheet:has(.pd)>.close {
   .pfoot .btn:not(.heart) { font-size: 14px; }
   dialog.sheet:has(.pd)::before { content: ""; position: absolute; z-index: 6; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
   dialog.sheet:has(.pd)>.close { background-color: var(--scrim); color: var(--text); }   /* over the title row, not the photo */
-  .pd { padding: 0 6px; }
+  .pd { padding: 0 6px 16px; }
   /* title row first, same 12px..56px band as the X */
   .pd .pdh { order: -1; margin-top: 0; min-height: 56px; padding: 12px 44px 0 0; }
   .pd .xph { height: 180px; border-radius: 20px; margin-top: 14px; }
