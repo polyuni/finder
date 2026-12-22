@@ -190,36 +190,30 @@ export const COMPONENTS = [
 
   // ---------- trends ----------
   { section: "trends", name: "Trends page title",
-    live: "app.js avgOf() trends view, trends.js head()", map: {
+    live: "app.js trendTop()", map: {
       ".trh": ".trh", ".trh .tl1": ".trh .tl1", ".trh .tl1>.i": ".trh .tl1>.i",
       ".trh h1": ".trh h1" } },
   { section: "trends", name: "Numbered section headers",
-    live: "app.js trends view (.tbh / .head)", map: {
+    live: "app.js trends sections (.head)", map: {
       ".sh": ".trendsv .head", ".sh h2": ".trendsv .head h2",
       ".sh .n": ".trendsv .head h2::before" } },
   { section: "trends", name: "Stats (label + big number)",
-    live: "app.js tstat()", map: { ".wt": ".tstat", ".wt small": ".tstat small", ".wt b": ".tstat b" } },
+    live: "app.js tstat()", map: { ".wt": ".wt", ".wt small": ".wt small", ".wt b": ".wt b" } },
   { section: "trends", name: "Now / big number / certainty",
-    live: "app.js trends view (.tbig)", map: {
-      ".now .l": [".tbig .tnow"], ".huge": [".tbig .huge", ".huge"], ".cert": [".cert"],
-      ".pq": [".pq"] } },
+    live: "app.js trendDay(), cert()", map: {
+      ".now .l": ".nowbox .l", ".huge": ".huge", ".cert": ".cert", ".pq": ".pq" } },
   { section: "trends", name: "Graphs (line chart)",
     live: "app.js lchart()", map: {
-      ".chart": [".tbig .lchart", ".lchart"], ".chart svg": [".lchart.big", ".lchart"],
-      ".chart .ax": [".lchart .ax", ".lchart text"] } },
+      ".chart": ".chart", ".chart svg": ".chart svg", ".chart .ax": ".chart .ax" } },
   { section: "trends", name: "Go-now cards (best pick)",
-    live: "app.js weekGrid() (.bet, .rank)", map: {
-      ".go3": [".bets", ".rank"], ".gc": [".bet"], ".gc.best-p": [".bet"],
-      ".bp": ".bet .bp", ".gc .bt": [".bet .bt"], ".pct": [".bet .pct"] } },
+    live: "app.js goNow(), goCard()", map: {
+      ".go3": ".go3", ".gc": ".gc", ".gc.best-p": ".gc.best-p",
+      ".bp": ".gc .bp", ".gc .bt": ".gc .bt", ".pct": ".pct" } },
   { section: "trends", name: "Week heat map",
-    live: "app.js weekGrid(), heatCell()", map: {
-      ".hm": ".wkg", ".hm .d>i": ".wkg button", ".hm .td>i": ".wkg button.on",
-      ".hm .fc>i": [".wkg button.fc"] } },
+    live: "app.js weekGrid(), cell(), heatCell()", map: {
+      ".hm": ".hm", ".hm .d>i": ".hc", ".hm .td>i": ".hc.td", ".hm .fc>i": ".hc.fc" } },
   { section: "trends", name: "Calmest day + hours/days bars",
-    live: "trends.js calmestDay(), weekly()", map: {
-      ".calm": [".trendsv .calm", ".calm"], ".hrs": [".hrs", ".trbars"],
-      ".days": [".days", ".trdays"] } },
+    live: "app.js calmestDay()", map: { ".calm": ".calm", ".hrs": ".hrs", ".days": ".days" } },
   { section: "trends", name: "Legend / scale",
-    live: "trends.js details() (.trkey)", map: {
-      ".lgd": [".lgd", ".trkey"], ".scale": [".scale"], ".sw": [".trkey i", ".key i"] } },
+    live: "app.js legend()", map: { ".lgd": ".lgd", ".scale": ".scale", ".sw": ".swa" } },
 ];
