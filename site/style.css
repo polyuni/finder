@@ -1100,11 +1100,13 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 /* numbered section headers, with the Trends / Prediction tabs in the first one */
 .trendsv { counter-reset: sec; }
 .trendsv .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 38px 0 0; padding-top: 14px; border-top: 1.5px solid var(--border); }
-.trendsv .trh+.head { margin-top: 0; padding-top: 0; border-top: 0; }
+.trendsv .tbody { margin-top: 0; }
+.trendsv .tbody .head { margin-top: 38px; }
+.trendsv .trh+.head { margin-top: 0; }
 .trendsv .head h2 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 23px !important; font-weight: 900; letter-spacing: -.3px; }
 .trendsv .head h2::before { counter-increment: sec; content: counter(sec, decimal-leading-zero); padding: 3px 9px; border-radius: var(--pill); background: var(--selected); color: var(--on-selected); font-size: 12px; font-weight: 800; }
 .trendsv .head p, .trendsv .head>small { font-size: 13px; font-weight: 700; color: var(--text-muted); }
-.trendsv .head+:is(.panel, .rank, .grid, .bld, .fills, .none-yet, .none-yet-s) { margin-top: 18px !important; }
+.trendsv .head+* { margin-top: 18px !important; }
 .trendsv .tswitch { display: flex; gap: 20px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
 .trendsv .tswitch a { flex: none; height: auto; padding: 0 0 5px; border-radius: 0; border-bottom: 3px solid transparent; background: none; box-shadow: none; font-size: 14px; font-weight: 800; color: var(--text-muted) !important; cursor: pointer; }
 .trendsv .tswitch a[aria-selected=true] { background: none !important; color: var(--text) !important; border-color: var(--accent); }
@@ -1287,7 +1289,9 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
   .trh .fbtn3 .ft { display: none; }
   .trh .fbtn3 b { top: -4px; right: 0; }
 
-  .trendsv .head { margin-top: 28px; }
+  .trendsv .head { flex-wrap: wrap; gap: 4px 12px; }
+  .trendsv .tbody .head { margin-top: 28px; }
+  .trendsv .head+* { margin-top: 14px !important; }
   .trendsv .head h2 { font-size: 19px !important; }
   .nowbox { flex-direction: column; gap: 16px; margin-top: 14px; }
   .nowbox .l { width: auto; }
@@ -1310,6 +1314,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
   .arrive img { grid-row: auto; }
   .arrive b { font-size: 19px; }
 
+  .hmp { margin-top: 14px; }
   .hmp-r { display: grid; grid-template-columns: repeat(var(--d), minmax(0, 1fr)); gap: 4px; }
   .hmp-h { margin-top: 4px; font-size: 11px; font-weight: 800; color: var(--text-muted); text-align: center; }
   .hmr { margin-top: 14px; }
