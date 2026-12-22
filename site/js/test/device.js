@@ -13,6 +13,7 @@ function geolocation() {
   const answer = (ok, no) => {
     const l = fake("location");
     if (l === "denied") return no?.({ code: 1, message: "denied (test mode)" });
+    if (!l?.at) return; // switched back in the meantime: the page is about to load again
     ok({ coords: { latitude: l.at[0], longitude: l.at[1], accuracy: 10 }, timestamp: Date.now() });
   };
   const faked = { getCurrentPosition: (ok, no) => setTimeout(answer, 200, ok, no), watchPosition: (ok, no) => { setTimeout(answer, 200, ok, no); return 0; }, clearWatch() {} };
