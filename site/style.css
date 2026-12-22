@@ -274,7 +274,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .spk{display:block;width:64px;height:16px;margin-top:4px;fill:none;stroke:var(--or);stroke-width:1.6}
 .xtags{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:12px 4px 4px;padding:0;font-size:12.5px;color:var(--mu)}.xtags li{display:flex;align-items:center;gap:6px}.xtags .i{width:14px;height:14px}
 .rlist{list-style:none;margin:4px 0;padding:0}.rlist li{display:grid;grid-template-columns:10px 1fr auto auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--ln);font-size:14px}.rlist li:last-child{border:0}.rlist a{font-weight:700;color:var(--tx)}.rlist small{color:var(--mu)}.rlist em{font-style:normal;font-size:12.5px;color:var(--gr);font-weight:700}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--mu)}.dot.g{background:var(--gr)}.dot.r{background:var(--rd)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mu)}.dot.g{background:var(--gr)}.dot.a{background:var(--warn)}.dot.r{background:var(--rd)}
 .li .act,.li.on .act{padding:12px 0 0!important;display:flex;gap:8px}.li .act .btn{flex:1;min-height:44px;border-radius:12px;font-weight:700}.li .act .btn.main{background:var(--gr)!important;color:var(--on-accent)!important}.li .act .btn.dir{background:var(--blb)!important;color:var(--bl)!important}
 .heart.sq{flex:none;width:44px;height:44px;border-radius:12px;background:var(--pkb);color:var(--pk);position:static}
 /* map pins and location marker */

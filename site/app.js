@@ -311,7 +311,9 @@ const ctlHead = (k, note = "", tabs = "") => { const [sk, L] = SORTS[k], cur = L
   <div class="sortpill"><button type="button" class="fh" data-act="favfirst" data-for="${k}" aria-pressed="${fav}" aria-label="Favorites first">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="${k}"><small>Sort</small>${ic(cur[2])}<span>${fav ? "Favorites" : cur[1]}</span>${ic("down")}</button></div>
   <p class="ctlC"><span class="sic gr">${ic(fav ? "heart" : cur[2])}</span><b>${fav ? "Favorites first" : `${cur[1]}${cur[0] === "near" ? " to you" : ""}`}</b><span class="sepd">·</span><span>${S.geo ? "Live location" : "Home base"}</span></p>${tabs}${note ? `<div class="ctlN">${note}</div>` : ""}</div>`; };
 const SX = `<button class="bsx" type="button" data-act="sheetx" aria-label="Close">${ic("x")}</button>`;
-const sheetOpen = (html, cls = "", at) => { sheetClose(); const an = at && innerWidth > 760; document.body.insertAdjacentHTML("beforeend", `<div class="bsback${an ? " clear" : ""}" id="bsback"></div><div class="bsheet ${cls}${an ? " anch" : ""}" id="bsheet" role="dialog" aria-modal="true"><i class="grab"></i>${/class="(pkx|mpx)"/.test(html) ? "" : SX}${html}</div>`); if (an) placePop($("#bsheet"), at); };
+const sheetIn = (html) => `<i class="grab"></i>${/class="(pkx|mpx)"/.test(html) ? "" : SX}${html}`;
+const sheetFill = (html) => { const b = $("#bsheet"); if (b) b.innerHTML = sheetIn(html); };
+const sheetOpen = (html, cls = "", at) => { sheetClose(); const an = at && innerWidth > 760; document.body.insertAdjacentHTML("beforeend", `<div class="bsback${an ? " clear" : ""}" id="bsback"></div><div class="bsheet ${cls}${an ? " anch" : ""}" id="bsheet" role="dialog" aria-modal="true">${sheetIn(html)}</div>`); if (an) placePop($("#bsheet"), at); };
 const placePop = (el, at) => { const r = at.getBoundingClientRect(), w = el.offsetWidth, x = r.left + w > innerWidth - 12 ? Math.max(12, r.right - w) : r.left; el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(Math.min(r.bottom + 8, innerHeight - el.offsetHeight - 12))}px`; };
 const sheetClose = () => { for (const id of ["bsheet", "bsback"]) { const e = $(`#${id}`); if (e) e.outerHTML = ""; } };
 const fchips = (k2, L, v) => `<div class="chips">${L.map(([x, t]) => `<button type="button" class="chip" data-act="fset" data-k2="${k2}" data-v="${x}" aria-pressed="${String(v) === String(x)}">${t}</button>`).join("")}</div>`;
@@ -328,7 +330,7 @@ const fsheetHtml = (k) => { const clr = k === "rooms" ? "clearrooms" : k === "me
     <small class="cap">MEAL</small>${fchips("meal", [["lunch", "Lunch"], ["dinner", "Dinner"]], S.meal)}<small class="cap">PRICES FOR</small>${fchips("pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg)}
     <small class="cap">LEAVE OUT DISHES WITH</small><label class="pks"><input type="text" data-words value="${esc(f.words || "")}" placeholder="e.g. curry, Tagessuppe" autocomplete="off"></label>
     ${mx ? `<p class="fnote">Some mensas are left out by an earlier filter. <button type="button" class="linkish" data-act="mxclear">Show every mensa</button></p>` : ""}<label class="tog"><input type="checkbox" data-trucks${store.get("showTrucks", false) ? " checked" : ""}> Show food trucks</label>${done}`; };
-document.addEventListener("click", (e) => { if (e.target.id === "bsback") { const k = $("#bsheet")?.dataset.k; sheetClose(); if (k) render(); } else if (e.target.closest?.("#bsheet [data-tchip], #bsheet [data-act=clear], #bsheet [data-act=clearrooms], #bsheet [data-act=clearmensa], #bsheet [data-act=cleartrends], #bsheet [data-act=fset], #bsheet [data-act=mprof]")) { const k = $("#bsheet")?.dataset.k; if (k) setTimeout(() => { const b = $("#bsheet"); if (b) { b.innerHTML = `<i class="grab"></i>${fsheetHtml(k)}`; } }, 30); } });
+document.addEventListener("click", (e) => { if (e.target.id === "bsback") { const k = $("#bsheet")?.dataset.k; sheetClose(); if (k) render(); } else if (e.target.closest?.("#bsheet [data-tchip], #bsheet [data-act=clear], #bsheet [data-act=clearrooms], #bsheet [data-act=clearmensa], #bsheet [data-act=cleartrends], #bsheet [data-act=fset], #bsheet [data-act=mprof]")) { const k = $("#bsheet")?.dataset.k; if (k) setTimeout(() => sheetFill(fsheetHtml(k)), 30); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheetClose(); });
 
 V.study = () => {
@@ -1176,7 +1178,7 @@ const weekdayPage = () => S.tab === "rooms" || S.tab === "mensa" || (S.tab === "
 const weekendPage = () => ["study", "map", "trends", "predict"].includes(S.tab) && !weekdayPage();
 const leaveWeekend = () => { if (!S.auto && wdOf(S.date) > 4 && !weekendPage()) putWhen(noWeekend(S.date), S.t); topChips(); };
 const set = (k, v) => {
-  S[k] = NUM.has(k) ? +v : v; if (k === "area") S.more = false; if (k === "uni") { S.area = S.ra = S.mra = ""; store.set("uni", v || "both"); index(); } if (k === "pg") store.set("priceGroup", +v); if (k === "md") S.mmore = false; if (k === "day" || k === "ra") S.bmore = false; if (k === "mapc" || k === "mapk") S.mapb = null;
+  S[k] = NUM.has(k) ? +v : v; if (k === "area") S.more = false; if (k === "uni") { S.area = S.ra = S.mra = S.tra = S.bf = S.rbf = S.mbf = S.tb = ""; store.set("uni", v || "both"); index(); } if (k === "pg") store.set("priceGroup", +v); if (k === "md") S.mmore = false; if (k === "day" || k === "ra") S.bmore = false; if (k === "mapc" || k === "mapk") S.mapb = null;
   if (k === "tr" || k === "mapk") leaveWeekend();
   if (k === "sort") store.set("ssort", v); if (k === "rsort") store.set("rsort", v); if (k === "msort") store.set("msort", v); if (k === "saved") store.set("savedTab", v);
   if (k === "meal" || k === "uni" || k === "pg") { head(); bubbles(); }
@@ -1288,8 +1290,8 @@ const ACT = {
   campsheet(b) { const k = b.dataset.for; S.pka = k === "at" ? areaOf(S.at) ?? "" : S[CAMPK[k]] ?? ""; sheetOpen(pkHtml(k), "pk", b.closest("#bsheet") ? $("#liveBtn") : b); $("#bsheet").dataset.pk = k; },
   pkclose() { sheetClose(); },
   sheetx() { const k = $("#bsheet")?.dataset.k; sheetClose(); if (k) render(); },
-  pkuni(b) { set("uni", b.dataset.v); S.pka = ""; $("#bsheet").innerHTML = `<i class="grab"></i>${pkHtml(b.dataset.for)}`; render(); },
-  pkarea(b) { const k = b.dataset.for; S.pka = b.dataset.v; if (k !== "at") { set(CAMPK[k], b.dataset.v); S[BFK[k]] = ""; render(); } $("#bsheet").innerHTML = `<i class="grab"></i>${pkHtml(k)}`; },
+  pkuni(b) { set("uni", b.dataset.v); S.pka = ""; sheetFill(pkHtml(b.dataset.for)); render(); },
+  pkarea(b) { const k = b.dataset.for; S.pka = b.dataset.v; if (k !== "at") { set(CAMPK[k], b.dataset.v); S[BFK[k]] = ""; render(); } sheetFill(pkHtml(k)); },
   pkb(b) { const k = b.dataset.for, v = b.dataset.v; if (k === "at") { store.set("homeMode", true); sheetClose(); moveTo(v); topChips(); return; } else { S[CAMPK[k]] = areaOf(v) || ""; S[BFK[k]] = S[BFK[k]] === v ? "" : v; } sheetClose(); if (S.tab === "map" && E3) { door3 = null; startMap(); } else render(); },
   mhide(b) { const h = $("#mv").classList.toggle("sidehid"); b.setAttribute("aria-expanded", !h); b.setAttribute("aria-label", h ? "Show panel" : "Hide panel"); setTimeout(() => { listHeight(); if (E3) { sizeMap(); E3.dirty = true; force3 = 1; } }, 380); },
   menu(b) { if ($("#dmenu")) return closeMenu(); const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark", row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`, tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
@@ -1320,7 +1322,7 @@ const ACT = {
   bmore() { S.bmore = true; fill(1); }, mmore() { S.mmore = true; fill(1); },
   fset(b) { const k = b.dataset.k2, v = b.dataset.v; if (k === "max") { const f = sf(); f.full = +v; setF("spaceF", f); S.max = +v; } else if (k === "sseats") { const f = sf(); f.seats = +v; setF("spaceF", f); } else set(k, v); if (k === "pg" || k === "meal") { head(); bubbles(); } if (S.tab === "trends") render(); else fill(1); },
   mprof(b) { const p = mprofs()[+b.dataset.v]; if (!p) return; const f = mh(), n = f.mx ? { mx: f.mx } : {}; for (const t of mensa.TAGS) if (p[1][t]) n[t] = p[1][t]; if (f.words) n.words = f.words; store.set("mensaHide", n); fill(1); },
-  mprofnew() { const f = mh(), p = Object.fromEntries(mensa.TAGS.filter((t) => tri(f[t])).map((t) => [t, tri(f[t])])); if (!Object.keys(p).length) return toast("Pick a dish type first, then save it as a profile"); const n = prompt("Name of this profile", "My lunch"); if (!n) return; store.set("mprof", [...(store.get("mprof", []) || []), [n.slice(0, 24), p]]); const s = $("#bsheet"); if (s) s.innerHTML = `<i class="grab"></i>${fsheetHtml("mensa")}`; },
+  mprofnew() { const f = mh(), p = Object.fromEntries(mensa.TAGS.filter((t) => tri(f[t])).map((t) => [t, tri(f[t])])); if (!Object.keys(p).length) return toast("Pick a dish type first, then save it as a profile"); const n = prompt("Name of this profile", "My lunch"); if (!n) return; store.set("mprof", [...(store.get("mprof", []) || []), [n.slice(0, 24), p]]); sheetFill(fsheetHtml("mensa")); },
   cleartrends() { S.td = 60; S.tlive = ""; render(); },
   mview(b) { S.mview = b.dataset.v; $$("[data-act=mview]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.mview)); fill(); },
   mtog(b) { const i = +b.dataset.v; S.mopen.has(i) ? S.mopen.delete(i) : S.mopen.add(i); fill(); },
