@@ -1,7 +1,7 @@
 /* Design tokens: the only place colors are defined (source: design/static.html).
    Light is :root, dark is :root[data-mode=dark] (index.html sets data-mode).
    Every colored background has a paired text color:
-   --accent/--on-accent, --selected/--on-selected, --link-bg/--link,
+   --accent/--on-accent, --selected/--on-selected, --tick/--on-tick, --link-bg/--link,
    --fav-bg/--fav, --fav/--on-fav, --here-bg/--here, --here/--on-here (a dish at one mensa only), --warn-bg/--warn, --danger-bg/--danger,
    --h1..2/--on-h-lo, --h3..5/--on-h-hi */
 
@@ -25,6 +25,8 @@
   --on-accent: #fff;
   --selected: #e0f1e7;
   --on-selected: #1d6b41;
+  --tick: #237a4b;
+  --on-tick: #fff;
   --link: #2457b8;
   --link-bg: #e3ecfb;
   --danger: #c63a2e;
@@ -81,6 +83,8 @@
   --on-accent: #0e1311;
   --selected: #1b3a2a;
   --on-selected: #8fd4a9;
+  --tick: #5a9c77;
+  --on-tick: #fff;
   --link: #7db2ff;
   --link-bg: #16253f;
   --danger: #ff8a7a;

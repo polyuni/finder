@@ -166,7 +166,7 @@ const mapsTo = (b) => `https://www.google.com/maps/dir/?api=1&travelmode=walking
 const uni0 = store.get("uni", "both");
 const S = { mmv: store.get("mmv", "dishes"), tlive: "", tra: "", tb: "", tab: "", prev: "home", at: store.get("at", "HG"), uni: uni0 === "eth" || uni0 === "uzh" ? uni0 : "", area: "", sort: store.get("ssort", "near"), more: false, live: false, day: 0, from: 540, dur: 60, seats: 0, ra: "", rsort: store.get("rsort", "near"), open: new Set(), bmore: false, md: 0, pg: [0, 1, 2].includes(store.get("priceGroup", 0)) ? store.get("priceGroup", 0) : 0, mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null, tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", false), fopen: "", geo: null, opts: false, saved: store.get("savedTab", "") };
 let favs = new Set(store.get("favs", []));
-const sf = () => store.get("spaceF", {}) || {}, rf = () => store.get("roomF", {}) || {}, mh = () => store.get("mensaHide", {}) || {};
+const sf = () => store.get("spaceF", {}) || {}, rf = () => store.get("roomF", {}) || {}, mh = () => { const { trucks, ...f } = store.get("mensaHide", {}) || {}; return f; }; // trucks: an older filter, now only the switch
 const setF = (k, f) => { for (const [x, v] of Object.entries(f)) if (v === 0 || v === "" || v == null) delete f[x]; store.set(k, f); };
 // S.auto: the pages follow the clock. It is off only while a day or time picked by hand is shown.
 const pickWhen = () => {
@@ -226,18 +226,15 @@ const glide = (q, fn) => { if (calm.matches) return fn(); const was = new Map($$
 /* ---- Filters: a button that opens the choices; each tag is tapped once for "only these", twice for "not these" ---- */
 const SF = [["open", "Open then", "clock", (s) => openAt(s, S.t, S.tday) === true && !closedAt(s)], ["live", "Live count", "live", (s) => s.pct != null], ["calm", "Not noisy", "quiet", (s) => !s.keys.has("um.laut")], ["sockets", "Many sockets", "sock", (s) => s.keys.has("aus.stromviel")], ["food", "Food inside", "fork", (s) => s.keys.has("food.mensa") || s.keys.has("food.cafeteria")], ["sun", "Daylight", "sun", (s) => s.keys.has("aus.fenster")], ["group", "Group work", "group", (s) => s.keys.has("work.coworking") || s.keys.has("work.gruppe")], ["wheel", "Wheelchair", "step", (s) => s.keys.has("aus.rollstuhl")], ["h24", "24 h with card", "card", (s) => s.n], ["fav", "Saved only", "heart", (s) => favs.has(s.key)]];
 const RF = [["lecture", "Lecture hall", "board", (r) => r.type === "lecture"], ["seminar", "Seminar room", "group", (r) => r.type === "seminar"], ["flex", "Movable tables", "chair", (r) => r.flex], ["fav", "Saved only", "heart", (r) => favs.has(r.key)]];
-const MTAG = { vegan: ["🌱", "#1f9d55"], vegi: ["🥦", "#5aa832"], beef: ["🐄", "#b5523b"], pork: ["🐖", "#d9738f"], poultry: ["🐔", "#d79a2b"], game: ["🦌", "#8a5a3c"], fish: ["🐟", "#2f7fc1"], soup: ["🍲", "#c77b30"], dessert: ["🍰", "#b65fc2"], buffet: ["⚖️", "#6b7280"], trucks: ["🚚", "#7c6f5a"] };
+const MTAG = { vegan: ["🌱", "#1f9d55"], vegi: ["🥦", "#5aa832"], beef: ["🐄", "#b5523b"], pork: ["🐖", "#d9738f"], poultry: ["🐔", "#d79a2b"], game: ["🦌", "#8a5a3c"], fish: ["🐟", "#2f7fc1"], soup: ["🍲", "#c77b30"], dessert: ["🍰", "#b65fc2"], buffet: ["🥗", "#6b7280"], trucks: ["🚚", "#7c6f5a"] };
 const tri = (v) => (v === 1 ? 1 : v === -1 || v === true ? -1 : 0);
 const triOk = (v, has) => v === 1 ? has : v === -1 ? !has : true;
-// The mark in front turns into a check or an x, so the chip keeps its width and nothing moves under your finger
-const tchip = (store_, k, t, i, v) => {
-  const mark = v === 1 ? ic("check") : v === -1 ? ic("x") : i.length > 2 ? ic(i) : `<i class="fdot ${mensa.TAGS.indexOf(k) < FOODS ? ttone(k) : "n"}"></i>`;
-  return `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}" aria-pressed="${v === 1}" title="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}">${mark}${t}</button>`;
-};
-const FOODS = 7; // of mensa.TAGS: vegan to fish; the rest are kinds of dishes
+// The state is behind the name: a check (only these) or an x (not these)
+const tchip = (store_, k, t, i, v) => `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}" aria-pressed="${v === 1}" title="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}">${i.length > 2 ? ic(i) : `<span class="emo">${i}</span>`}${t}${v ? `<i class="tmark">${ic(v === 1 ? "check" : "x")}</i>` : ""}</button>`;
+const DISHTYPES = ["beef", "pork", "poultry", "fish", "vegi", "vegan", "buffet", "soup", "dessert", "game"], dishName = (k) => k === "buffet" ? "Buffet" : mensa.TAG_LABEL[k];
 // The filters set on a page, as plain values: what the button counts and a profile keeps
 const filtersOf = (k) => {
-  const f = k === "study" ? sf() : k === "rooms" ? rf() : mh(), tags = k === "trends" ? [] : k === "mensa" ? mensa.TAGS : (k === "study" ? SF : RF).map(([x]) => x);
+  const f = k === "study" ? sf() : k === "rooms" ? rf() : mh(), tags = k === "trends" ? [] : k === "mensa" ? DISHTYPES : (k === "study" ? SF : RF).map(([x]) => x);
   const more = { study: { seats: f.seats, full: S.max < 100 && S.max }, rooms: { dur: S.dur !== 60 && S.dur, big: S.seats }, mensa: { words: (f.words || "").trim() }, trends: { td: S.td !== 60 && S.td, tlive: S.tlive } }[k];
   return Object.fromEntries([...tags.map((x) => [x, tri(f[x])]), ...Object.entries(more)].filter(([, v]) => v));
 };
@@ -368,13 +365,15 @@ const sheetClose = () => { popAt = null; for (const id of ["bsheet", "bsback"]) 
 const fsec = (title, body, hint = "") => `<section><small class="cap">${title}${hint ? ` <em>${hint}</em>` : ""}</small>${body}</section>`;
 const fseg = (k2, L, v) => `<div class="fseg">${L.map(([x, t]) => `<button type="button" data-act="fset" data-k2="${k2}" data-v="${x}" data-k="${k2}:${x}" aria-pressed="${String(v) === String(x)}">${t}</button>`).join("")}</div>`;
 const fchips = (st, f, L) => `<div class="chips">${L.map(([x, t, i]) => tchip(st, x, t, i, tri(f[x]))).join("")}</div>`;
-const dishChips = (from, to) => fchips("mensaHide", mh(), mensa.TAGS.slice(from, to).map((x) => [x, mensa.TAG_LABEL[x], MTAG[x][0]]));
-// "Save as profile" shows up once a filter is set; with one of your own profiles on, the same spot deletes it
+// Next to the title: Save as profile once a filter is set, Delete profile while a saved one is on. Up here nothing below moves
+const profileOn = (k) => profiles(k).find((p) => sameFilters(filtersOf(k), p.filters));
+const fspot = (k) => {
+  const on = profileOn(k); if (on) return `<button type="button" class="chip del" data-act="profdel" data-v="${esc(on.name)}" data-k="profspot">${ic("trash")}Delete profile</button>`;
+  return Object.keys(filtersOf(k)).length ? `<button type="button" class="chip new" data-act="profnew" data-k="profspot">${ic("plus")}Save as profile</button>` : "";
+};
 const fprofs = (k) => {
-  const now = filtersOf(k), L = profiles(k), on = L.findIndex((p) => sameFilters(now, p.filters));
-  const spot = on >= 0 ? (L[on].own ? `<button type="button" class="chip pspot del" data-act="profdel" data-v="${esc(L[on].name)}" data-k="profspot">${ic("trash")}Delete profile</button>` : "")
-    : Object.keys(now).length ? `<button type="button" class="chip pspot new" data-act="profnew" data-k="profspot">${ic("plus")}Save as profile</button>` : `<span class="pspot">Pick filters to save your own</span>`;
-  return `<div class="chips prof">${L.map((p, i) => `<button type="button" class="chip" data-act="prof" data-v="${i}" data-k="prof:${i}" aria-pressed="${i === on}">${esc(p.name)}</button>`).join("")}${spot}</div>`;
+  const L = profiles(k), on = profileOn(k)?.name; if (!L.length) return "";
+  return fsec("PROFILES", `<div class="chips prof">${L.map((p, i) => `<button type="button" class="chip" data-act="prof" data-v="${i}" data-k="prof:${i}" aria-pressed="${p.name === on}">${esc(p.name)}</button>`).join("")}</div>`);
 };
 const ffoot = (k) => { const n = fcount(k); return `<div class="ffoot"><button type="button" class="btn main onlyp" data-act="sheetdone">Show results</button><span class="fon onlyd">${n ? `${plural(n, "filter")} on` : "No filters on"}</span><button type="button" class="btn clrf" data-act="${FCLEAR[k]}" data-k="clear"${n ? "" : " disabled"}>Clear filters</button></div>`; };
 const FCLEAR = { study: "clear", rooms: "clearrooms", mensa: "clearmensa", trends: "cleartrends" };
@@ -384,13 +383,12 @@ const FSECS = {
   rooms: () => fsec("ROOM", fchips("roomF", rf(), RF)) + fsec("FREE FOR AT LEAST", fseg("dur", [[60, "1 h"], [120, "2 h"], [180, "3 h"], [240, "4 h"]], S.dur))
     + fsec("SEATS", fseg("seats", [[0, "Any"], [3, "30+"], [5, "100+"], [7, "200+"]], S.seats)),
   trends: () => fsec("STAY FOR", fseg("td", [[30, "30 min"], [60, "1 h"], [120, "2 h"], [240, "4 h"]], S.td)) + fsec("SHOW", fseg("tlive", [["", "All places"], ["1", "Counted live only"]], S.tlive || "")),
-  mensa: () => fsec("FOOD", dishChips(0, FOODS), "Tap once: only these. Twice: not these.") + fsec("DISHES", dishChips(FOODS))
-    + `<div class="fpair">${fsec("MEAL", fseg("meal", [["lunch", "Lunch"], ["dinner", "Dinner"]], S.meal))}${fsec("PRICES FOR", fseg("pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg))}</div>`
+  mensa: () => `<div class="fpair">${fsec("MEAL", fseg("meal", [["lunch", "Lunch"], ["dinner", "Dinner"]], S.meal))}${fsec("FOOD TRUCKS", `<label class="ftog"><span class="emo">${MTAG.trucks[0]}</span>Show<input type="checkbox" class="switch" data-trucks aria-label="Show food trucks"${trucksOn() ? " checked" : ""}></label>`)}</div>`
+    + fsec("DISH TYPE", fchips("mensaHide", mh(), DISHTYPES.map((x) => [x, dishName(x), MTAG[x][0]])), "Tap once: only these. Twice: not these.")
     + fsec("LEAVE OUT DISHES WITH", `<label class="pks"><input type="text" data-words value="${esc(mh().words || "")}" placeholder="e.g. curry, Tagessuppe" autocomplete="off" aria-label="Leave out dishes with these words"></label>`)
-    + (Object.values(mh().mx || {}).some(Boolean) ? `<p class="fnote">Some mensas are left out by an earlier filter. <button type="button" class="linkish" data-act="mxclear">Show every mensa</button></p>` : "")
-    + `<label class="ftog">Show food trucks<input type="checkbox" class="switch" data-trucks${store.get("showTrucks", false) ? " checked" : ""}></label>`,
+    + (Object.values(mh().mx || {}).some(Boolean) ? `<p class="fnote">Some mensas are left out by an earlier filter. <button type="button" class="linkish" data-act="mxclear">Show every mensa</button></p>` : ""),
 };
-const fsheetHtml = (k) => `<h3>Filters</h3><div class="fbody">${fsec("PROFILES", `<div id="fprofs">${fprofs(k)}</div>`)}${FSECS[k]()}</div>${ffoot(k)}`;
+const fsheetHtml = (k) => `<div class="fhd"><h3>Filters</h3><div id="fspot">${fspot(k)}</div></div><div class="fbody"><div id="fprofs">${fprofs(k)}</div>${FSECS[k]()}</div>${ffoot(k)}`;
 const fbtnNew = (k) => { const b = $(`.fbtn3[data-for="${k}"]`); if (b) b.outerHTML = filterBtn(k); placePop(); };
 // After a tap: the popup shows the new state, at the same scroll position and with the same button focused
 const fsheetNew = (k, focus) => {
@@ -457,7 +455,7 @@ const eats = (d) => { const m = D.mensas[d.m]; return ofUni(m) && d.meal === S.m
 const cost = (d) => d.p?.[S.pg] ?? 99, menu = (day) => D.dishes.filter((d) => d.i === day && eats(d) && (!S.mra || areaOf(D.mensas[d.m].b) === S.mra) && (!S.mbf || D.mensas[d.m].b === S.mbf));
 const MSORT = { near: (a, b) => dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b) || cost(a) - cost(b), cheap: (a, b) => cost(a) - cost(b) || dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b), fav: (a, b) => me(b).fav - me(a).fav || me(b).r - me(a).r || dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b), rating: (a, b) => (score(b)?.v || 0) - (score(a)?.v || 0) || (score(b)?.n || 0) - (score(a)?.n || 0) || cost(a) - cost(b) };
 const plates = (day, meal = S.meal) => { const was = S.meal; S.meal = meal; const L = menu(day).filter((d) => d.pic && !d.w && cost(d) >= 4 && (S.msort !== "near" || walk(S.at, D.mensas[d.m].b) <= 15)); S.meal = was; return L.sort(MSORT[S.msort] || MSORT.near).filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 8); };
-const trucksOn = () => store.get("showTrucks", false) || tri(mh().trucks) === 1;
+const trucksOn = () => store.get("showTrucks", false);
 const truckList = () => { if (!trucksOn() || !RAW.trucks) return []; const day = D.days[S.md]; return mensa.truckVisits(RAW.trucks, { favOnly: false }, { uni: S.uni || "both", campuses: [], hide: mh(), q: "" }).filter((v) => v.date === day && (!S.mra || areaOf(RAW.trucks.places[v.place]?.building) === S.mra)); };
 // Mensa in the design: "Dishes only" (cards) or "Mensas" (one box per mensa that opens to its dishes)
 // Diet tag tone (design): fish blue, pork pink, other meat orange, everything else green
@@ -1432,7 +1430,7 @@ const ACT = {
   fset(b) { const k = b.dataset.k2, v = b.dataset.v; if (k === "max") { const f = sf(); f.full = +v; setF("spaceF", f); S.max = +v; } else if (k === "sseats") { const f = sf(); f.seats = +v; setF("spaceF", f); } else set(k, v); if (k === "pg" || k === "meal") { head(); bubbles(); } if (S.tab === "trends") render("-"); else fill(1); },
   // a profile that is on goes off again: no filters
   prof(b) { const k = $("#bsheet").dataset.k, p = profiles(k)[+b.dataset.v]; if (!p) return; useFilters(k, sameFilters(filtersOf(k), p.filters) ? (p.filters.words ? { words: "" } : {}) : p.filters); if (S.tab === "trends") render("-"); else fill(1); },
-  profnew(b) { const eg = { study: "Quiet library", rooms: "Big room", mensa: "My lunch", trends: "Short stay" }[$("#bsheet").dataset.k]; b.outerHTML = `<form class="pform" id="pform"><input type="text" maxlength="24" placeholder="Name, e.g. ${eg}" aria-label="Name of the profile" autocomplete="off" enterkeyhint="done"><button class="btn main">Save</button></form>`; $("#pform input").focus(); },
+  profnew(b) { const eg = { study: "Quiet library", rooms: "Big room", mensa: "My lunch", trends: "Short stay" }[$("#bsheet").dataset.k]; b.outerHTML = ""; $("#bsheet .fhd").insertAdjacentHTML("afterend", `<form class="pform" id="pform"><input type="text" maxlength="24" placeholder="Name, e.g. ${eg}" aria-label="Name of the profile" autocomplete="off" enterkeyhint="done"><button class="btn main">Save</button></form>`); $("#pform input").focus(); placePop(); },
   profdel(b) { dropProfile($("#bsheet").dataset.k, b.dataset.v); toast(`“${b.dataset.v}” deleted, its filters are still on`); },
   cleartrends() { S.td = 60; S.tlive = ""; render("-", "Filters cleared"); },
   mview(b) { S.mview = b.dataset.v; $$("[data-act=mview]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.mview)); fill(); },
@@ -1453,7 +1451,7 @@ const slide = (e) => {
   if (k === "maxp") { const f = mh(); f.max = v >= 20 ? null : v; setF("mensaHide", f); }
   if (k === "t" && S.tab === "study") soon(() => patchFull(v)); else if (prefs.open) { /* the sheet in the Lab */ } else soon(() => fill(S.tab === "trends"));
 };
-document.addEventListener("input", (e) => { if (e.target.dataset?.range) { if (e.isTrusted) stopPlay(); slide(e.target); } if (e.target.matches?.("[data-words]")) { clearTimeout(slide.w); slide.w = setTimeout(() => { const f = mh(); f.words = e.target.value; setF("mensaHide", f); fill(); if ($("#fprofs")) { $("#fprofs").innerHTML = fprofs("mensa"); $("#bsheet .ffoot").outerHTML = ffoot("mensa"); fbtnNew("mensa"); } }, 400); } });
+document.addEventListener("input", (e) => { if (e.target.dataset?.range) { if (e.isTrusted) stopPlay(); slide(e.target); } if (e.target.matches?.("[data-words]")) { clearTimeout(slide.w); slide.w = setTimeout(() => { const f = mh(); f.words = e.target.value; setF("mensaHide", f); fill(); if ($("#fprofs")) { $("#fspot").innerHTML = fspot("mensa"); $("#fprofs").innerHTML = fprofs("mensa"); $("#bsheet .ffoot").outerHTML = ffoot("mensa"); fbtnNew("mensa"); } }, 400); } });
 /* play the day */
 let playT = 0; const stopPlay = () => { if (!playT) return; clearInterval(playT); playT = 0; const b = $(".play"); if (b) { b.innerHTML = ic("play"); b.setAttribute("aria-label", "Play the day"); } };
 const play = (k) => { const e = $(`[data-range="${k}"]`), b = $(".play"); if (!e) return; if (+e.value >= +e.max) { e.value = e.min; slide(e); } b.innerHTML = ic("pause"); b.setAttribute("aria-label", "Pause"); playT = setInterval(() => { if (!e.isConnected || +e.value >= +e.max) return stopPlay(); e.value = +e.value + +e.step; slide(e); }, 620); };
@@ -1472,7 +1470,7 @@ document.addEventListener("click", (e) => {
   else if (d.wk) { const [date, t] = d.wk.split("|"); pickTrendDay(date, +t); }
   else if (d.lab) { const [k, v] = d.lab.split(":"); LB[k] = k === "area" ? v : v === "" ? null : +v; if (k === "day") LB.t = null; render(); const det = b.closest("details"); if (det) det.open = false; }
   else if (d.sub) { const [k, v] = d.sub.split(":"); if (String(S[k]) === v) return; set(k, v); if (R[S.tab] && !["tr", "meal", "saved", "pg"].includes(k) && !(S.tab === "trends" && k === "tday" && S.tr === "places")) { for (const x of $$(`[data-subs="${k}"] button`)) x.setAttribute("aria-pressed", x === b); b.scrollIntoView({ block: "nearest", inline: "center", behavior: calm.matches ? "auto" : "smooth" }); if (k === "day") { if (S.day === WD) S.from = Math.max(480, Math.min(1260, T0())); const s = $("#sl-from"); if (s) { s.value = S.from; knob(s); } } if (k === "tday" && S.tr === "rooms") fillCols(); else fill(1); $("#say").textContent = count() || ""; } else render(d.k); }
-  else if (d.tchip) { const [st, k] = d.tchip.split(":"), f = store.get(st, {}) || {}, v = tri(f[k]); f[k] = v === 0 ? 1 : v === 1 ? -1 : 0; setF(st, f); const n = tri(f[k]), lbl = b.textContent.trim(); b.outerHTML = tchip(st, k, st === "mensaHide" ? mensa.TAG_LABEL[k] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[1], st === "mensaHide" ? MTAG[k][0] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[2], n); void lbl; if (prefs.open) return; fill(1); fcnt(); if (S.tab === "study") numbers(); $("#say").textContent = count() || ""; }
+  else if (d.tchip) { const [st, k] = d.tchip.split(":"), f = store.get(st, {}) || {}, v = tri(f[k]); f[k] = v === 0 ? 1 : v === 1 ? -1 : 0; setF(st, f); const n = tri(f[k]), lbl = b.textContent.trim(); b.outerHTML = tchip(st, k, st === "mensaHide" ? dishName(k) : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[1], st === "mensaHide" ? MTAG[k][0] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[2], n); void lbl; if (prefs.open) return; fill(1); fcnt(); if (S.tab === "study") numbers(); $("#say").textContent = count() || ""; }
   else if (d.pin) { if (e.detail && moved > 7 && b.matches(".pin")) return; pick(d.pin, b.closest("#mlist") ? "list" : "pin"); }
   else if (d.zoom && E3?.q) { E3.follow = null; if (d.zoom === "turn") E3.fly({ az: E3.g.az + 45 }); else if (d.zoom === "me") { if (door3) E3.fly({ x: door3[0], y: door3[1], d: 900, az: 20, tilt: 46 }); else if (!S.geo && D.b[S.at] && D.b[S.at].c !== S.mapc) { S.mapc = D.b[S.at].c; S.mapb = null; render(); } } else E3.zoom(+d.zoom); }
 });
