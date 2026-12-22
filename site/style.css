@@ -1391,12 +1391,12 @@ footer p+p { margin-top: 8px; }
 footer p a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 760px) {
-  #hero.tall { height: 500px; min-height: 0; padding-bottom: 28px; }
+  /* every page: a low picture, so the title and the search sit high */
+  .hero { height: calc(335px + env(safe-area-inset-top)); }
+  .hero .lead { bottom: 48px; }
+  #hero.tall { height: calc(410px + env(safe-area-inset-top)); min-height: 0; padding-bottom: 28px; }
   #hero.tall .lead h1 { font-size: 34px; }
   #hero.tall .lead>p { font-size: 15px; }
-  /* Classrooms: a lower picture, so the title and the search sit higher */
-  .hero.rms { height: calc(335px + env(safe-area-inset-top)); }
-  .hero.rms .lead { bottom: 48px; }
   /* one row: the magnifier is left out here, the round button already shows it */
   .ask { flex-wrap: nowrap; height: 60px; }
   .ask label, .ask .at { order: 0; padding: 0 10px; border-top: 0; }

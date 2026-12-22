@@ -1154,7 +1154,7 @@ const fill = (how) => { const el = $("#res"); if (!el || !R[S.tab]) return S.tab
 const show = (tab) => {
   const first = !$("#main").firstChild, same = S.tab === tab; stopPlay(); if (S.tab === "map" && tab !== "map") { seq3++; S.mapb = null; S.opts = false; } if (tab !== "saved") S.prev = tab; S.tab = tab; leaveWeekend(); S.fopen = ""; unfloat();
   $$("#tabs a").forEach((a) => a.getAttribute("href") === `#${tab === "predict" ? "trends" : tab}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); pill(); badge();
-  const map = tab === "map", h = $("#hero"), l = $(".lead"); document.body.classList.toggle("mapon", map); window.setLook(); h.hidden = map; $("#foot").hidden = map; h.classList.toggle("tall", tab === "home"); h.classList.toggle("eat", tab === "mensa"); h.classList.toggle("rms", tab === "rooms");
+  const map = tab === "map", h = $("#hero"), l = $(".lead"); document.body.classList.toggle("mapon", map); window.setLook(); h.hidden = map; $("#foot").hidden = map; h.classList.toggle("tall", tab === "home"); h.classList.toggle("eat", tab === "mensa");
   head(); if (!same) { l.classList.remove("swap"); void l.offsetWidth; l.classList.add("swap"); }
   loadPic(tab); $$("img", pics).forEach((im) => im.classList.toggle("on", im.dataset.pic === tab)); render(); if (!same) scrollTo({ top: 0, behavior: "instant" }); seek(); if (!first && !same && document.activeElement === document.body) $("#main").focus({ preventScroll: true });
 };
