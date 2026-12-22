@@ -344,25 +344,38 @@ const loadRatings = async () => { if (!sync.SYNC_URL) return; try { const r = aw
 const devId = () => { let v = store.get("dev", ""); if (!/^[a-z0-9]{16,40}$/.test(v)) { v = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(36).padStart(2, "0")).join(""); store.set("dev", v); } return v; };
 const pushRating = (key, r) => { if (!sync.SYNC_URL || !key) return; fetch(`${sync.SYNC_URL}/ratings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device: devId(), key, r }) }).then((x) => x.ok ? x.json() : null).then((j) => { if (!j) return; if (j.rating) RAT[key] = j.rating; else delete RAT[key]; }).catch(() => {}); };
 const score = (d) => { const c = RAT[d.key], r = me(d).r; return Array.isArray(c) && c[1] > 0 ? { v: c[0], n: c[1], r } : r ? { v: r, n: 0, r } : null; };
-const rate2 = (d) => { const s = score(d), id = RAW.menus ? mensa.dishId(d.raw) : ""; return `<button type="button" class="rt${s ? "" : " none"}${s?.r ? " mine" : ""}" data-rate="${esc(id)}" aria-label="${s ? `Rated ${s.v.toFixed(1)}${s.n ? ` by ${plural(s.n, "person", "people")}` : " by you"}. Rate it` : `Rate ${esc(d.n)}`}" title="${s ? (s.n ? `${s.v.toFixed(1)} from ${plural(s.n, "rating")}` : "Your rating") : "Rate this dish"}">${s ? `<span class="stars" data-n="${s.v.toFixed(1)}">${[1, 2, 3, 4, 5].map((n) => n <= Math.round(s.v) ? ic("star") : ic("star").replace('class="i"', 'class="i o"')).join("")}</span>` : `${ic("star")}<span>Rate</span>`}</button>`; };
+const rate2 = (d) => { const s = score(d), id = RAW.menus ? mensa.dishId(d.raw) : ""; return `<button type="button" class="rt${s ? "" : " none"}${s?.r ? " mine" : ""}" data-rate="${esc(id)}" aria-label="${s ? `Rated ${s.v.toFixed(1)}${s.n ? ` by ${plural(s.n, "person", "people")}` : " by you"}. Rate it` : `Rate ${esc(d.n)}`}" title="${s ? (s.n ? `${s.v.toFixed(1)} from ${plural(s.n, "rating")}` : "Your rating") : "Rate this dish"}">${s ? `<span class="stars" data-n="${s.v.toFixed(1).replace(".0", "")}">${[1, 2, 3, 4, 5].map((n) => n <= Math.round(s.v) ? ic("star") : ic("star").replace('class="i"', 'class="i o"')).join("")}</span>` : `${ic("star")}<span>Rate</span>`}</button>`; };
 const dpill = (d, cls) => { const k = d.tags[0]; if (!k) return ""; const [e] = MTAG[k] || [""]; return `<span class="${cls || "dt2"} ${ttone(k)}"><span class="emo">${e}</span>${esc(mensa.TAG_LABEL[k].replace(" (per 100 g)", ""))}</span>`; };
 const drow = (d, sel) => { const f = me(d).fav; return `<li class="drow${f ? " fav" : ""}${sel ? " sel" : ""}" data-msel="${d.id}"><span class="dp">${d.pic ? `<img src="${esc(d.pic)}" width="80" height="68" alt="" loading="lazy">` : `<span class="nopic">${ic("fork")}</span>`}${dheart(d, "mini")}</span><div class="dn"><a href="#dish-${d.id}">${esc(d.n)}</a><p>${dtag2(d)}${d.l ? `<span class="ln">${esc(d.l)}</span>` : ""}</p></div><div class="dr">${rate2(d)}<b>${price(d) || "–"}</b></div></li>`; };
 // Walking time without the words around it: "8 min", "3.0 km"
 const nearS = (b) => near(b).replace(/ (walk|away)$/, "");
-// The dish card: photo with the heart; mensa (blue) and walk, counter; name; diet tags; price and rating; one line of description
 const dtags = (d) => d.tags.map((k) => `<span class="chip tag ${ttone(k)}"><span class="emo">${(MTAG[k] || [""])[0]}</span>${esc(mensa.TAG_LABEL[k].replace(" (per 100 g)", ""))}</span>`).join("");
 const mlink = (m) => `<a class="ml" href="#map-mensa-${m.b}" data-mfirst="${m.i}">${ic("pin")}<span>${esc(m.n)}</span></a>`;
 const dprice = (d) => { const pz = price(d); return `<b class="price">${pz ? `CHF ${pz}` : "Price at the counter"}${d.w ? ` <small>per ${esc(d.w)}</small>` : ""}</b>`; };
+// The photo of a dish with the diet tag and the heart; a plain tile with a fork when there is none (or it doesn't load)
+const noPic = `<span class="nopic">${ic("fork")}</span>`;
+const dphoto = (d) => `<div class="ph">${d.pic ? img(d.pic, "", "", false, 480, 360) : noPic}${dheart(d)}${dpill(d, "chip tag")}</div>`;
+// Grids with room: name; mensa, walk and counter; description; rating and price
 const dcard = (d) => {
   const m = D.mensas[d.m];
   return `<article class="card dc" data-id="d${d.id}">
-    <div class="ph">${d.pic ? img(d.pic, "", "", false, 480, 360) : `<span class="nopic">${ic("fork")}</span>`}${dheart(d)}</div>
+    ${dphoto(d)}
     <div class="db">
-      <div class="r1"><span class="loc">${mlink(m)}<i class="sep"></i><span class="wk" aria-label="${esc(near(m.b))}">${ic("walk")}${esc(nearS(m.b))}</span></span>${d.l ? `<span class="cnt" title="${esc(d.l)}"><span>${esc(d.l)}</span></span>` : ""}</div>
       <h3><a href="#dish-${d.id}">${esc(d.n)}</a></h3>
-      <div class="tgs">${dtags(d)}</div>
-      <div class="fo">${dprice(d)}${rate2(d)}</div>
+      <div class="r1"><span class="loc">${mlink(m)}<i class="sep"></i><span class="wk" aria-label="${esc(near(m.b))}">${ic("walk")}${esc(nearS(m.b))}</span></span>${d.l ? `<span class="cnt" title="${esc(d.l)}"><span>${esc(d.l)}</span></span>` : ""}</div>
       <p class="ds">${d.d && d.d.length > 2 ? esc(d.d) : "&nbsp;"}</p>
+      <div class="fo">${rate2(d)}${dprice(d)}</div>
+    </div></article>`;
+};
+// The map panel ("Grid B2" in the design): small cards, two side by side
+const dmini = (d) => {
+  const m = D.mensas[d.m];
+  return `<article class="card dc b2" data-id="d${d.id}">
+    ${dphoto(d)}
+    <div class="db">
+      <h3><a href="#dish-${d.id}">${esc(d.n)}</a></h3>
+      <p class="lo">${mlink(m)}<span>· ${esc(nearS(m.b))}</span></p>
+      <div class="fo">${rate2(d)}${dprice(d)}</div>
     </div></article>`;
 };
 const mprev = (d) => { if (!d) return ""; const m = D.mensas[d.m], h = m.hd[S.md], op = eatOpen(m, S.t, S.md); return `${dcard(d)}<div class="mpinfo"><span class="sic gr">${ic("clock")}</span><span class="st"><b>${esc(m.n)}</b><small class="${op ? "g" : ""}">${h ? (op ? `Open until ${hm(h[1])}` : `${hm(h[0])} to ${hm(h[1])}`) : "Closed that day"} · ${esc(near(m.b))}</small></span><a class="btn ghost" href="#map-mensa-${m.b}" data-mfirst="${m.i}">${ic("map")}Show on map</a></div>`; };
@@ -679,7 +692,7 @@ const state = (b, t = S.t) => {
 const spots = () => [...new Set((S.mapk === "study" ? D.spaces : S.mapk === "rooms" ? D.rooms : D.mensas.filter((m) => m.meal === S.meal)).filter(ofUni).map((x) => x.b))].filter((b) => D.b[b]?.c === S.mapc).sort((a, b) => (S.mfav ? hasFav(b) - hasFav(a) : 0) || mOrder(a, b) || dist(a) - dist(b));
 const hasFav = (b) => S.mapk === "mensa" ? favAt(b).length > 0 : S.mapk === "study" ? inB("study", b).some((s) => favs.has(s.key)) : inB("rooms", b).some((r) => favs.has(r.key));
 const mOrder = (a, b) => { const o = MAPSORT[S.mapk].includes(S.msortm) ? S.msortm : "near", st = (x) => state(x)[1]; if (o === "free" || o === "quiet") return (S.mapk === "rooms" ? (st(b) ?? -1) - (st(a) ?? -1) : (st(a) ?? 200) - (st(b) ?? 200)); if (o === "cheap") return (cheap(a) ?? 99) - (cheap(b) ?? 99); if (o === "long" && S.mapk === "study") { const c = (x) => Math.max(0, ...inB("study", x).map((s) => (s.n ? 1440 : s.h?.[1] || 0))); return c(b) - c(a); } return 0; };
-const mapDishes = () => { const B = new Set(spots()), L = menu(S.md).filter((d) => d.meal === S.meal && B.has(D.mensas[d.m].b)).sort((a, b) => (S.mfav ? me(b).fav - me(a).fav : 0) || (S.msortm === "cheap" ? cost(a) - cost(b) : S.msortm === "rating" ? MSORT.rating(a, b) : dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b))); return L.length ? `<div class="mdl">${L.map((d) => dcard(d)).join("")}</div>` : `<p class="none-yet-s">No ${S.meal} menus on this campus ${S.date === iso(NOWD) ? "today" : "that day"}.</p>`; };
+const mapDishes = () => { const B = new Set(spots()), L = menu(S.md).filter((d) => d.meal === S.meal && B.has(D.mensas[d.m].b)).sort((a, b) => (S.mfav ? me(b).fav - me(a).fav : 0) || (S.msortm === "cheap" ? cost(a) - cost(b) : S.msortm === "rating" ? MSORT.rating(a, b) : dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b))); return L.length ? `<div class="mdl">${L.map(dmini).join("")}</div>` : `<p class="none-yet-s">No ${S.meal} menus on this campus ${S.date === iso(NOWD) ? "today" : "that day"}.</p>`; };
 const reMapList = () => { const tmp = document.createElement("div"); tmp.innerHTML = V.map(); for (const s of [".mnear", "#mlist", ".camp", ".mdock"]) { const o = $(s), n = $(s, tmp); if (o && n) o.replaceWith(n); } if (E3) { drawPins(); } };
 const spotName = (b) => S.mapk === "mensa" ? inB("mensa", b).map((m) => m.n).join(", ") : S.mapk === "study" && inB("study", b).length === 1 ? inB("study", b)[0].name : /campus$/.test(bname(b)) ? btitle(b) : bname(b);
 const mdish = (d) => `<li class="md">${d.pic ? `<img src="${esc(d.pic)}" width="48" height="48" alt="" loading="lazy">` : `<span class="ic">${ic("fork")}</span>`}<a href="#dish-${d.id}">${esc(d.n)}</a><span class="num">${price(d) || "–"}</span>${dtag(d, 1)}</li>`;
@@ -1273,7 +1286,7 @@ const moveTo = (b, geo) => { S.at = b; at.value = b; if (!geo) store.set("at", b
 at.addEventListener("change", () => moveTo(at.value));
 addEventListener("resize", () => { pill(); if (S.tab === "map") { sizeMap(); force3 = 1; } }); document.fonts.ready.then(pill);
 // a photo that doesn't load: its fallback (the model of the building), else nothing
-document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else t.style.visibility = "hidden"; }, true);
+document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else if (t.closest(".dc .ph")) t.outerHTML = noPic; else t.style.visibility = "hidden"; }, true);
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
 const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; if (S.tab === "map") return mapTime(); if (["home", "saved", "predict", "lab"].includes(S.tab)) render(); else fill(); };
