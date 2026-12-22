@@ -22,11 +22,19 @@ const REAL = { theme: '"dark"', favs: '["space:my real one"]', dishes: '{"curry"
 const problems = [], PICTURES = ["bellold", "belloff", "addnow", "nostudy", "rate"];
 let count = 0;
 const MAP = ["map3d", "season", "weather", "effects", "seasonfx", "motion", "sun", "lights", "parts"]; // menus that change the 3D map
+// For the menus a weaker graphics card: everything on the map is still drawn, with coarser shadows and rougher edges. The map is drawn
+// in software here, and most of the time of this check goes into that
+const WEAK = `{
+  const look = HTMLCanvasElement.prototype.getContext, ask = WebGL2RenderingContext.prototype.getParameter;
+  HTMLCanvasElement.prototype.getContext = function (kind, o) { return look.call(this, kind, /webgl/.test(kind) ? { ...o, antialias: false } : o); };
+  WebGL2RenderingContext.prototype.getParameter = function (p) { const v = ask.call(this, p); return p === this.MAX_TEXTURE_SIZE ? Math.min(v, 1024) : v; };
+}`;
 const MENUPARTS = 4, SCREENS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 async function part(name, step) {
   // a dead proxy: whatever a page asks of another site ends here
   const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }), viewport = SCREENS[name], t0 = Date.now(); let where = `${name}, start`;
   const ctx = await browser.newContext({ viewport, serviceWorkers: "block", isMobile: name === "phone", hasTouch: name === "phone", deviceScaleFactor: step.startsWith("menus") ? .5 : SHOTS ? 2 : 1 }); // menus: the same layout, but the map (drawn in software) in half the pixels
+  if (step.startsWith("menus")) await ctx.addInitScript(WEAK);
   const sent = [], page = await ctx.newPage();
   // other sites stay out of it; the sync service answers with an empty list
   await ctx.route((u) => u.origin !== new URL(URL0).origin, (r) => {
