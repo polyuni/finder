@@ -11,7 +11,8 @@ full:   when a place usually gets full (FULL % or more, as the site calls it) on
         median time it first got full and the median time it had space again, if it got full on at least half of them.
 Writes {"generated", "slot": 30, "spaces": {id: {"days": [Mon..Sun: [48 pct|null]], "basis": [Mon..Sun: "weekday"|"days"|null],
 "n": [Mon..Sun: past days used], "full": [Mon..Sun: {"by": "HH:MM"|null, "until": "HH:MM"|null, "days": n full, "of": n} | null]}},
-"today": {id: [48 pct|null]}} (today's measurements so far). Ids: ETH roomGlobalIdentifier, "uzh:" + title for UZH.
+"today": {id: [48 pct|null]} (today's measurements so far),
+"past": {"YYYY-MM-DD": {id: [48 pct|null]}}} (what was measured on the last PAST_DAYS days, holidays too). Ids: ETH roomGlobalIdentifier, "uzh:" + title for UZH.
 "by"/"until" are null when it got full on fewer than half the days; "until" also when it usually stays full until closing.
 """
 import datetime as dt
@@ -29,6 +30,7 @@ WEEKS = 8  # older days weigh < 0.5 ** 8 anyway
 HALF_LIFE = 7  # days
 MIN_SAME_WEEKDAY = 3
 STALE = dt.timedelta(minutes=15)
+PAST_DAYS = 14  # this week and the one before, shown as measured on the Trends page
 FULL = 90  # % from which the site calls a place full (FULL in app.js)
 MIN_SAMPLES = 12  # a day with fewer counts for a place (2 hours) says nothing about when it gets full
 MIN_FULL_DAYS = 3  # "usually full by" needs at least this many days
@@ -200,16 +202,27 @@ def build(days, today, full=None):
     return out
 
 
+def measured(f):
+    """{id: [48 pct|null]} of one day's history file."""
+    return {k: [round(v[i]) if i in v else None for i in range(24 * 60 // SLOT)] for k, v in read_day(f).items()}
+
+
+def past_days(history, today):
+    """{"YYYY-MM-DD": measured()} of the last PAST_DAYS days; a day without counts is left out."""
+    days = [today - dt.timedelta(i) for i in range(1, PAST_DAYS + 1)]
+    return {str(d): m for d in days if (m := measured(history / f"{d}.jsonl"))}
+
+
 def main():
     now = dt.datetime.now(ZH)
     history = DATA / ".history"
     record(now, history)
     skip = special_days(SPECIAL.read_text()) if SPECIAL.exists() else set()
     spaces = build(load(history, now.date(), skip), now.date(), load_full(history, now.date(), skip))
-    today = {k: [round(v[i]) if i in v else None for i in range(24 * 60 // SLOT)]
-             for k, v in read_day(history / f"{now.date()}.jsonl").items()}
+    today = measured(history / f"{now.date()}.jsonl")
     tmp = DATA / "forecast.json.tmp"
-    tmp.write_text(json.dumps({"generated": now.isoformat(), "slot": SLOT, "spaces": spaces, "today": today},
+    tmp.write_text(json.dumps({"generated": now.isoformat(), "slot": SLOT, "spaces": spaces, "today": today,
+                               "past": past_days(history, now.date())},
                               separators=(",", ":")))
     tmp.replace(DATA / "forecast.json")
 
