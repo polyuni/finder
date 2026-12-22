@@ -21,6 +21,10 @@ fi
 if [ ! -f "$DIR/eth_extra.json" ] || [ -n "$(find "$DIR/eth_extra.json" -mmin +4)" ]; then
   python3 "$(dirname "$0")/fetch_eth_extra.py" || echo "extra ETH occupancy fetch failed" >&2
 fi
+# The weather for the 3D map (MeteoSwiss measures every 10 minutes): not again if it is under 9 minutes old
+if [ ! -f "$DIR/weather.json" ] || [ -n "$(find "$DIR/weather.json" -mmin +8)" ]; then
+  python3 "$(dirname "$0")/fetch_weather.py" || echo "weather fetch failed" >&2
+fi
 # Mensa menus with photos (this week and next): every 3 hours, so a menu ETH changes during the day shows up
 if [ ! -f "$DIR/menus.json" ] || [ -n "$(find "$DIR/menus.json" -mmin +180)" ] || ! grep -q '"v":4,' "$DIR/menus.json"; then
   python3 "$(dirname "$0")/fetch_menus.py" || echo "menu fetch failed" >&2

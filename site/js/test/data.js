@@ -1,5 +1,6 @@
 // Faked data: what data/*.json would say. The files themselves are never touched, only the answer the app gets.
 import { fake, now, iso, hhmm } from "./state.js";
+import { fakeWeather } from "./map.js";
 
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LEVEL = { full: 98, almost: 85, half: 55, empty: 4 };
@@ -12,6 +13,7 @@ export const FILES = {
   menus: ["menus.json", "menu_history.json"],
   forecast: ["forecast.json"],
   trucks: ["foodtrucks.json"],
+  weather: ["weather.json"],
 };
 export const covers = (file) => !fake("only") || FILES[fake("only")].includes(file);
 
@@ -107,6 +109,7 @@ const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
 }[file];
 
 export async function fakeFile(file, res, fetchReal) {
+  if (file === "weather.json" && fake("weather")) return fakeWeather();
   if (!res.ok || !touched(file)) return res;
   if (file === "closures.txt") return new Response(await closures(await res.text(), fetchReal));
   const data = await res.json();

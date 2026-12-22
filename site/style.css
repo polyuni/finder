@@ -1908,3 +1908,10 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
   .pset :is(.psel select, .join input) { font-size: 16px; }
   .pset .join input::placeholder { font-size: 14px; }
 }
+
+/* ---- The weather on the map (chip next to the map's credit) ---- */
+.wxchip { position: absolute; z-index: 3; right: 16px; top: 92px; margin: 0; background: var(--surface); color: var(--text); border: 1px solid var(--border); pointer-events: none; }
+.wxchip[hidden] { display: none; }
+.wxchip .i { width: 16px; height: 16px; color: var(--link); }
+.wxchip small { color: var(--text-muted); font-weight: 600; }
+@media (max-width: 760px) { .wxchip { top: calc(76px + env(safe-area-inset-top)); } }

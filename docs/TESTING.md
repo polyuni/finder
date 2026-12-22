@@ -22,12 +22,13 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "Closed until …" on ETH places and rooms | `closures.txt` (from `special_days.txt`) | Clock: Closure day |
 | "Go now", "Full now", "usually room again from …" | time of day and forecast | Clock; Forecast: Usually full |
 | Measured, forecast and "Now" in the charts | time of day | Clock |
-| Evening light on the map | sunset of the date | Clock: Outside opening hours |
+| Light on the map: high sun, low warm sun, dusk, night | the sun over Zurich at the shown time (`site/sun.js`) | 3D map, Sun; or the Clock |
+| Street lights, lit windows, lights on trams, trains, buses and boats, floodlight | from sunset (sun below 0°) | 3D map, Street lights and lit windows; or 3D map, Sun: Night |
 | "Back to now", "Reset to now", "predicted" | another day or time picked | Another day: Next weekday |
 | "Measured" on a past day | a past day picked | Another day: A past day |
 | Predicted bookings and menus | no data for that week yet | Another day: In 3 weeks |
 | "No lectures or menus at the weekend" | weekend picked on Classrooms or Mensa | Notifications: Weekend picked |
-| Tree colors, snow, Christmas trees, snowmen | the season (`site/seasons.js`) | Season or event |
+| Tree colors, snow, Christmas trees, snowmen | the season (`site/seasons.js`); falling snow also from the weather | Season or event |
 
 ### Data
 
@@ -47,6 +48,9 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Food trucks: open until, times, "was here", "sold out", none | plan and time | Food trucks (also turns their switch on) |
 | "Usually full", "Fills up today", no usual level | forecast | Forecast |
 | Everyone's stars, "Rate" | ratings of the sync service | Everyone's ratings |
+| Weather on the map: clear, cloudy, rain, heavy rain, snow, possible fog, with the chip | `weather.json`, now and today only | 3D map, Weather |
+| No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |
+| Weather only for now | another time picked on the map | 3D map, Weather: Light rain, then Another day: Next weekday |
 | Photo missing: the building's model instead | photo doesn't load | Pictures: Photos on this page fail |
 
 ### Empty lists
@@ -68,7 +72,9 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Bell, "You're offline" | no connection | Connection: Offline |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
-| "The 3D model can't be shown" | no WebGL | 3D map: Can't be shown |
+| "The 3D model can't be shown" | no WebGL | You and your device, 3D map: Can't be shown |
+| Weather effects switched off | Settings, Map; off by itself with "reduce motion" | 3D map, Weather effects |
+| The map without street lights, platforms and shelters, vehicles, people or boats | | 3D map, Leave out |
 | Banner on Home, strip on Classrooms and Map | first visits, phone | Add to phone: First visit |
 | Pop-up an hour after closing it, after a day away | last visit, last closed | Add to phone: Dismissed 1 hour ago, 1 day away |
 | Nothing shown in the installed app | installed | Add to phone: Installed |
@@ -109,6 +115,14 @@ Check all controls for errors (needs Playwright and data in `site/data`):
 node scripts/test_testmode.mjs
 ```
 
+The weather can also be forced without test mode: `?weather=rain` (or `heavy_rain`, `snow`, `fog`, `cloudy`, `clear`) in the address.
+
+Everything that moves on the map, the street lights and the shelters are checked without a browser: nothing in a wall, in the water, under the ground, on a street it shouldn't be on, or in each other.
+
+```bash
+node scripts/check_paths.mjs            # all campuses, about 20 seconds; VERBOSE=1 lists the places
+```
+
 ## Removing it
 
 The reminder "Test mode still included: remove before release" in the footer and the menu goes away with it.
@@ -119,7 +133,7 @@ The reminder "Test mode still included: remove before release" in the footer and
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, and `SEASONS, ` in the import of `seasons.js`.
 5. `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
 6. `site/seasons.js`: delete the two lines with `picked` in `seasonsOn`, and the mentions of test mode in the comments.
-7. `site/sync.js`: drop "also in test mode" from the comment above `newRev`.
+7. `site/sun.js`: change `{ ...sunPosition(date), ...globalThis.testMode?.sun() }` to `sunPosition(date)` and `sun.lamps ?? lampLevel(…)` to `lampLevel(…)`, and drop the comment about test mode. `site/sync.js`: drop "also in test mode" from the comment above `newRev`.
 8. `.github/workflows/update.yml`: delete the `# TEST MODE` comment and the two `sed` lines below it.
 9. `CLAUDE.md`: delete the line "Remove test mode before release …". `README.md`: delete the "Test mode" lines.
 10. Check that nothing is left, then run `npm test` and open the site once:

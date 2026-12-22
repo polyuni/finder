@@ -21,6 +21,7 @@ const REAL = { theme: '"dark"', favs: '["space:my real one"]', dishes: '{"curry"
 
 const problems = [], PICTURES = ["bellold", "belloff", "addnow", "nostudy", "rate"];
 let count = 0;
+const MAP = ["map3d", "season", "weather", "effects", "sun", "lights", "parts"]; // menus that change the 3D map
 const SCREENS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 async function part(name, step) {
   // a dead proxy: whatever a page asks of another site ends here
@@ -76,7 +77,11 @@ async function part(name, step) {
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
       await settled(); if (id === "age" && v === "slow") await page.waitForTimeout(5200);
       if (["places", "rooms", "mensas"].includes(id)) for (const h of ["#rooms", "#mensa", "#trends", "#predict", "#study"]) await goTo(h, 100);
-      if (["map3d", "season"].includes(id)) { await goTo("#map", 700); await goTo("#study", 100); }
+      if (MAP.includes(id)) {
+        await goTo("#map", 700);
+        if (id === "weather" && v) check(await page.evaluate(() => !document.querySelector("#wxchip").hidden) === !["stale", "missing"].includes(v), `${where}: the weather chip is ${["stale", "missing"].includes(v) ? "shown" : "missing"}`);
+        await goTo("#study", 100);
+      }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
     }
   }

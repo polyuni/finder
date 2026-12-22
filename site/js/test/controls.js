@@ -4,6 +4,7 @@
 //   then      what the app must do after a change: "data" load again, "reload" the page, or a function (app, value)
 import { fake, now, iso, raw, appSet, appGet, appGone, appReal } from "./state.js";
 import { SAMPLE_CODE } from "./network.js";
+import { effects, leaveOut } from "./map.js";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const $ = (q) => document.querySelector(q);
@@ -68,13 +69,20 @@ export const CONTROLS = [
 
   { group: "Data" },
   { id: "age", label: "Data files", options: [["", "Real"], ["fresh", "Fresh"], ["old", "Older than 1 hour"], ["missing", "Missing"], ["error", "Load error"], ["slow", "Slow (5 s, “Loading…”)"]], then: (app, v) => v === "slow" ? "reload" : "data" },
-  { id: "only", label: "Applies to", options: [["", "All files"], ["counts", "Live counts (ETH)"], ["places", "Study places"], ["rooms", "Classroom bookings"], ["menus", "Menus"], ["forecast", "Forecast"], ["trucks", "Food trucks"]], then: "data", hint: "The bell needs “All files”." },
+  { id: "only", label: "Applies to", options: [["", "All files"], ["counts", "Live counts (ETH)"], ["places", "Study places"], ["rooms", "Classroom bookings"], ["menus", "Menus"], ["forecast", "Forecast"], ["trucks", "Food trucks"], ["weather", "Weather"]], then: "data", hint: "The bell needs “All files”." },
   { id: "places", label: "Study places", options: [["", "Real"], ["full", "Full"], ["almost", "Almost full"], ["half", "Half full"], ["empty", "Empty"], ["none", "No live data"], ["closed", "Closed, no end date"], ["until", "Closed until a date"]], then: "data", hint: "Outside its opening hours a place stays closed: set the clock to noon." },
   { id: "rooms", label: "Classrooms", options: [["", "Real"], ["free", "All free"], ["booked", "All booked"], ["until", "Closed until a date"]], then: "data" },
   { id: "mensas", label: "Mensas", options: [["", "Real"], ["open", "Menus every day"], ["nomenu", "Open, no menus"], ["closed", "Closed, no end date"], ["until", "Closed until a date"]], then: "data" },
   { id: "trucks", label: "Food trucks", options: [["", "Real"], ["open", "Here now"], ["later", "Coming in an hour"], ["left", "Already left"], ["sold", "Sold out"], ["none", "None"]], then: trucks },
   { id: "forecast", label: "Forecast", options: [["", "Real"], ["none", "No usual levels"], ["fills", "Usually full 10:00–16:00"]], then: "data" },
   { id: "ratings", label: "Everyone’s ratings", options: [["", "Real"], ["none", "None"], ["some", "Every dish rated"]], then: "reload" },
+
+  { group: "3D map" },
+  { id: "weather", label: "Weather", options: [["", "Real"], ["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Light rain"], ["heavy_rain", "Heavy rain"], ["snow", "Snow"], ["fog", "Possible fog"], ["stale", "Older than 30 minutes"], ["missing", "Missing"]], then: "data", hint: "On the map, for now only: not with another time picked." },
+  { id: "effects", label: "Weather effects", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: effects },
+  { id: "sun", label: "Sun", options: [["", "Real (by the clock)"], ["midday", "Midday"], ["low", "Low, before sunset"], ["dusk", "Dusk"], ["night", "Night"]], then: (app) => app.showWhen() },
+  { id: "lights", label: "Street lights and lit windows", options: [["", "Real (from sunset)"], ["on", "On"], ["off", "Off"]], then: (app) => app.showWhen() },
+  { id: "parts", label: "Leave out", options: [["", "Nothing"], ["lamps", "Street lights"], ["stops", "Platforms and shelters"], ["vehicles", "Trams, trains, buses"], ["people", "People"], ["boats", "Boats"]], then: leaveOut },
 
   { group: "You and your device" },
   { id: "location", label: "Location", options: placesToBe, then: located },
