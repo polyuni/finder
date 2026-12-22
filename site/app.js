@@ -2,6 +2,8 @@
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
 import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn } from "./logic.js";
+import { nowMs, nowDate } from "./clock.js";
+import { SEASONS, seasonLook } from "./seasons.js";
 import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
@@ -24,11 +26,11 @@ const mins = (t) => { const m = String(t || "").match(/(\d{1,2})[:.](\d\d)/); re
 const span = (s) => { const m = String(s || "").match(/(\d{1,2})[:.](\d\d)\D+(\d{1,2})[:.](\d\d)/); return m ? [+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]] : null; };
 
 /* ---- The clock: the real one. Weekdays only for classrooms and menus; at the weekend the next week is shown. ---- */
-let NOWD = new Date(), NOW = NOWD.getHours() * 60 + NOWD.getMinutes(), WD = (NOWD.getDay() + 6) % 7, NS = Math.floor(NOW / 30);
+let NOWD = nowDate(), NOW = NOWD.getHours() * 60 + NOWD.getMinutes(), WD = (NOWD.getDay() + 6) % 7, NS = Math.floor(NOW / 30);
 const WEEKEND = () => WD > 4;
 const TD = () => (WEEKEND() ? 0 : WD); // the weekday the pages start on
 const T0 = () => Math.min(1290, Math.max(420, NS * 30)); // "now" on the time sliders
-const tick = () => { NOWD = new Date(); NOW = NOWD.getHours() * 60 + NOWD.getMinutes(); WD = (NOWD.getDay() + 6) % 7; NS = Math.floor(NOW / 30); };
+const tick = () => { NOWD = nowDate(); NOW = NOWD.getHours() * 60 + NOWD.getMinutes(); WD = (NOWD.getDay() + 6) % 7; NS = Math.floor(NOW / 30); };
 const weekDates = (base) => { const d = base ? new Date(`${base}T12:00`) : new Date(NOWD); const w = (d.getDay() + 6) % 7; d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - w + (!base && WEEKEND() ? 7 : 0)); return [0, 1, 2, 3, 4].map((i) => { const x = new Date(d); x.setDate(d.getDate() + i); return iso(x); }); };
 const todayIso = () => iso(NOWD);
 const DATE = () => NOWD.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -798,12 +800,12 @@ V.saved = () => {
 
 /* ---- Map: the campus as a 3D model ---- */
 const LAND = { Zentrum: "zentrum", "Hönggerberg": "hoenggerberg", Irchel: "irchel", Oerlikon: "oerlikon" }, C3 = { g: ["#1fb573", "#4fe39b"], a: ["#f6a93b", "#ffb84d"], r: ["#ef6a50", "#ff6a52"], n: ["#b4bac6", "#c9d2e4", null, .3] };
-const MON = () => NOWD.getMonth(), WINTER = () => [11, 0, 1].includes(MON());
-const seasonTree = () => WINTER() ? "#b9c3b6" : MON() < 5 ? "#b8dfa6" : MON() < 8 ? "#8fca88" : "#dfb07a";
+// what the season turns on in the 3D campus (seasons.js)
+const look3 = () => seasonLook(NOWD);
 const sunset = () => { const y0 = new Date(NOWD.getFullYear(), 0, 1), doy = (NOWD - y0) / 864e5; return 1141 - 146 * Math.cos(2 * Math.PI * (doy + 10) / 365); };
 // how dark it is at minute t today: the real sunset and sunrise of the date in Zurich
 const dusk = (t) => { const ss = sunset(), sr = 1500 - ss, e = Math.min(1, Math.max(0, (t - (ss - 25)) / 110)), m = Math.min(1, Math.max(0, ((sr + 20) - t) / 80)), k = Math.max(e, m); return k * k * (3 - 2 * k); };
-const snowOn = () => S.snow ?? WINTER();
+const snowOn = () => S.snow ?? !!look3().snowfall;
 const inB = (kind, b) => kind === "study" ? D.spaces.filter((s) => s.b === b && ofUni(s)) : kind === "rooms" ? D.rooms.filter((r) => r.b === b && ofUni(r)) : D.mensas.filter((m) => m.b === b && m.meal === S.meal && ofUni(m));
 const mday = () => S.md, noMenu = () => `No menu ${dayWord(S.md)}`;
 const cheap = (b) => { const p = inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && !d.w && d.p?.[S.pg] > 4).map((d) => d.p[S.pg])); return p.length ? Math.min(...p) : null; };
@@ -919,7 +921,7 @@ const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
 const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
   try { await Promise.all([script("vendor/three.min.js"), script("map3d.js"), script("img/model/zentrum.js")]); if (S.tab !== "home" || !$("#band3")) return;
-    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: seasonTree(), winter: WINTER() }); }
+    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: look3().tree, winter: !!look3().snowGround }); }
     if (smallMap()) Object.keys(E3.S).forEach((k) => k !== "zentrum" && E3.free(k)); await E3.load("zentrum", window.MODEL.zentrum); const b2 = $("#band3"); if (S.tab !== "home" || !b2) return;
     b2.append(cv3); b2.classList.add("live"); bandSize(); const h = E3.q.M.spots.HG || [0, 0], u = E3.q.M.spots.KOL || h; E3.up.value = 1; E3.snowy = 0; E3.snow.value = 0;
     E3.fly({ x: (h[0] * 2 + u[0]) / 3, y: (h[1] * 2 + u[1]) / 3, d: smallMap() ? 1300 : 1050, az: 24, tilt: 50 }, true); bandPaint(true); E3.N.value = E3.night; E3.L.value = E3.lights; bandLoop();
@@ -931,7 +933,7 @@ const startMap = async () => {
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
     await Promise.all([script("vendor/three.min.js"), script("map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
-    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: seasonTree(), winter: WINTER() }); }
+    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: look3().tree, winter: !!look3().snowGround }); }
     const first = !E3.S[key]; $("#gl").append(cv3); if (smallMap()) Object.keys(E3.S).forEach((k) => k !== key && E3.free(k)); await E3.load(key, window.MODEL[key]); if (me !== seq3 || !$("#gl")) return;
     E3.o.calm = calm.matches; sizeMap(); door3 = S.geo ? geoDoor() : homeDoor(); const b = S.mapb, v = fit(spots()); E3.fly(v, true); if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: v.d * 1.5, az: v.az - 34, tilt: 32 }); } else E3.up.value = 1;
     E3.way(); E3.rings(D.b[S.at]?.c === S.mapc || geoDoor() ? door3 : null, [307, 615]); E3.snowy = snowOn() ? 1 : 0; if (S.still || calm.matches) E3.snow.value = E3.snowy; paintMap(true); E3.N.value = E3.night; E3.L.value = E3.lights; drawPins(); mv.classList.add("ready"); loop3(); force3 = 1; if (b) { const so = S.showOnly && smallMap(); pick(b, so ? "show" : "open"); } S.showOnly = false;
@@ -1505,7 +1507,7 @@ const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl in
 const wknote = (t) => `<span class="wknote">${ic("cal")}<span>${t}</span></span>`;
 // Old data or offline (design: a bell with a badge next to Today, the note in its popover)
 // TODO(data): the design's "New version available" item needs a signal from the service worker
-const stale = () => { const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && Date.now() - t > 60 * 60e3, off = !navigator.onLine; const show = (old || off) && !(old && !off && S.staleHid === t); bell.hidden = !show; if (!show && el.matches(":popover-open")) el.hidePopover(); document.body.classList.toggle("hasstale", show); el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`; };
+const stale = () => { const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine; const show = (old || off) && !(old && !off && S.staleHid === t); bell.hidden = !show; if (!show && el.matches(":popover-open")) el.hidePopover(); document.body.classList.toggle("hasstale", show); el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`; };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
 const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), loadRatings()]); quiet(); };
 addEventListener("online", stale); addEventListener("offline", stale);
@@ -1525,6 +1527,8 @@ Object.assign(ACT, addApp.actions);
 /* ---- Start ---- */
 (async () => {
   await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); addApp.start();
+  // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
+  globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, look3, snowOn, refresh, showWhen, render, go, toast });
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
   addEventListener("load", () => setTimeout(() => Object.keys(PICS).forEach(loadPic), 800));
   if (await pullFavs()) quiet();

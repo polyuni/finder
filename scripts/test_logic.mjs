@@ -236,4 +236,15 @@ assert.equal(popupDue({ lastClosed: T1 - H1 }, T1), true);
 assert.equal(popupDue({ lastClosed: T1 - 5 * H1, lastShown: T1 - H1 + 1 }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - 48 * H1, installed: true }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - 48 * H1, off: true }, T1), false);
+// Seasons: every day has the look it had before the list (winter Dec to Feb, spring to May, summer to Aug, autumn to Nov)
+import { SEASONS, seasonsOn, seasonLook } from "../site/seasons.js";
+for (let d = new Date(2028, 0, 1, 12); d.getFullYear() === 2028; d.setDate(d.getDate() + 1)) {
+  const m = d.getMonth(), winter = [11, 0, 1].includes(m), look = seasonLook(d);
+  assert.equal(look.tree, winter ? "#b9c3b6" : m < 5 ? "#b8dfa6" : m < 8 ? "#8fca88" : "#dfb07a");
+  assert.deepEqual([!!look.snowGround, !!look.snowfall], [winter, winter]);
+}
+assert.equal(new Set(SEASONS.map((s) => s.id)).size, SEASONS.length);
+const party = [...SEASONS, { id: "party", name: "Party", start: "07-01", end: "07-02", on: { tree: "pink" } }];
+assert.equal(seasonLook(new Date(2027, 6, 2), party).tree, "pink");
+assert.equal(seasonsOn(new Date(2027, 6, 3), party).length, 1);
 console.log("logic ok");

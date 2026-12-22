@@ -1,0 +1,130 @@
+// TEST MODE: switches every control of the panel, on a phone and a desktop, and reports errors in the console.
+// Needs Playwright and data in site/data:  node scripts/test_testmode.mjs [folder for screenshots]
+// Its parts don't depend on each other and run at the same time, each in its own browser. ONLY=phone-menus runs one.
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { extname, join } from "node:path";
+import { execSync } from "node:child_process";
+
+const require = createRequire(import.meta.url);
+let chromium; try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(join(execSync("npm root -g").toString().trim(), "playwright"))); }
+const SITE = new URL("../site/", import.meta.url).pathname, SHOTS = process.argv[2];
+const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  try { const body = await readFile(join(SITE, path.endsWith("/") ? `${path}index.html` : path)); res.writeHead(200, { "Content-Type": TYPE[extname(path)] || (path.endsWith("/") ? "text/html" : "text/plain") }); res.end(body); } catch { res.writeHead(404); res.end(); }
+}).listen(0);
+await new Promise((ok) => server.once("listening", ok));
+const URL0 = `http://localhost:${server.address().port}/`;
+const REAL = { theme: '"dark"', favs: '["space:my real one"]', dishes: '{"curry":{"fav":true}}', addApp: '{"installed":true}', syncCode: '"blue-tiger-4821"', favsRev: "5", likesSeeded: "true" };
+
+const problems = [], PICTURES = ["bellold", "belloff", "addnow", "nostudy", "rate"];
+let count = 0;
+const SCREENS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
+async function part(name, step) {
+  // a dead proxy: whatever a page asks of another site ends here
+  const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }), viewport = SCREENS[name], t0 = Date.now(); let where = `${name}, start`;
+  const ctx = await browser.newContext({ viewport, serviceWorkers: "block", isMobile: name === "phone", hasTouch: name === "phone", deviceScaleFactor: SHOTS && !step.startsWith("menus") ? 2 : 1 });
+  const sent = [], page = await ctx.newPage();
+  // other sites stay out of it; the sync service answers with an empty list
+  await ctx.route((u) => u.origin !== new URL(URL0).origin, (r) => {
+    const q = r.request(); if (q.method() !== "GET" && q.method() !== "OPTIONS") sent.push(`${q.method()} ${q.url()}`);
+    return /\/(favs|ratings)/.test(q.url()) ? r.fulfill({ json: { favs: ["space:my real one"], updated: 5, likes: { d: { curry: { fav: true } }, at: {} }, ratings: {}, versions: [] }, headers: { "access-control-allow-origin": "*" } }) : r.abort();
+  });
+  page.on("pageerror", (e) => problems.push(`${where}: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() !== "error" || /Failed to load resource|net::ERR/.test(m.text())) return; // photos of other sites
+    if (/3D map/.test(where) && /WebGL/i.test(m.text())) return; // three.js says so itself when the map is made to fail
+    problems.push(`${where}: ${m.text()}`);
+  });
+  const check = (ok, what) => { if (!ok) problems.push(`${name}: ${what}`); };
+  const settled = async () => { await page.waitForTimeout(350); await page.waitForLoadState("load"); await page.waitForFunction(() => window.testMode && document.querySelector('[data-tset="season"]')?.options.length > 1); };
+  const openPanel = async () => {
+    await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); document.querySelector("#bsheet .mpx, #bsheet [data-act=sheetx]")?.click(); document.querySelector("#bsback")?.click(); });
+    if (await page.locator("#testbtn").isVisible()) await page.evaluate(() => document.querySelector("#testbtn").click());
+  };
+  const shot = async (id) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}-${id}.png`) }); };
+
+  const half = (L) => L.filter((_, i) => i % 2 === (step.endsWith("2") ? 1 : 0)); // the two halves run side by side
+  // the app's own settings, past test mode's sandbox (a frame has its own, untouched localStorage)
+  const kept = () => page.evaluate((keys) => { const f = document.createElement("iframe"); document.body.append(f); const s = f.contentWindow.localStorage, out = Object.fromEntries(keys.map((k) => [k, s.getItem(k)])); f.remove(); return JSON.stringify(out); }, Object.keys(REAL));
+  const goTo = (hash, ms) => page.evaluate((x) => { location.hash = x; }, hash).then(() => page.waitForTimeout(ms));
+  // what the real site has saved, before test mode is ever opened
+  await page.goto(URL0); await page.evaluate((x) => { localStorage.clear(); for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); }, REAL);
+  await page.goto(`${URL0}?test=1#study`); await settled();
+  check(await page.locator("#testpanel").isVisible(), "the panel opens"); const before = await kept();
+  await page.goto(`${URL0}#study`); await settled(); // remembered without ?test=1
+
+  if (step === "safety") {
+  // the TEST button keeps clear of the navigation and the map's controls
+  await page.evaluate(() => { document.querySelector("#testpanel").hidden = true; document.querySelector("#testbtn").hidden = false; });
+  for (const hash of ["#home", "#rooms", "#map"]) {
+    await page.goto(`${URL0}${hash}`); await page.waitForTimeout(hash === "#map" ? 2500 : 500);
+    const hit = await page.evaluate(() => { const a = document.querySelector("#testbtn").getBoundingClientRect(); return [...document.querySelectorAll(".nav .tabs, .nav .tools, .nav .brand, .mzoom, .mhide, .mfun, .mtime, .addstrip")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.left < a.right && a.left < b.right && b.top < a.bottom && a.top < b.bottom; }).map((e) => e.className); });
+    check(!hit.length, `TEST button over ${hit} on ${hash}`);
+  }
+
+  }
+  // every menu, every choice, and then back to real
+  if (step.startsWith("menus")) {
+  await page.goto(`${URL0}#study`); await openPanel();
+  for (const id of half(await page.$$eval("[data-tset]", (L) => L.map((e) => e.dataset.tset)))) {
+    const values = await page.$eval(`[data-tset="${id}"]`, (e) => [...e.options].map((o) => o.value).filter(Boolean));
+    for (const v of [...(id === "location" ? values.slice(0, 5) : values), ""]) {
+      where = `${name}, ${await page.$eval(`[data-tset="${id}"]`, (e) => e.closest("label").querySelector("span").textContent)} = ${v || "real"}`;
+      await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
+      await settled(); if (id === "age" && v === "slow") await page.waitForTimeout(5200);
+      if (["places", "rooms", "mensas"].includes(id)) for (const h of ["#rooms", "#mensa", "#trends", "#predict", "#study"]) await goTo(h, 100);
+      if (["map3d", "season"].includes(id)) { await goTo("#map", 700); await goTo("#study", 100); }
+      check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
+    }
+  }
+  }
+  if (step === "clock") {
+  for (const k of await page.$$eval("[data-tclock]", (L) => L.map((e) => e.dataset.tclock))) {
+    where = `${name}, clock = ${k}`; await openPanel(); await page.evaluate((x) => document.querySelector(`[data-tclock="${x}"]`).click(), k); await page.waitForTimeout(900);
+    for (const h of ["#rooms", "#mensa", "#trends", ...(k === "closure" ? ["#map"] : []), "#study"]) await goTo(h, h === "#map" ? 700 : 150);
+    const [t, u] = await page.evaluate(async () => { const a = testMode.now(); await new Promise((ok) => setTimeout(ok, 300)); return [a, testMode.now()]; });
+    check(u - t >= 250, `${where}: the clock stands still`); count++;
+    if (k === "sunday") check(await page.evaluate(() => { location.hash = "#rooms"; return new Promise((ok) => setTimeout(() => ok(/Weekend/.test(document.querySelector("#main").textContent)), 400)); }), "Sunday: no weekend message");
+    if (k === "sunday" || k === "closure") await shot(`clock-${k}`);
+  }
+  }
+  if (step.startsWith("buttons")) {
+  await openPanel(); await page.evaluate(() => document.querySelector('[data-tclock="noon"]').click()); await page.waitForTimeout(800);
+  for (const id of half(await page.$$eval("[data-tfire]", (L) => L.map((e) => e.dataset.tfire)))) {
+    where = `${name}, button ${id}`; await openPanel(); await page.evaluate((x) => document.querySelector(`[data-tfire="${x}"]`).click(), id); await page.waitForTimeout(500);
+    const look = () => page.evaluate(() => [document.querySelector("dialog[open]")?.id, document.querySelector("#bsheet")?.className, document.querySelector("#dmenu") && "menu", document.querySelector("#stale:popover-open") && "bell", document.querySelector("#toast.on")?.textContent, document.querySelector("#main .none-yet h2, #hits .none, #mlist .li.on b")?.textContent, document.querySelector("#nowBtn:not([hidden])") && "back to now"].filter(Boolean).join(" + "));
+    let seen = await look(); for (let i = 0; i < 12 && !seen; i++) { await page.waitForTimeout(200); seen = await look(); }
+    if (process.env.VERBOSE) console.log(where, "→", seen);
+    check(seen || ["back", "filtersback", "photos"].includes(id), `button ${id} shows nothing`); check(!/Nothing here to open/.test(seen), `button ${id} finds nothing to open`);
+    count++; if (PICTURES.includes(id)) await shot(`button-${id}`);
+  }
+  }
+  if (step !== "safety") { console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); return browser.close(); }
+
+  // a heart, a rating and a setting in test mode stay in test mode
+  where = `${name}, safety`; await openPanel(); await page.evaluate(() => { document.querySelector("[data-treset]").click(); }); await settled();
+  check(await page.$eval("#testpanel .tlist", (e) => /everything is real/.test(e.textContent)), "Reset leaves fakes on");
+  await page.goto(`${URL0}#study`); await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector("#main [data-save]").click()); await page.waitForTimeout(500);
+  check(await kept() === before, `real settings changed: ${before} to ${await kept()}`);
+  check(!sent.length, `sent to a server: ${sent}`);
+
+  // leaving it
+  where = `${name}, exit`; await page.goto(`${URL0}?test=1#home`); await settled(); await openPanel();
+  await page.evaluate(() => document.querySelector("[data-texit]").click()); await page.waitForTimeout(1200);
+  const left = await page.evaluate(() => [location.search, !!window.testMode, !!document.querySelector("#testmode"), Object.keys(localStorage).filter((k) => k.startsWith("test:")).length, document.querySelectorAll("#foot .testnote").length]);
+  check(JSON.stringify(left) === '["",false,false,0,1]', `after Exit: ${left}`);
+  check(await page.locator("#foot .testnote").isVisible(), "no reminder in the footer");
+  await page.evaluate(() => { document.querySelector("#foot .testnote").scrollIntoView({ block: "center", behavior: "instant" }); }); await page.waitForTimeout(400); await shot("footer-reminder");
+  await page.evaluate(() => document.querySelector("#menuBtn").click()); check(await page.locator("#dmenu .testnote").isVisible(), "no reminder in the menu");
+  await shot("menu-reminder"); console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); await browser.close();
+}
+const parts = Object.keys(SCREENS).flatMap((n) => ["menus1", "menus2", "clock", "buttons1", "buttons2", "safety"].map((s) => [n, s])).filter((x) => !process.env.ONLY || x.join("-") === process.env.ONLY);
+// four at a time, one per core of a small computer
+await Promise.all([0, 1, 2, 3].map(async () => { for (let p; (p = parts.shift());) await part(...p).catch((e) => problems.push(`${p.join("-")}: ${e.message}`)); }));
+server.close();
+console.log(problems.length ? [...new Set(problems)].join("\n") : `test mode ok: ${count} choices and buttons, no errors`);
+process.exit(problems.length ? 1 : 0);

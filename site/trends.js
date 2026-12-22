@@ -3,6 +3,7 @@
 // the days between periods are left out there. app.js passes in the places (already narrowed by the uni switch,
 // campus chips, search and favourites) and the tab's own settings (ui), and handles the clicks.
 import { esc, occupancyLevel, openingStatus, buildingLabel, campusLabel } from "./logic.js";
+import { nowDate } from "./clock.js";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -18,7 +19,7 @@ function openAt(s, wd, h) {
   if (!s.hours?.length) return true;
   const k = `${s.title}|${wd}|${h}`;
   if (!openCache.has(k)) {
-    const d = new Date(), today = (d.getDay() + 6) % 7;
+    const d = nowDate(), today = (d.getDay() + 6) % 7;
     d.setDate(d.getDate() + ((wd - today + 7) % 7)); d.setHours(h, 15, 0, 0);
     const o = openingStatus(s.hours, s.has24h, d);
     openCache.set(k, o.open !== false && !o.mealNow);
@@ -55,7 +56,7 @@ const pctBadge = (v) => v == null ? `<span class="trpct unknown">–</span>` : `
 const fmtDate = (iso) => new Date(`${iso}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 // The next period of kind p that hasn't ended yet, for "starts on …"
-const nextOf = (meta, p) => (meta?.periods || []).find((x) => x.kind === p && new Date(`${x.to}T23:59`) >= new Date());
+const nextOf = (meta, p) => (meta?.periods || []).find((x) => x.kind === p && new Date(`${x.to}T23:59`) >= nowDate());
 
 export function updatedText(meta, ui) {
   if (!meta) return "Trends";
@@ -76,7 +77,7 @@ function head(meta, p) {
 
 function empty(meta, p) {
   const nx = nextOf(meta, p);
-  const when = nx ? (new Date(`${nx.from}T00:00`) > new Date() ? ` The next one starts on ${fmtDate(nx.from)}` : " It has started") : "";
+  const when = nx ? (new Date(`${nx.from}T00:00`) > nowDate() ? ` The next one starts on ${fmtDate(nx.from)}` : " It has started") : "";
   return `<div class="trcard"><p class="sub">No ${label(p)} days recorded yet.${when}${when ? ", and its numbers show up here from its first weekday." : ""}
     The site saves how full every place is every 10 minutes, so this fills up by itself.</p></div>`;
 }
@@ -85,7 +86,7 @@ function empty(meta, p) {
 // Mon–Fri: where you'll most likely find a seat if you arrive at ui.best and stay ui.stay hours: the place whose
 // fullest hour in that time is the emptiest, with the seats usually left; the best day of the week is marked.
 function bestPerDay(places, p, ui) {
-  const today = (new Date().getDay() + 6) % 7, stay = ui.stay || 2;
+  const today = (nowDate().getDay() + 6) % 7, stay = ui.stay || 2;
   const hours = Array.from({ length: stay }, (_, i) => ui.best + i).filter((h) => h <= H1);
   const picks = DAYS.map((d, wd) => {
     let best = null;
@@ -369,7 +370,7 @@ export function weekly(places, meta, { home = "", minDays = MIN_DAYS } = {}) {
   const known2 = (r) => r.calm && rated.length && DAYS.filter((_, wd) => usual(r.s, p, wd, 12) != null).length > 1 ? ` · calmest on ${LONG[r.calm[1]]}s (${Math.round(r.calm[0])}%)` : "";
   const go = rated[0], busy = rated.length > 1 ? rated[rated.length - 1] : null, cb = calmBusy(dayLevels(pool, p));
   const where = pool === all ? "all campuses" : campusLabel(home);
-  const soon = (meta.periods || []).find((x) => { const d = (new Date(`${x.from}T00:00`) - new Date()) / 864e5; return d > 0 && d <= 7; });
+  const soon = (meta.periods || []).find((x) => { const d = (new Date(`${x.from}T00:00`) - nowDate()) / 864e5; return d > 0 && d <= 7; });
   return `<p class="sub">${label(p)} · usual levels 7:00–18:00 · ${esc(where)}</p>
     <div class="wk go"><span class="k">Go-to place this week</span>
       <a class="n" href="${mapHref(go.s)}">${esc(nameOf(go.s))}</a>

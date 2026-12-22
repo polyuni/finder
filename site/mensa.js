@@ -5,6 +5,7 @@
 // {r, fav, name, at}}); "dishSplit": ["keyA|keyB"] for "Not the same". The tab's hide filters are app.js's
 // "mensaHide" (TAGS each 1 = only these, -1 = hide them; words, min, max), passed in as ctx.hide.
 import { esc, distance, walkMinutes, BUILDINGS, occupancyLevel } from "./logic.js";
+import { nowDate } from "./clock.js";
 
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -15,7 +16,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0
 const dayName = (s) => WEEKDAYS[(new Date(`${s}T12:00`).getDay() + 6) % 7];
 const dateLabel = (s) => { const d = new Date(`${s}T12:00`); return `${dayName(s)} ${d.getDate()}.${d.getMonth() + 1}.`; };
 // "today", "tomorrow" or "Thu 17.12."
-const whenLabel = (s) => { const t = new Date(); const tm = new Date(t); tm.setDate(t.getDate() + 1); return s === iso(t) ? "today" : s === iso(tm) ? "tomorrow" : dateLabel(s); };
+const whenLabel = (s) => { const t = nowDate(); const tm = new Date(t); tm.setDate(t.getDate() + 1); return s === iso(t) ? "today" : s === iso(tm) ? "tomorrow" : dateLabel(s); };
 // Monday of the week a date is in
 const mondayOf = (s) => { const d = new Date(`${s}T12:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
 
@@ -194,12 +195,12 @@ export function mealsFor(view, data, day, pick) {
 }
 
 // ---- which day and meal the Today view shows
-export function showDay(data, now = new Date()) {
+export function showDay(data, now = nowDate()) {
   const dates = [...new Set((data?.dishes || []).map((d) => d.date))].sort();
   const today = iso(now);
   return dates.find((d) => d >= today) || today; // the weekend: the next day with menus (Monday)
 }
-export function autoMeal(data, day, now = new Date()) {
+export function autoMeal(data, day, now = nowDate()) {
   const dinner = data?.dishes?.some((d) => d.date === day && d.meal === "dinner");
   return dinner && day === iso(now) && now.getHours() * 60 + now.getMinutes() >= 14 * 60 + 30 ? "dinner" : "lunch";
 }
@@ -265,7 +266,7 @@ export function truckVisits(ft, ui, f) {
 // walking distance: from the truck's own position when the API gave one, else the place's building
 const visitDist = (v, p, pos) => (pos && v.pos ? distance(pos, v.pos) : mensaDist(p, pos));
 // "open until 14:00", "11:30–14:00", "was here 11:00–14:00" (today, after it left), "sold out"
-export function truckStatus(v, now = new Date()) {
+export function truckStatus(v, now = nowDate()) {
   if (v.sold) return { open: false, over: true, text: "sold out" };
   if (v.date !== iso(now)) return { open: false, over: false, text: `${v.from}–${v.to}` };
   const n = now.getHours() * 60 + now.getMinutes();
@@ -309,7 +310,7 @@ function truckRow(v, ft, withDay) {
 function trucksToday(ft, ui, ctx, day) {
   const list = sortVisits(truckVisits(ft, ui, ctx).filter((v) => v.date === day), ft, ctx);
   if (!list.length) return "";
-  return `<section class="trucks"><p class="mhead">Food trucks · ${list.length} ${day === iso(new Date()) ? "today" : `on ${dateLabel(day)}`}</p>
+  return `<section class="trucks"><p class="mhead">Food trucks · ${list.length} ${day === iso(nowDate()) ? "today" : `on ${dateLabel(day)}`}</p>
     <div class="truckrow">${list.map((v) => truckCard(v, ft, ctx)).join("")}</div></section>`;
 }
 function trucksWeek(ft, ui, ctx, days) {
@@ -326,7 +327,7 @@ export const findTruck = (ft, id) => {
 };
 // One truck's window: photos, what it serves, about it, this week's visits on campus, the address on a map.
 export function truckHtml(v, ft, ctx) {
-  const t = ft.trucks[v.t], p = ft.places[v.place], st = truckStatus(v), now = iso(new Date());
+  const t = ft.trucks[v.t], p = ft.places[v.place], st = truckStatus(v), now = iso(nowDate());
   const all = ft.visits.filter((x) => x.t === v.t && x.date >= now);
   const maps = (a) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`;
   const photos = (t.photos || []).slice(1);
@@ -414,7 +415,7 @@ export function view(data, ui, ctx) {
   if (ui.view === "today") {
     const day = ui.day && data.dishes.some((d) => d.date === ui.day) ? ui.day : showDay(data), meals = mealsFor("today", data, day, ui.meal);
     const list = sortDishes(all.filter((d) => d.date === day && meals.includes(d.meal)), data, ui, ctx);
-    const today = day === iso(new Date());
+    const today = day === iso(nowDate());
     const mealL = meals.length > 1 ? "Lunch & dinner" : meals[0] === "dinner" ? "Dinner" : "Lunch";
     const head = `<p class="mhead">${today ? `${mealL} today` : `${mealL} on ${dateLabel(day)}`} · ${list.length} dish${list.length === 1 ? "" : "es"} · CHF for ${group}s · ${sortNote}</p>`;
     const trucks = meals.includes("lunch") ? trucksToday(ctx.trucks, ui, ctx, day) : "";
@@ -442,7 +443,7 @@ export function view(data, ui, ctx) {
     ...Object.entries(mineAt()).map(([k, v]) => ({ k: k.slice(0, k.lastIndexOf("@")), v, at: v.at })),
   ].sort((a, b) => (!!b.v.fav - !!a.v.fav) || (b.v.r || 0) - (a.v.r || 0));
   if (!entries.length) return seg + `<p class="empty">Tap ♥ on a dish or rate it in its window, and it shows up here with when it’s on next.</p>`;
-  const now = iso(new Date()), meals = mealsFor("mine", data, null, ui.meal);
+  const now = iso(nowDate()), meals = mealsFor("mine", data, null, ui.meal);
   const upcoming = (data.dishes || []).filter((d) => d.date >= now);
   const ok = new Set(all.filter((d) => meals.includes(d.meal)));
   const items = entries.flatMap(({ k, v, at }) => {
@@ -465,7 +466,7 @@ export function view(data, ui, ctx) {
 
 // This week's days (at the weekend: the next week's), from today on, with the dishes and truck visits of the meals shown
 export function weekOf(data, ui, ctx, all = filtered(data, ui, ctx)) {
-  const mon = mondayOf(showDay(data)), now = iso(new Date()), meals = mealsFor("week", data, null, ui.meal);
+  const mon = mondayOf(showDay(data)), now = iso(nowDate()), meals = mealsFor("week", data, null, ui.meal);
   const dishes = all.filter((d) => meals.includes(d.meal)), visits = meals.includes("lunch") ? truckVisits(ctx.trucks, ui, ctx) : [];
   const week = [...new Set([...dishes.map((d) => d.date), ...visits.map((v) => v.date)])].sort().filter((d) => mondayOf(d) === mon && d >= now);
   return { week, dishes, visits };
@@ -519,7 +520,7 @@ export function dishHtml(d, data, ctx) {
   const seen = hist.flatMap(([, v]) => v).sort((a, b) => a[0].localeCompare(b[0]));
   const names = [...new Set([d.name, ...seen.map((e) => e[2])])];
   const others = hist.filter(([hk]) => hk !== d.key && hk !== k);
-  const now = iso(new Date());
+  const now = iso(nowDate());
   const next = (data.dishes || []).filter((x) => x.date > d.date && x.date >= now && sameDish(x.key, d.key))[0];
   const times = new Set(seen.map((e) => e[0])).size;
   return `<div class="dhero">${photo(d, "himg")}</div>
@@ -574,8 +575,8 @@ export function favsAt(data, name, date = null) {
 // A mensa's hours on a date: data/menus.json "days" (official, per day; a date that isn't there: closed), else its usual hours
 export const hoursOn = (m, date) => (m?.days ? m.days[date] ?? null : m?.hours ?? null);
 export { iso };
-export const hoursToday = (m, now = new Date()) => hoursOn(m, iso(now));
-export const mensaOpen = (hours, now = new Date()) => {
+export const hoursToday = (m, now = nowDate()) => hoursOn(m, iso(now));
+export const mensaOpen = (hours, now = nowDate()) => {
   const m = String(hours || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/);
   if (!m) return null;
   const n = now.getHours() * 60 + now.getMinutes();

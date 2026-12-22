@@ -31,7 +31,7 @@ Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; 
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
-- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system, and trees that follow the seasons (`?season=winter|spring|summer|autumn` to preview). Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
+- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system, and trees that follow the seasons (`site/seasons.js`). Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
 - **Near me**: uses your browser's location. Distances are computed on your device, and your location never reaches the server.
 
 ## How it works
@@ -56,6 +56,7 @@ Visitors only ever load these copies, so ETH sees the same handful of requests w
 site/                 index.html, app.js (UI), logic.js (pure helpers + building coordinates), style.css
                       app.js renders the Map tab (3D model, map3d.js)
                       profiles.js: saved filter profiles, per page
+                      clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events
                       addapp.js: "Add the app to your phone", when and what it shows
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
@@ -164,6 +165,10 @@ python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
 python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
 ```
+
+## Test mode (temporary)
+
+Open the site with `?test=1` to fake the time, season, data, location and more: see [docs/TESTING.md](docs/TESTING.md), also for how to remove it before release.
 
 ## Deploy (the original server setup)
 

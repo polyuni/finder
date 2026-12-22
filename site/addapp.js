@@ -1,5 +1,7 @@
 // "Add the app to your phone": the banner on Home, the strip above the tab bar (Classrooms, Map) and the how-to sheet.
 // Phone only: style.css shows none of it above 760px. app.js opens the sheet and says when it would be in the way.
+import { nowMs } from "./clock.js";
+
 const KEY = "addApp", HOUR = 60 * 60e3, DAY = 24 * HOUR;
 const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
 const TILE = `<span class="apptile"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></span>`;
@@ -67,19 +69,19 @@ export function initAddApp(ui) {
     const on = allowed() && !state().lastClosed, was = document.body.classList.contains("addapp-on");
     if (on !== was) { document.body.classList.toggle("addapp-on", on); ui.changed(); }
   };
-  const closed = () => { due = false; if (allowed()) keep({ lastClosed: Date.now() }); paint(); };
+  const closed = () => { due = false; if (allowed()) keep({ lastClosed: nowMs() }); paint(); };
   const installed = () => { due = false; keep({ installed: true }); ui.close(); paint(); };
   // The switch in Settings. On again: as on the first visit, so the banner is back at once and no pop-up follows it
-  const remind = (on) => { due = false; keep(on ? { off: false, installed: false, lastClosed: 0, lastShown: Date.now() } : { off: true }); paint(); };
+  const remind = (on) => { due = false; keep(on ? { off: false, installed: false, lastClosed: 0, lastShown: nowMs() } : { off: true }); paint(); };
   const check = () => {
     if (document.hidden || !onPhone()) return;
-    const now = Date.now(); due ||= popupDue(state(), now); keep({ lastSeen: now }); paint();
+    const now = nowMs(); due ||= popupDue(state(), now); keep({ lastSeen: now }); paint();
     if (!due || !allowed() || ui.busy()) return;
     due = false; keep({ lastShown: now }); ui.open(howHtml(myPhone()));
   };
   const start = () => {
     check(); setInterval(check, 15e3);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); else if (onPhone()) keep({ lastSeen: Date.now() }); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); else if (onPhone()) keep({ lastSeen: nowMs() }); });
   };
   const actions = {
     addhow() { ui.open(howHtml(myPhone())); },
