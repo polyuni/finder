@@ -57,7 +57,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, forecast.py, special_days.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_menus.py, test_foodtrucks.py
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, forecast.py, special_days.txt, closures.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_menus.py, test_foodtrucks.py
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -95,6 +95,8 @@ The numbers come from the occupancy the site already saves every 10 minutes (`si
   from autumn 2028).
 - `scripts/special_days.txt`: holidays and closures; `pm` means only the afternoon is left out (Sechseläuten,
   Knabenschiessen).
+- `scripts/closures.txt`: single places or buildings that are closed for some days; the site shows "Closed until …" on them
+  (and on ETH places on the "ETH closed" days of `special_days.txt`).
 
 It starts empty and fills up by itself: the first Lernphase numbers appear once the winter Lernphase starts (4 Jan 2027).
 

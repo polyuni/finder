@@ -992,7 +992,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .nolive{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:auto;font-size:13px;font-weight:700;color:var(--text)}
 .nolive span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .nolive .i{width:15px;height:15px;color:var(--text-muted)}
-.nolive .shut,.nolive .shut .i{color:var(--danger)}
 .nolive small{margin-left:auto;padding:2px 8px;border-radius:var(--pill);background:var(--surface-2);color:var(--text-muted);font-size:11.5px;font-weight:700;white-space:nowrap}
 @media(max-width:760px){
 .card.pc{padding:0;border-radius:0}
@@ -1700,3 +1699,15 @@ dialog.sheet:has(.pd)>.close {
 .dc.b2 .stars::after { display: inline; font-size: 13px; font-weight: 900; }
 .dc.b2 .rt.none { color: var(--text-muted); }
 .dc.b2 .rt.none span { display: none; }
+
+/* ==== Closed places: one badge instead of the occupancy bar, the card a little dimmed ==== */
+.shuttag { display: inline-flex; align-items: center; flex: none; align-self: flex-start; gap: 5px; height: 26px; padding: 0 10px; border-radius: var(--pill); background: var(--danger-bg); color: var(--danger); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.shuttag .i, .nolive .shuttag .i { flex: none; width: 14px; height: 14px; color: inherit; }
+.shuttag b, #mv .li .lt .shuttag b { font-size: inherit; font-weight: 800; }
+.li .shuttag { height: 22px; padding: 0 8px; font-size: 12px; }
+.off .ph img, #mv .li.off>button>img, .bld.off .bhd img { opacity: .55; filter: grayscale(.6); }
+.card.pc.off h3, .card.pc.off .line, .bld.off .bhd h3, #mv .li.off .lt>b, #mv .li.off .lt>small { opacity: .7; }
+.xshut { display: flex; align-items: center; gap: 10px; margin: 12px 0; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+:is(.li.on>.in, .mpop) .xshut { margin: 0; }
+.mgh .shuttag { align-self: center; margin-left: 8px; }
+@media (max-width: 760px) { .pc .shuttag { height: 22px; padding: 0 8px; font-size: 11.5px; } }

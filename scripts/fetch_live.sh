@@ -40,6 +40,9 @@ fi
 if [ ! -f "$DIR/trends.json" ]; then
   python3 "$(dirname "$0")/trends.py" || echo "trends failed" >&2
 fi
+# Closures for the site: the days all of ETH is closed (special_days.txt) and single places (closures.txt)
+HERE="$(dirname "$0")"
+{ grep " ETH closed " "$HERE/special_days.txt" || true; grep -v "^#" "$HERE/closures.txt" || true; } > "$DIR/closures.txt"
 # A one-off ETH hiccup is fine; only fail (and alert) once the live data is 15+ minutes old.
 if [ ! -f "$DIR/availability.json" ] || [ -n "$(find "$DIR/availability.json" -mmin +15)" ]; then
   echo "live data is stale" >&2
