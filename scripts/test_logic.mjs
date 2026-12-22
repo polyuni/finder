@@ -329,6 +329,25 @@ near2(noon.azimuth, 180, .3); near2(noon.elevation, 66.07, .02);
 near2(sunPosition(new Date("2026-12-21T15:37:00Z")).elevation, -.83, .1); // sunset in the almanac: 16:37
 assert.equal(lampLevel(20), 0); assert.equal(lampLevel(-2), 1); assert.equal(darkness(5), 0); assert.equal(darkness(-10), 1);
 
+// What the usual level is made of, in words. One entry of forecast.json for each place; here only Mondays
+import { madeOf, stayLevel } from "../site/logic.js";
+const fc = (n, neff, basis = "weekday", mixed = false) => ({ n: [n], neff: [neff], basis: [basis], mixed: [mixed] });
+const words = (...F) => { const m = madeOf(F, 0); return m && m.days + m.marks; };
+assert.equal(words(fc(12, 12)), "12"); assert.equal(words(fc(3, 3)), "3, early");
+assert.equal(words(fc(6, 4, "weekday", true)), "6, including normal-period days");
+assert.equal(words(fc(6, 3, "days", true)), "6, including normal-period days and other weekdays, early");
+assert.equal(words(fc(5, 4, "days")), "5, including other weekdays"); assert.equal(words(fc(8, 4, "any")), "8, including days of other periods");
+// many places: more than half of them decide, those without a level that day don't count
+assert.equal(words(fc(6, 4, "days", true), fc(4, 4), fc(0, 0, null)), "5"); assert.equal(words(fc(6, 4, "days", true), fc(6, 4, "days"), fc(9, 9)), "7, including other weekdays");
+assert.equal(words(fc(0, 0, null), undefined), null); assert.equal(madeOf([], 0), null);
+assert.equal(words({ n: [7], basis: ["days"] }), "7, including other weekdays"); // a forecast.json from before the certainty
+
+// The best picks: a gap in the counts doesn't hide a place that is open, but a closed or uncounted one stays out
+assert.equal(stayLevel([20, 40], [true, true]), 40); assert.equal(stayLevel([null, 40], [true, true]), 40); assert.equal(stayLevel([0, null], [true, true]), 0);
+assert.equal(stayLevel([20, null], [true, false]), null); assert.equal(stayLevel([20, null], [true, null]), null); // closed then, or nobody knows
+assert.equal(stayLevel([null, null], [true, true]), null); assert.equal(stayLevel([], []), null);
+assert.equal(stayLevel([null, null, 30, null], [true, true, true, true]), null); // most of it unknown
+
 // The weather
 const wxAt = Date.parse("2026-12-22T19:00:00Z"), wxFile = { generated: "2026-12-22T18:45:00Z", temp: 6.1, rain: .2, sky: "rain", time: "2026-12-22T18:40:00Z", areas: { "Hönggerberg": { temp: -.4, rain: .2, sky: "snow" } } };
 const wxText = (w) => `${weatherTemp(w)}|${weatherWord(w)}`;

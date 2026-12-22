@@ -1,7 +1,7 @@
 // PolyUni Room Finder: one page for study places, classrooms, the mensas, a 3D campus map and trends.
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
-import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn, allClosed, untilText, closedText, opensText } from "./logic.js";
+import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel } from "./logic.js";
 import { nowMs, nowDate } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
@@ -569,7 +569,11 @@ R.mensa = () => {
 V.mensa = () => `<div class="wrap view">${ctlHead("mensa", WEEKEND() && S.auto ? wknote("Weekend: next week’s menus") : "", RAW.menus ? mensaTabs() : "")}${only()}<div id="res">${R.mensa()}</div></div>`;
 
 /* ---- Trends: from the counts of the past weeks ---- */
-const stay = (s, t, d, wd = S.tday) => { const v = []; for (let m = t; m < Math.min(1320, t + d); m += 30) { const p = full(s, m, wd); if (p == null) return null; v.push(p); } return v.length ? Math.max(...v) : null; };
+// How full it gets at most from t on for d minutes, on the day shown. A gap in the counts is only a gap where there is a usual level
+const stay = (s, t, d) => {
+  const T = []; for (let m = t; m < Math.min(1320, t + d); m += 30) T.push(m);
+  return stayLevel(T.map((m) => full(s, m)), T.map((m) => !!s.fc?.n?.[S.tday] && openAt(s, m, viewDate())));
+};
 const ranked = () => D.spaces.filter((s) => ofUni(s) && (s.fc || s.pct != null) && !closedAt(s)).map((s) => [s, stay(s, S.t, S.td)]).filter((x) => x[1] != null).sort((a, b) => a[1] - b[1] || dist(a[0].b) - dist(b[0].b));
 // Heat cells (design): one deep-green ramp, q1 quiet … q5 full
 const heatCell = (p) => p == null ? "q0" : `q${Math.min(5, 1 + Math.floor(p / 20))}`;
@@ -631,7 +635,12 @@ const goNow = () => {
   const close = all.filter(([s]) => walk(S.at, s.b) <= 15), L = (close.length ? close : all).slice(0, 3);
   const title = isNow(S.t) ? "Go now" : `Best picks ${dayWord(S.tday)}, ${hm(S.t)}`;
   return `<div class="head sec0"><h2>${title}</h2><small>from ${esc(S.at)}</small></div>
-    ${L.length ? `<div class="go3">${L.map(goCard).join("")}</div>` : goNone()}`;
+    ${L.length ? `<div class="go3">${L.map(goCard).join("")}</div>${goBasis(L.map(([s]) => s))}` : goNone()}`;
+};
+// Under the picks: what their forecast is made of, if other days had to help out. Not for a time that was counted
+const goBasis = (L) => {
+  const date = viewDate(), was = counted(date) || (date === todayIso() && S.t + S.td <= NOW), m = was ? null : madeOf(L.map((s) => s.fc), S.tday);
+  return m?.marks ? `<p class="gobasis">Forecast from ${plural(m.days, "past day")}${m.marks}</p>` : "";
 };
 
 // Legend: the heat scale, and what is counted or predicted
@@ -671,21 +680,17 @@ const weekGrid = () => {
     ${legend("onlyp", P)}`;
 };
 
-// How sure the usual level is: a percentage (design .cert, a bar for every 20%) and the past days it is made of.
-// TODO(data): forecast.json has no certainty yet, so this shows "–". Proposed, in scripts/forecast.py for each weekday:
-//   certainty = 100 * min(1, n / 8) * (1 - min(1, mad / 25))
-//   n = past days used, mad = mean distance in points between those days' counts and the forecast, 08:00 to 20:00.
-// Written as "certainty": [Mon..Sun: pct|null] for each space, it shows here without further changes.
+// How sure the usual level is (scripts/certainty.py): a percentage (design .cert, a bar for every 20%), and the past days it is made of
 const certainty = (L, wd) => avgOf(L, (s) => s.fc?.certainty?.[wd] ?? null);
 const certPill = (c) => {
   const bars = [5, 6.5, 8, 9.5, 11].map((h, i) => `<i${c != null && c > i * 20 ? "" : ` class="o"`} style="height:${h}px"></i>`).join("");
-  return `<span class="cert"${c == null ? ` title="Not calculated yet"` : ""}><span aria-hidden="true">${bars}</span>Certainty ${c == null ? "–" : `${Math.round(c)}%`}</span>`;
+  return `<span class="cert"${c == null ? ` title="Too few past days"` : ""}><span aria-hidden="true">${bars}</span>Certainty ${c == null ? "–" : `${Math.round(c)}%`}</span>`;
 };
 const cert = (L, { wd, iso: date }) => {
   if (S.tr === "rooms") return `<span class="cert">From the bookings</span>`;
   if (counted(date)) return `<span class="cert">Measured</span>`;
-  const n = Math.round(avgOf(L, (s) => s.fc?.n?.[wd] ?? null) ?? 0); if (!n) return "";
-  return `<span class="certs">${certPill(certainty(L, wd))}<small><span class="from">From </span>${plural(n, "past day")}</small></span>`;
+  const m = madeOf(L.map((s) => s.fc), wd); if (!m) return "";
+  return `<span class="certs">${certPill(certainty(L, wd))}<small><span class="from">From </span>${plural(m.days, "past day")}${m.marks}</small></span>`;
 };
 
 // Calmest day: the day with the lowest level from 8 to 20, its hours, and all days next to each other
