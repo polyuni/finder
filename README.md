@@ -26,7 +26,7 @@ Unofficial ETH Zurich room finder. It shows how full the student study spaces ar
 Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; Libraries: Open now), the campuses, and **Filters**, a panel with chips that cycle on each tap (only these → hide → off):
 - **Classrooms:** when (day and time), free, lecture hall / seminar room, movable tables (ETH's room list), free for 1–3 hours or all day, at least N seats, buildings.
 - **Libraries & lounges:** open now, live count, not noisy, many sockets, food nearby, group work, wheelchair, 24/7 with card, at least N seats, at most N % full, buildings.
-- **Profiles** (every tab, Mensa too): "+ Save as profile" (shown once a filter is set) stores the filters under a name; tap a profile to turn it on or off (off: the filters from before come back). With one on, the panel's footer has Save changes and Delete; otherwise it has Clear filters.
+- **Profiles** (every tab, Mensa too): "+ Save as profile" (shown once a filter is set) stores the filters under a name; tap a profile to turn it on or off (off: no filters). With one of your own on, "Delete profile" is in the same spot. Clear filters is always at the bottom right.
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
@@ -54,6 +54,7 @@ Visitors only ever load these copies, so ETH sees the same handful of requests w
 ```
 site/                 index.html, app.js (UI), logic.js (pure helpers + building coordinates), style.css
                       app.js renders the Map tab (3D model, map3d.js)
+                      profiles.js: saved filter profiles, per page
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile

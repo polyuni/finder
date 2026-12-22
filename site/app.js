@@ -4,6 +4,7 @@
 import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn } from "./logic.js";
 import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
+import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
 
 const ETH = "https://ethz.ch";
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } } };
@@ -228,8 +229,25 @@ const RF = [["lecture", "Lecture hall", "board", (r) => r.type === "lecture"], [
 const MTAG = { vegan: ["🌱", "#1f9d55"], vegi: ["🥦", "#5aa832"], beef: ["🐄", "#b5523b"], pork: ["🐖", "#d9738f"], poultry: ["🐔", "#d79a2b"], game: ["🦌", "#8a5a3c"], fish: ["🐟", "#2f7fc1"], soup: ["🍲", "#c77b30"], dessert: ["🍰", "#b65fc2"], buffet: ["⚖️", "#6b7280"], trucks: ["🚚", "#7c6f5a"] };
 const tri = (v) => (v === 1 ? 1 : v === -1 || v === true ? -1 : 0);
 const triOk = (v, has) => v === 1 ? has : v === -1 ? !has : true;
-const tchip = (store_, k, t, i, v, color) => `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}" aria-pressed="${v === 1}"${color ? ` style="--tc:${color}"` : ""} title="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}">${i.length > 2 ? ic(i) : `<span class="emo">${i}</span>`}${v === -1 ? `<s>${t}</s>` : t}</button>`;
-const fcount = (k) => k === "trends" ? (S.td !== 60) + !!S.tlive : k === "study" ? SF.filter(([x]) => tri(sf()[x])).length + (sf().seats ? 1 : 0) : k === "rooms" ? RF.filter(([x]) => tri(rf()[x])).length : mensa.TAGS.filter((x) => tri(mh()[x])).length + (mh().words ? 1 : 0) + (mh().min ? 1 : 0);
+// The mark in front turns into a check or an x, so the chip keeps its width and nothing moves under your finger
+const tchip = (store_, k, t, i, v) => {
+  const mark = v === 1 ? ic("check") : v === -1 ? ic("x") : i.length > 2 ? ic(i) : `<i class="fdot ${mensa.TAGS.indexOf(k) < FOODS ? ttone(k) : "n"}"></i>`;
+  return `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}" aria-pressed="${v === 1}" title="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}">${mark}${t}</button>`;
+};
+const FOODS = 7; // of mensa.TAGS: vegan to fish; the rest are kinds of dishes
+// The filters set on a page, as plain values: what the button counts and a profile keeps
+const filtersOf = (k) => {
+  const f = k === "study" ? sf() : k === "rooms" ? rf() : mh(), tags = k === "trends" ? [] : k === "mensa" ? mensa.TAGS : (k === "study" ? SF : RF).map(([x]) => x);
+  const more = { study: { seats: f.seats, full: S.max < 100 && S.max }, rooms: { dur: S.dur !== 60 && S.dur, big: S.seats }, mensa: { words: (f.words || "").trim() }, trends: { td: S.td !== 60 && S.td, tlive: S.tlive } }[k];
+  return Object.fromEntries([...tags.map((x) => [x, tri(f[x])]), ...Object.entries(more)].filter(([, v]) => v));
+};
+const useFilters = (k, p) => {
+  if (k === "study") { setF("spaceF", { ...p }); S.max = p.full || 100; }
+  else if (k === "rooms") { const { dur, big, ...f } = p; setF("roomF", f); Object.assign(S, { dur: dur || 60, seats: big || 0 }); }
+  else if (k === "mensa") { const f = mh(); setF("mensaHide", { words: f.words, ...p, mx: f.mx }); }
+  else Object.assign(S, { td: p.td || 60, tlive: p.tlive || "" });
+};
+const fcount = (k) => Object.keys(filtersOf(k)).length + (k === "mensa" && mh().min ? 1 : 0);
 const fcnt = () => $$(".fbtn2").forEach((x) => { const n = fcount(x.dataset.for); x.innerHTML = `${ic("filter")}Filters${n ? `<b>${n}</b>` : ""}`; });
 
 document.addEventListener("click", (e) => { const c = e.target.closest?.(".li.on"); if (!c || e.target.closest("a,button,input,label,select,.act,.rlist,.drow,.dc")) return; pick(c.dataset.li, "list"); });
@@ -326,24 +344,69 @@ const ctlHead = (k, note = "", tabs = "") => `<div class="trh pgh">${titleRow(k,
 const SX = `<button class="bsx" type="button" data-act="sheetx" aria-label="Close">${ic("x")}</button>`;
 const sheetIn = (html) => `<i class="grab"></i>${/class="(pkx|mpx)"/.test(html) ? "" : SX}${html}`;
 const sheetFill = (html) => { const b = $("#bsheet"); if (b) b.innerHTML = sheetIn(html); };
-const sheetOpen = (html, cls = "", at) => { sheetClose(); const an = at && innerWidth > 760; document.body.insertAdjacentHTML("beforeend", `<div class="bsback${an ? " clear" : ""}" id="bsback"></div><div class="bsheet ${cls}${an ? " anch" : ""}" id="bsheet" role="dialog" aria-modal="true">${sheetIn(html)}</div>`); if (an) placePop($("#bsheet"), at); };
-const placePop = (el, at) => { const r = at.getBoundingClientRect(), w = el.offsetWidth, x = r.left + w > innerWidth - 12 ? Math.max(12, r.right - w) : r.left; el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(Math.min(r.bottom + 8, innerHeight - el.offsetHeight - 12))}px`; };
-const sheetClose = () => { for (const id of ["bsheet", "bsback"]) { const e = $(`#${id}`); if (e) e.outerHTML = ""; } };
-const fchips = (k2, L, v) => `<div class="chips">${L.map(([x, t]) => `<button type="button" class="chip" data-act="fset" data-k2="${k2}" data-v="${x}" aria-pressed="${String(v) === String(x)}">${t}</button>`).join("")}</div>`;
-const MPROF0 = [["Vegan only", { vegan: 1 }], ["Vegetarian", { vegi: 1 }], ["No pork", { pork: -1 }], ["Fish day", { fish: 1 }], ["No meat", { beef: -1, pork: -1, poultry: -1, game: -1 }]];
-const mprofs = () => [...MPROF0, ...(store.get("mprof", []) || [])];
-const sameF = (a, b) => { const k = new Set([...Object.keys(a), ...Object.keys(b)].filter((x) => mensa.TAGS.includes(x))); return [...k].every((x) => tri(a[x]) === tri(b[x])); };
-const fsheetHtml = (k) => { const clr = k === "rooms" ? "clearrooms" : k === "mensa" ? "clearmensa" : k === "trends" ? "cleartrends" : "clear", hd = `<div class="fh3"><h3>Filters</h3><button type="button" class="clr" data-act="${clr}">Clear</button></div>`, done = `<div class="bsact"><button type="button" class="btn main" data-act="sheetdone">Show results</button></div>`;
-  if (k === "study") { const f = sf(); return `${hd}<small class="cap">PLACE</small><div class="chips">${SF.map(([x, t, i]) => tchip("spaceF", x, t, i, tri(f[x]))).join("")}</div><small class="cap">HOW FULL MAY IT BE</small>${fchips("max", [[25, "Up to 25%"], [50, "Up to 50%"], [75, "Up to 75%"], [100, "Any"]], S.max)}<small class="cap">SEATS</small>${fchips("sseats", [[0, "Any"], [10, "10+"], [20, "20+"], [50, "50+"], [100, "100+"]], f.seats || 0)}${done}`; }
-  if (k === "rooms") { const f = rf(); return `${hd}<small class="cap">ROOM</small><div class="chips">${RF.map(([x, t, i]) => tchip("roomF", x, t, i, tri(f[x]))).join("")}</div><small class="cap">FREE FOR AT LEAST</small>${fchips("dur", [[60, "1 h"], [120, "2 h"], [180, "3 h"], [240, "4 h"]], S.dur)}<small class="cap">SEATS</small>${fchips("seats", [[0, "Any"], [3, "30+"], [5, "100+"], [7, "200+"]], S.seats)}${done}`; }
-  if (k === "trends") return `${hd}<small class="cap">STAY FOR</small>${fchips("td", [[30, "30 min"], [60, "1 h"], [120, "2 h"], [240, "4 h"]], S.td)}<small class="cap">SHOW</small>${fchips("tlive", [["", "All places"], ["1", "Counted live only"]], S.tlive || "")}${done}`;
-  const f = mh(), mx = Object.values(f.mx || {}).some(Boolean);
-  return `${hd}<small class="cap">SAVED PROFILES</small><div class="chips prof">${mprofs().map(([n, p], i) => `<button type="button" class="chip" data-act="mprof" data-v="${i}" aria-pressed="${sameF(f, p)}">${esc(n)}</button>`).join("")}<button type="button" class="chip new" data-act="mprofnew">${ic("plus")}New</button></div>
-    <small class="cap">DISH TYPE <em>Tap once: only these. Twice: not these.</em></small><div class="chips">${mensa.TAGS.map((x) => tchip("mensaHide", x, mensa.TAG_LABEL[x], MTAG[x][0], tri(f[x]), MTAG[x][1])).join("")}</div>
-    <small class="cap">MEAL</small>${fchips("meal", [["lunch", "Lunch"], ["dinner", "Dinner"]], S.meal)}<small class="cap">PRICES FOR</small>${fchips("pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg)}
-    <small class="cap">LEAVE OUT DISHES WITH</small><label class="pks"><input type="text" data-words value="${esc(f.words || "")}" placeholder="e.g. curry, Tagessuppe" autocomplete="off"></label>
-    ${mx ? `<p class="fnote">Some mensas are left out by an earlier filter. <button type="button" class="linkish" data-act="mxclear">Show every mensa</button></p>` : ""}<label class="tog"><input type="checkbox" data-trucks${store.get("showTrucks", false) ? " checked" : ""}> Show food trucks</label>${done}`; };
-document.addEventListener("click", (e) => { if (e.target.id === "bsback") { const k = $("#bsheet")?.dataset.k; sheetClose(); if (k) render(); } else if (e.target.closest?.("#bsheet [data-tchip], #bsheet [data-act=clear], #bsheet [data-act=clearrooms], #bsheet [data-act=clearmensa], #bsheet [data-act=cleartrends], #bsheet [data-act=fset], #bsheet [data-act=mprof]")) { const k = $("#bsheet")?.dataset.k; if (k) setTimeout(() => sheetFill(fsheetHtml(k)), 30); } });
+const sheetOpen = (html, cls = "", at) => { sheetClose(); const an = at && innerWidth > 760; document.body.insertAdjacentHTML("beforeend", `<div class="bsback${an ? " clear" : ""}" id="bsback"></div><div class="bsheet ${cls}${an ? " anch" : ""}" id="bsheet" role="dialog" aria-modal="true">${sheetIn(html)}</div>`); popAt = an ? at : null; if (an) { placePop(); popInView(); } };
+// A popup hangs under its button. In the page it scrolls along with the button; from the fixed top bar it stays where it is
+let popAt = null;
+const popBtn = () => popAt?.isConnected ? popAt : popAt && $(`[data-act="${popAt.dataset.act}"][data-for="${popAt.dataset.for}"]`); // the page may have been drawn again
+const fixedIn = (e) => !!e && (getComputedStyle(e).position === "fixed" || fixedIn(e.parentElement));
+const placePop = () => {
+  const el = $("#bsheet.anch"), at = popBtn(); if (!el || !at) return;
+  const r = at.getBoundingClientRect(), w = el.offsetWidth, page = !fixedIn(at), right = at.matches(".fbtn3") || r.left + w > innerWidth - 12;
+  el.classList.toggle("page", page);
+  el.style.left = `${Math.round(right ? Math.max(12, r.right - w) : r.left)}px`;
+  el.style.top = `${Math.round(page ? r.bottom + 8 + scrollY : Math.min(r.bottom + 8, innerHeight - el.offsetHeight - 12))}px`;
+};
+// Too low to see all of it: the page scrolls up, as far as the button stays visible
+const popInView = () => {
+  const el = $("#bsheet.page"), at = popBtn(); if (!el || !at) return;
+  const r = at.getBoundingClientRect(), by = Math.min(r.bottom + 8 + el.offsetHeight + 12 - innerHeight, r.top - 84);
+  if (by > 0) scrollBy({ top: by, behavior: calm.matches ? "auto" : "smooth" });
+};
+addEventListener("resize", () => { if (!popAt) return; if (innerWidth > 760) placePop(); else sheetClose(); });
+const sheetClose = () => { popAt = null; for (const id of ["bsheet", "bsback"]) { const e = $(`#${id}`); if (e) e.outerHTML = ""; } };
+/* ---- Filter popup: profiles, then a section per filter, Clear filters at the bottom right ---- */
+const fsec = (title, body, hint = "") => `<section><small class="cap">${title}${hint ? ` <em>${hint}</em>` : ""}</small>${body}</section>`;
+const fseg = (k2, L, v) => `<div class="fseg">${L.map(([x, t]) => `<button type="button" data-act="fset" data-k2="${k2}" data-v="${x}" data-k="${k2}:${x}" aria-pressed="${String(v) === String(x)}">${t}</button>`).join("")}</div>`;
+const fchips = (st, f, L) => `<div class="chips">${L.map(([x, t, i]) => tchip(st, x, t, i, tri(f[x]))).join("")}</div>`;
+const dishChips = (from, to) => fchips("mensaHide", mh(), mensa.TAGS.slice(from, to).map((x) => [x, mensa.TAG_LABEL[x], MTAG[x][0]]));
+// "Save as profile" shows up once a filter is set; with one of your own profiles on, the same spot deletes it
+const fprofs = (k) => {
+  const now = filtersOf(k), L = profiles(k), on = L.findIndex((p) => sameFilters(now, p.filters));
+  const spot = on >= 0 ? (L[on].own ? `<button type="button" class="chip pspot del" data-act="profdel" data-v="${esc(L[on].name)}" data-k="profspot">${ic("trash")}Delete profile</button>` : "")
+    : Object.keys(now).length ? `<button type="button" class="chip pspot new" data-act="profnew" data-k="profspot">${ic("plus")}Save as profile</button>` : `<span class="pspot">Pick filters to save your own</span>`;
+  return `<div class="chips prof">${L.map((p, i) => `<button type="button" class="chip" data-act="prof" data-v="${i}" data-k="prof:${i}" aria-pressed="${i === on}">${esc(p.name)}</button>`).join("")}${spot}</div>`;
+};
+const ffoot = (k) => { const n = fcount(k); return `<div class="ffoot"><button type="button" class="btn main onlyp" data-act="sheetdone">Show results</button><span class="fon onlyd">${n ? `${plural(n, "filter")} on` : "No filters on"}</span><button type="button" class="btn clrf" data-act="${FCLEAR[k]}" data-k="clear"${n ? "" : " disabled"}>Clear filters</button></div>`; };
+const FCLEAR = { study: "clear", rooms: "clearrooms", mensa: "clearmensa", trends: "cleartrends" };
+const FSECS = {
+  study: () => fsec("PLACE", fchips("spaceF", sf(), SF)) + fsec("HOW FULL MAY IT BE", fseg("max", [[25, "Up to 25%"], [50, "Up to 50%"], [75, "Up to 75%"], [100, "Any"]], S.max))
+    + fsec("SEATS", fseg("sseats", [[0, "Any"], [10, "10+"], [20, "20+"], [50, "50+"], [100, "100+"]], sf().seats || 0)),
+  rooms: () => fsec("ROOM", fchips("roomF", rf(), RF)) + fsec("FREE FOR AT LEAST", fseg("dur", [[60, "1 h"], [120, "2 h"], [180, "3 h"], [240, "4 h"]], S.dur))
+    + fsec("SEATS", fseg("seats", [[0, "Any"], [3, "30+"], [5, "100+"], [7, "200+"]], S.seats)),
+  trends: () => fsec("STAY FOR", fseg("td", [[30, "30 min"], [60, "1 h"], [120, "2 h"], [240, "4 h"]], S.td)) + fsec("SHOW", fseg("tlive", [["", "All places"], ["1", "Counted live only"]], S.tlive || "")),
+  mensa: () => fsec("FOOD", dishChips(0, FOODS), "Tap once: only these. Twice: not these.") + fsec("DISHES", dishChips(FOODS))
+    + `<div class="fpair">${fsec("MEAL", fseg("meal", [["lunch", "Lunch"], ["dinner", "Dinner"]], S.meal))}${fsec("PRICES FOR", fseg("pg", [[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg))}</div>`
+    + fsec("LEAVE OUT DISHES WITH", `<label class="pks"><input type="text" data-words value="${esc(mh().words || "")}" placeholder="e.g. curry, Tagessuppe" autocomplete="off" aria-label="Leave out dishes with these words"></label>`)
+    + (Object.values(mh().mx || {}).some(Boolean) ? `<p class="fnote">Some mensas are left out by an earlier filter. <button type="button" class="linkish" data-act="mxclear">Show every mensa</button></p>` : "")
+    + `<label class="ftog">Show food trucks<input type="checkbox" class="switch" data-trucks${store.get("showTrucks", false) ? " checked" : ""}></label>`,
+};
+const fsheetHtml = (k) => `<h3>Filters</h3><div class="fbody">${fsec("PROFILES", `<div id="fprofs">${fprofs(k)}</div>`)}${FSECS[k]()}</div>${ffoot(k)}`;
+const fbtnNew = (k) => { const b = $(`.fbtn3[data-for="${k}"]`); if (b) b.outerHTML = filterBtn(k); placePop(); };
+// After a tap: the popup shows the new state, at the same scroll position and with the same button focused
+const fsheetNew = (k, focus) => {
+  const b = $("#bsheet"), top = $(".fbody", b).scrollTop; sheetFill(fsheetHtml(k)); $(".fbody", b).scrollTop = top;
+  if (focus) $(`[data-k="${CSS.escape(focus)}"]`, b)?.focus({ preventScroll: true }); fbtnNew(k);
+};
+document.addEventListener("click", (e) => {
+  const k = $("#bsheet")?.dataset.k, b = e.target.closest?.("#bsheet :is([data-tchip],[data-act^=clear],[data-act=fset],[data-act=prof],[data-act=profdel],[data-act=mxclear])");
+  if (e.target.id === "bsback") { sheetClose(); if (k) render(); }
+  else if (k && b) setTimeout(() => $("#bsheet") && fsheetNew(k, b.dataset.k), 30);
+  else if ($("#bsheet.page") && e.target.closest?.("#nav")) sheetClose();
+});
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "pform") return; e.preventDefault(); const k = $("#bsheet")?.dataset.k, name = $("input", e.target).value.trim(); if (!k || !name) return $("input", e.target).focus();
+  saveProfile(k, name, filtersOf(k)); fsheetNew(k); toast(`Saved as “${name}”`);
+});
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheetClose(); });
 
 V.study = () => {
@@ -1044,12 +1107,16 @@ const DETAIL = {
 /* ---- Search: places, classrooms, dishes, mensas and buildings in one field ---- */
 const plainText = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), tight = (s) => plainText(s).replace(/[^a-z0-9]/g, "");
 let INDEX = [];
+// The right side of a result: its value in the colour of its level, under a Closed badge when the place is closed
+const hitEnd = (text, tone = "", shut = null) => `<em${tone ? ` class="${tone}"` : ""}>${shut ? shutTag({ word: shut.word }) : ""}${text ? `<span>${esc(text)}</span>` : ""}</em>`;
+const placeEnd = (s) => { const p = isNow(S.t) ? s.pct : full(s, S.t); return hitEnd(p == null ? "" : `${p}% full`, tone3(p), closedAt(s)); };
+const roomEnd = (r) => { const e = freeTo(r, roomT(), S.day); return hitEnd(e ? `Free until ${hm(e)}` : "Booked", e ? "g" : "r", roomsShut(r.b)); };
 const index = () => { INDEX = [
-  ...D.spaces.map((s) => ({ h: `#place-${s.i}`, n: s.name, s: `Study place, ${s.photo ? s.sub : bname(s.b)}`, e: () => { const p = isNow(S.t) ? s.pct : full(s, S.t); return p == null ? "" : `${p}% full`; }, img: s.pic || render3(s.b), b: s.b, u: s.uni, w: `${s.name} ${s.t} ${s.b} ${D.b[s.b].n} ${/UB |Biblio|Library|MathBib/.test(s.t + s.d) ? "library Bibliothek" : ""}`, r: 3 })),
-  ...[...new Map(D.mensas.map((m) => [m.n, m])).values()].map((m) => ({ h: `#map-mensa-${m.b}`, n: m.n, s: `Mensa${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}`, e: () => near(m.b), ic: "fork", b: m.b, u: m.u, w: `${m.n} mensa ${m.b}`, r: 4 })),
-  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, n: d.n, s: `${D.mensas[d.m].n}, ${d.d}`, e: () => price(d) && `CHF ${price(d)}`, img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
-  ...D.rooms.map((r) => ({ h: `#room-${r.i}`, n: rname(r), s: `Classroom${r.s ? `, ${r.s} seats` : ""}`, e: () => { const e = freeTo(r, roomT(), S.day); return e ? `Free until ${hm(e)}` : "Booked"; }, ic: "board", b: r.b, u: r.uni, w: rname(r), r: 1 })),
-  ...[...new Set([...D.spaces, ...D.rooms].map((x) => x.b))].map((b) => ({ h: `#map-study-${b}`, n: btitle(b), s: `Building, ${D.b[b].c}`, e: () => near(b), img: render3(b), ic: "pin", b, u: D.b[b].u, k: tight(b), w: `${b} ${bname(b)} ${b === "HG" || b === "KOL" ? "Hauptgebäude" : ""}`, r: 0 })),
+  ...D.spaces.map((s) => ({ h: `#place-${s.i}`, n: s.name, s: `Study place, ${s.photo ? s.sub : bname(s.b)}`, e: () => placeEnd(s), img: s.pic || render3(s.b), b: s.b, u: s.uni, w: `${s.name} ${s.t} ${s.b} ${D.b[s.b].n} ${/UB |Biblio|Library|MathBib/.test(s.t + s.d) ? "library Bibliothek" : ""}`, r: 3 })),
+  ...[...new Map(D.mensas.map((m) => [m.n, m])).values()].map((m) => ({ h: `#map-mensa-${m.b}`, n: m.n, s: `Mensa${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}`, e: () => hitEnd(near(m.b), "", mensaShut(m)), ic: "fork", b: m.b, u: m.u, w: `${m.n} mensa ${m.b}`, r: 4 })),
+  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, n: d.n, s: `${D.mensas[d.m].n}, ${d.d}`, e: () => hitEnd(price(d) && `CHF ${price(d)}`), img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
+  ...D.rooms.map((r) => ({ h: `#room-${r.i}`, n: rname(r), s: `Classroom${r.s ? `, ${r.s} seats` : ""}`, e: () => roomEnd(r), ic: "board", b: r.b, u: r.uni, w: rname(r), r: 1 })),
+  ...[...new Set([...D.spaces, ...D.rooms].map((x) => x.b))].map((b) => ({ h: `#map-study-${b}`, n: btitle(b), s: `Building, ${D.b[b].c}`, e: () => hitEnd(near(b)), img: render3(b), ic: "pin", b, u: D.b[b].u, k: tight(b), w: `${b} ${bname(b)} ${b === "HG" || b === "KOL" ? "Hauptgebäude" : ""}`, r: 0 })),
 ].map((x) => ({ ...x, a: tight(x.n), p: plainText(x.n), t: plainText(x.w), c: tight(x.w) })); };
 const lookUp = (q) => {
   const t = tight(q), W = plainText(q).split(/[^a-z0-9]+/).filter(Boolean); if (!t) return [];
@@ -1057,31 +1124,46 @@ const lookUp = (q) => {
   return INDEX.filter((x) => !S.uni || x.u === S.uni).map((x) => { const v = x.a === t || x.k === t ? 100 : x.a.startsWith(t) ? 70 : all(x.p) ? 55 : all(x.t) ? 35 : t.length > 2 && x.c.includes(t) ? 15 : 0; return [x, v && v + x.r]; })
     .filter((x) => x[1]).sort((a, b) => b[1] - a[1] || dist(a[0].b) - dist(b[0].b)).slice(0, 8).map((x) => x[0]);
 };
+// The full-screen search before you type: what you opened last, then what is open and has room near you
+const hitKey = (x) => `${x.h.split("-")[0]}|${x.n}`; // the numbers in the links change with the data, the names don't
+const recent = () => (store.get("recent", []) || []).map((k) => INDEX.find((x) => hitKey(x) === k)).filter(Boolean).slice(0, 3);
+const remember = (x) => store.set("recent", [hitKey(x), ...(store.get("recent", []) || []).filter((k) => k !== hitKey(x))].slice(0, 6));
+const closest = (L, n) => L.filter(ofUni).sort((a, b) => dist(a.b) - dist(b.b)).slice(0, n);
+const ideas = () => {
+  const hit = (type) => (x) => INDEX.find((y) => y.h === `#${type}-${x.i}`), level = (s) => isNow(S.t) ? s.pct : full(s, S.t);
+  const last = recent(), places = closest(D.spaces.filter((s) => !closedAt(s) && level(s) != null && level(s) < 80), 4);
+  const rooms = closest(D.rooms.filter((r) => !roomsShut(r.b) && freeTo(r, roomT(), S.day)), 3);
+  return [["Last opened", last], ["Study places with room", places.map(hit("place"))], ["Free classrooms", rooms.map(hit("room"))]]
+    .map(([title, L]) => [title, L.filter((x) => x && (L === last || !last.includes(x)))]).filter(([, L]) => L.length);
+};
 // The field sits in the header picture; from the menu it floats over the page, and on a phone it fills the screen
 const ask = $("#ask"), q = $("#q"), hits = $("#hits"); let found = [], on = -1;
-const askFull = () => { ask.classList.add("full"); document.body.classList.add("asking"); fitHits(); };
+const askFull = () => { ask.classList.add("full"); document.body.classList.add("asking"); fitHits(); showHits(); };
 const unfloat = () => {
   ask.classList.remove("full"); document.body.classList.remove("asking");
   if (ask.classList.contains("float")) { ask.classList.remove("float"); $("#askhome").append(ask); }
 };
 // The list ends above the edge of the window (phone: above the tab bar or the keyboard) and scrolls inside
 const fitHits = () => {
-  const view = visualViewport?.height || innerHeight; ask.style.setProperty("--view", `${Math.round(view)}px`); if (ask.classList.contains("full")) return;
+  const view = visualViewport?.height || innerHeight; ask.style.setProperty("--kb", `${Math.max(0, Math.round(document.documentElement.clientHeight - view))}px`); if (ask.classList.contains("full")) return;
   const r = ask.getBoundingClientRect(), edge = smallMap() ? 100 : 16, want = 330, room = view - r.bottom - 10 - edge;
   const up = ask.classList.contains("float") || room >= want ? 0 : Math.max(0, Math.min(want - room, r.top - 84));
   if (up) scrollBy(0, up); hits.style.maxHeight = `${Math.round(Math.max(180, Math.min(430, room + up)))}px`;
 };
+const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? `<img src="${esc(x.img)}" width="48" height="48" alt="">` : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span>${x.e()}</li>`;
 const showHits = () => {
-  found = lookUp(q.value); on = found.length ? 0 : -1; const open = !!tight(q.value), was = !hits.hidden; hits.hidden = !open; q.setAttribute("aria-expanded", open); if (open && !was) fitHits();
-  hits.innerHTML = found.map((x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? `<img src="${esc(x.img)}" width="48" height="48" alt="">` : `<span class="ic">${ic(x.ic)}</span>`}<span style="min-width:0"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span><em>${esc(x.e())}</em></li>`).join("") || `<li class="none" role="option" aria-disabled="true">Nothing found. Try a building like HG, or a dish like curry.</li>`; mark();
+  const typed = !!tight(q.value), groups = typed ? [["", lookUp(q.value)]] : ask.classList.contains("full") ? ideas() : [], was = !hits.hidden;
+  found = groups.flatMap(([, L]) => L); on = typed && found.length ? 0 : -1; let i = 0;
+  hits.hidden = !typed && !found.length; q.setAttribute("aria-expanded", !hits.hidden); if (!hits.hidden && !was) fitHits();
+  hits.innerHTML = groups.map(([title, L]) => (title ? `<li class="hg" role="presentation">${title}</li>` : "") + L.map((x) => hitRow(x, i++)).join("")).join("") || `<li class="none" role="option" aria-disabled="true">Nothing found. Try a building like HG, or a dish like curry.</li>`; mark();
 };
 const mark = () => { $$("[data-hit]", hits).forEach((li, i) => li.setAttribute("aria-selected", i === on)); on >= 0 && !hits.hidden ? q.setAttribute("aria-activedescendant", `hit${on}`) : q.removeAttribute("aria-activedescendant"); $(`#hit${on}`)?.scrollIntoView({ block: "nearest" }); };
 const shut = () => { hits.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); };
-const take = (i) => { const x = found[i]; if (!x) return; shut(); q.value = ""; unfloat(); $("#main").focus({ preventScroll: true }); go(x.h); };
-q.addEventListener("input", showHits); q.addEventListener("focus", () => { if (smallMap()) askFull(); if (q.value) showHits(); });
+const take = (i) => { const x = found[i]; if (!x) return; remember(x); shut(); q.value = ""; unfloat(); $("#main").focus({ preventScroll: true }); go(x.h); };
+q.addEventListener("input", showHits); q.addEventListener("focus", () => { if (smallMap()) askFull(); else if (q.value) showHits(); });
 addEventListener("resize", () => { if (!hits.hidden) fitHits(); }); visualViewport?.addEventListener("resize", () => { if (ask.classList.contains("full")) fitHits(); });
 q.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.hidden) return showHits(); if (found.length) { on = (on + (e.key === "ArrowDown" ? 1 : found.length - 1)) % found.length; mark(); } } else if (e.key === "Escape") { if (!hits.hidden) { e.preventDefault(); shut(); } else unfloat(); } });
-$("#ask").addEventListener("submit", (e) => { e.preventDefault(); if (tight(q.value)) take(on); else q.focus(); });
+$("#ask").addEventListener("submit", (e) => { e.preventDefault(); if (on >= 0) take(on); else if (ask.classList.contains("full")) q.blur(); else q.focus(); });
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#ask,#bsheet,#bsback")) { shut(); if (!e.target.closest("[data-act=find]")) unfloat(); } });
 $("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !ask.classList.contains("full")) shut(); });
 
@@ -1098,29 +1180,43 @@ const closeSheet = () => { if (!sheet.open) return; if (calm.matches || !sheet.a
 sheet.addEventListener("pointerover", (e) => { const d = e.target.closest("[data-tip]"), t = $(".tip", sheet); if (t) t.textContent = d ? d.dataset.tip : t.dataset.was; });
 
 /* ---- Hearts and ratings for dishes: only at this mensa, or at every mensa; synced like saved places ---- */
-// The popup after tapping ♥ or ★ (design: the dish at the top, then "Only at <mensa>" and "At every mensa")
-const scopeBox = (raw, field, value) => {
-  const m = RAW.menus.mensas[raw.m] || {}, mine = mensa.mineFor(raw, RAW.menus), cur = field === "fav" ? mine.favScope : mine.rScope, v = +value || 0;
-  const on = (sc) => cur === sc && (field === "fav" || mine.r === v), loc = `${m.name || ""}${m.building ? `, ${(m.uni || uniOf(m.building)) === "uzh" ? "UZH" : "ETH"} ${m.building}` : ""}`;
-  const opt2 = (sc, i, tone, t, s) => `<button type="button" class="scopt" data-scope="${sc}" aria-pressed="${on(sc)}"${field === "r" && !v ? " disabled" : ""}><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b><small>${s}</small></span>${on(sc) ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button>`;
-  return `<i class="grab"></i><div class="sch"><span class="scp">${raw.img ? `<img src="${esc(raw.img)}" alt="" width="56" height="56">` : ic("fork")}</span><div class="st"><h2 id="scopeTitle">${esc(raw.name)}</h2><p class="scl">${esc(loc)}</p></div><button class="schx" type="button" data-act="close" aria-label="Close">${ic("x")}</button></div>
-    ${field === "r" ? `<div class="scstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-scstar="${n}" aria-pressed="${n <= v}" aria-label="${n} star${n > 1 ? "s" : ""}">${ic("star")}</button>`).join("")}</div><p class="scn">${v ? ["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][v] + ". Where does it count?" : "Tap the stars, then choose where it counts."}</p>` : ""}
-    <div class="scopts">${opt2("here", "pin", "vi", `Only at ${esc(m.name || mine.at)}`, "This dish here, nowhere else")}${opt2("all", field === "fav" ? "heart" : "star", "pk", "At every mensa", "Wherever it is on, also under a similar name")}</div>
-    ${(field === "r" ? mine.r : mine.fav) ? `<button type="button" class="scrm" data-scope="remove">${field === "r" ? "Remove my rating" : "Remove heart"}</button>` : ""}`;
+// The popup after tapping ♥ or ★ (design "Favorites B"): the dish, then where it counts. A tap only picks; Save keeps it
+const STARWORD = ["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"];
+const scopeOpt = (sc, icon, t, s, on, off) => `<button type="button" class="scopt ${sc}" data-scope="${sc}" aria-pressed="${on}"${off ? " disabled" : ""}><span class="sic">${ic(icon)}</span><span class="st"><b>${t}</b><small>${s}</small></span><span class="rad">${on ? ic("check") : ""}</span></button>`;
+const scopeStars = (v) => `<div><div class="scstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-scstar="${n}" aria-pressed="${n <= v}" aria-label="${n} star${n > 1 ? "s" : ""}">${ic("star")}</button>`).join("")}</div><p class="scn">${v ? `${STARWORD[v]}. Where does it count?` : "Tap the stars, then choose where it counts."}</p></div>`;
+const scopeBox = (raw, field, pick, v) => {
+  const m = RAW.menus.mensas[raw.m] || {}, mine = mensa.mineFor(raw, RAW.menus), fav = field === "fav", kept = fav ? mine.fav : mine.r, off = !fav && !v;
+  const loc = `${m.name || ""}${m.building ? `, ${(m.uni || uniOf(m.building)) === "uzh" ? "UZH" : "ETH"} ${m.building}` : ""}`;
+  return `<div class="scin"><button class="schx" type="button" data-act="close" aria-label="Close">${ic("x")}</button>
+    <div class="sch"><span class="scp">${raw.img ? `<img src="${esc(raw.img)}" alt="" width="72" height="72">` : ic("fork")}</span><div class="st"><h2 id="scopeTitle">${esc(raw.name)}</h2><p class="scl">${esc(loc)}</p></div>${fav ? `<span class="sch1${pick ? " on" : ""}">${ic("heart")}</span>` : ""}</div>
+    ${fav ? "" : scopeStars(v)}
+    ${scopeOpt("here", "pin", `Only at ${esc(m.name || mine.at)}`, "This dish here, nowhere else", pick === "here", off)}${scopeOpt("all", fav ? "heart" : "star", "At every mensa", "Wherever it is on, also under a similar name", pick === "all", off)}
+    ${kept || pick ? `<div class="scft">${kept ? `<button type="button" class="scrm" data-scope="remove">${ic("trash")}Remove</button>` : ""}<button type="button" class="scok" data-scope="save"${pick && !off ? "" : " disabled"}>Save</button></div>` : ""}</div>`;
 };
-const openScope = (id, field, value) => { const d = mensa.findDish(RAW.menus, id); if (!d) return; if (field === "r" && value == null) value = mensa.mineFor(d, RAW.menus).r || 0; Object.assign(scope.dataset, { dish: id, field, value: String(value ?? "") }); scope.innerHTML = scopeBox(d, field, value); if (!scope.open) scope.showModal(); };
-scope.addEventListener("click", (e) => {
-  if (e.target === scope || e.target.closest("[data-act=close]")) return scope.close();
-  const st = e.target.closest("[data-scstar]"); if (st) { const d0 = mensa.findDish(RAW.menus, scope.dataset.dish || ""); if (d0) { scope.dataset.value = st.dataset.scstar; scope.innerHTML = scopeBox(d0, "r", +st.dataset.scstar); } return; }
-  const b = e.target.closest("[data-scope]"); if (!b) return; const d = mensa.findDish(RAW.menus, scope.dataset.dish || ""); if (!d) return scope.close();
-  const field = scope.dataset.field, sc = b.dataset.scope, at = RAW.menus.mensas[d.m]?.name, value = sc === "remove" ? null : field === "fav" ? true : +scope.dataset.value;
-  if (field === "r" && sc !== "remove" && !value) return;
+const scopeDish = () => mensa.findDish(RAW.menus, scope.dataset.dish || "");
+const scopeDraw = () => { const d = scopeDish(), s = scope.dataset, at = document.activeElement?.dataset?.scope; if (!d) return scope.close(); scope.innerHTML = scopeBox(d, s.field, s.pick, +s.value || 0); if (at) $(`[data-scope="${at}"]`, scope)?.focus(); };
+const openScope = (id, field, value) => {
+  const d = mensa.findDish(RAW.menus, id); if (!d) return; const mine = mensa.mineFor(d, RAW.menus);
+  if (field === "r" && value == null) value = mine.r || 0;
+  Object.assign(scope.dataset, { dish: id, field, value: String(value ?? ""), pick: (field === "fav" ? mine.fav && mine.favScope : mine.r && mine.rScope) || "" });
+  scopeDraw(); if (!scope.open) scope.showModal();
+};
+// sc: "here", "all" or "remove"
+const keepScope = (d, field, sc) => {
+  const at = RAW.menus.mensas[d.m]?.name, value = sc === "remove" ? null : field === "fav" ? true : +scope.dataset.value;
   const before = sync.dishSnapshot(); mensa.setFor(d, RAW.menus, field, value, sc); if (field === "r") pushRating(d.key, value || 0);
   sync.dishesChanged(before, d.name).then((ch) => { if (ch) quiet(); }).catch((x) => console.warn(x));
   toast(!value ? (field === "fav" ? "Heart removed" : "Rating removed") : `${field === "fav" ? "Hearted" : "Rated"} ${sc === "here" ? `only at ${at}` : "at every mensa"}`);
   scope.close(); badge(); const sh = location.hash.match(/^#dish-(\d+)$/); if (sheet.open && sh) { sheet.innerHTML = X0 + DETAIL.dish(+sh[1]); }
   for (const x of $$(`[data-dfav="${CSS.escape(scope.dataset.dish)}"]`)) x.setAttribute("aria-pressed", field === "fav" ? !!value : x.getAttribute("aria-pressed"));
   if (S.tab === "saved" || S.tab === "predict" || (S.tab === "mensa" && (S.msort !== "near" || field === "r"))) fill(); else if (S.tab === "map") { if (field === "r" && S.mapk === "mensa") reMapList(); mapTime(); } else if (S.tab === "home" && field === "r") render();
+};
+scope.addEventListener("click", (e) => {
+  if (e.target === scope || e.target.closest("[data-act=close]")) return scope.close();
+  const st = e.target.closest("[data-scstar]"), sc = e.target.closest("[data-scope]")?.dataset.scope, s = scope.dataset, d = scopeDish(); if (!d) return scope.close();
+  if (st) { s.value = st.dataset.scstar; return scopeDraw(); }
+  if (sc === "here" || sc === "all") { s.pick = sc; return scopeDraw(); }
+  if (sc === "save" && s.pick) keepScope(d, s.field, s.pick); else if (sc === "remove") keepScope(d, s.field, sc);
 });
 
 /* ---- Header, tabs and moving between pages ---- */
@@ -1154,7 +1250,7 @@ const fill = (how) => { const el = $("#res"); if (!el || !R[S.tab]) return S.tab
 const show = (tab) => {
   const first = !$("#main").firstChild, same = S.tab === tab; stopPlay(); if (S.tab === "map" && tab !== "map") { seq3++; S.mapb = null; S.opts = false; } if (tab !== "saved") S.prev = tab; S.tab = tab; leaveWeekend(); S.fopen = ""; unfloat();
   $$("#tabs a").forEach((a) => a.getAttribute("href") === `#${tab === "predict" ? "trends" : tab}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); pill(); badge();
-  const map = tab === "map", h = $("#hero"), l = $(".lead"); document.body.classList.toggle("mapon", map); window.setLook(); h.hidden = map; $("#foot").hidden = map; h.classList.toggle("tall", tab === "home"); h.classList.toggle("eat", tab === "mensa"); h.classList.toggle("rms", tab === "rooms");
+  const map = tab === "map", h = $("#hero"), l = $(".lead"); document.body.classList.toggle("mapon", map); window.setLook(); h.hidden = map; $("#foot").hidden = map; h.classList.toggle("tall", tab === "home"); h.classList.toggle("eat", tab === "mensa");
   head(); if (!same) { l.classList.remove("swap"); void l.offsetWidth; l.classList.add("swap"); }
   loadPic(tab); $$("img", pics).forEach((im) => im.classList.toggle("on", im.dataset.pic === tab)); render(); if (!same) scrollTo({ top: 0, behavior: "instant" }); seek(); if (!first && !same && document.activeElement === document.body) $("#main").focus({ preventScroll: true });
 };
@@ -1333,10 +1429,12 @@ const ACT = {
   clear() { store.set("spaceF", {}); S.area = S.bf = ""; S.max = 100; render("fpanel", "Filters cleared"); },
   clearrooms() { store.set("roomF", {}); Object.assign(S, { dur: 60, seats: 0, ra: "", rbf: "" }); render("fpanel", "Filters cleared"); },
   bmore() { S.bmore = true; fill(1); }, mmore() { S.mmore = true; fill(1); },
-  fset(b) { const k = b.dataset.k2, v = b.dataset.v; if (k === "max") { const f = sf(); f.full = +v; setF("spaceF", f); S.max = +v; } else if (k === "sseats") { const f = sf(); f.seats = +v; setF("spaceF", f); } else set(k, v); if (k === "pg" || k === "meal") { head(); bubbles(); } if (S.tab === "trends") render(); else fill(1); },
-  mprof(b) { const p = mprofs()[+b.dataset.v]; if (!p) return; const f = mh(), n = f.mx ? { mx: f.mx } : {}; for (const t of mensa.TAGS) if (p[1][t]) n[t] = p[1][t]; if (f.words) n.words = f.words; store.set("mensaHide", n); fill(1); },
-  mprofnew() { const f = mh(), p = Object.fromEntries(mensa.TAGS.filter((t) => tri(f[t])).map((t) => [t, tri(f[t])])); if (!Object.keys(p).length) return toast("Pick a dish type first, then save it as a profile"); const n = prompt("Name of this profile", "My lunch"); if (!n) return; store.set("mprof", [...(store.get("mprof", []) || []), [n.slice(0, 24), p]]); sheetFill(fsheetHtml("mensa")); },
-  cleartrends() { S.td = 60; S.tlive = ""; render(); },
+  fset(b) { const k = b.dataset.k2, v = b.dataset.v; if (k === "max") { const f = sf(); f.full = +v; setF("spaceF", f); S.max = +v; } else if (k === "sseats") { const f = sf(); f.seats = +v; setF("spaceF", f); } else set(k, v); if (k === "pg" || k === "meal") { head(); bubbles(); } if (S.tab === "trends") render("-"); else fill(1); },
+  // a profile that is on goes off again: no filters
+  prof(b) { const k = $("#bsheet").dataset.k, p = profiles(k)[+b.dataset.v]; if (!p) return; useFilters(k, sameFilters(filtersOf(k), p.filters) ? (p.filters.words ? { words: "" } : {}) : p.filters); if (S.tab === "trends") render("-"); else fill(1); },
+  profnew(b) { const eg = { study: "Quiet library", rooms: "Big room", mensa: "My lunch", trends: "Short stay" }[$("#bsheet").dataset.k]; b.outerHTML = `<form class="pform" id="pform"><input type="text" maxlength="24" placeholder="Name, e.g. ${eg}" aria-label="Name of the profile" autocomplete="off" enterkeyhint="done"><button class="btn main">Save</button></form>`; $("#pform input").focus(); },
+  profdel(b) { dropProfile($("#bsheet").dataset.k, b.dataset.v); toast(`“${b.dataset.v}” deleted, its filters are still on`); },
+  cleartrends() { S.td = 60; S.tlive = ""; render("-", "Filters cleared"); },
   mview(b) { S.mview = b.dataset.v; $$("[data-act=mview]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.mview)); fill(); },
   mtog(b) { const i = +b.dataset.v; S.mopen.has(i) ? S.mopen.delete(i) : S.mopen.add(i); fill(); },
   clearmensa() { const f = mh(); store.set("mensaHide", f.mx ? { mx: f.mx } : {}); S.maxp = 20; S.mra = S.mbf = ""; render("fpanel", "Filters cleared"); },
@@ -1355,7 +1453,7 @@ const slide = (e) => {
   if (k === "maxp") { const f = mh(); f.max = v >= 20 ? null : v; setF("mensaHide", f); }
   if (k === "t" && S.tab === "study") soon(() => patchFull(v)); else if (prefs.open) { /* the sheet in the Lab */ } else soon(() => fill(S.tab === "trends"));
 };
-document.addEventListener("input", (e) => { if (e.target.dataset?.range) { if (e.isTrusted) stopPlay(); slide(e.target); } if (e.target.matches?.("[data-words]")) { clearTimeout(slide.w); slide.w = setTimeout(() => { const f = mh(); f.words = e.target.value; setF("mensaHide", f); fill(); const b = $(".fbtn"); if (b) b.outerHTML = fbtn("mensa"); }, 400); } });
+document.addEventListener("input", (e) => { if (e.target.dataset?.range) { if (e.isTrusted) stopPlay(); slide(e.target); } if (e.target.matches?.("[data-words]")) { clearTimeout(slide.w); slide.w = setTimeout(() => { const f = mh(); f.words = e.target.value; setF("mensaHide", f); fill(); if ($("#fprofs")) { $("#fprofs").innerHTML = fprofs("mensa"); $("#bsheet .ffoot").outerHTML = ffoot("mensa"); fbtnNew("mensa"); } }, 400); } });
 /* play the day */
 let playT = 0; const stopPlay = () => { if (!playT) return; clearInterval(playT); playT = 0; const b = $(".play"); if (b) { b.innerHTML = ic("play"); b.setAttribute("aria-label", "Play the day"); } };
 const play = (k) => { const e = $(`[data-range="${k}"]`), b = $(".play"); if (!e) return; if (+e.value >= +e.max) { e.value = e.min; slide(e); } b.innerHTML = ic("pause"); b.setAttribute("aria-label", "Pause"); playT = setInterval(() => { if (!e.isConnected || +e.value >= +e.max) return stopPlay(); e.value = +e.value + +e.step; slide(e); }, 620); };
@@ -1374,7 +1472,7 @@ document.addEventListener("click", (e) => {
   else if (d.wk) { const [date, t] = d.wk.split("|"); pickTrendDay(date, +t); }
   else if (d.lab) { const [k, v] = d.lab.split(":"); LB[k] = k === "area" ? v : v === "" ? null : +v; if (k === "day") LB.t = null; render(); const det = b.closest("details"); if (det) det.open = false; }
   else if (d.sub) { const [k, v] = d.sub.split(":"); if (String(S[k]) === v) return; set(k, v); if (R[S.tab] && !["tr", "meal", "saved", "pg"].includes(k) && !(S.tab === "trends" && k === "tday" && S.tr === "places")) { for (const x of $$(`[data-subs="${k}"] button`)) x.setAttribute("aria-pressed", x === b); b.scrollIntoView({ block: "nearest", inline: "center", behavior: calm.matches ? "auto" : "smooth" }); if (k === "day") { if (S.day === WD) S.from = Math.max(480, Math.min(1260, T0())); const s = $("#sl-from"); if (s) { s.value = S.from; knob(s); } } if (k === "tday" && S.tr === "rooms") fillCols(); else fill(1); $("#say").textContent = count() || ""; } else render(d.k); }
-  else if (d.tchip) { const [st, k] = d.tchip.split(":"), f = store.get(st, {}) || {}, v = tri(f[k]); f[k] = v === 0 ? 1 : v === 1 ? -1 : 0; setF(st, f); const n = tri(f[k]), lbl = b.textContent.trim(); b.outerHTML = tchip(st, k, st === "mensaHide" ? mensa.TAG_LABEL[k] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[1], st === "mensaHide" ? MTAG[k][0] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[2], n, st === "mensaHide" ? MTAG[k][1] : ""); void lbl; if (prefs.open) return; fill(1); fcnt(); if (S.tab === "study") numbers(); $("#say").textContent = count() || ""; }
+  else if (d.tchip) { const [st, k] = d.tchip.split(":"), f = store.get(st, {}) || {}, v = tri(f[k]); f[k] = v === 0 ? 1 : v === 1 ? -1 : 0; setF(st, f); const n = tri(f[k]), lbl = b.textContent.trim(); b.outerHTML = tchip(st, k, st === "mensaHide" ? mensa.TAG_LABEL[k] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[1], st === "mensaHide" ? MTAG[k][0] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[2], n); void lbl; if (prefs.open) return; fill(1); fcnt(); if (S.tab === "study") numbers(); $("#say").textContent = count() || ""; }
   else if (d.pin) { if (e.detail && moved > 7 && b.matches(".pin")) return; pick(d.pin, b.closest("#mlist") ? "list" : "pin"); }
   else if (d.zoom && E3?.q) { E3.follow = null; if (d.zoom === "turn") E3.fly({ az: E3.g.az + 45 }); else if (d.zoom === "me") { if (door3) E3.fly({ x: door3[0], y: door3[1], d: 900, az: 20, tilt: 46 }); else if (!S.geo && D.b[S.at] && D.b[S.at].c !== S.mapc) { S.mapc = D.b[S.at].c; S.mapb = null; render(); } } else E3.zoom(+d.zoom); }
 });
