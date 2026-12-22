@@ -33,6 +33,7 @@
   --warn-bg: #fbe9d2;
   --fav: #c2306b;
   --fav-bg: #fbe1ea;
+  --star: #b97a00;
   --scrim: rgba(255, 255, 255, .86);
   --overlay: rgba(4, 7, 6, .55);
   --h1: #96cdaa;
@@ -84,6 +85,7 @@
   --warn-bg: #3a2c0f;
   --fav: #ff5a97;
   --fav-bg: #43202f;
+  --star: #ffc24a;
   --scrim: rgba(14, 19, 17, .72);
   --overlay: rgba(4, 7, 6, .55);
   --h1: #23593d;

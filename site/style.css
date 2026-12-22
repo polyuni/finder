@@ -640,16 +640,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 
 .tcard{padding:14px 12px 10px!important}
 
-/* ==== Round 11h: phone map handle: a labelled pill instead of a bare arrow ==== */
+/* the words next to the panel's arrow: not shown, the arrow says it */
 .mhide .mhl{display:none}
-@media(max-width:760px){
-  .mhide{left:50%!important;right:auto!important;top:-44px!important;margin:0!important;transform:translateX(-50%);width:auto!important;height:34px!important;padding:0 14px!important;border-radius:17px!important;border:1px solid var(--ln)!important;background:color-mix(in srgb,var(--s1) 94%,transparent)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 6px 18px rgba(0,0,0,.18)!important;display:flex!important;align-items:center}
-  .mhide>.i{display:none!important}
-  .mhide .mhl{display:flex;align-items:center;font-weight:800;font-size:12.5px;color:var(--tx);white-space:nowrap}
-  .mhide .mhl>span{display:flex;align-items:center;gap:6px}.mhide .mhl .i{width:15px;height:15px;transform:none!important}
-  .mhide .t2{display:none!important}#mv.sidehid .mhide .t1{display:none!important}#mv.sidehid .mhide .t2{display:flex!important}
-  #mv.sidehid .mhide{top:-48px!important}
-}
 
 /* ==== New design (design/static.html) 1: shared components ==== */
 /* top bar: solid pills with a border (logo pill, tab pill, Today control) */
@@ -756,7 +748,11 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .chip.tag,.dt2{--tc:var(--accent)}
 .t-fish{--tc:var(--link)!important}.t-meat{--tc:var(--warn)!important}.t-pork{--tc:var(--fav)!important}
 .chip.tag{display:inline-flex;align-items:center;flex:none;gap:5px;height:28px;padding:0 11px;border-radius:14px;font-size:12.5px;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--tc) 22%,var(--surface));color:var(--tc);box-shadow:0 0 0 1px var(--scrim)}
-/* dish card: mensa and counter, name, tags, price and rating, description */
+/* dish card: photo, name, mensa + walk + counter, description, rating and price.
+   Neutral like every card; only a favorite tints it (pink border) */
+.card.dc:has(.heart[aria-pressed=true]){border-color:var(--fav)}
+.card.dc .ph{background:var(--surface-2)}
+.dc .ph .chip.tag{position:absolute;right:10px;bottom:10px;height:26px;z-index:1}
 .dc .db{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;padding:16px 14px 12px}
 .dc h3{margin:0;font-size:19px;font-weight:800;letter-spacing:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc .r1{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
@@ -767,11 +763,9 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .dc .wk{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:13px;font-weight:700;color:var(--text-muted);white-space:nowrap}.dc .wk .i{width:15px;height:15px}
 .cnt{display:inline-flex;align-items:center;flex:none;height:26px;padding:0 10px;border-radius:7px;background:var(--track);color:var(--text-muted);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .dc .cnt{flex:0 1 auto;min-width:0;padding:0 8px}.dc .cnt span{overflow:hidden;text-overflow:ellipsis}
-.dc .tgs{display:flex;flex-wrap:wrap;gap:6px;height:28px;margin:0 -1px;padding:1px;overflow:hidden}
 .dc .ds{margin:0;font-size:13px;font-weight:600;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc .fo,.pd .fo{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dc .fo{margin-top:auto;padding-top:12px;border-top:1px solid var(--track)}
-.dc .tgs .chip.tag{height:26px}
 .price{min-width:0;font-size:20px;font-weight:800}.price small{font-size:12px;color:var(--text-muted)}
 /* rating: blue stars, empty ones on the track color; "Rate" in blue */
 .fo .rt,.fo .rt.none{flex:none;gap:6px;margin:0;padding:0;color:var(--link);font-size:15px;font-weight:800}
@@ -816,17 +810,17 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .ctl2.mn .ctlC b{font-size:16px;line-height:20px}
 .ctl2.mn .ctlC>span:not([class]){font-size:12px}
 .vsw button{flex:1;padding:8px 4px 10px;font-size:15px;text-align:center}
-/* two compact cards side by side: mensa, counter, name, tags, price and rating */
+/* two compact cards side by side: name, mensa and counter, walk, rating and price */
 .dc .ph{height:120px}
+.dc .ph .chip.tag{right:8px;bottom:8px;height:24px;padding:0 9px;font-size:11.5px}
 .dc .db{padding:8px 6px 6px;gap:5px}
 .dc h3{font-size:14.5px;line-height:18px;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-/* line 1: mensa; line 2: counter and walk */
+/* line 1: mensa and counter; line 2: walk */
 .dc .r1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px}.dc .loc{display:contents}.dc .sep{display:none}
-.ml{font-size:12px}.dc .ml{grid-area:1/1/2/3;justify-self:start;max-width:100%;gap:3px}.dc .ml .i{width:13px;height:13px}
-.dc .wk{grid-area:2/2;gap:2px;font-size:12px}.dc .wk .i{width:13px;height:13px}
+.ml{font-size:12px}.dc .ml{grid-area:1/1;justify-self:start;max-width:100%;gap:3px}.dc .ml .i{width:13px;height:13px}
+.dc .wk{grid-area:2/1/3/3;justify-self:start;gap:3px;font-size:12px}.dc .wk .i{width:13px;height:13px}
 .dc .ds{display:none}
-.dc .cnt{grid-area:2/1;justify-self:start;height:18px;max-width:100%;padding:0 5px;border-radius:5px;font-size:8.5px;letter-spacing:.04em}
-.dc .tgs{gap:4px;height:22px}.dc .tgs .chip.tag{height:20px;padding:0 7px;gap:3px;font-size:10.5px}
+.dc .cnt{grid-area:1/2;justify-self:end;height:18px;max-width:72px;padding:0 5px;border-radius:5px;font-size:8.5px;letter-spacing:.04em}
 .dc .fo{padding-top:7px}.price{font-size:14.5px}.price small{font-size:10.5px}.fo .rt,.fo .rt.none{font-size:14px}
 .stars .i:not(:first-child){display:none}.stars::after{display:inline}
 .mh{margin:22px 0 10px}.mh>img,.mh>.bf,.mh>svg{width:44px;height:44px}.mh h3{font-size:17px}.mh .btn span{display:none}.mh .btn.sm{width:40px;padding:0}
@@ -922,26 +916,27 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 @media(max-width:1120px){#mv .mside{width:340px}}
 @media(max-width:860px){#mv .mside{width:300px}}
 @media(max-width:760px){
-/* phone sheet (.shp): a panel above the nav; its bottom edge is the title bar with the handle, so the handle never moves */
-#mv .mside{left:0;right:0;top:300px;bottom:calc(73px + env(safe-area-inset-bottom))!important;height:auto;width:auto;z-index:5;border-radius:24px 24px 0 0!important;border-bottom:0;box-shadow:0 -10px 30px var(--shadow)!important;transform:none!important;animation:none}
+/* phone sheet (.shp): a panel above the nav, about 2/3 of the screen high; the arrow sits on its top edge.
+   Collapsed, only the title row is left */
+#mv .mside{left:0;right:0;top:33dvh;bottom:calc(73px + env(safe-area-inset-bottom))!important;height:auto;width:auto;z-index:5;border-radius:24px 24px 0 0!important;border-bottom:0;box-shadow:0 -10px 30px var(--shadow)!important;transform:none!important;animation:none}
 #mv.sidehid .mside{top:auto}
 #mv.sidehid .msin{display:none}
-#mv .mhide{display:none!important}
+#mv .mhide{display:flex!important;left:50%;top:-30px;width:68px!important;height:30px!important;margin:0 0 0 -34px!important;border:1px solid var(--border)!important;border-bottom:0!important;border-radius:16px 16px 0 0!important;color:var(--text)!important}
+/* a target of 44px without a bigger tab */
+#mv .mhide::after{content:"";position:absolute;inset:-14px -12px 0}
+#mv .mhide .i{transform:rotate(-90deg)}#mv.sidehid .mhide .i{transform:rotate(90deg)}
 #mv .msin{padding:14px 12px 12px}
 #mv .mtop{position:static}
 #mv .seg3 .i{display:none}
-#mv .mdock{flex:none;display:flex;align-items:center;gap:10px;height:64px;padding:0 0 0 16px;border-top:1px solid var(--border)}
-#mv.sidehid .mside{border-top:0}
+#mv.sidehid .mdock{flex:none;display:flex;align-items:center;gap:10px;height:64px;padding:0 16px}
 #mv .mdock .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 #mv .mdock b{font-size:15px;font-weight:800}#mv .mdock small{font-size:12px;font-weight:700;color:var(--text-muted)}
-#mv .mdock .hp{align-self:stretch;flex:none;width:64px;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--border);color:var(--text)}
-#mv .mdock .hp>span{width:40px;height:40px;border-radius:14px;background:var(--surface-2);display:flex;align-items:center;justify-content:center}
-#mv.sidehid .mdock .hp .i{transform:rotate(180deg)}
 /* zoom only with the slim bar, just above it */
 #mv .mzoom{display:none}
 #mv.sidehid .mzoom{display:flex;bottom:calc(157px + env(safe-area-inset-bottom))}
 #mv .mzoom [data-zoom=turn]{display:none}
 /* no cards fold out on the phone: a tap opens the popup; the chosen row is framed */
+#mv .mside .li .cv{transform:rotate(-90deg)!important}
 #mv .mside .li.on>.in{display:none}
 #mv .mlist .li.on{padding:0;border-radius:16px;border-color:var(--accent)}
 #mv .mnear.mm .seg2 button{padding:0 8px!important;font-size:12.5px!important}
@@ -989,7 +984,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .nolive{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:auto;font-size:13px;font-weight:700;color:var(--text)}
 .nolive span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .nolive .i{width:15px;height:15px;color:var(--text-muted)}
-.nolive .shut,.nolive .shut .i{color:var(--danger)}
 .nolive small{margin-left:auto;padding:2px 8px;border-radius:var(--pill);background:var(--surface-2);color:var(--text-muted);font-size:11.5px;font-weight:700;white-space:nowrap}
 @media(max-width:760px){
 .card.pc{padding:0;border-radius:0}
@@ -1667,3 +1661,45 @@ dialog.sheet:has(.pd)>.close {
   :root[data-mode] .tabs a[aria-current] { background: var(--selected); color: var(--text); font-weight: 800; }
   :root[data-mode] .tabs a[aria-current] .i { color: var(--accent); stroke-width: 2; }
 }
+
+/* ==== Dish grid of the map panel ("Grid B2" in the design): two small cards side by side, thin border, no divider ==== */
+#mv .mdl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; }
+.card.dc.b2 { padding: 5px; border: 1.5px solid color-mix(in srgb, var(--text) 17%, transparent); border-radius: 20px; background: var(--surface-2); }
+.card.dc.b2:has(.heart[aria-pressed=true]) { border-color: var(--fav); }
+.card.dc.b2 .ph { flex: none; height: 108px; aspect-ratio: auto; border-radius: 14px !important; background: var(--track); }
+.dc.b2 .ph .chip.tag { left: 7px; right: auto; bottom: 7px; height: 20px; padding: 0 8px; gap: 4px; border-radius: 10px; font-size: 11px; box-shadow: none; }
+.dc.b2 .ph .emo { font-size: 10px; }
+.dc.b2 .t-pork { --tc: var(--warn) !important; } /* pink is for favorites only */
+.card.dc.b2 .heart { top: 7px; right: 7px; width: 28px; height: 28px; }
+.dc.b2 .heart .i { width: 15px; height: 15px; }
+/* only a favorite shows its heart; the others get it on hover or keyboard focus (or in the dish's popup) */
+.dc.b2 .heart[aria-pressed=false] { opacity: 0; }
+.dc.b2:hover .heart, .dc.b2 .heart:focus-visible { opacity: 1; }
+@media (hover: none) { .dc.b2 .heart[aria-pressed=false] { display: none; } }
+.dc.b2 .db { gap: 2px; padding: 7px 5px 3px; }
+.dc.b2 h3 { display: block; margin: 0; font-size: 13px; line-height: 1.35; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc.b2 .lo { display: flex; gap: 4px; margin: 0; font-size: 11.5px; line-height: 1.35; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
+.dc.b2 .lo>span { flex: none; }
+.dc.b2 .ml { display: block; font-size: inherit; font-weight: inherit; text-overflow: ellipsis; }
+.dc.b2 .ml .i { display: none; }
+.dc.b2 .fo { height: 18px; margin-top: 5px; padding: 0; border: 0; }
+.dc.b2 .price { font-size: 14px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc.b2 .price small { font-size: 10.5px; }
+.dc.b2 .rt, .dc.b2 .stars, .dc.b2 .rt.mine .stars .i { color: var(--star); }
+.dc.b2 .rt .i { width: 15px; height: 15px; }
+.dc.b2 .stars .i:not(:first-child) { display: none; }
+.dc.b2 .stars::after { display: inline; font-size: 13px; font-weight: 900; }
+.dc.b2 .rt.none { color: var(--text-muted); }
+.dc.b2 .rt.none span { display: none; }
+
+/* ==== Closed places: one badge instead of the occupancy bar, the card a little dimmed ==== */
+.shuttag { display: inline-flex; align-items: center; flex: none; align-self: flex-start; gap: 5px; height: 26px; padding: 0 10px; border-radius: var(--pill); background: var(--danger-bg); color: var(--danger); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.shuttag .i, .nolive .shuttag .i { flex: none; width: 14px; height: 14px; color: inherit; }
+.shuttag b, #mv .li .lt .shuttag b { font-size: inherit; font-weight: 800; }
+.li .shuttag { height: 22px; padding: 0 8px; font-size: 12px; }
+.off .ph img, #mv .li.off>button>img, .bld.off .bhd img { opacity: .55; filter: grayscale(.6); }
+.card.pc.off h3, .card.pc.off .line, .bld.off .bhd h3, #mv .li.off .lt>b, #mv .li.off .lt>small { opacity: .7; }
+.xshut { display: flex; align-items: center; gap: 10px; margin: 12px 0; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+:is(.li.on>.in, .mpop) .xshut { margin: 0; }
+.mgh .shuttag { align-self: center; margin-left: 8px; }
+@media (max-width: 760px) { .pc .shuttag { height: 22px; padding: 0 8px; font-size: 11.5px; } }

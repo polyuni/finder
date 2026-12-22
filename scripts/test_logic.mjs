@@ -1,6 +1,6 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 
 // HG -> CAB is ~220 m
@@ -208,5 +208,13 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   const tv = (h) => truckVisits(ft, {}, { uni: "both", campuses: [], hide: h }).map((v) => v.t).join("");
   assert.deepEqual([tv({}), tv({ vegan: 1 }), tv({ beef: 1 }), tv({ trucks: -1 }), tv({ soup: 1 }), tv({ trucks: 1 })], ["ab", "a", "ab", "", "", "ab"]);
   delete globalThis.localStorage;
+}
+{ // closures: both days count, the longest one wins, comments and unknown names are ignored
+  const L = parseClosures("# note\n2026-12-24 2027-01-03  ETH closed over Christmas\n2026-12-22 2027-01-05 HGH30.1 library\n");
+  assert.equal(L.length, 2);
+  assert.equal(closureOn(L, "2026-12-23", ["ETH"]), null);
+  assert.equal(closureOn(L, "2027-01-03", ["ETH"]).to, "2027-01-03");
+  assert.equal(closureOn(L, "2026-12-24", ["HGH30.1", "HG", "ETH"]).to, "2027-01-05");
+  assert.equal(closureOn(L, "2026-12-24", ["KOL"]), null);
 }
 console.log("logic ok");

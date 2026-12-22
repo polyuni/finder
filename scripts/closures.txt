@@ -1,0 +1,4 @@
+# Single places or buildings that are closed for some days. The site shows "Closed until <last day>" on them.
+# One per line: "YYYY-MM-DD YYYY-MM-DD who note" (first and last closed day). who: a building code (HG) or a study
+# place's id from data/spaces.json (HGH30.1). All of ETH closed: that line is in special_days.txt ("ETH closed ...").
+2026-12-22 2027-01-03 HGH30.1 ETH library, reading room, over Christmas and New Year

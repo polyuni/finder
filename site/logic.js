@@ -15,6 +15,14 @@ export function withExtra(live, extra, now = Date.now()) {
   return live;
 }
 
+// Closures (data/closures.txt), one per line: "YYYY-MM-DD YYYY-MM-DD who note". who: ETH (every ETH building), a building
+// code or a study place's id. Both days belong to the closure.
+export const parseClosures = (text) => String(text || "").split("\n").map((l) => l.match(/^(\d{4}-\d\d-\d\d)\s+(\d{4}-\d\d-\d\d)\s+(\S+)/)).filter(Boolean)
+  .map(([, from, to, who]) => ({ from, to, who }));
+// The closure that ends last among those covering a date, for any of the names in who
+export const closureOn = (list, date, who) => list.filter((c) => c.from <= date && date <= c.to && who.includes(c.who))
+  .sort((a, b) => b.to.localeCompare(a.to))[0] || null;
+
 export const getJSON = (p) => fetch(p, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 
 // UZH buildings with rooms or study spaces: UZH's own points (ziplaene-api.uzh.ch/v1/map/buildings); ZB from OSM.
