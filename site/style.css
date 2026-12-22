@@ -1483,7 +1483,9 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
   /* the footer keeps clear of the tab bar at the bottom, not #main */
   #main:not(:has(#mv)) { padding-bottom: 0; }
   footer .wrap { grid-template-columns: 1fr 1fr; padding: 24px 0 calc(32px + 72px + env(safe-area-inset-bottom)); }
-  footer .f1, footer .cr { grid-column: span 2; }
+  footer .f1 { grid-column: span 2; flex-direction: row; align-items: center; gap: 14px; }
+  footer h2 { font-size: 20px; }
+  footer .cr { display: none; }   /* About is in the menu */
 }
 
 /* =====================================================================
