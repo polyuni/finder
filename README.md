@@ -70,7 +70,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, special_days.txt, closures.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, trends.py, special_days.txt, closures.txt, closures.py, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_closures.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -106,10 +106,10 @@ The numbers come from the occupancy the site already saves every 10 minutes (`si
 `scripts/trends.py` into `site/data/trends.json`. Weekends, holidays and the days between periods are left out:
 - `scripts/periods.txt`: when the semester and the Lernphase run. Update it once a year (ETH changes its calendar
   from autumn 2028).
-- `scripts/special_days.txt`: holidays and closures; `pm` means only the afternoon is left out (Sechseläuten,
-  Knabenschiessen).
-- `scripts/closures.txt`: single places or buildings that are closed for some days; the site shows "Closed until …" on them
-  (and on ETH places on the "ETH closed" days of `special_days.txt`).
+- `scripts/special_days.txt`: holidays and breaks; `pm` means only the afternoon is left out (Sechseläuten,
+  Knabenschiessen). The days ETH is closed are here too.
+- `scripts/closures.txt`: places, buildings or a university that are closed for some days (see [Closures](#closures)); those
+  days are left out for them only.
 
 It starts empty and fills up by itself: the first Lernphase numbers appear once the winter Lernphase starts (4 Jan 2027).
 
@@ -173,6 +173,7 @@ node scripts/check_paths.mjs             # 3D map: nothing drives or walks throu
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
+python3 scripts/test_closures.py         # closures, and that closed days stay out of the forecast and the trends
 python3 scripts/test_weather.py          # MeteoSwiss' measurements
 python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
 ```
@@ -257,7 +258,21 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 - **A room is missing** (e.g. a department room like `CAB H 56`): add it to `scripts/extra_rooms.txt` as `BUILDING FLOOR ROOM`.
 - **A building has no distance:** add its coordinates to `BUILDINGS` in `site/logic.js`. Take them from the Google Maps link on `https://ethz.ch/en/utils/location.html?building=XYZ&floor=..&room=..`.
 - **Forecast:** each weekday and half hour is a weighted average of past days, last week counting double the week before. Until a space has 3 past Mondays, Mondays are predicted from all recent weekdays. Holidays and breaks in `scripts/special_days.txt` are left out: add next semester's dates from ETH's academic calendar.
+- **Something is closed for a while:** add a line, see [Closures](#closures).
 - **Opening hours look wrong:** they're parsed from ETH's text (`openingStatus` in `site/logic.js`), because ETH's own `isOpen` flag is unreliable. Add a case to `scripts/test_logic.mjs` when you fix one.
+
+## Closures
+
+One line in `scripts/closures.txt` closes a place, a building or a university for some days (all of ETH: in `scripts/special_days.txt`, in the same form). The top of that file explains every field:
+
+```
+2026-12-24 2027-01-03 HG reason=holiday reopen=08:00-20:00 src=manual Christmas
+```
+
+- The site shows "Closed until 3 Jan · Christmas" and "Opens 4 Jan, 08:00 to 20:00" there, and a grey label with the date on the map. Closed places come last in every list and are never suggested ("Open then", best place, Go now, calmest day), on the day you look at, not only today.
+- If several lines cover a day, the one that names the place most closely counts: place, building, UZH or ALL, ETH. If another closure follows right after, its end is shown.
+- Closed days are left out of the forecast and the Trends tab, for that place only (days in `special_days.txt`: for all).
+- `scripts/fetch_live.sh` puts the lines of both files into `site/data/closures.txt` for the site. `site/logic.js` and `scripts/closures.py` read them by the same rules; `scripts/closure_cases.json` has the cases both are tested with.
 
 ## Credits
 
