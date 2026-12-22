@@ -951,6 +951,17 @@ const placeChart = (s, T, C, U) => {
   const was = counted(S.date, s);
   return lchart(pts, { meas: isT ? NOW : isPast(S.date) ? CLOSE : null, cut: cutTime(), usual: isT || was ? T.map((t, j) => [t, U[j]]) : null, word: isT ? "Today" : was ? "Measured" : "Usually", label: "How full it is" });
 };
+// Classroom popups: the study places in the same building, at the time the classrooms are shown for (closed ones last)
+const placesIn = (b, t, d) => {
+  const date = D.days[d];
+  const L = D.spaces.filter((s) => s.b === b && ofUni(s)).map((s) => { const c = closedAt(s, t, date); return { s, c, p: c ? null : levelOn(s, t, d, date) }; });
+  L.sort((x, y) => !!x.c - !!y.c || (x.p ?? 200) - (y.p ?? 200) || y.s.s - x.s.s);
+  const li = ({ s, c, p }) => {
+    const tone = tone3(p), txt = c ? shutText(c) : p != null ? `${p}% full` : s.s ? `${s.s} seats` : "No count";
+    return `<li><i class="dot ${tone}"></i><a href="#place-${s.i}">${esc(s.name)}</a><small>Same building</small><em class="${tone}">${txt}</em></li>`;
+  };
+  return L.length ? `<h3 class="gkh">Study places in this building</h3><ul class="rlist">${L.map(li).join("")}</ul>` : "";
+};
 const DETAIL = {
   place(i) {
     const s = D.spaces[i]; if (!s) return ""; const c = closedAt(s), p = s.pct, was = full(s, NS * 30 - 30), T = []; for (let t = 420; t <= 1320; t += 30) T.push(t);
@@ -975,7 +986,7 @@ const DETAIL = {
       <p class="xs">${r.s ? `${r.s} seats. ` : ""}${r.flex ? "Tables can be moved." : ""}</p>
       <div class="tcard"><div class="tch"><b>This week</b></div><div class="week">${ticks}${D.days.map((_, k) => `<b>${DAYNAMES[k].slice(0, 3)}</b><span>${bar(r, k, k === WD ? NOW : null).replace(/class=""/g, 'class="now"')}<span class="vh">Free ${pieces(r, k).filter((p) => p[2]).map(([a, b]) => `${hm(a)} to ${hm(b)}`).join(", ") || "never"}</span></span>`).join("")}</div><p class="key2"><span><i class="td"></i>Free</span><span><i></i>Booked</span></p></div>
       ${more.length && !c ? `<h3 class="gkh">Also free in ${r.b} ${WEEKEND() ? "on Monday" : "now"}</h3><ul class="rlist">${more.map(([o, x]) => `<li><i class="dot g"></i><a href="#room-${o.i}">${esc(rname(o))}</a><small>${o.s ? `${o.s} seats` : ""}</small><em>free until ${hm(x)}</em></li>`).join("")}</ul>` : ""}
-      </div>${pfoot(r.b, r.key, rname(r), "rooms")}`;
+      ${placesIn(r.b, t, d)}</div>${pfoot(r.b, r.key, rname(r), "rooms")}`;
   },
   bld(b) {
     if (!D.b[b]) return ""; const c = roomsShut(b, D.days[S.day]), d = S.day, t = S.from, L = D.rooms.filter((r) => r.b === b && ofUni(r)).map((r) => [r, freeTo(r, t, d)]).sort((x, y) => (y[1] - t >= 30) - (x[1] - t >= 30) || y[1] - x[1] || y[0].s - x[0].s);
@@ -984,7 +995,7 @@ const DETAIL = {
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(bname(b))}</h2></div><p class="xs">${esc(b)} · ${esc(D.b[b].c)} · ${D.b[b].u === "uzh" ? "UZH" : "ETH"}</p>
       ${c ? `<div class="xshut">${shutTag(c)}</div>` : `<div class="big3 ${tone}"><b>${n} of ${L.length} free</b><small>${esc(when)}</small></div><div class="xbar ${tone}">${meter(p, 1).replace("meter g", `meter ${tone}`)}</div><p class="xs">Free means no booking for at least 30 minutes from ${hm(t)}.</p>`}
       <h3 class="gkh">Classrooms</h3><ul class="rlist rl2">${L.map(([r, e]) => roomTile(r, e, t, d)).join("") || `<li class="none">No classrooms listed</li>`}</ul>
-      </div>${pfoot(b, "", bname(b), "rooms")}`;
+      ${placesIn(b, t, d)}</div>${pfoot(b, "", bname(b), "rooms")}`;
   },
   // TODO(data): "When it’s on" (next / last / every) needs d.when = { next, last, every } from the menu history; the panel stays hidden until then
   dish(i) {
