@@ -60,6 +60,9 @@
   --logo-lens: #fff; /* the magnifier in the logo, on --accent */
   /* QR codes stay black on white in both modes so they scan */
   --paper: #fff;
+  /* the phone's own blue button, as drawn in the add-to-phone steps */
+  --tapkey: #2f7df6;
+  --on-tapkey: #fff;
   /* building tints on the 3D campus (same values as the WebGL scene in app.js) */
   --map-free: #1fb573;
   --map-mid: #f6a93b;
