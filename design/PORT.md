@@ -55,11 +55,11 @@ node tools/port-diff.mjs --verbose > design/port-diff.txt   # every finding
 | [x] | shared-components | Popup (building / study place / dish) | `.ov .pop .pop>.img .pop .ph-h .pop .x .pop .act .pop .sec` | app.js openSheet(), DETAIL, pfoot() | **differs** | missing: .ov |
 | [x] | shared-components | Popup pieces (tiles, panels, sparkline) | `.tiles .tile .big .gk .cap .pnl .spk` | app.js DETAIL, gk(), spark(), lchart() | **differs** | missing: .tiles |
 | [x] | shared-components | Phone nav (bottom bar) | `.nav .nav a .nav a .i .nav a[aria-current] .nav a[aria-current] .i` | index.html nav#tabs (phone media) | **differs** | phone .nav -> .tabs: flex: none (live: unset); position: relative (live: fixed); z-index: 15 (live: unset); pa… |
-| [ ] | main | Hero + search (ask) | `.hero .hero>.img .hero h1 .hero p .ask .ask small .ask input .go` | index.html #hero, .ask | **differs** | desktop .hero -> #hero.tall: position: relative (live: unset); margin: 0 24px (live: 94px 24px 0); overflow: h… |
-| [ ] | main | Summary cards | `.sum .sum .card .sum h3 .sum p` | app.js roomsNow(), tile() | **differs** | desktop .sum .card -> .now a: display: flex (live: block); flex-direction: column (live: unset); overflow: hid… |
-| [ ] | main | Best place right now (big card + grid) | `.best .best .big-c .best .big-c .img .best .big-c h4` | app.js roomsNow() (.duo), card(big) | **differs** | desktop .best -> .duo: grid-template-columns: 1.5fr 1fr 1fr (live: 1.5fr 2fr) |
-| [ ] | main | Campus band (time slider + map) | `.band .band h2 .band p .slider .band .mapbox .grd .lg` | app.js bandHtml(), bandPaint() | **differs** | desktop .band -> .band: display: grid (live: flex); grid-template-columns: 1fr 1.3fr (live: unset); gap: 28px … |
-| [ ] | main | Footer | `.foot .foot h2 .foot a` | index.html footer#foot | **differs** | desktop .foot -> footer: margin-top: 56px (live: unset); padding: 32px 24px 40px (live: 64px 0 54px); border-t… |
+| [x] | main | Hero + search (ask) | `.hero .hero>.img .hero h1 .hero p .ask .ask small .ask input .go` | index.html #hero, .ask | **differs** | desktop .hero -> #hero.tall: position: relative (live: unset); margin: 0 24px (live: 94px 24px 0); overflow: h… |
+| [x] | main | Summary cards | `.sum .sum .card .sum h3 .sum p` | app.js roomsNow(), tile() | **differs** | desktop .sum .card -> .now a: display: flex (live: block); flex-direction: column (live: unset); overflow: hid… |
+| [x] | main | Best place right now (big card + grid) | `.best .best .big-c .best .big-c .img .best .big-c h4` | app.js roomsNow() (.duo), card(big) | **differs** | desktop .best -> .duo: grid-template-columns: 1.5fr 1fr 1fr (live: 1.5fr 2fr) |
+| [x] | main | Campus band (time slider + map) | `.band .band h2 .band p .slider .band .mapbox .grd .lg` | app.js bandHtml(), bandPaint() | **differs** | desktop .band -> .band: display: grid (live: flex); grid-template-columns: 1fr 1.3fr (live: unset); gap: 28px … |
+| [x] | main | Footer | `.foot .foot h2 .foot a` | index.html footer#foot | **differs** | desktop .foot -> footer: margin-top: 56px (live: unset); padding: 32px 24px 40px (live: 64px 0 54px); border-t… |
 | [x] | map | Map canvas + buildings | `.map .bk .map .w` | app.js paintMap(), map3d.js | **differs** | desktop .map -> .mapv: position: absolute (live: fixed); color: unset (live: var(--text)) |
 | [x] | map | Map pins (building labels) | `.pin .pin.g .pin.a .pin.r .pin.on` | app.js drawPins(), placePins() | **differs** | desktop .pin -> #pins .pin .b: position: absolute (live: unset); z-index: 2 (live: unset); transform: translat… |
 | [x] | map | Map zoom controls | `.mctl .mctl button` | app.js FIG markup (.mzoom) | **differs** | desktop .mctl -> .mzoom: right: 16px (live: 28px); bottom: 16px (live: 28px); z-index: 3 (live: 6); display: f… |
@@ -194,3 +194,23 @@ On purpose not like the design:
 - Heat colors are `.q1`-`.q5` (design `.c1`-`.c5`; `.c1`/`.c4` are the campus
   pictures live). Classrooms: one row for each building, Mon-Fri.
 - "Certainty" shows how many past days the level comes from, not a percentage.
+
+## Section 7 port notes (Main page)
+
+Lives in part 7 of `site/style.css`; markup in `V.home`, `card()` and
+`bandHtml()` (app.js). On purpose not like the design:
+
+- `#hero.tall` does not clip (`overflow: hidden`): the search results open below
+  the search bar and would be cut off. Only the photo (`.pics`) is rounded.
+- Phone search bar: one row as in the design, without the first magnifier (the
+  round button already shows it), so both fields fit.
+- The small cards are the Study card (`card()`), so the walking time sits on the
+  photo on desktop, not in the text line.
+- The campus picture is the live 3D model. The legend uses the model's colors
+  (`--map-free`, `--map-mid`, `--map-full`) and turns red at 80%, the "full" level
+  used everywhere else. `heat3()` in app.js has the same stops.
+- `.slider` is a real range input, so it also works with touch and the keyboard.
+- Footer: the grid is on `footer .wrap`; the 56px / 40px above it is the bottom
+  padding of `.view`. The credits and data sources keep their full text.
+- Empty lists: "Reset to now" (`resetBtn()`) shows only when another day or time
+  is picked; at the start time an empty list is left out, as before.
