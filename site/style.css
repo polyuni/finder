@@ -219,7 +219,7 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .ctlh{display:flex;align-items:center;gap:10px;margin:8px 0 12px}.ctlh h2{flex:1;font-size:26px;font-weight:800}.fbtn2{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:20px;background:var(--s2);font-weight:800;font-size:13px}.fbtn2 .i{width:17px;height:17px}.fbtn2 b{min-width:20px;height:20px;border-radius:10px;background:var(--gr);color:var(--bg);font-size:11px;display:grid;place-items:center;padding:0 5px}
 .sortrow{display:flex;align-items:center;gap:10px;margin-bottom:12px}.sortrow .sic{width:32px;height:32px;border-radius:12px}.sortrow .st b{font-size:16px}.sortrow .st small{font-size:12px}
 .sortpill{display:flex;align-items:center;gap:6px;padding:4px;border-radius:15px;background:var(--s2);flex:none}.sortpill .sep{width:1px;height:24px;background:var(--ln)}.sortpill .fh{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--mu)}.sortpill .fh[aria-pressed=true]{background:color-mix(in srgb,var(--hp) 24%,var(--s2));color:var(--hp)}.sortpill .fh[aria-pressed=true] .i{fill:currentColor}.sortpill .sm{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 10px 0 8px;border-radius:12px;font-weight:800;font-size:13px;white-space:nowrap}.sortpill .sm .i{width:16px;height:16px}.sortpill .sm .i:first-child{color:var(--gr)}
-.campcard{display:flex;align-items:center;gap:12px;width:100%;max-width:420px;padding:8px;border-radius:18px;background:var(--s2);margin-bottom:16px;text-align:left}.c4{width:44px;height:44px;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--ln);flex:none}.c4 img{width:100%;height:100%;object-fit:cover}.campcard .st small{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--mu)}.campcard .st b{font-size:15px;font-weight:800}.campcard .cv{width:32px;height:32px;border-radius:50%;background:var(--s1);display:grid;place-items:center}
+.c4{width:44px;height:44px;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--ln);flex:none}.c4 img{width:100%;height:100%;object-fit:cover}
 .bsback{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);animation:fade .2s}.bsheet{position:fixed;z-index:71;left:0;right:0;bottom:0;max-height:86vh;overflow:auto;padding:10px 16px calc(20px + env(safe-area-inset-bottom));background:var(--s1);color:var(--tx);border-radius:28px 28px 0 0;border-top:1px solid var(--ln);box-shadow:0 -12px 40px rgba(0,0,0,.35);animation:sheetup .28s var(--out)}@keyframes sheetup{from{transform:translateY(40%);opacity:.4}}
 .bsheet .grab{display:block;width:40px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 12px}.bsheet h3{font-size:18px;font-weight:800;margin-bottom:12px}.bsheet .panel{background:none;padding:0}.bsheet .ctl{display:grid;gap:14px;margin-bottom:14px}.bsact{display:flex;gap:8px;margin-top:16px}.bsact .main{flex:1}
 .slist button,.cgrid button{display:flex;align-items:center;gap:12px;width:100%;height:48px;padding:0 12px;border-radius:12px;font-weight:700}.slist [aria-pressed=true]{background:var(--grb);color:var(--gr)}.cap{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--mu);margin:4px 0 8px}.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cgrid button{justify-content:center;background:var(--s2);border:1px solid transparent}.cgrid [aria-pressed=true]{background:var(--grb);border-color:var(--gr);color:var(--gr)}
@@ -318,10 +318,9 @@ img.thumb{width:124px;height:88px;border-radius:14px;object-fit:cover;flex:none;
 .bsheet .tog{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:600;font-size:14px}
 /* one controls row: nearest, campus and building, sort, filters */
 .ctlrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 22px}.ctlrow .grow{flex:1}.ctlrow .sortrow{margin:0;min-width:0}
-.ctlrow .campcard{width:300px;max-width:100%;margin:0}.ctlrow .campcard .c1{width:40px;height:40px;border-radius:10px;object-fit:cover}
 .ctlrow .sortpill,.ctlrow .fbtn2{margin:0}
 .ctlh{display:none}
-@media(max-width:760px){.ctlrow{gap:10px}.ctlrow .sortrow{display:none}.ctlrow .campcard{flex:0 1 420px;width:auto}.ctlrow .grow{display:none}.ctlrow .sortpill{flex:1}}
+@media(max-width:760px){.ctlrow{gap:10px}.ctlrow .sortrow{display:none}.ctlrow .grow{display:none}.ctlrow .sortpill{flex:1}}
 /* Mensa (design): view switch, mensa boxes with dish rows, dish cards */
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--s2);margin:0 0 18px}.seg2 button{min-height:38px;border-radius:11px;font-weight:700;font-size:14px;color:var(--mu)}.seg2 button[aria-pressed=true]{background:var(--gr);color:var(--on-accent)}
 .mboxes{display:grid;gap:12px;max-width:560px}
@@ -460,7 +459,7 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 @media(max-width:760px){
 .ctlrow{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
 .ctlrow .sortrow{grid-column:1/-1;display:flex;align-items:center;gap:10px}.ctlrow .sortrow .st{flex:1;min-width:0}
-.ctlrow .grow,.ctlrow .sortpill{display:none!important}.ctlrow .campcard{grid-column:1;margin:0!important;max-width:none}
+.ctlrow .grow,.ctlrow .sortpill{display:none!important}
 .ctlrow .fbtn2{grid-column:2;width:52px;height:52px;padding:0;justify-content:center;border-radius:16px;position:relative}.ctlrow .fbtn2 .ft{display:none}.ctlrow .fbtn2 b{position:absolute;top:-4px;right:-4px}
 .pchips{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--s2)}
 .pchips button{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--mu)}.pchips button .i{width:16px;height:16px;margin:0}
@@ -473,7 +472,7 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 .ctlrow .fbtn2{flex:none}
 .dh{flex-wrap:wrap!important;row-gap:6px}
 
-@media(max-width:760px){.ctlrow>*{order:0!important}.ctlrow .sortrow{grid-row:1}.ctlrow .campcard{grid-row:2}.ctlrow .fbtn2{grid-row:2}
+@media(max-width:760px){.ctlrow>*{order:0!important}.ctlrow .sortrow{grid-row:1}.ctlrow .fbtn2{grid-row:2}
 .mside .camp img{display:block!important;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:4px}.mside .camp button{height:auto!important;border-radius:0!important;background:none!important;backdrop-filter:none!important}.mside .camp button[aria-pressed=true]{color:var(--tx)!important}.mside .camp [aria-pressed=true] img{box-shadow:0 0 0 2px var(--s1),0 0 0 4px var(--gr)}}
 
 .tcard{overflow:hidden}
@@ -608,35 +607,14 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 @keyframes stin{from{opacity:0;transform:translate(-50%,-8px)}}
 @media(max-width:760px){.stale{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));width:calc(100vw - 24px)!important}.mapon .stale{top:76px;bottom:auto}}
 
-/* ==== Round 11d: page controls: building + filters left, sort right, context line below ==== */
-.ctl2{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"a b" "c c";align-items:center;gap:10px 12px;margin:0 0 22px}
-.ctl2 .ctlA{grid-area:a;display:flex;align-items:center;gap:10px;min-width:0}
-.ctl2 .campcard{flex:0 1 360px;width:auto!important;max-width:360px;height:56px;margin:0!important;padding:6px 10px 6px 6px;border-radius:16px;border:1px solid var(--ln);background:var(--s1)}
-.ctl2 .campcard .c1,.ctl2 .campcard .c4{width:42px;height:42px;border-radius:11px;object-fit:cover;flex:none}
-.ctl2 .campcard .st{flex:1;min-width:0}.ctl2 .campcard .st b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ==== Round 11d: Filters button ==== */
 .fbtn3{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;height:56px;padding:0 18px;border-radius:16px;border:1px solid var(--ln);background:var(--s1);color:var(--tx);font-weight:700;font-size:14px}
-.fbtn3 .i{width:18px;height:18px}.fbtn3:hover,.ctl2 .campcard:hover{border-color:color-mix(in srgb,var(--tx) 22%,var(--ln))}
+.fbtn3 .i{width:18px;height:18px}.fbtn3:hover{border-color:color-mix(in srgb,var(--tx) 22%,var(--ln))}
 .fbtn3 b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--gr);color:var(--on-accent);font-size:11.5px}
 .fbtn3.on{border-color:color-mix(in srgb,var(--gr) 55%,var(--ln));color:var(--gr)}
-.ctl2 .sortpill{grid-area:b;height:56px;padding:0 6px;gap:4px;margin:0;border-radius:16px;border:1px solid var(--ln);background:var(--s1)}
-.ctl2 .sortpill .fh{width:40px;height:40px;border-radius:12px}
-.ctl2 .sortpill .sm{display:flex;align-items:center;gap:7px;height:44px;padding:0 10px 0 8px;font-weight:700;font-size:14px;white-space:nowrap;border-radius:12px}.ctl2 .sortpill .sm:hover{background:var(--s2)}
-.ctl2 .sortpill .sm small{color:var(--mu);font-weight:600;font-size:12.5px}.ctl2 .sortpill .sm .i{width:16px;height:16px}
-.ctl2 .ctlC{grid-area:c;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:2px 0 0;font-size:13.5px;color:var(--mu)}
-.ctl2 .ctlC .sic{display:grid;place-items:center;width:24px;height:24px;border-radius:8px}.ctl2 .ctlC .sic .i{width:14px;height:14px}
-.ctl2 .ctlC b{color:var(--tx);font-weight:700}.ctl2 .ctlC .sepd{opacity:.6}
-.ctl2 .ctlC .wknote{margin:0 0 0 6px}
 @media(max-width:760px){
-  .ctl2{grid-template-areas:"a a" "c b";gap:10px 8px;margin-bottom:18px}
-  .ctl2 .campcard{flex:1 1 auto;max-width:none;height:52px}
   .fbtn3{width:52px;height:52px;padding:0}.fbtn3 .ft{display:none}.fbtn3 b{position:absolute;top:-5px;right:-5px}
-  .ctl2 .sortpill{height:44px;padding:0 4px;border-radius:14px}.ctl2 .sortpill .fh{width:34px;height:34px;border-radius:10px}.ctl2 .sortpill .sm{height:36px;padding:0 6px;font-size:13px}.ctl2 .sortpill .sm small{display:none}
-  .ctl2 .ctlC{margin:0;font-size:12.5px;min-width:0}.ctl2 .ctlC .wknote{margin:0;flex-basis:100%;width:max-content;max-width:100%}
 }
-@media(max-width:760px){.ctl2 .ctlC{flex-wrap:wrap;row-gap:8px}.ctl2 .ctlC .sepd,.ctl2 .ctlC>span:not([class]){display:none}.ctl2 .ctlC .wknote{flex-basis:auto;white-space:nowrap}}
-.ctl2{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"a a b" "c n n"}
-.ctl2 .ctlN{grid-area:n;display:flex;align-items:center;min-width:0;margin-top:2px}.ctl2 .ctlN .wknote{margin:0}
-@media(max-width:760px){.ctl2{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"a a" "c b" "n n"}.ctl2 .ctlN{margin:0}}
 
 .tcard{padding:14px 12px 10px!important}
 
@@ -698,32 +676,9 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 [data-save][aria-pressed=true] .i{fill:var(--fav);stroke:var(--fav)}
 /* popup close: an X in the top right, 34px circle in a 44px target */
 :is(dialog.sheet>.close,.schx,.pkx,.mpx){width:44px!important;height:44px!important;padding:5px;border-radius:50%;background:var(--scrim);background-clip:content-box;color:var(--text);display:grid;place-items:center}
-/* page header row: title (icon, name, context) on top, controls below */
-.ctl2{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c n" "a b";gap:16px 12px;padding-top:8px}
-.ctl2 .ctlC{display:flex;align-items:center;flex-wrap:nowrap;gap:10px;margin:0;font-size:inherit}
-.ctl2 .ctlC .sic{width:28px;height:28px;background:none;color:var(--accent)}.ctl2 .ctlC .sic .i{width:28px;height:28px}
-.ctl2 .ctlC b{font-size:32px;font-weight:800;line-height:36px;color:var(--text);white-space:nowrap}
-.ctl2 .ctlC .sepd{display:none}
-.ctl2 .ctlC>span:not([class]){display:block;margin-left:4px;padding-left:14px;border-left:1px solid var(--border);font-size:18px;font-weight:700;line-height:27px;color:var(--text-muted);white-space:nowrap}
-.ctl2 .ctlN{justify-self:end;margin:0}
-.ctl2 .campcard{flex:0 0 320px;max-width:320px;height:var(--control-h);padding:0 14px 0 6px;border-radius:var(--radius)}
-.ctl2 .campcard .c1,.ctl2 .campcard .c4{width:40px;height:40px;border-radius:12px}
-.ctl2 .campcard .st small{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--text-muted)}.ctl2 .campcard .st b{font-size:15px;font-weight:800}
 .fbtn3{height:var(--control-h);border-radius:var(--radius);font-weight:800}
-.ctl2 .sortpill{height:var(--control-h);padding:0 14px 0 6px;border-radius:var(--radius);font-weight:800}
-.ctl2 .sortpill .fh{width:40px;height:40px;border-radius:14px;background:var(--fav-bg);color:var(--fav)}
-.ctl2 .sortpill .sep{width:1px;height:26px;margin:0 4px;background:var(--border)}
-.ctl2 .sortpill .sm{font-weight:800}
 @media(max-width:760px){
-.ctl2{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c b" "a a" "n n";gap:12px 8px}
-.ctl2 .ctlC{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px}
-.ctl2 .ctlC .sic{grid-row:span 2;width:40px;height:40px;border-radius:14px;background:var(--selected)}.ctl2 .ctlC .sic .i{width:20px;height:20px}
-.ctl2 .ctlC b{font-size:16px;line-height:20px;overflow:hidden;text-overflow:ellipsis}
-.ctl2 .ctlC>span:not([class]){display:block!important;margin:0;padding:0;border:0;font-size:12px;line-height:15px}
-.ctl2 .ctlN{justify-self:start}
-.ctl2 .campcard{flex:1 1 auto;max-width:none}
 .fbtn3{width:var(--control-h)}
-.ctl2 .sortpill{height:40px;padding:0 10px 0 3px;gap:6px;border-radius:14px}.ctl2 .sortpill .fh{width:34px;height:34px;border-radius:11px}.ctl2 .sortpill .sep{height:22px;margin:0 2px}
 }
 @media(max-width:760px){
 .grid{gap:8px}
@@ -737,13 +692,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 
 /* ==== New design (design/static.html) 2: Mensa ==== */
 .cg{color:var(--accent)}
-/* Dishes / Mensas: underline tabs in the header row */
-.vsw{display:flex;gap:6px;border-bottom:1px solid var(--track)}
-.vsw button{padding:8px 18px 10px;margin-bottom:-1px;border-bottom:3px solid transparent;font-size:17px;font-weight:800;color:var(--text-muted)}
-.vsw button[aria-pressed=true]{color:var(--text);border-color:var(--accent)}
-.ctl2.mn{margin-bottom:0}.ctl2.mn~#res{margin-top:20px}
-.ctl2.mn .ctlC b{font-size:24px;line-height:34px}
-.ctl2.mn .ctlC>span:not([class]){margin:0;padding:0;border:0;font-size:15px}
 /* diet tag, in one of four tones */
 .chip.tag,.dt2{--tc:var(--accent)}
 .t-fish{--tc:var(--link)!important}.t-meat{--tc:var(--warn)!important}.t-pork{--tc:var(--fav)!important}
@@ -796,20 +744,9 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 /* no dishes: clear the filters, or go back to now */
 .nyb{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 @media(min-width:761px){
-.ctl2.mn{grid-template-columns:max-content minmax(0,1fr) max-content}
-.ctl2.mn .ctlC{grid-area:1/1/2/3}
-.ctl2.mn .vsw{grid-area:1/3/2/4;justify-self:end}
-.ctl2.mn .ctlN{grid-area:2/2/3/3;justify-self:start}
-.ctl2.mn .sortpill{grid-area:2/3/3/4;justify-self:end}
 .mv .dgrid .dc .ph{height:200px}
 }
 @media(max-width:760px){
-.ctl2.mn{grid-template-areas:"c b" "a a" "u u"}
-.ctl2.mn:has(.ctlN){grid-template-areas:"c b" "a a" "u u" "n n"}
-.ctl2.mn .vsw{grid-area:u}
-.ctl2.mn .ctlC b{font-size:16px;line-height:20px}
-.ctl2.mn .ctlC>span:not([class]){font-size:12px}
-.vsw button{flex:1;padding:8px 4px 10px;font-size:15px;text-align:center}
 /* two compact cards side by side: name, mensa and counter, walk, rating and price */
 .dc .ph{height:120px}
 .dc .ph .chip.tag{right:8px;bottom:8px;height:24px;padding:0 9px;font-size:11.5px}
@@ -1547,14 +1484,6 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
 .stars::after { font-size: 14px; font-weight: 800; }
 .rt .stars .i { stroke: currentColor; stroke-width: 2; }
 
-/* --- campus box, sort control, fav tile, divider --- */
-.ctl2 .sortpill .fh { display: flex; align-items: center; justify-content: center; }
-.ctl2 .sortpill .sep { flex: none; }
-@media (min-width: 761px) {
-  .ctl2 .campcard { gap: 10px; width: 320px; flex: none; }
-  .ctl2 .sortpill { gap: 8px; font-size: 14px; }
-}
-
 /* --- Today control (date/time + location) --- */
 .tools { flex: none; }
 .tools .tchip { display: flex; }
@@ -1597,22 +1526,6 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
 .pvh { min-height: 44px; padding: 0 48px 0 4px; }
 @media (max-width: 760px) {
   .ntf { top: 70px; }
-}
-
-/* --- page header row (title + controls) --- */
-.ctl2 { align-items: center; }
-.ctl2 .ctlC .sic { display: flex; align-items: center; justify-content: center; }
-.ctl2 .ctlC b { margin: 0; }
-@media (min-width: 761px) {
-  /* design: "t . n" / "c c c" — title and notice on top, campus box and sort side by side below */
-  .ctl2 { grid-template-columns: max-content max-content minmax(0, 1fr); grid-template-areas: none; }
-  .ctl2 .ctlC { grid-area: 1 / 1 / 2 / 4; }
-  .ctl2 .ctlN { grid-area: 1 / 3 / 2 / 4; justify-self: end; }
-  .ctl2 .ctlA { grid-area: 2 / 1 / 3 / 2; gap: 12px; }
-  .ctl2 .sortpill { grid-area: 2 / 2 / 3 / 3; }
-}
-@media (max-width: 760px) {
-  .ctl2 .ctlA { gap: 8px; }
 }
 
 /* --- popup X (all popups): top right, 12px inset, 44px target, 34px visible circle --- */
@@ -1732,3 +1645,55 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 :is(.li.on>.in, .mpop) .xshut { margin: 0; }
 .mgh .shuttag { align-self: center; margin-left: 8px; }
 @media (max-width: 760px) { .pc .shuttag { height: 22px; padding: 0 8px; font-size: 11.5px; } }
+
+/* ==== Study places, Classrooms, Mensa: the title row of Trends (.trh) with the sort box, heart on the left ==== */
+.pgh { flex-wrap: wrap; min-height: 124px; padding: 16px 0; margin-bottom: 26px; }
+.pgh .tl1 { max-width: 100%; }
+.pgh h1 { white-space: nowrap; }
+.pgh .tl1>.i { stroke-width: 1.8; }
+.pgh .tr2 { flex: 1 0 auto; justify-content: flex-end; gap: 14px; }
+.pgh .wk2 { margin: 0 auto; gap: 8px; }
+.pgh .cb[aria-disabled] { opacity: .4; cursor: default; }
+.pgh .sortpill { gap: 6px; height: var(--control-h); padding: 0 10px 0 5px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.pgh .sortpill .fh { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 14px; background: var(--fav-bg); color: var(--fav); }
+.pgh .sortpill .sep { flex: none; height: 26px; margin: 0 4px; background: var(--border); }
+.pgh .sortpill .sm { display: flex; align-items: center; gap: 8px; height: 46px; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.pgh .sm small { font-size: 15px; font-weight: 600; color: var(--text-muted); }
+.pgh .sm .i { width: 17px; height: 17px; color: var(--accent); }
+.pgh .sm .i:last-child { width: 15px; height: 15px; color: inherit; }
+.pgh .fbtn3 { height: var(--control-h); padding: 0 20px; border-radius: var(--radius); font-size: 15px; }
+.pgn { margin: 0 0 22px; }
+.pgn .wknote { margin: 0; }
+/* Dishes / Mensas: a switch on wide screens, underline tabs on phones */
+.vsw { display: flex; padding: 4px; border: 1px solid var(--border); border-radius: var(--pill); background: var(--surface); }
+.vsw button { height: 42px; padding: 0 24px; border-radius: var(--pill); font-size: 15px; font-weight: 800; color: var(--text-muted); }
+.vsw button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+@media (min-width: 761px) { .pgh .cmp .i:first-child { display: none; } }
+@media (min-width: 761px) and (max-width: 1360px) {
+  .pgh h1 { font-size: 46px; }
+  .pgh .in, .pgh .cmp { font-size: 26px; }
+}
+@media (max-width: 760px) {
+  .pgh { flex-direction: column; flex-wrap: nowrap; align-items: stretch; min-height: 0; padding: 6px 0 18px; margin-bottom: 22px; }
+  .pgh h1 { font-size: 33px; line-height: 1.1; }
+  .pgh .tl1>.i { width: 31px; height: 31px; }
+  .pgh .cmp { height: 44px; padding: 0 13px; }
+  /* a campus name needs the room: smaller title, no pin */
+  .pgh .long h1 { font-size: 26px; }
+  .pgh .long .cmp { padding: 0 12px; font-size: 14px; }
+  .pgh .long .cmp .i:first-child { display: none; }
+  .pgh .tr2 { flex: none; gap: 10px; }
+  .pgh .sortpill { flex: 1; height: 48px; border-radius: 18px; }
+  .pgh .sortpill .fh { width: 38px; height: 38px; }
+  .pgh .sortpill .sm { flex: 1; min-width: 0; height: 42px; }
+  .pgh .sm .i:last-child { margin-left: auto; }
+  .pgh .fbtn3 { height: 48px; padding: 0; border-radius: 18px; }
+  .pgh .tr2>.vsw { order: 3; flex: 1 1 100%; margin-bottom: -19px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .vsw button { flex: 1; height: 46px; padding: 0; border-bottom: 3px solid transparent; border-radius: 0; font-size: 17px; }
+  .vsw button[aria-pressed=true] { background: none; color: var(--text); border-color: var(--accent); }
+}
+@media (max-width: 380px) {
+  .pgh h1 { font-size: 29px; }
+  .pgh .long h1 { font-size: 22px; }
+  .pgh .cmp .i:first-child { display: none; }
+}
