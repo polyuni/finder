@@ -32,6 +32,8 @@ with tempfile.TemporaryDirectory() as tmp:
     a = out["spaces"]["A"]
     assert a["semester"]["v"][0][3] == 50 and a["semester"]["n"][0] == 2, a["semester"]
     assert a["semester"]["v"][0][8] == 90  # 15:00 only on one Monday
+    # how sure: two Mondays, 30 points apart at 10:00 and 10 at 10:30, so 20: 100 * 2/8 * (1 - 20/25) = 5. One: 100 * 1/8
+    assert a["semester"]["c"] == [5, None, None, None, None] and a["lernphase"]["c"] == [13, 13, None, None, None], a
     assert a["lernphase"]["v"][0][3] == 80 and a["lernphase"]["v"][1][3] == 70
     assert out["spaces"]["B"]["lernphase"]["v"][0][4] == 20
     assert out["days"] == {"semester": 2, "lernphase": 2} and out["since"] == "2026-12-07"
