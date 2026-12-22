@@ -71,6 +71,7 @@ export const CONTROLS = [
   { id: "mensas", label: "Mensas", options: [["", "Real"], ["open", "Menus every day"], ["nomenu", "Open, no menus"], ["closed", "Closed, no end date"], ["until", "Closed until a date"], ["reopen", "Closed, with reason and opening hours"]], then: "data" },
   { id: "trucks", label: "Food trucks", options: [["", "Real"], ["open", "Here now"], ["later", "Coming in an hour"], ["left", "Already left"], ["sold", "Sold out"], ["none", "None"]], then: trucks },
   { id: "forecast", label: "Forecast", options: [["", "Real"], ["none", "No usual levels"], ["fills", "Usually full 10:00–16:00"]], then: "data" },
+  { id: "certainty", label: "Certainty", options: [["", "Real"], ["high", "High"], ["early", "Early"], ["mixed", "Mixed"], ["none", "Not known"]], then: "data", hint: "Of the forecast, on the Trends page." },
   { id: "ratings", label: "Everyone’s ratings", options: [["", "Real"], ["none", "None"], ["some", "Every dish rated"]], then: "reload" },
 
   { group: "3D map" },

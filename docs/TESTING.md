@@ -54,6 +54,9 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Menus on a day that has none (e.g. at Christmas) | | Mensas: Menus every day |
 | Food trucks: open until, times, "was here", "sold out", none | plan and time | Food trucks (also turns their switch on) |
 | "Usually full", "Fills up today", no usual level | forecast | Forecast |
+| "Certainty 88%" and "From 12 past days" on the Trends page (big number, calmest day) | how many past days the forecast has and how alike they are (`scripts/certainty.py`) | Certainty: High |
+| "including normal-period days", "other weekdays" and "early", under the best picks too | fewer than 4 days of that weekday in the current period, e.g. at the start of the Lernphase | Certainty: Mixed, Early |
+| "Certainty –" | less than one full day | Certainty: Not known |
 | Everyone's stars, "Rate" | ratings of the sync service | Everyone's ratings |
 | Weather box on the map: clear, cloudy, rain, heavy rain, snow, possible fog, dry | `weather.json`, now and today only | 3D map, Weather |
 | Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |

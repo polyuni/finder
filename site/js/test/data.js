@@ -39,6 +39,13 @@ const restamp = (file, data) => {
 
 /* ---- Study places ---- */
 const dated = (id) => ["until", "reopen"].includes(fake(id)); // closed until a date: closures() below
+// How sure the forecast is, and what it is made of: the same for every place on each weekday that has one
+const SURE = {
+  high: { certainty: 88, n: 12, neff: 12, basis: "weekday", mixed: false },
+  early: { certainty: 21, n: 3, neff: 3, basis: "weekday", mixed: false },
+  mixed: { certainty: 37, n: 8, neff: 4, basis: "days", mixed: true },
+  none: { certainty: null, n: 1, neff: .5, basis: "weekday", mixed: true },
+};
 const EDIT = {
   "availability.json"(data) {
     const p = fake("places"), pct = LEVEL[p]; if (!p || dated("places")) return;
@@ -57,6 +64,8 @@ const EDIT = {
     const f = fake("forecast");
     if (f === "none") Object.assign(data, { spaces: {}, today: {}, past: {} });
     if (f === "fills") for (const s of Object.values(data.spaces)) s.full = Array.from({ length: 7 }, () => ({ by: "10:00", until: "16:00", days: 5, of: 5 }));
+    const sure = Object.entries(SURE[fake("certainty")] || {});
+    for (const s of Object.values(data.spaces)) { const has = s.n.map(Boolean); for (const [k, v] of sure) s[k] = has.map((x) => (x ? v : null)); }
   },
 
   /* ---- Classrooms: one booking late at night keeps a day known, else the site predicts it ---- */
@@ -116,7 +125,7 @@ async function closures(text, fetchReal) {
 
 // Is anything about this file faked? If not, the app gets the real answer as it is.
 const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
-  "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast"),
+  "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty"),
   "rooms.json": fake("rooms"), "menus.json": fake("mensas"), "menu_history.json": fake("mensas"), "foodtrucks.json": fake("trucks"),
   "closures.txt": dated("places") || dated("rooms") || dated("mensas"),
 }[file];
