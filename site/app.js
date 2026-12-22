@@ -692,9 +692,7 @@ const bandHtml = () => {
 };
 // a building's color: green when empty, orange half full, red from 80% on (80% is "full" everywhere)
 const mixHex = (a, b, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
-const heat3 = (p, [g, a, r]) => p < 50 ? mixHex(g, a, p / 50) : mixHex(a, r, Math.min(1, (p - 50) / 30));
-// the three colors by day: strong ones (--map-*) in daylight, the softer ones of the Map page towards the evening
-const heatStops = (day) => { const css = getComputedStyle(document.documentElement); return [["g", "free"], ["a", "mid"], ["r", "full"]].map(([k, n]) => mixHex(C3[k][0], css.getPropertyValue(`--map-${n}`).trim(), day)); };
+const heat3 = (p, j) => p < 50 ? mixHex(C3.g[j], C3.a[j], p / 50) : mixHex(C3.a[j], C3.r[j], Math.min(1, (p - 50) / 30)); // j: 0 by day, 1 lit at night
 let bandRaf = 0, bandSeen = null;
 // how full a building is at a time: its emptiest open place. Now: the live count; later: the forecast from the counts of the past weeks
 const bandFull = (b, t, wd) => {
@@ -703,10 +701,10 @@ const bandFull = (b, t, wd) => {
 };
 const bandPaint = (fresh) => {
   if (!E3?.q || E3.key !== "zentrum") return;
-  const el = $("#bandT"), t = el ? +el.value : bandT0(), wd = WEEKEND() ? 0 : WD, dark = document.documentElement.dataset.mode === "dark", day = dark ? 1 - dusk(t) : 1, stops = heatStops(day), lit = ["g", "a", "r"].map((k) => C3[k][1]), tint = {};
+  const el = $("#bandT"), t = el ? +el.value : bandT0(), wd = WEEKEND() ? 0 : WD, dark = document.documentElement.dataset.mode === "dark", tint = {};
   for (const b of new Set(D.spaces.filter((x) => D.b[x.b]?.c === "Zentrum").map((x) => x.b))) {
     const p = bandFull(b, t, wd);
-    tint[b] = p == null ? C3.n : [heat3(p, stops), heat3(p, lit), p / 100, undefined, day];
+    tint[b] = p == null ? C3.n : [heat3(p, 0), heat3(p, 1), p / 100];
   }
   E3.tint(tint, fresh); E3.way(); E3.rings(null); E3.night = dark ? .84 + dusk(t) * .16 : 0; E3.lights = dusk(t); E3.dirty = true; };
 const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now(); const f = () => { const box = $("#band3"); if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return; bandRaf = requestAnimationFrame(f); const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000)); t0 = t; if (!document.hidden && E3) E3.step(dt); }; bandRaf = requestAnimationFrame(f); };
