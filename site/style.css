@@ -942,6 +942,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 #mv.sidehid .mzoom{display:flex;bottom:calc(157px + env(safe-area-inset-bottom))}
 #mv .mzoom [data-zoom=turn]{display:none}
 /* no cards fold out on the phone: a tap opens the popup; the chosen row is framed */
+#mv .mside .li .cv{transform:rotate(-90deg)!important}
 #mv .mside .li.on>.in{display:none}
 #mv .mlist .li.on{padding:0;border-radius:16px;border-color:var(--accent)}
 #mv .mnear.mm .seg2 button{padding:0 8px!important;font-size:12.5px!important}
