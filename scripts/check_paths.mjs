@@ -3,12 +3,15 @@
 //             two vehicles in the same place, anyone waiting for long (half an hour of traffic per campus)
 //   people    on every way between two buildings: visible inside a wall, in the water or (by stepping aside) on a track
 //   boats     on land
+//   lamps     on a street, a junction, a track, in water or in a building; and shelters at the stops, the same
 // Exits with 1 when something is wrong. VERBOSE=1 lists where.
 import { readFileSync } from "node:fs";
 import { dist, drawnHeights, heights, line, pointAt, surroundings } from "../site/js/map/geometry.js";
 import { buildRoutes, funicular, KINDS } from "../site/js/map/routes.js";
 import { carsOf, Funicular, Traffic } from "../site/js/map/traffic.js";
 import { pose } from "../site/js/map/vehicles.js";
+import { lampSpots } from "../site/js/map/lamps.js";
+import { shelterSpots } from "../site/js/map/shelters.js";
 import { onWalkway, walkway } from "../site/js/map/people.js";
 
 const CAMPUSES = ["zentrum", "hoenggerberg", "irchel", "oerlikon"], MINUTES = +process.env.MINUTES || 30, STEP = 1 / 20;
@@ -98,6 +101,12 @@ function checkBoats(M, water) {
   if (n) report("boats on land", dry, n);
 }
 
+// Things that stand still: nowhere anybody drives, floats or lives. A junction is a street, so it is covered too.
+function checkStanding(what, spots, { houses, water, rails, roads }) {
+  const clear = ([x, y]) => !houses.hit(x, y) && !water.hit(x, y) && !rails.near(x, y) && !roads.near(x, y);
+  report(`${what} in the way`, spots.filter((q) => !clear(q)), spots.length);
+}
+
 for (const key of process.argv[2] ? [process.argv[2]] : CAMPUSES) {
   (0, eval)(readFileSync(new URL(`../site/img/model/${key}.js`, import.meta.url), "utf8"));
   const M = window.MODEL[key]; M.key = key;
@@ -108,6 +117,8 @@ for (const key of process.argv[2] ? [process.argv[2]] : CAMPUSES) {
   if (rope) checkRope(rope);
   checkPeople(M, around);
   checkBoats(M, around.water);
+  checkStanding("lamps", lampSpots(M, around), around);
+  checkStanding("shelters", shelterSpots(M, plan.routes, around), around);
 }
 console.log(wrong ? `${wrong} checks failed` : "all paths ok");
 process.exit(wrong ? 1 : 0);

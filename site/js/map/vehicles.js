@@ -1,6 +1,6 @@
 // Draws the trams, trains, buses and funiculars that traffic.js moves.
 import { clamp, pointAt } from "./geometry.js";
-import { block, hide, many, put } from "./mesh.js";
+import { block, glowing, hide, light, many, put } from "./mesh.js";
 import { buildRoutes, funicular, heightAt, KINDS, WIDEST } from "./routes.js";
 import { carsOf, Funicular, Traffic } from "./traffic.js";
 
@@ -22,7 +22,7 @@ export function pose(r, d, length, side = 0) {
 export class Vehicles {
   constructor(scene, M, high, around) {
     this.traffic = new Traffic(buildRoutes(M, high, around));
-    for (let i = 0; i < 1200; i++) this.traffic.step(.1); // two minutes, so that they are all over the map from the start
+    for (let i = 0; i < 600; i++) this.traffic.step(.2); // two minutes, so that they are all over the map from the start
     const rope = funicular(M, high, around);
     this.rope = rope && new Funicular(rope);
     this.fleets = Object.keys(KINDS).map((kind) => {
@@ -33,10 +33,32 @@ export class Vehicles {
       return { kind, group, mesh };
     }).filter(Boolean);
     this.materials = this.fleets.map((f) => f.mesh.material);
+    this.addLights(scene);
+  }
+
+  // White in front with a bit of light on the street, red at the back. Not on the funiculars.
+  addLights(scene) {
+    const n = this.traffic.vehicles.length, lamp = new THREE.BoxGeometry(.3, .55, 1), beam = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(.5, 0, 0);
+    if (!n) return;
+    const onStreet = { map: beamPicture(), blending: THREE.AdditiveBlending, depthWrite: false };
+    this.lights = [many(scene, lamp, n, glowing("#fff4d6")), many(scene, lamp, n, glowing("#ff3427")), many(scene, beam, n, glowing("#ffe2ad", onStreet))];
+  }
+  stepLights(on, wide) {
+    if (!this.lights) return;
+    this.lights.forEach((m, i) => light(m, on, i === 2 ? .5 : 1));
+    if (on <= .02) return;
+    const [front, back, beam] = this.lights;
+    this.traffic.vehicles.forEach((v, i) => {
+      const k = v.r && KINDS[v.r.kind], tail = v.r && v.d - v.r.len, [lo, hi] = v.r?.see || [0, 0];
+      // only the ends that can be seen: not in a hall, not beyond the edge
+      if (k && v.d > lo + 2 && v.d <= hi) { const a = pose(v.r, v.d - .1, 3); put(front, i, a.x, a.y, a.z + k.h * .3 * wide, a.yaw, a.pitch, [1, wide, k.w * wide * .7]); put(beam, i, a.x, a.y, a.z + .15, a.yaw, a.pitch, [16, 1, 7]); } else { hide(front, i); hide(beam, i); }
+      if (k && tail >= lo && tail < hi - 2) { const a = pose(v.r, tail + .1, 3); put(back, i, a.x, a.y, a.z + k.h * .3 * wide, a.yaw, a.pitch, [1, wide, k.w * wide * .7]); } else hide(back, i);
+    });
+    for (const m of this.lights) m.instanceMatrix.needsUpdate = true;
   }
 
   // far: the distance of the camera. Only width and height grow with it, so nothing slides along the track while zooming
-  step(dt, far) {
+  step(dt, far, on) {
     this.traffic.step(dt);
     this.rope?.step(dt);
     const wide = 1 + (WIDEST - 1) * clamp((far - 900) / 1300, 0, 1);
@@ -49,9 +71,21 @@ export class Vehicles {
       }
       mesh.instanceMatrix.needsUpdate = true;
     }
+    this.stepLights(on, wide);
   }
   place(mesh, i, r, d, length, wide, side = 0) {
     const at = pose(r, d, length, side);
     put(mesh, i, at.x, at.y, at.z, at.yaw, at.pitch, [length / KINDS[r.kind].l, wide, wide]);
   }
+}
+
+// Light in front of a vehicle: bright at the lamp, gone at the far end
+function beamPicture() {
+  const cv = document.createElement("canvas"), c = cv.getContext("2d");
+  cv.width = cv.height = 64;
+  const g = c.createRadialGradient(4, 32, 1, 4, 32, 60);
+  g.addColorStop(0, "#fff"); g.addColorStop(.35, "#777"); g.addColorStop(1, "#000");
+  c.fillStyle = g;
+  c.beginPath(); c.moveTo(0, 24); c.lineTo(64, 0); c.lineTo(64, 64); c.lineTo(0, 40); c.fill();
+  return new THREE.CanvasTexture(cv);
 }

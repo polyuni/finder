@@ -36,3 +36,16 @@ export function put(mesh, i, x, y, h, yaw = 0, pitch = 0, size = [1, 1, 1]) {
   mesh.setMatrixAt(i, turn.m.compose(turn.p.set(x, h, -y), turn.q, turn.s.set(...size)));
 }
 export const hide = (mesh, i) => put(mesh, i, 0, 0, -200, 0, 0, [0, 0, 0]);
+
+// Many boxes in one go: [{ x, y, h (bottom), yaw, pitch, size: [length, height, width], color }]
+export function boxes(scene, list, material) {
+  if (!list.length) return null;
+  const m = many(scene, new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), list.length, material || new THREE.MeshLambertMaterial()), c = new THREE.Color();
+  list.forEach((b, i) => { put(m, i, b.x, b.y, b.h, b.yaw, b.pitch, b.size); if (b.color) m.setColorAt(i, c.set(b.color)); });
+  m.receiveShadow = true;
+  return m;
+}
+
+// A light that is only drawn while it is on: its own color, whatever the sun does
+export const glowing = (color, more = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, ...more });
+export const light = (mesh, on, most = 1) => { mesh.visible = on > .02; mesh.material.opacity = on * most; };
