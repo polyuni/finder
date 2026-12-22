@@ -50,7 +50,7 @@
   /* photos: text on a photo is always light on a dark veil, in both modes */
   --photo-veil: rgba(12, 16, 14, .72);
   --on-photo: #fff;
-  --logo-lens: #8ff3c4;
+  --logo-lens: #fff; /* the magnifier in the logo, on --accent */
   /* QR codes stay black on white in both modes so they scan */
   --paper: #fff;
   /* building tints on the 3D campus (same values as the WebGL scene in app.js) */

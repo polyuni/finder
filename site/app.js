@@ -514,7 +514,7 @@ const weekNo = (d) => { const x = new Date(`${d}T12:00`); x.setDate(x.getDate() 
 // Page title: name, campus and building, Study places / Classrooms, the week, filters
 const trendTop = (pred) => {
   const W = trendDays(), n = fcount("trends"), place = S.tb || (S.tra ? AREA[S.tra] : "");
-  return `<div class="trh"><div class="tl1">${ic(pred ? "spark" : "bars")}<h1>${pred ? "Prediction" : "Trends"}</h1><span class="in onlyd">in</span>
+  return `<div class="trh"><div class="tl1">${ic(pred ? "spark" : "trend")}<h1>${pred ? "Prediction" : "Trends"}</h1><span class="in onlyd">in</span>
       <button type="button" class="cmp" data-act="campsheet" data-for="trends" aria-label="Campus and building: ${esc(place || "all")}">${ic("pin")}<span class="onlyd">${esc(S.tb ? btitle(S.tb) : place || "All campuses")}</span><span class="onlyp">${esc(place || "All")}</span>${ic("down")}</button></div>
     <div class="tr2"><div class="seg2" role="group" aria-label="Trends for">${[["places", "Study places"], ["rooms", "Classrooms"]].map(([v, t]) => `<button type="button" data-sub="tr:${v}" data-k="tr:${v}" aria-pressed="${S.tr === v}">${t}</button>`).join("")}</div>
       <div class="wk2 onlyd">${tstat(`WEEK ${weekNo(D.days[0])}`, `${W[0].date} – ${W.at(-1).date}`)}</div>
@@ -916,7 +916,7 @@ scope.addEventListener("click", (e) => {
 });
 
 /* ---- Header, tabs and moving between pages ---- */
-const TABS = [["study", "book", "Study places", "Study"], ["rooms", "board", "Classrooms", "Rooms"], ["mensa", "fork", "Mensa", "Mensa"], ["map", "map", "Map", "Map"], ["trends", "bars", "Trends", "Trends"]];
+const TABS = [["study", "book", "Study places", "Study"], ["rooms", "board", "Classrooms", "Rooms"], ["mensa", "fork", "Mensa", "Mensa"], ["map", "map", "Map", "Map"], ["trends", "trend", "Trends", "Trends"]];
 const HEAD = { home: "Find your spot on campus", study: "Find a place to study", rooms: "Find a free classroom", mensa: () => `What’s for ${S.meal === "dinner" ? "dinner" : "lunch"} ${S.md === WD ? "today" : `on ${DAYNAMES[S.md]}`}`, map: "Campus map", trends: "Know when it’s quiet", predict: "What’s likely today", lab: "Try new ideas", saved: "Saved" };
 const sub = () => {
   const P = D.spaces.filter(ofUni), L = P.filter(TEST.live), roomy = L.filter((s) => s.pct < 50), close = roomy.filter((s) => walk(S.at, s.b) <= 15).length, mo = D.mensas.filter((m) => ofUni(m) && eatOpen(m)).length;
