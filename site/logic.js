@@ -16,13 +16,85 @@ export function withExtra(live, extra, now = nowMs()) {
   return live;
 }
 
-// Closures (data/closures.txt), one per line: "YYYY-MM-DD YYYY-MM-DD who note". who: ETH (every ETH building), a building
-// code or a study place's id. Both days belong to the closure.
-export const parseClosures = (text) => String(text || "").split("\n").map((l) => l.match(/^(\d{4}-\d\d-\d\d)\s+(\d{4}-\d\d-\d\d)\s+(\S+)/)).filter(Boolean)
-  .map(([, from, to, who]) => ({ from, to, who }));
-// The closure that ends last among those covering a date, for any of the names in who
-export const closureOn = (list, date, who) => list.filter((c) => c.from <= date && date <= c.to && who.includes(c.who))
-  .sort((a, b) => b.to.localeCompare(a.to))[0] || null;
+/* ---- Closures (data/closures.txt), one per line: first and last closed day (or one day), who, fields, a short note:
+   "2026-12-24 2027-01-03 ETH reason=holiday reopen=08:00-20:00 src=manual Christmas"
+   scripts/closures.txt explains them. scripts/closures.py reads the same lines by the same rules: change both. ---- */
+const dayPlus = (date, n) => {
+  const d = new Date(`${date}T12:00Z`); d.setUTCDate(d.getUTCDate() + n);
+  return isNaN(d) ? "" : d.toISOString().slice(0, 10);
+};
+const isDay = (date) => dayPlus(date, 0) === date;
+const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const CLOSURE = /^(\d{4}-\d\d-\d\d)\s+(?:(\d{4}-\d\d-\d\d)\s+)?(\S+)\s*(.*)$/;
+const CLOSURE_FIELDS = {
+  uni: (v) => ["eth", "uzh", "all"].includes(v),
+  reason: (v) => ["holiday", "renovation", "exam", "other"].includes(v),
+  reopen: (v) => { const [a, b, more] = v.split("-"); return isTime(a) && isTime(b) && a < b && more == null; },
+};
+function parseClosure(line) {
+  const [, from, to = from, who, rest] = line.split("#")[0].trim().match(CLOSURE) || [];
+  if (!from || !isDay(from) || !isDay(to) || to < from) return null;
+  const words = rest.split(/\s+/), c = { from, to, who: who.replace(/_/g, " ") };
+  for (const [k, ok] of Object.entries(CLOSURE_FIELDS)) {
+    const v = words.find((w) => w.startsWith(`${k}=`))?.slice(k.length + 1) || "";
+    c[k] = ok(v) ? v : ""; // a field that makes no sense is left out, the closure still counts
+  }
+  c.note = words.filter((w) => !/^\w+=/.test(w)).join(" ");
+  return c;
+}
+export const parseClosures = (text) => String(text || "").split("\n").map(parseClosure).filter(Boolean);
+
+const GENERAL = { ETH: "eth", UZH: "uzh", ALL: "all" };
+// The Zentralbibliothek belongs to neither university and keeps its own holidays: only a line that names it closes it
+const OWN_HOLIDAYS = ["ZB"];
+// How closely a closure names a place { id, b: building, uni, own }: 4 the place itself, 3 its building, 2 its university
+// (UZH, ALL or a uni= field), 1 just ETH, 0 not at all. own: only a line for the place or its building closes it
+const closeness = (c, { id, b, uni, own }) => {
+  if (c.who === id) return 4;
+  const whose = c.uni || GENERAL[c.who] || "all";
+  if (whose !== "all" && whose !== uni) return 0;
+  if (c.who === b) return 3;
+  if (!GENERAL[c.who] || own || OWN_HOLIDAYS.includes(b)) return 0;
+  return c.who === "ETH" && !c.uni ? 1 : 2;
+};
+// The line that counts on a date: the one that names the place most closely, then the one that ends last
+const closureFor = (list, date, place) => list
+  .filter((c) => c.from <= date && date <= c.to && closeness(c, place))
+  .sort((a, b) => closeness(b, place) - closeness(a, place) || b.to.localeCompare(a.to))[0];
+
+// Why it is closed, short enough for a card: the note ("closed over Christmas": "Christmas"), else a word for the reason
+const NOTE_MAX = 24, REASONS = { holiday: "Holiday", renovation: "Renovation", exam: "Exams" };
+export const closureWord = ({ note, reason }) => {
+  const s = note.replace(/^closed\b\s*/i, "").replace(/^(over|for|during|due to|because of)\s+(the\s+)?/i, "");
+  return s && s.length <= NOTE_MAX ? s[0].toUpperCase() + s.slice(1) : REASONS[reason] || "";
+};
+
+// null, or while a place is closed on that date { to: its last closed day, opens: the day after, reopen: that day's hours
+// [from, to] or null, why }. If another line covers the day after, that one's end counts: never promise an opening.
+export function closureOn(list, date, place) {
+  const first = closureFor(list, date, place); if (!first) return null;
+  let last = first, why = closureWord(first), next;
+  while ((next = closureFor(list, dayPlus(last.to, 1), place))) {
+    if (closureWord(next) !== why) why = "";
+    last = next;
+  }
+  return { to: last.to, opens: dayPlus(last.to, 1), reopen: last.reopen ? last.reopen.split("-") : null, why };
+}
+// Several places that are all closed: the first one to open again counts. null if one of them is open
+export function allClosed(list) {
+  if (!list.length || !list.every(Boolean)) return null;
+  const word = list.every((c) => c.word) ? list[0].word : "";
+  if (!list.every((c) => c.to)) return { word, to: null };
+  const to = list.map((c) => c.to).sort()[0], [one, ...more] = list.filter((c) => c.to === to);
+  const same = (k) => more.every((c) => String(c[k] || "") === String(one[k] || ""));
+  return { word, to, opens: one.opens, reopen: same("reopen") ? one.reopen : null, why: same("why") ? one.why : "" };
+}
+
+// What the site says: "until 3 Jan", "Closed until 3 Jan · Christmas", "Opens 4 Jan, 08:00 to 20:00"
+export const dayMonth = (date) => new Date(`${date}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+export const untilText = (c) => (c.to ? `until ${dayMonth(c.to)}` : "");
+export const closedText = (c) => [c.word || "Closed", untilText(c)].filter(Boolean).join(" ") + (c.why ? ` · ${c.why}` : "");
+export const opensText = (c) => (c.reopen ? `Opens ${dayMonth(c.opens)}, ${c.reopen.join(" to ")}` : "");
 
 export const getJSON = (p) => fetch(p, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 

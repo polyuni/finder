@@ -1328,7 +1328,7 @@ dialog.scope[open] { animation: mpop .22s var(--out); }
 .hits em.g { color: var(--accent); }
 .hits em.a { color: var(--warn); }
 .hits em.r { color: var(--danger); }
-.hits em .shuttag { align-self: flex-end; height: 22px; padding: 0 8px; font-size: 12px; }
+.hits em .shuttag { align-self: flex-end; }
 .hits em .shuttag+span { font-size: 12.5px; line-height: 1.2; }
 .hits .hg { padding: 18px 8px 6px; font-size: 13px; font-weight: 800; color: var(--text-muted); cursor: default; }
 .hits .hg:first-child { padding-top: 8px; }
@@ -1750,16 +1750,37 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 .dc.b2 .rt.none span { display: none; }
 
 /* ==== Closed places: one badge instead of the occupancy bar, the card a little dimmed ==== */
-.shuttag { display: inline-flex; align-items: center; flex: none; align-self: flex-start; gap: 5px; height: 26px; padding: 0 10px; border-radius: var(--pill); background: var(--danger-bg); color: var(--danger); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+/* the badge: "Closed until 3 Jan · Christmas"; where it is tight the reason goes on a second line */
+.shuttag { display: inline-flex; align-items: center; flex: 0 1 auto; align-self: flex-start; gap: 5px; min-width: 0; max-width: 100%; min-height: 26px; padding: 3px 10px; border-radius: 13px; background: var(--danger-bg); color: var(--danger); font-size: 12.5px; font-weight: 700; line-height: 1.3; }
 .shuttag .i, .nolive .shuttag .i { flex: none; width: 14px; height: 14px; color: inherit; }
-.shuttag b, #mv .li .lt .shuttag b { font-size: inherit; font-weight: 800; }
-.li .shuttag { height: 22px; padding: 0 8px; font-size: 12px; }
+.shuttag b, #mv .li .lt .shuttag b { display: inline; font-size: inherit; font-weight: 800; }
+.shuttag .shutis, .nolive .shuttag .shutis { display: block; min-width: 0; white-space: normal; }
+.shuttag .shutwhy, .nolive .shuttag .shutwhy { display: inline-block; white-space: normal; }
+.li .shuttag, .hits em .shuttag { min-height: 22px; padding: 3px 8px; border-radius: 11px; font-size: 12px; }
 .off .ph img, #mv .li.off>button>img, .bld.off .bhd img { opacity: .55; filter: grayscale(.6); }
 .card.pc.off h3, .card.pc.off .line, .bld.off .bhd h3, #mv .li.off .lt>b, #mv .li.off .lt>small { opacity: .7; }
-.xshut { display: flex; align-items: center; gap: 10px; margin: 12px 0; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.xshut { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0; font-size: 13px; font-weight: 700; color: var(--text-muted); }
 :is(.li.on>.in, .mpop) .xshut { margin: 0; }
 .mgh .shuttag { align-self: center; margin-left: 8px; }
-@media (max-width: 760px) { .pc .shuttag { height: 22px; padding: 0 8px; font-size: 11.5px; } }
+/* the second line: "Opens 4 Jan, 08:00 to 20:00" */
+.opens, .nolive .opens { display: block; flex: 1 0 100%; font-size: 13px; font-weight: 700; color: var(--text); white-space: normal; }
+.nolive .opens { flex: 0 1 auto; } /* a card: the seats next to it, if they fit */
+.bshut { display: flex; flex-direction: column; align-items: flex-start; flex: none; gap: 4px; }
+.bld.off .bhd { margin-bottom: 0; }
+/* a closed day in a classroom's week */
+.day.shutday { display: flex; align-items: center; padding-left: 10px; font-size: 11.5px; font-weight: 700; color: var(--text); }
+/* on the map: a grey label with the date, the chosen one with its name too */
+#pins .pin.off .b { background: var(--surface-2)!important; color: var(--text-muted)!important; box-shadow: inset 0 0 0 2px var(--text-muted), 0 6px 16px var(--shadow)!important; }
+#pins .pin.off.on .b { flex-direction: column; justify-content: center; gap: 0; background: var(--text-muted)!important; color: var(--surface)!important; line-height: 1.2; }
+#pins .pin.off.on .b small { display: block!important; font-size: 11px; font-weight: 700; }
+@media (max-width: 760px) {
+  .pc .shuttag { min-height: 22px; padding: 3px 8px; border-radius: 11px; font-size: 11.5px; }
+  /* two cards side by side: the reason has its own line, without the dot */
+  .pc .nolive .shuttag .shutwhy { display: block; }
+  .pc .shuttag .shutwhy i { display: none; }
+  .nolive .opens { font-size: 12px; }
+  .bhd .bshut { order: 1; flex-basis: 100%; }
+}
 
 /* ==== Study places, Classrooms, Mensa: the title row of Trends (.trh) with the sort box, heart on the left ==== */
 .pgh { flex-wrap: wrap; min-height: 124px; padding: 16px 0; margin-bottom: 26px; }
