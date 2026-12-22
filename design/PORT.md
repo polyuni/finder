@@ -190,6 +190,8 @@ On purpose not like the design:
   counted in the last two weeks ("past" in forecast.json), older weeks the usual level.
 - Phone: Mon-Fri in "This week" and "Calmest day"; the menu at the top right has
   a switch for the weekend.
+- Phone, "Calmest day": number next to the name, certainty below, hour bars scaled to
+  the busiest hour.
 - The filter button stays (desktop: with word, phone: only the symbol).
 - Graph: solid line and area up to now, dashed line with a lighter area after
   it; the marker is at the Today control's time, the muted line is the usual level.
