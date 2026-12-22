@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from forecast import build, full_times, load, load_full, read_day, special_days, usually_full  # noqa: E402
+from forecast import build, full_times, load, load_full, past_days, read_day, special_days, usually_full  # noqa: E402
 
 D = dt.date
 assert special_days("2026-12-24 2026-12-26 Xmas\n# note\n2027-05-17  Whit Monday\n") == \
@@ -55,6 +55,12 @@ with tempfile.TemporaryDirectory() as d:
     assert full_times(f)["A"] == (20 * 60, None, 2)  # full at the last count: no "again"
     f.write_text(json.dumps({"t": "11:50", "p": {"A": 95}}) + "\n" + json.dumps({"t": "12:00", "p": {"A": 92}}) + "\n")
     assert full_times(f)["A"] == (-1, None, 2)  # full from the first count: a full day, time unknown
+with tempfile.TemporaryDirectory() as tmp:  # past days as measured: no gaps filled, not today, not older than 14 days
+    h = Path(tmp)
+    for d, pct in [("2026-11-12", 41), ("2026-11-13", 99), ("2026-10-29", 7)]:
+        (h / f"{d}.jsonl").write_text(json.dumps({"t": "10:00", "p": {"A": pct}}) + "\n")
+    p = past_days(h, today)
+    assert list(p) == ["2026-11-12"] and p["2026-11-12"]["A"][slot] == 41 and p["2026-11-12"]["A"][slot + 1] is None, p
 assert usually_full([]) is None
 assert usually_full([(580, 960, 50), (600, 980, 50), (None, None, 50)]) == {"by": "09:50", "until": "16:10", "days": 2, "of": 3}
 assert usually_full([(580, None, 50), (600, None, 50), (620, 900, 50)]) == {"by": "10:00", "until": None, "days": 3, "of": 3}
