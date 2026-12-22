@@ -493,7 +493,7 @@ const cert = (L, { wd, iso: date }) => {
   if (S.tr === "rooms") return `<span class="cert">From the bookings</span>`;
   if (counted(date)) return `<span class="cert">Measured</span>`;
   const n = Math.round(avgOf(L, (s) => s.fc?.n?.[wd] ?? null) ?? 0); if (!n) return "";
-  return `<span class="certs">${certPill(certainty(L, wd))}<small>From ${plural(n, "past day")}</small></span>`;
+  return `<span class="certs">${certPill(certainty(L, wd))}<small><span class="from">From </span>${plural(n, "past day")}</small></span>`;
 };
 
 // Calmest day: the day with the lowest level from 8 to 20, its hours, and all days next to each other
@@ -501,9 +501,11 @@ const calmestDay = () => {
   const L = S.tr === "rooms" ? trooms() : tspaces(), W = shownDays().map((d) => ({ ...d, v: trendMean(L, 480, 1200, d) })), known = W.filter((d) => d.v != null);
   if (known.length < 2) return "";
   const c = known.reduce((a, b) => b.v < a.v ? b : a), H = range30(480, 1260).filter((t) => t % 60 === 0).map((t) => [t, trendAt(L, t, c), c.rel > 0 || (!c.rel && t > NOW)]);
+  // the phone's bars are small, so there the busiest hour reaches at least 72% of the height
+  const zoom = Math.max(1, 72 / Math.max(1, ...H.map(([, v]) => v ?? 0)));
   return `<div class="head sec0"><h2>Calmest day</h2></div>
     <div class="calm"><div class="l"><div class="dn">${DAYNAMES[c.wd]}</div><div class="dd">${c.date}</div><div class="p">${pctOr(c.v)}<small>%</small></div><div>${cert(L, c)}</div></div>
-      <div class="hrs" role="img" aria-label="${DAYNAMES[c.wd]}, hour by hour">${H.map(([t, v, ahead]) => `<div${ahead ? ` class="fc"` : ""} title="${hm(t)}: ${pctOr(v)}%"><span><i style="height:${pctOr(v ?? 0)}%"></i></span><small>${hm(t).slice(0, 2)}</small></div>`).join("")}</div></div>
+      <div class="hrs" style="--k:${zoom.toFixed(2)}" role="img" aria-label="${DAYNAMES[c.wd]}, hour by hour">${H.map(([t, v, ahead]) => `<div${ahead ? ` class="fc"` : ""} title="${hm(t)}: ${pctOr(v)}%"><span>${v == null ? "" : `<i style="--v:${pctOr(v)}%"></i>`}</span><small>${hm(t).slice(0, 2)}</small></div>`).join("")}</div></div>
     <div class="days">${W.map((d) => `<button type="button" class="${d === c ? "on" : ""}" data-wk="${d.iso}|${S.t}" aria-pressed="${chosen(d)}"><span>${DAYNAMES[d.wd].slice(0, 3)}</span><span class="t ${heatCell(d.v)}${d.rel > 0 ? " fc" : ""}"><i style="height:${pctOr(d.v ?? 0)}%"></i></span><b>${pctOr(d.v)}${d.v == null ? "" : "%"}</b></button>`).join("")}</div>`;
 };
 R.trends = () => {

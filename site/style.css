@@ -1244,6 +1244,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .hrs small { font-size: 10.5px; font-weight: 700; color: var(--text-muted); }
 .hrs span { display: flex; align-items: flex-end; width: 25px; height: 120px; border-radius: 5px; background: var(--bg); overflow: hidden; }
 .hrs span i { width: 100%; border-radius: 5px; background: var(--h3); }
+.calm .hrs i { height: var(--v); }
 .hrs .fc i { background: repeating-linear-gradient(135deg, var(--h2) 0 3px, var(--bg) 3px 6px); box-shadow: inset 0 0 0 2px var(--h3); }
 .days { display: flex; gap: 12px; margin-top: 16px; }
 .days>button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 0; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 900; }
@@ -1323,13 +1324,24 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
   .hmr .hmp-r { margin-top: 6px; }
   .hmr .hc { height: 36px; }
 
-  .calm { flex-direction: column; padding: 20px; border-radius: 22px; }
-  .calm .l { width: auto; }
-  .calm .dn { font-size: 38px; }
-  .calm .p { font-size: 56px; }
-  .hrs { flex: none; margin-top: 12px; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--border); }
-  .hrs span { width: 12px; height: 80px; }
-  .hrs small { font-size: 9px; }
+  /* calmest day: name and date left, the number right, certainty below, then the hours across the card
+     (past hours solid, the forecast hatched) */
+  .calm { flex-direction: column; gap: 16px; padding: 18px; border-radius: 26px; }
+  .calm .l { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; width: auto; }
+  .calm .l>:last-child { grid-column: 1 / -1; margin-top: 10px; }
+  .calm .dn { font-size: 32px; letter-spacing: -.8px; }
+  .calm .dd { font-size: 15px; }
+  .calm .p { grid-area: 1 / 2 / 3; align-self: center; margin: 0; font-size: 50px; letter-spacing: -2px; }
+  .calm .p small { font-size: 24px; }
+  .calm .certs { justify-content: space-between; }
+  .calm .certs small { font-size: 13px; }
+  .calm .from { display: none; }
+  .calm .hrs { flex: none; gap: 4px; padding: 0; border: 0; }
+  .calm .hrs>div { min-width: 0; gap: 5px; }
+  .calm .hrs span { width: 100%; height: 64px; border-radius: 6px; }
+  .calm .hrs i { height: calc(var(--v) * var(--k)); min-height: 7px; border-radius: 6px; background: var(--accent); }
+  .calm .hrs .fc i { background: repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--bg) 2px 5px); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .calm .hrs small { font-size: 11px; font-weight: 800; }
   .days { gap: 4px; }
   .days>button { padding: 10px 0; border-radius: 12px; font-size: 11px; }
   .days .t { width: 16px; height: 60px; border-radius: 5px; }
