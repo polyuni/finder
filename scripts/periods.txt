@@ -1,5 +1,6 @@
-# Periods for the Trends tab (scripts/trends.py): lecture weeks ("semester") and study + exam weeks ("lernphase").
-# One per line: "YYYY-MM-DD YYYY-MM-DD kind  note". Days between periods (Christmas week, early September) don't count.
+# Periods for the forecast (scripts/forecast.py) and the averages in trends.json (scripts/trends.py): lecture weeks
+# ("semester") and study + exam weeks ("lernphase"). One per line: "YYYY-MM-DD YYYY-MM-DD kind  note". The days between two
+# periods (Christmas week, early September) are a period of their own for the forecast, trends.json leaves them out.
 # Sources: UZH/ETH lecture periods (Swiss academic calendar) and ETH's exam sessions (winter: weeks 4-7, summer: weeks 32-35).
 # Check each year: ETH changes its calendar from autumn 2028 (PAKETH: spring exams end of June to mid-July).
 2026-09-14 2026-12-18 semester   Autumn semester 2026, lectures
