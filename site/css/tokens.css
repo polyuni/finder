@@ -2,7 +2,7 @@
    Light is :root, dark is :root[data-mode=dark] (index.html sets data-mode).
    Every colored background has a paired text color:
    --accent/--on-accent, --selected/--on-selected, --link-bg/--link,
-   --fav-bg/--fav, --warn-bg/--warn, --danger-bg/--danger,
+   --fav-bg/--fav, --fav/--on-fav, --here-bg/--here, --here/--on-here (a dish at one mensa only), --warn-bg/--warn, --danger-bg/--danger,
    --h1..2/--on-h-lo, --h3..5/--on-h-hi */
 
 :root {
@@ -33,6 +33,10 @@
   --warn-bg: #fbe9d2;
   --fav: #c2306b;
   --fav-bg: #fbe1ea;
+  --on-fav: #fff;
+  --here: #5b45c0;
+  --here-bg: #ebe6fb;
+  --on-here: #fff;
   --star: #b97a00;
   --scrim: rgba(255, 255, 255, .86);
   --overlay: rgba(4, 7, 6, .55);
@@ -85,6 +89,10 @@
   --warn-bg: #3a2c0f;
   --fav: #ff5a97;
   --fav-bg: #43202f;
+  --on-fav: #2a0f1a;
+  --here: #b7a4f5;
+  --here-bg: #2a2350;
+  --on-here: #1b1540;
   --star: #ffc24a;
   --scrim: rgba(14, 19, 17, .72);
   --overlay: rgba(4, 7, 6, .55);

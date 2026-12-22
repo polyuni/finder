@@ -477,22 +477,46 @@ dialog.sheet:has(.pd)>.close{position:absolute;left:26px;top:26px;z-index:3;back
 :root[data-mode=dark] .mside .camp button[aria-pressed=true]{color:var(--on-selected)!important;text-shadow:0 0 10px color-mix(in srgb,var(--accent) 45%,transparent)}
 .mside .camp button{transition:color .2s}
 
-/* favorite / rating popup (screenshot 1) */
-dialog.scope{margin:auto;width:min(420px,100vw - 24px);padding:14px;border-radius:24px;background:var(--s1);color:var(--tx);border:1px solid var(--ln);box-shadow:0 24px 60px rgba(0,0,0,.45);overflow:visible}
-dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:none}
-.sch{display:flex;align-items:center;gap:14px;padding:4px 4px 14px}.scp{flex:none;width:56px;height:56px;border-radius:14px;overflow:hidden;background:var(--s2);display:grid;place-items:center;color:var(--mu)}.scp img{width:100%;height:100%;object-fit:cover}
-.sch h2{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scl{color:var(--bl);font-size:13px;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.schx{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--s2);color:var(--tx);border:1px solid var(--ln)}
-.scopts{display:grid;gap:10px}
-.scopt{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border-radius:18px;background:var(--s2);border:1px solid var(--ln);text-align:left;color:var(--tx);transition:border-color .2s,background .2s,transform .2s var(--spring)}
-.scopt:hover{border-color:color-mix(in srgb,var(--tx) 22%,var(--ln))}.scopt:active{transform:scale(.98)}.scopt:disabled{opacity:.45;cursor:default}
-.scopt .sic{width:40px;height:40px;border-radius:12px}.scopt .sic .i{width:19px;height:19px}.scopt .st b{font-size:15px;font-weight:800}.scopt .st small{font-size:12.5px;color:var(--mu);font-weight:600;margin-top:1px}
-.scopt[aria-pressed=true]{border-color:color-mix(in srgb,var(--gr) 60%,transparent);background:color-mix(in srgb,var(--gr) 10%,var(--s2))}.scopt .ok{width:20px;height:20px;color:var(--gr);stroke-width:2.4}
-.scopt .sic.pk .i{fill:currentColor}
-.scstars{display:flex;justify-content:center;gap:6px;padding:2px 0 6px}.scstars button{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:var(--mu);transition:transform .2s var(--spring),color .15s}.scstars button .i{width:30px;height:30px;stroke-width:1.6}
-.scstars button[aria-pressed=true]{color:var(--link)}.scstars button[aria-pressed=true] .i{fill:currentColor}.scstars button:hover{transform:scale(1.12)}
-.scn{text-align:center;color:var(--mu);font-size:13px;font-weight:600;margin:0 0 12px}.scrm{display:block;margin:12px auto 0;color:var(--rd);font-weight:700;font-size:13.5px;padding:6px 10px}
-@media(max-width:760px){dialog.scope{margin:auto 0 0;width:100%;max-width:none;border-radius:26px 26px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));border-bottom:0}dialog.scope[open]{animation:sheetup .28s var(--out)}dialog.scope .grab{display:block;width:40px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 10px}}
+/* favorite / rating popup (design "Favorites B"): the X sits on the corner */
+dialog.scope { margin: auto; width: min(480px, 100vw - 44px); max-height: none; padding: 0; overflow: visible; border: 0; background: none; color: var(--text); }
+dialog.scope[open] { animation: mpop .22s var(--out); }
+.scin { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 28px; background: var(--surface); box-shadow: 0 24px 60px var(--shadow); }
+.sch { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.scp { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 16px; overflow: hidden; background: var(--track); color: var(--text-muted); }
+.scp img { width: 100%; height: 100%; object-fit: cover; }
+.scope .st { flex: 1; min-width: 0; color: var(--text); }
+.sch h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 21px; font-weight: 800; line-height: 1.2; letter-spacing: normal; }
+.scope .scl { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: var(--link); }
+/* the heart shows whether the dish is a favorite */
+.sch1 { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--track); color: var(--fav); transition: background .2s, color .2s; }
+.sch1.on { background: var(--fav); color: var(--on-fav); }
+.sch1.on .i { fill: currentColor; }
+.scopt { --o: var(--here); --obg: var(--here-bg); --on: var(--on-here); display: flex; align-items: center; gap: 14px; width: 100%; min-height: 74px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); color: var(--text); text-align: left; transition: border-color .2s, background .2s; }
+.scopt.all { --o: var(--fav); --obg: var(--fav-bg); --on: var(--on-fav); }
+.scopt:hover { border-color: color-mix(in srgb, var(--text) 22%, var(--border)); }
+.scopt:disabled { opacity: .45; cursor: default; }
+.scopt[aria-pressed=true] { border-color: var(--o); background: var(--obg); }
+.scopt .sic { width: 44px; height: 44px; border-radius: 14px; background: var(--obg); color: var(--o); }
+.scopt .sic .i { width: 20px; height: 20px; }
+.scopt b { display: block; font-size: 15px; font-weight: 800; }
+.scopt small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.rad { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid color-mix(in srgb, var(--text-muted) 55%, transparent); border-radius: 50%; }
+[aria-pressed=true]>.rad { border-color: var(--o); background: var(--o); color: var(--on); }
+.rad .i { width: 16px; height: 16px; stroke-width: 3; }
+.scft { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.scrm, .scok { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border); border-radius: var(--pill); font-weight: 800; }
+.scrm { height: 46px; padding: 0 22px; font-size: 14.5px; color: var(--danger); }
+.scrm .i { width: 17px; height: 17px; }
+.scok { height: 38px; margin-left: auto; padding: 0 20px; border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--selected); color: var(--on-selected); font-size: 14px; }
+.scok::before { content: ""; position: absolute; inset: -5px; } /* easier to hit */
+.scok:disabled { opacity: .45; cursor: default; }
+.scstars { display: flex; justify-content: center; gap: 6px; padding-bottom: 6px; }
+.scstars button { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--text-muted); transition: transform .2s var(--spring), color .15s; }
+.scstars button .i { width: 30px; height: 30px; stroke-width: 1.6; }
+.scstars button[aria-pressed=true] { color: var(--link); }
+.scstars button[aria-pressed=true] .i { fill: currentColor; }
+.scstars button:hover { transform: scale(1.12); }
+.scope .scn { margin: 0; font-size: 13px; font-weight: 600; text-align: center; color: var(--text-muted); }
 
 /* rating: blue star and number; "Rate" when nobody rated it yet */
 .rt{display:inline-flex;align-items:center;gap:4px;color:var(--bl);font-weight:800;font-size:13px;line-height:1;padding:4px 6px;margin:-4px -6px;border-radius:9px;position:relative;z-index:2;font-variant-numeric:tabular-nums;transition:background .2s}
@@ -728,7 +752,6 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .prc .on{background:var(--selected);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}.prc .on small,.prc .on b{color:var(--on-selected)}
 .when{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.when small{display:block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted)}.when b{font-size:13.5px}
 /* heart / rating popup: the X in the top right corner */
-.sch .schx{align-self:flex-start;margin:-6px -6px 0 0;border:0}
 /* no dishes: clear the filters, or go back to now */
 .nyb{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 @media(min-width:761px){
@@ -1551,6 +1574,7 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
   border-radius: 50%; background: var(--scrim); background-clip: content-box; color: var(--text);
 }
 .bsx, .pvx { position: absolute; z-index: 5; top: 12px; right: 12px; }
+dialog.scope .scin .schx { position: absolute; z-index: 1; top: -15px; right: -15px; padding: 0; background: var(--track); box-shadow: 0 0 0 4px var(--bg); }
 .pset>.close { top: 12px; right: 12px; }
 @media (max-width: 760px) {
   .pset>.close { top: calc(12px + env(safe-area-inset-top)); }
@@ -1589,6 +1613,11 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
   .pdh h2 { font-size: 20px; }
 }
 
+@media (max-width: 760px) {
+  .scin { padding: 16px; border-radius: 26px; }
+  .sch h2 { font-size: 18px; }
+  .scopt { gap: 12px; padding: 12px 14px; }
+}
 @media (max-width: 380px) {
   .pfoot .btn:not(.heart) .i { display: none; }
 }

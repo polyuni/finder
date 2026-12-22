@@ -217,4 +217,12 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.equal(closureOn(L, "2026-12-24", ["HGH30.1", "HG", "ETH"]).to, "2027-01-05");
   assert.equal(closureOn(L, "2026-12-24", ["KOL"]), null);
 }
+
+// filter profiles: on when the same filters are set; words only count when the profile has some
+import { sameFilters } from "../site/profiles.js";
+assert.ok(sameFilters({ vegan: 1 }, { vegan: 1 }));
+assert.ok(!sameFilters({ vegan: 1, pork: -1 }, { vegan: 1 }));
+assert.ok(sameFilters({ vegan: 1, words: "curry" }, { vegan: 1 }));
+assert.ok(!sameFilters({ vegan: 1 }, { vegan: 1, words: "curry" }));
+assert.ok(!sameFilters({}, { calm: 1, full: 50 }));
 console.log("logic ok");

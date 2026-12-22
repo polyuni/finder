@@ -1180,29 +1180,43 @@ const closeSheet = () => { if (!sheet.open) return; if (calm.matches || !sheet.a
 sheet.addEventListener("pointerover", (e) => { const d = e.target.closest("[data-tip]"), t = $(".tip", sheet); if (t) t.textContent = d ? d.dataset.tip : t.dataset.was; });
 
 /* ---- Hearts and ratings for dishes: only at this mensa, or at every mensa; synced like saved places ---- */
-// The popup after tapping ♥ or ★ (design: the dish at the top, then "Only at <mensa>" and "At every mensa")
-const scopeBox = (raw, field, value) => {
-  const m = RAW.menus.mensas[raw.m] || {}, mine = mensa.mineFor(raw, RAW.menus), cur = field === "fav" ? mine.favScope : mine.rScope, v = +value || 0;
-  const on = (sc) => cur === sc && (field === "fav" || mine.r === v), loc = `${m.name || ""}${m.building ? `, ${(m.uni || uniOf(m.building)) === "uzh" ? "UZH" : "ETH"} ${m.building}` : ""}`;
-  const opt2 = (sc, i, tone, t, s) => `<button type="button" class="scopt" data-scope="${sc}" aria-pressed="${on(sc)}"${field === "r" && !v ? " disabled" : ""}><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b><small>${s}</small></span>${on(sc) ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button>`;
-  return `<i class="grab"></i><div class="sch"><span class="scp">${raw.img ? `<img src="${esc(raw.img)}" alt="" width="56" height="56">` : ic("fork")}</span><div class="st"><h2 id="scopeTitle">${esc(raw.name)}</h2><p class="scl">${esc(loc)}</p></div><button class="schx" type="button" data-act="close" aria-label="Close">${ic("x")}</button></div>
-    ${field === "r" ? `<div class="scstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-scstar="${n}" aria-pressed="${n <= v}" aria-label="${n} star${n > 1 ? "s" : ""}">${ic("star")}</button>`).join("")}</div><p class="scn">${v ? ["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][v] + ". Where does it count?" : "Tap the stars, then choose where it counts."}</p>` : ""}
-    <div class="scopts">${opt2("here", "pin", "vi", `Only at ${esc(m.name || mine.at)}`, "This dish here, nowhere else")}${opt2("all", field === "fav" ? "heart" : "star", "pk", "At every mensa", "Wherever it is on, also under a similar name")}</div>
-    ${(field === "r" ? mine.r : mine.fav) ? `<button type="button" class="scrm" data-scope="remove">${field === "r" ? "Remove my rating" : "Remove heart"}</button>` : ""}`;
+// The popup after tapping ♥ or ★ (design "Favorites B"): the dish, then where it counts. A tap only picks; Save keeps it
+const STARWORD = ["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"];
+const scopeOpt = (sc, icon, t, s, on, off) => `<button type="button" class="scopt ${sc}" data-scope="${sc}" aria-pressed="${on}"${off ? " disabled" : ""}><span class="sic">${ic(icon)}</span><span class="st"><b>${t}</b><small>${s}</small></span><span class="rad">${on ? ic("check") : ""}</span></button>`;
+const scopeStars = (v) => `<div><div class="scstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-scstar="${n}" aria-pressed="${n <= v}" aria-label="${n} star${n > 1 ? "s" : ""}">${ic("star")}</button>`).join("")}</div><p class="scn">${v ? `${STARWORD[v]}. Where does it count?` : "Tap the stars, then choose where it counts."}</p></div>`;
+const scopeBox = (raw, field, pick, v) => {
+  const m = RAW.menus.mensas[raw.m] || {}, mine = mensa.mineFor(raw, RAW.menus), fav = field === "fav", kept = fav ? mine.fav : mine.r, off = !fav && !v;
+  const loc = `${m.name || ""}${m.building ? `, ${(m.uni || uniOf(m.building)) === "uzh" ? "UZH" : "ETH"} ${m.building}` : ""}`;
+  return `<div class="scin"><button class="schx" type="button" data-act="close" aria-label="Close">${ic("x")}</button>
+    <div class="sch"><span class="scp">${raw.img ? `<img src="${esc(raw.img)}" alt="" width="72" height="72">` : ic("fork")}</span><div class="st"><h2 id="scopeTitle">${esc(raw.name)}</h2><p class="scl">${esc(loc)}</p></div>${fav ? `<span class="sch1${pick ? " on" : ""}">${ic("heart")}</span>` : ""}</div>
+    ${fav ? "" : scopeStars(v)}
+    ${scopeOpt("here", "pin", `Only at ${esc(m.name || mine.at)}`, "This dish here, nowhere else", pick === "here", off)}${scopeOpt("all", fav ? "heart" : "star", "At every mensa", "Wherever it is on, also under a similar name", pick === "all", off)}
+    ${kept || pick ? `<div class="scft">${kept ? `<button type="button" class="scrm" data-scope="remove">${ic("trash")}Remove</button>` : ""}<button type="button" class="scok" data-scope="save"${pick && !off ? "" : " disabled"}>Save</button></div>` : ""}</div>`;
 };
-const openScope = (id, field, value) => { const d = mensa.findDish(RAW.menus, id); if (!d) return; if (field === "r" && value == null) value = mensa.mineFor(d, RAW.menus).r || 0; Object.assign(scope.dataset, { dish: id, field, value: String(value ?? "") }); scope.innerHTML = scopeBox(d, field, value); if (!scope.open) scope.showModal(); };
-scope.addEventListener("click", (e) => {
-  if (e.target === scope || e.target.closest("[data-act=close]")) return scope.close();
-  const st = e.target.closest("[data-scstar]"); if (st) { const d0 = mensa.findDish(RAW.menus, scope.dataset.dish || ""); if (d0) { scope.dataset.value = st.dataset.scstar; scope.innerHTML = scopeBox(d0, "r", +st.dataset.scstar); } return; }
-  const b = e.target.closest("[data-scope]"); if (!b) return; const d = mensa.findDish(RAW.menus, scope.dataset.dish || ""); if (!d) return scope.close();
-  const field = scope.dataset.field, sc = b.dataset.scope, at = RAW.menus.mensas[d.m]?.name, value = sc === "remove" ? null : field === "fav" ? true : +scope.dataset.value;
-  if (field === "r" && sc !== "remove" && !value) return;
+const scopeDish = () => mensa.findDish(RAW.menus, scope.dataset.dish || "");
+const scopeDraw = () => { const d = scopeDish(), s = scope.dataset, at = document.activeElement?.dataset?.scope; if (!d) return scope.close(); scope.innerHTML = scopeBox(d, s.field, s.pick, +s.value || 0); if (at) $(`[data-scope="${at}"]`, scope)?.focus(); };
+const openScope = (id, field, value) => {
+  const d = mensa.findDish(RAW.menus, id); if (!d) return; const mine = mensa.mineFor(d, RAW.menus);
+  if (field === "r" && value == null) value = mine.r || 0;
+  Object.assign(scope.dataset, { dish: id, field, value: String(value ?? ""), pick: (field === "fav" ? mine.fav && mine.favScope : mine.r && mine.rScope) || "" });
+  scopeDraw(); if (!scope.open) scope.showModal();
+};
+// sc: "here", "all" or "remove"
+const keepScope = (d, field, sc) => {
+  const at = RAW.menus.mensas[d.m]?.name, value = sc === "remove" ? null : field === "fav" ? true : +scope.dataset.value;
   const before = sync.dishSnapshot(); mensa.setFor(d, RAW.menus, field, value, sc); if (field === "r") pushRating(d.key, value || 0);
   sync.dishesChanged(before, d.name).then((ch) => { if (ch) quiet(); }).catch((x) => console.warn(x));
   toast(!value ? (field === "fav" ? "Heart removed" : "Rating removed") : `${field === "fav" ? "Hearted" : "Rated"} ${sc === "here" ? `only at ${at}` : "at every mensa"}`);
   scope.close(); badge(); const sh = location.hash.match(/^#dish-(\d+)$/); if (sheet.open && sh) { sheet.innerHTML = X0 + DETAIL.dish(+sh[1]); }
   for (const x of $$(`[data-dfav="${CSS.escape(scope.dataset.dish)}"]`)) x.setAttribute("aria-pressed", field === "fav" ? !!value : x.getAttribute("aria-pressed"));
   if (S.tab === "saved" || S.tab === "predict" || (S.tab === "mensa" && (S.msort !== "near" || field === "r"))) fill(); else if (S.tab === "map") { if (field === "r" && S.mapk === "mensa") reMapList(); mapTime(); } else if (S.tab === "home" && field === "r") render();
+};
+scope.addEventListener("click", (e) => {
+  if (e.target === scope || e.target.closest("[data-act=close]")) return scope.close();
+  const st = e.target.closest("[data-scstar]"), sc = e.target.closest("[data-scope]")?.dataset.scope, s = scope.dataset, d = scopeDish(); if (!d) return scope.close();
+  if (st) { s.value = st.dataset.scstar; return scopeDraw(); }
+  if (sc === "here" || sc === "all") { s.pick = sc; return scopeDraw(); }
+  if (sc === "save" && s.pick) keepScope(d, s.field, s.pick); else if (sc === "remove") keepScope(d, s.field, sc);
 });
 
 /* ---- Header, tabs and moving between pages ---- */
