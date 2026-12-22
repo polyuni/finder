@@ -950,15 +950,18 @@ const placePins = () => {
   const me = $(".me", el); if (me && door3) { const w = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(w ? w.at : door3)); if (w) { me.classList.toggle("go", w.k < 1); me.classList.toggle("there", w.k >= 1); const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * w.k))} min`, o = $("b", me); if (o.textContent !== v) o.textContent = v; } else me.className = "me"; me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; for (const r of $$(".rl", el)) { const q = E3.point(door3[0] + +r.dataset.r * .707, door3[1] - +r.dataset.r * .707); r.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; }
     // the live marker comes first: no label may cover it
     if (x > -40 && y > -60 && x < innerWidth + 40 && y < innerHeight + 60) used.push([x - 22, y - (me.classList.contains("go") ? 96 : 62), x + 22, y + 4]); }
-  const L = P.map((p) => [p, E3.at(p.dataset.pin)]).sort((a, b) => b[0].classList.contains("on") - a[0].classList.contains("on") || a[0].classList.contains("n") - b[0].classList.contains("n"));
-  const hits = (q) => used.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]);
+  const L = P.map((p) => [p, E3.at(p.dataset.pin)]).sort((a, b) => b[0].classList.contains("on") - a[0].classList.contains("on") || a[0].classList.contains("off") - b[0].classList.contains("off") || a[0].classList.contains("n") - b[0].classList.contains("n"));
+  const over = (B, q) => B.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]), lines = [];
   for (const [p, at] of L) {
     if (!at) { p.hidden = true; continue; } p.hidden = false; const [x, y] = at, w = wide3.get(p) / 2 + 3, on = p.classList.contains("on"), empty = !$(".b", p).textContent.trim(); p.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    // the line or dot that leads from a label to its building. Closed places come last and keep clear of these too: they can be many
+    const lead = (dx, dy) => dx ? [x - 5, y - 10, x + 5, y] : [x - 2, y - 7 + dy, x + 2, y], off = p.classList.contains("off");
+    const hits = (q, dx, dy) => over(used, q) || (off && (over(lines, q) || over(used, lead(dx, dy))));
     // try the label where it belongs, then a little higher, then to the sides: only when nothing fits does it shrink to a dot
-    let pick = null; if (!empty) for (const [fx, dy] of on ? [[0, 0], [0, -16], [-.3, 0], [.3, 0], [0, -32], [-.6, 0], [.6, 0]] : NUDGE) { const dx = fx * w * 2, q = [x - w + dx, y - (on ? 51 : 41) + dy, x + w + dx, y - 7 + dy]; if (!hits(q)) { pick = [dx, dy, q]; break; } }
+    let pick = null; if (!empty) for (const [fx, dy] of on ? [[0, 0], [0, -16], [-.3, 0], [.3, 0], [0, -32], [-.6, 0], [.6, 0]] : NUDGE) { const dx = fx * w * 2, q = [x - w + dx, y - (on ? 51 : 41) + dy, x + w + dx, y - 7 + dy]; if (!hits(q, dx, dy)) { pick = [dx, dy, q]; break; } }
     if (on && !pick) pick = [0, 0, [x - w, y - 51, x + w, y - 7]];
     p.classList.toggle("mini", !pick); p.classList.toggle("sh", !!pick && pick[0] !== 0); p.style.setProperty("--dx", `${pick ? pick[0].toFixed(0) : 0}px`); p.style.setProperty("--dy", `${pick ? pick[1] : 0}px`);
-    if (pick) used.push(pick[2]); else used.push([x - 9, y - 18, x + 9, y]);
+    if (pick) { used.push(pick[2]); lines.push(lead(...pick)); } else used.push([x - 9, y - 18, x + 9, y]);
   }
 };
 const loop3 = () => { cancelAnimationFrame(raf3); let t0 = performance.now(); const f = () => { if (S.tab !== "map" || !$("#gl")) return; raf3 = requestAnimationFrame(f); const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000)); t0 = t; if (document.hidden || !E3) return; const c = { ...E3.c }; if (E3.step(dt)) { const n = E3.c; if (Math.abs(c.x - n.x) + Math.abs(c.y - n.y) + Math.abs(c.d - n.d) + Math.abs(c.az - n.az) + Math.abs(c.tilt - n.tilt) > .02 || force3 || E3.walking) { placePins(); force3 = 0; } } }; raf3 = requestAnimationFrame(f); };
