@@ -191,7 +191,10 @@ const card = (s, eager, big, home) => {
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
-const noneBtns = (act) => `<div class="nyb"><button class="btn main" type="button" data-act="${act}" data-k="clear">Clear filters</button>${isNow(S.t) ? "" : `<button class="btn ghost" type="button" data-act="whennow">${ic("refresh")}Reset to now</button>`}</div>`;
+// the picked day and time are the ones the pages start with (at the weekend: Monday)
+const onNow = () => S.t === T0() && (!S.date || S.date === weekDates()[TD()]);
+const resetBtn = () => onNow() ? "" : `<button class="btn ghost" type="button" data-act="whennow">${ic("refresh")}Reset to now</button>`;
+const noneBtns = (act) => `<div class="nyb"><button class="btn main" type="button" data-act="${act}" data-k="clear">Clear filters</button>${resetBtn()}</div>`;
 const hoursTxt = (s) => s.n ? "Day and night" : s.h ? `${hm(s.h[0])}–${hm(s.h[1])}` : s.h === null ? "Closed today" : "";
 const noLive = (s, t, o) => {
   const h = o === false ? `<span class="shut">${ic("clock")}Closed${isNow(t) ? " now" : ` at ${hm(t)}`}</span>` : hoursTxt(s) ? `<span>${ic("clock")}${hoursTxt(s)}</span>` : "";
@@ -349,7 +352,7 @@ const mensaBlock = ([m, i, L]) => {
 // Sort "Rating" in the Mensas view: the mensa with the best rated dish first, its best rated dishes first
 const topRated = (L) => Math.max(0, ...L.map((d) => score(d)?.v || 0));
 const noDishes = () => `<div class="none-yet"><h2>Nothing like that ${dayWord(S.md)}</h2><p>${D.dishes.some((d) => d.i === S.md) ? "Remove a filter or pick another day under Today." : "No menus are published for that day."}</p>
-  <div class="nyb"><button class="btn main" type="button" data-act="clearmensa" data-k="clear">Clear filters</button>${isNow(S.t) ? "" : `<button class="btn ghost" type="button" data-act="whennow">${ic("refresh")}Reset to now</button>`}</div></div>`;
+  <div class="nyb"><button class="btn main" type="button" data-act="clearmensa" data-k="clear">Clear filters</button>${resetBtn()}</div></div>`;
 R.mensa = () => {
   if (!RAW.menus) return `<div class="none-yet"><h2>The menus couldn’t be loaded</h2><p>Check your connection and try again.</p></div>`;
   const list = menu(S.md), M = D.mensas.map((m, i) => [m, i, list.filter((d) => d.m === i).sort((a, b) => (S.msort === "rating" ? MSORT.rating(a, b) : 0) || me(b).fav - me(a).fav || !!b.pic - !!a.pic)]).filter((x) => x[2].length).sort((a, b) => (S.msort === "rating" ? topRated(b[2]) - topRated(a[2]) : 0) || (S.msort === "fav" ? b[2].some((d) => me(d).fav) - a[2].some((d) => me(d).fav) : 0) || (S.msort === "cheap" ? Math.min(...a[2].map(cost)) - Math.min(...b[2].map(cost)) : 0) || dist(a[0].b) - dist(b[0].b)), show = S.mmore ? M : M.slice(0, 8), T = truckList();
