@@ -838,13 +838,14 @@ const lchart = (pts, o) => {
   const xy = (Q) => Q.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(" "), line = (Q, cls) => Q.length > 1 ? `<polyline class="${cls}" points="${xy(Q)}"/>` : "";
   const area = (Q, cls) => Q.length > 1 ? `<polygon class="${cls}" points="${X(Q[0][0]).toFixed(1)},${LCH} ${xy(Q)} ${X(Q.at(-1)[0]).toFixed(1)},${LCH}"/>` : "";
   const m = Math.min(x1, Math.max(x0, o.meas ?? x0)), past = lcPart(P, x0, m), next = lcPart(P, m, x1), dot = lcAt(P, o.cut);
+  const was = lcPart(U, x0, m); // after now the usual level is the forecast itself
   const svg = `<svg viewBox="0 0 ${LCW} ${LCH}" preserveAspectRatio="none" role="img" aria-label="${esc(o.label || "Chart")}${past.length > 1 && next.length > 1 ? `: solid until ${hm(m)}, forecast after` : ""}">
-    ${[0, 25, 50, 75, 100].map((v) => `<line class="gl" x1="0" x2="${LCW}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("")}${line(U, "us")}
+    ${[0, 25, 50, 75, 100].map((v) => `<line class="gl" x1="0" x2="${LCW}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("")}${line(was, "us")}
     ${area(past, "ar")}${area(next, "ar fc")}${line(past, "ln")}${line(next, "ln fc")}
     <line class="cutl" x1="${xc}" x2="${xc}" y1="0" y2="${LCH}"/></svg>`;
   const end = (p) => p < 4 ? " a" : p > 96 ? " z" : "", tick = (t, cls, s) => `<span class="${cls}${end(pc(t))}" style="left:${pc(t).toFixed(2)}%">${s}</span>`;
   const hours = []; for (let h = Math.ceil(x0 / 60); h * 60 <= x1; h++) if (h % 2 && Math.abs(h * 60 - o.cut) >= 75) hours.push(tick(h * 60, "", String(h).padStart(2, "0")));
-  const key = [o.word && past.length > 1 ? `<span><i class="swa day"></i>${o.word}</span>` : "", next.length > 1 ? `<span><i class="swa day fc"></i>${o.next || "Forecast"}</span>` : "", U.length ? `<span><i class="swa us"></i>Usually</span>` : ""].join("");
+  const key = [o.word && past.length > 1 ? `<span><i class="swa day"></i>${o.word}</span>` : "", next.length > 1 ? `<span><i class="swa day fc"></i>${o.next || "Forecast"}</span>` : "", was.length > 1 ? `<span><i class="swa us"></i>Usually</span>` : ""].join("");
   return `<div class="chart"><div class="plot">${svg}<span class="ya" style="top:${Y(100) / LCH * 100}%">100%</span><span class="ya" style="top:${Y(50) / LCH * 100}%">50%</span>
     ${dot == null ? "" : `<i class="cutd" style="left:${pc(o.cut).toFixed(2)}%;top:${(Y(dot) / LCH * 100).toFixed(2)}%"></i>`}</div>
     <div class="ax">${hours.join("")}${tick(o.cut, "cg", hm(o.cut))}</div><div class="lgd">${key}</div></div>`; };
