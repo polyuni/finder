@@ -16,6 +16,7 @@ Small changes only. Everything else is the original code.
 - **Turned off** the visit statistics (they need the original server) and keep the site out of search engines.
 - **Map popups:** name and status on the first line, seats and type on the second; long names are cut with "…".
 - **Home-screen app:** pull down to refresh, and the data refreshes by itself when the app is reopened.
+- **Add to phone** (`site/addapp.js`, phone only): a banner on Home and a strip on Classrooms and the Map show how to add the app to the home screen. Once closed, the how-to comes back after an hour, never in the installed app or after "I've added it". It is always in the ⋮ menu.
 - **Saved (♥):** save libraries, lounges and rooms with the heart; they come first when they have space, show as ♥ pins on the map and are listed under Saved with your ♥ dishes. Saved places, ♥ dishes and dish ratings sync across devices. Optional sync across devices with a sync code (see [Favourites sync](#favourites-sync)).
 - **Robustness:** UZH's library sensors are skipped quickly when UZH's server doesn't answer, and publishing is retried once when GitHub is slow.
 
@@ -55,6 +56,7 @@ Visitors only ever load these copies, so ETH sees the same handful of requests w
 site/                 index.html, app.js (UI), logic.js (pure helpers + building coordinates), style.css
                       app.js renders the Map tab (3D model, map3d.js)
                       profiles.js: saved filter profiles, per page
+                      addapp.js: "Add the app to your phone", when and what it shows
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
