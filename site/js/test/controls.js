@@ -11,12 +11,8 @@ const $ = (q) => document.querySelector(q);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /* ---- What some choices have to set up ---- */
-// The season also applies to a 3D map that is already there
-export function dress(app) {
-  app.S.snow = fake("season") ? null : appGet("snow", null);
-  const on = app.look3(), E = app.map3d(); if (!E) return;
-  E.o.tree = on.tree; E.gsnow.value = on.snowGround ? 1 : 0; E.snowy = app.S.tab === "map" && app.snowOn() ? 1 : 0; E.dirty = true;
-}
+// With a picked season the switch for falling snow is left alone: the season decides
+export const seasonSnow = (app) => { app.S.snow = fake("season") ? null : appGet("snow", null); };
 const ADDAPP = {
   first: () => ({}),
   hour: () => ({ lastClosed: now() - HOUR - 1000 }),
@@ -65,7 +61,7 @@ const placesToBe = (app) => {
 
 export const CONTROLS = [
   { group: "Season or event" },
-  { id: "season", label: "Season or event", options: (app) => [["", "Auto (by the date)"], ["none", "None"], ...app.SEASONS.map((s) => [s.id, s.name])], then: (app) => { dress(app); } },
+  { id: "season", label: "Season or event", options: (app) => [["", "Auto (by the date)"], ["none", "None"], ...app.SEASONS.map((s) => [s.id, s.name])], then: (app) => { seasonSnow(app); app.showWhen(); }, hint: "Auto follows the day the page shows, and so the clock above." },
 
   { group: "Data" },
   { id: "age", label: "Data files", options: [["", "Real"], ["fresh", "Fresh"], ["old", "Older than 1 hour"], ["missing", "Missing"], ["error", "Load error"], ["slow", "Slow (5 s, “Loading…”)"]], then: (app, v) => v === "slow" ? "reload" : "data" },

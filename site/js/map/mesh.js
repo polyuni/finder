@@ -36,6 +36,11 @@ export function put(mesh, i, x, y, h, yaw = 0, pitch = 0, size = [1, 1, 1]) {
   mesh.setMatrixAt(i, turn.m.compose(turn.p.set(x, h, -y), turn.q, turn.s.set(...size)));
 }
 export const hide = (mesh, i) => put(mesh, i, 0, 0, -200, 0, 0, [0, 0, 0]);
+// Takes something off the map for good and frees what it used on the graphics card
+export function discard(mesh) {
+  mesh.removeFromParent();
+  for (const x of [mesh.geometry, mesh.material, mesh]) x.dispose?.(); // the mesh itself: where its copies are
+}
 
 // Many boxes in one go: [{ x, y, h (bottom), yaw, pitch, size: [length, height, width], color }]
 export function boxes(scene, list, material) {

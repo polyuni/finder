@@ -22,6 +22,7 @@ export class Atmosphere {
   constructor() {
     this.sun = STILL; this.fixed = true; this.dark = 0;
     this.now = { ...WEATHER.clear }; this.goal = WEATHER.clear;
+    this.warm = 0; // summer: 1
   }
 
   // sun: { azimuth, elevation, dark } from sun.js; sky: a key of WEATHER, or null for none
@@ -44,11 +45,12 @@ export class Atmosphere {
     const low = h > -4 ? (1 - smooth(1.5, 9, h)) * smooth(-4, 0, h) : 0; // warm light while the sun is low
     const night = this.dark * (1 - n); // it gets dark on the light page too, but only so much that everything stays readable
     const change = h < -1 ? smooth(-1, -5, h) : smooth(-1, 3, h); // nothing between sun and moon, so the shadows don't jump
+    const warm = this.warm * (1 - n) * (1 - this.dark) * (1 - w.cool); // only while the sun shines
     tint(tint(tint(hemi.color.set("#ffffff"), "#9aa8c4", n), "#ffd2ab", low * (.4 - .25 * n)), "#cbd5ec", Math.max(night, w.cool * .7));
     hemi.groundColor.set("#e4e6ea").lerp(c.set("#2c2f37"), n);
     hemi.intensity = ease(1.75, 2.85, n) * (1 - .16 * night) * w.sky;
-    tint(tint(tint(sun.color.set("#fffaf1"), "#a9bbdc", n), "#ff8f42", low * (.9 - .35 * n)), "#9db0d8", Math.max(night, w.cool * .6));
-    sun.intensity = ease(2.15, 1.9, n) * (1 - .5 * night) * ease(.12, 1, change) * w.sun;
+    tint(tint(tint(sun.color.set("#fffaf1").lerp(c.set("#ffebd6"), warm), "#a9bbdc", n), "#ff8f42", low * (.9 - .35 * n)), "#9db0d8", Math.max(night, w.cool * .6));
+    sun.intensity = ease(2.15, 1.9, n) * (1 + .08 * warm) * (1 - .5 * night) * ease(.12, 1, change) * w.sun;
   }
 
   // The fog: near and far away it begins and ends. dist: the distance of the camera

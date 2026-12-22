@@ -3,12 +3,15 @@
 // The campus as a 3D model. One class for the live map and for the still pictures of single buildings.
 // What moves and what was added later has its own files in js/map/.
 import { Atmosphere, Rain } from "./js/map/atmosphere.js";
+import { Falling } from "./js/map/falling.js";
 import { decode as dec, ease, K, LAND_COLS, landRows, line, surroundings } from "./js/map/geometry.js";
+import { Lakeside, moreBoats } from "./js/map/lakeside.js";
 import { Lamps } from "./js/map/lamps.js";
 import { block, glowing, light, many, put as place } from "./js/map/mesh.js";
 import { People } from "./js/map/people.js";
 import { Shelters } from "./js/map/shelters.js";
 import { Station } from "./js/map/station.js";
+import { Trees } from "./js/map/trees.js";
 import { Vehicles } from "./js/map/vehicles.js";
 
 const MAP3D = (() => {
@@ -16,7 +19,7 @@ const MAP3D = (() => {
   // Lit by floodlights in the evening: the main buildings of ETH and UZH, and the houses that make up the Grossmünster
   const LIT = { s: .23, g: 1.3 }; // buildings without a color in the evening: the share of lit windows, and how bright
   const FLOODLIT = ["HG", "KOL"], GROSSMUENSTER = new Set([3106, 3122, 3150, 3151, 3161, 3175, 3197]);
-  const C = { land: "#f3f4f6", park: "#dcebd6", wood: "#c9dfc4", water: "#aed9ee", road: "#d9dce2", path: "#e5e7eb", rail: "#c4c8d0", ink: "#5a606c", side: "#cfd3da", tree: "#a9d3a6", sky: "#eceef2", nsky: "#15171c", rest: "#d5dae2", rest2: "#5b626f" };
+  const C = { land: "#f3f4f6", park: "#dcebd6", wood: "#c9dfc4", water: "#aed9ee", road: "#d9dce2", path: "#e5e7eb", rail: "#c4c8d0", ink: "#5a606c", side: "#cfd3da", sky: "#eceef2", nsky: "#15171c", rest: "#d5dae2", rest2: "#5b626f" };
   const breathe = () => new Promise((r) => setTimeout(r));
   const P3 = ([x, y], h) => [x, h, -y];
   const face = (B, pts, uvs, kind, seed) => {
@@ -47,7 +50,7 @@ const MAP3D = (() => {
 
   return class {
     constructor(canvas, o = {}) {
-      this.o = o; this.cv = canvas; this.S = {}; this.N = { value: o.night || 0 }; this.night = this.N.value; this.L = { value: 0 }; this.lights = 0; this.snow = { value: 0 }; this.gsnow = { value: o.winter === false ? 0 : 1 }; this.T = { value: 0 }; this.snowy = 0; this.up = { value: o.still ? 1 : 0 }; this.cam = new THREE.PerspectiveCamera(28, 1, 20, 24000); this.c = { x: 0, y: 0, d: 1600, az: 20, tilt: 46 }; this.g = { ...this.c }; this.shift = [0, 0]; this.dirty = true; this.clock = 0; this.air = new Atmosphere();
+      this.o = o; this.cv = canvas; this.S = {}; this.N = { value: o.night || 0 }; this.night = this.N.value; this.L = { value: 0 }; this.lights = 0; this.snow = { value: 0 }; this.gsnow = { value: 0 }; this.T = { value: 0 }; this.snowy = 0; this.up = { value: o.still ? 1 : 0 }; this.cam = new THREE.PerspectiveCamera(28, 1, 20, 24000); this.c = { x: 0, y: 0, d: 1600, az: 20, tilt: 46 }; this.g = { ...this.c }; this.shift = [0, 0]; this.dirty = true; this.clock = 0; this.air = new Atmosphere(); this.wear(o.season || {});
       const r = this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.setPixelRatio(Math.min(devicePixelRatio, o.small ? 2 : 2));
       this.ray = new THREE.Raycaster(); this.v = new THREE.Vector3();
     }
@@ -91,13 +94,27 @@ const MAP3D = (() => {
       add(A, paint("#fcfcfd", "#464c58", "#ffcf94", .27, 1.4, 0)); if (lit.i.length) { const u = paint("#fcfcfd", "#6b6a68", "#ffcf94", .1, 1, 0); u.uFlood.value = .95; add(lit, u); } await breathe();
       const uni = {}, hit = []; M.codes.forEach((cs, i) => { const u = paint(C.rest, C.rest2, "#ffcf94", LIT.s, LIT.g, 0), m = add(U[i], u, cs), sp = M.spots[cs.split("+")[0]]; if (sp) u.uY.value.set(Math.min(high(sp[0], sp[1]), wallTop[i] - 4), wallTop[i]); u.goal = null; if (cs.split("+").some((k) => FLOODLIT.includes(k))) u.uFlood.value = .5; hit.push(m); for (const k of cs.split("+")) (uni[k] ??= []).push(u); });
       // trees
-      const tv = dec(M.trees), n = tv.length / 3, tm = new THREE.MeshLambertMaterial({ color: C.tree }), tr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, small ? 1 : 2), tm, n), mm = new THREE.Matrix4(); let x = 0, y = 0; for (let i = 0; i < n; i++) { x += tv[i * 3]; y += tv[i * 3 + 1]; const r = tv[i * 3 + 2] / 4; mm.makeScale(r, r * 1.12, r).setPosition(x / 2, high(x / 2, y / 2) + r * 1.15, -y / 2); tr.setMatrixAt(i, mm); } tr.castShadow = tr.receiveShadow = true; S.add(tr); const xt = this.o.still ? null : this.winter(S, M, high, tv); await breathe();
+      const tv = dec(M.trees), trees = new Trees(S, tv, high, this.N, small), xt = this.o.still ? null : this.winter(S, M, high, tv); await breathe();
       // soft shadow under the plate
       const q = document.createElement("canvas"); q.width = q.height = 256; const k = q.getContext("2d"), gr = k.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, "rgba(24,28,40,.36)"); gr.addColorStop(1, "rgba(24,28,40,0)"); k.fillStyle = gr; k.fillRect(0, 0, 256, 256); const pl = new THREE.Mesh(new THREE.PlaneGeometry(M.w * 1.7, M.d * 1.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(q), transparent: true, depthWrite: false, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.y = low - 2; S.add(pl);
       // light
       const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), far = big ? (this.o.still ? 420 : 980) : Math.max(M.w, M.d) * .62, sc = big ? [120, 280] : [0, 0]; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far, near: 100, far: 7000 }); const ms = Math.min(this.R.capabilities.maxTextureSize, small ? 4096 : 8192); sun.shadow.mapSize.set(ms, ms); sun.shadow.normalBias = 1; sun.shadow.bias = -.0004; sun.shadow.radius = 4; S.add(hemi, sun, sun.target);
       const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, fog: false }), 900), ghost = new THREE.InstancedMesh(dots.geometry, new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, opacity: .28, depthTest: false, fog: false }), 400); dots.frustumCulled = ghost.frustumCulled = false; dots.count = ghost.count = 0; dots.renderOrder = 2; ghost.renderOrder = 3; S.add(dots, ghost);
-      this.S[key] = { S, M, high, uni, hit, land, hemi, sun, sc, sideM, tm, xt, dots, ghost, way: null, ring: null, far, life: around && this.alive(S, M, high, around), lamps }; this.sunAt(this.S[key], sc); this.use(key); this.look(true); this.R.compile(S, this.cam);
+      this.S[key] = { S, M, high, uni, hit, land, hemi, sun, sc, sideM, trees, xt, dots, ghost, way: null, ring: null, far, life: around && this.alive(S, M, high, around), around, lamps }; this.dress(this.S[key]); this.sunAt(this.S[key], sc); this.use(key); this.look(true); this.R.compile(S, this.cam);
+    }
+    // The season: what it turns on (seasons.js), and whether petals and leaves may be in the air
+    wear(season, falls = false) {
+      if (JSON.stringify(season) !== JSON.stringify(this.season)) this.season = season;
+      this.falls = falls; this.gsnow.value = season.snowGround ? 1 : 0; this.air.warm = season.warm ? 1 : 0; this.dirty = true;
+    }
+    // Puts a campus in the season's clothes. What the last season brought goes first, so that nothing of it stays
+    dress(q) {
+      const { season, o: { small } } = this, { S, M, high, around, life, trees } = q;
+      q.worn = season; trees.wear(season); this.R.shadowMap.needsUpdate = true;
+      if (!life) return;
+      for (const x of life.extra) x.remove();
+      life.extra = ["petals", "leaves"].filter((kind) => season[kind]).map((kind) => new Falling(S, trees, kind, season[kind], this.T, small));
+      if (season.lake) life.extra.push(new Lakeside(S, M, high, around, small));
     }
 
     // Winter: snow on the trees, a few small Christmas trees and snowmen.
@@ -116,7 +133,7 @@ const MAP3D = (() => {
         else { for (const [r, yy] of [[2.6, 2.4], [1.9, 6.2], [1.3, 9.1]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), white); b.position.y = yy; g.add(b); } const nose = new THREE.Mesh(new THREE.ConeGeometry(.3, 1.6, 6), orange); nose.rotation.z = -Math.PI / 2; nose.position.set(1.9, 9.1, 0); g.add(nose); const hat = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 1.4, 8), dark); hat.position.y = 10.9; g.add(hat); g.userData.snowman = 1; }
         g.scale.setScalar(.9); deco.add(g); }
       deco.visible = false; S.add(deco);
-      return { step: (E) => { const sn = E.snow.value, L = E.L.value; const W = E.gsnow.value > .5; caps.visible = W; capM.opacity = 1; deco.visible = W; const tw = E.clock; balls.forEach((m, i) => { m.emissiveIntensity = (.25 + .35 * Math.max(0, Math.sin(tw * 2.2 + i * 1.7))) * Math.max(.35, L); }); star.emissiveIntensity = .4 + L * .8; } };
+      return { step: (E) => { const sn = E.snow.value, L = E.L.value; const W = E.gsnow.value > .5; caps.visible = W && !E.season.bare; capM.opacity = 1; deco.visible = W; const tw = E.clock; balls.forEach((m, i) => { m.emissiveIntensity = (.25 + .35 * Math.max(0, Math.sin(tw * 2.2 + i * 1.7))) * Math.max(.35, L); }); star.emissiveIntensity = .4 + L * .8; } };
     }
     // Everything that moves by itself: trams, trains, buses and funiculars (js/map/vehicles.js), people (js/map/people.js), boats, birds, snow.
     alive(S, M, high, around) {
@@ -125,17 +142,19 @@ const MAP3D = (() => {
       const flock = (geom, n) => { const m = many(S, geom, n, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); glow.push(m.material); return m; };
       const put = (m, i, x, y, h, rot, s, pitch = 0) => { qt.setFromEuler(new THREE.Euler(0, rot, pitch, "YXZ")); mx.compose(ps.set(x, h, -y), qt, sc.set(s, s, s)); m.setMatrixAt(i, mx); };
       const rain = new Rain(S, small ? 500 : 1000); glow.push(...vehicles.materials, ...people.materials || []); const station = new Station(S, M, high, around), shelters = new Shelters(S, M, high, around, vehicles.traffic.routes);
-      // boats
-      const sail = new THREE.BufferGeometry(); sail.setAttribute("position", new THREE.Float32BufferAttribute([0, 3, 0, 0, 22, 0, -10, 3, 0, 1, 3, 0, 1, 19, 0, 8, 3, 0], 3)); sail.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); const boats = L.boats?.length ? flock(block([[19, 2.4, 5.5, 0, 1.2, 0, "#1b4f8f"], [17, .7, 4.8, 0, 2.6, 0, "#f3e3c8"], [0, 0, 0, 0, 0, 0, "#ffffff", sail]]), L.boats.length) : null;
+      // boats, in summer some more
+      const fleet = [...L.boats || [], ...moreBoats(M, around)];
+      const sail = new THREE.BufferGeometry(); sail.setAttribute("position", new THREE.Float32BufferAttribute([0, 3, 0, 0, 22, 0, -10, 3, 0, 1, 3, 0, 1, 19, 0, 8, 3, 0], 3)); sail.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); const boats = fleet.length ? flock(block([[19, 2.4, 5.5, 0, 1.2, 0, "#1b4f8f"], [17, .7, 4.8, 0, 2.6, 0, "#f3e3c8"], [0, 0, 0, 0, 0, 0, "#ffffff", sail]]), fleet.length) : null;
       // birds
       const wing = (d) => { const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute([2.4, 0, 0, -1.6, 0, 0, -1.4, 0, d * 6.5], 3)); q.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); return q; }, nb = 11, wl = flock(block([[0, 0, 0, 0, 0, 0, "#4a5160", wing(1)]]), nb), wr = flock(block([[0, 0, 0, 0, 0, 0, "#4a5160", wing(-1)]]), nb);
       // snow
       const ns = small ? 1300 : 2600, sp = new Float32Array(ns * 3).map(() => Math.random()), sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(sp, 3)); const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: this.T, uA: { value: 0 }, uS: { value: 1 }, uC: { value: new THREE.Color("#ffffff") } }, vertexShader: "uniform float uT, uS; varying float vA; void main(){ vec3 p = position; float f = .55 + fract(p.x * 91.7) * .6; p.y = fract(p.y - uT * .055 * f); p.x = fract(p.x + sin(uT * .5 + p.z * 40.) * .012 + uT * .008); p.z = fract(p.z + cos(uT * .4 + p.x * 30.) * .01); vA = smoothstep(0., .08, p.y) * smoothstep(1., .9, p.y); gl_Position = vec4((p.x * 2.3 - 1.15), (p.y * 2.3 - 1.15), 0., 1.); gl_PointSize = uS * (2.5 + fract(p.z * 37.3) * 6.5); }", fragmentShader: "uniform float uA; uniform vec3 uC; varying float vA; void main(){ float r = length(gl_PointCoord - .5); gl_FragColor = vec4(uC, uA * vA * smoothstep(.5, .15, r)); }", depthTest: false }), flakes = new THREE.Points(sg, sm); flakes.frustumCulled = false; flakes.renderOrder = 9; flakes.visible = false; S.add(flakes);
-      const lanterns = boats ? many(S, new THREE.SphereGeometry(.75, 8, 6), L.boats.length * 2, glowing("#ffe2ad")) : null;
-      return { vehicles, people, station, shelters, boats: [boats, lanterns], set busy(v) { people.busy = v; }, step(dt, E) {
+      const lanterns = boats ? many(S, new THREE.SphereGeometry(.75, 8, 6), fleet.length * 2, glowing("#ffe2ad")) : null;
+      return { vehicles, people, station, shelters, boats: [boats, lanterns], extra: [], set busy(v) { people.busy = v; }, step(dt, E) {
         const n = E.N.value, t = E.clock, far = E.c.d; for (const m of glow) { m.emissive.set("#8f9ab0"); m.emissiveIntensity = E.L.value * .42; }
         const on = E.L.value; vehicles.step(dt, far, on); station.step(on); shelters.step(on); if (lanterns) light(lanterns, on); rain.step(E.o.calm ? 0 : E.air.now.rain, t, E.R.getPixelRatio(), n); people.step(dt, t, far, E.gsnow.value > .5);
-        if (boats) { L.boats.forEach(([x, y, r], i) => { const a = t * 7 / r * (i % 2 ? 1 : -1) + i * 2.1, X = x + Math.cos(a) * r * .8, Y = y + Math.sin(a) * r * .55, dx = -Math.sin(a) * r * .8 * (i % 2 ? 1 : -1), dy = Math.cos(a) * r * .55 * (i % 2 ? 1 : -1); put(boats, i, X, Y, high(X, Y) + .4, Math.atan2(dy, dx), 1.5, Math.sin(t * 1.3 + i) * .05); /* a light on the mast and one at the back */ const hb = high(X, Y), l = Math.hypot(dx, dy) || 1; place(lanterns, i * 2, X, Y, hb + 34); place(lanterns, i * 2 + 1, X - dx / l * 13, Y - dy / l * 13, hb + 5); }); boats.instanceMatrix.needsUpdate = lanterns.instanceMatrix.needsUpdate = true; }
+        for (const x of this.extra) x.step(dt, E);
+        if (boats) { boats.count = E.season.lake ? fleet.length : L.boats.length; lanterns.count = boats.count * 2; fleet.forEach(([x, y, r], i) => { const a = t * 7 / r * (i % 2 ? 1 : -1) + i * 2.1, X = x + Math.cos(a) * r * .8, Y = y + Math.sin(a) * r * .55, dx = -Math.sin(a) * r * .8 * (i % 2 ? 1 : -1), dy = Math.cos(a) * r * .55 * (i % 2 ? 1 : -1); put(boats, i, X, Y, high(X, Y) + .4, Math.atan2(dy, dx), 1.5, Math.sin(t * 1.3 + i) * .05); /* a light on the mast and one at the back */ const hb = high(X, Y), l = Math.hypot(dx, dy) || 1; place(lanterns, i * 2, X, Y, hb + 34); place(lanterns, i * 2 + 1, X - dx / l * 13, Y - dy / l * 13, hb + 5); }); boats.instanceMatrix.needsUpdate = lanterns.instanceMatrix.needsUpdate = true; }
         const R = Math.min(M.w, M.d) * .3, fa = t * .075; for (let i = 0; i < nb; i++) { const b = fa - Math.abs(i - 5) * .022, r = R + (i - 5) * 13, x = Math.cos(b) * r + (M.key === "zentrum" ? 120 : 0), y = Math.sin(b) * r + (M.key === "zentrum" ? 250 : 0), h = high(x, y) + 125 + Math.sin(t + i) * 4, fl = Math.sin(t * 7 + i * 1.7) * .55 + .15, rot = b + Math.PI / 2; qt.setFromEuler(new THREE.Euler(-fl, rot, 0, "YXZ")); mx.compose(ps.set(x, h, -y), qt, sc.setScalar(1.5)); wl.setMatrixAt(i, mx); qt.setFromEuler(new THREE.Euler(fl, rot, 0, "YXZ")); mx.compose(ps, qt, sc); wr.setMatrixAt(i, mx); } wl.instanceMatrix.needsUpdate = wr.instanceMatrix.needsUpdate = true; wl.visible = wr.visible = n < .6;
         flakes.visible = E.snow.value > .01; sm.uniforms.uA.value = Math.min(1, E.snow.value * 2) * .95; sm.uniforms.uS.value = E.R.getPixelRatio(); sm.uniforms.uC.value.set(n > .5 ? "#ffffff" : "#ffffff");
       } };
@@ -178,7 +197,7 @@ const MAP3D = (() => {
     point(x, y, h) { const v = this.v.set(x, h ?? this.q.high(x, y), -y).project(this.cam); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h, v.z < 1]; }
     // One step; says whether anything still moves.
     step(dt) {
-      const c = this.c, g = this.g, q = this.q; if (!q) return false; let busy = false; this.clock += dt; const k = 1 - Math.exp(-dt * 6.5);
+      const c = this.c, g = this.g, q = this.q; if (!q) return false; if (q.worn !== this.season) this.dress(q); let busy = false; this.clock += dt; const k = 1 - Math.exp(-dt * 6.5);
       if (this.up.value < 1) { this.up.value = Math.min(1, this.up.value + dt / 1.5); busy = true; }
       const daz = ((g.az - c.az + 540) % 360) - 180; if (Math.abs(g.x - c.x) + Math.abs(g.y - c.y) > .2 || Math.abs(g.d - c.d) > .4 || Math.abs(daz) > .03 || Math.abs(g.tilt - c.tilt) > .03) { c.x = ease(c.x, g.x, k); c.y = ease(c.y, g.y, k); c.d = Math.exp(ease(Math.log(c.d), Math.log(g.d), k)); c.az += daz * k; c.tilt = ease(c.tilt, g.tilt, k); busy = true; }
       if (Math.abs(this.lights - this.L.value) > .002) { this.L.value = ease(this.L.value, this.lights, 1 - Math.exp(-dt * 5)); busy = true; } else this.L.value = this.lights;
@@ -188,7 +207,7 @@ const MAP3D = (() => {
       const w = q.way, F = this.follow; if (w && w.w < 1) { if (F) { F.t += dt; const u = Math.max(0, F.t - .9) / F.dur; w.w = Math.min(1, u); const d = w.w * w.n, [x, y] = this.along(d + 12), a = this.along(d - 25), b = this.along(d + 70), h = Math.atan2(b[0] - a[0], b[1] - a[1]) / RAD; this.fly({ x, y, d: 330, az: h, tilt: 31 }); if (w.w >= 1) { this.follow = null; F.done?.(); } } else if (w.t >= 1) w.w = Math.min(1, w.w + dt / Math.max(2.5, Math.min(6, w.n / 110))); busy = true; }
       if (q.way && !this.o.calm) busy = true; if (!busy && !this.dirty) return false;
       const n = this.N.value, mix = (o, a, b) => o.set(a).lerp(this.tc ??= new THREE.Color(), 0).lerp(this.tc.set(b), n); mix(q.S.background, this.o.bg || C.sky, C.nsky); if (!this.o.bg) this.air.behind(q.S.background, n); q.S.fog.color.copy(q.S.background); this.air.fog(q.S.fog, c.d, this.o.still === "plate" ? 99 : 1); if (q.lit !== this.litFrom) this.sunAt(q, q.sc);
-      this.air.light(q, n); mix(q.sideM.color, C.side, "#1d2026"); mix(q.tm.color, this.o.tree || C.tree, "#2f4a3c"); q.tm.color.lerp(this.tc.set(n > .5 ? "#7d8494" : "#f2f5f7"), this.snow.value * .62); this.T.value = this.clock; q.xt?.step(this); q.lamps?.step(this.L.value);
+      this.air.light(q, n); mix(q.sideM.color, C.side, "#1d2026"); q.trees.step(n, this.snow.value); this.T.value = this.clock; q.xt?.step(this); q.lamps?.step(this.L.value);
       this.look(); this.drawDots(dt); this.R.render(q.S, this.cam); this.dirty = false; return true;
     }
   };

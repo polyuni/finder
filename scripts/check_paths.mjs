@@ -1,8 +1,8 @@
 // Checks everything that moves on the 3D map, without a browser:  node scripts/check_paths.mjs [campus]
 //   vehicles  outlines inside a building or under the ground, cars that jump or appear in the middle of the map,
 //             two vehicles in the same place, anyone waiting for long (half an hour of traffic per campus)
-//   people    on every way between two buildings: visible inside a wall, in the water or (by stepping aside) on a track
-//   boats     on land
+//   people    on every way between two buildings, and in summer by the lake: visible inside a wall, in the water or (by stepping aside) on a track
+//   boats     on land, also those that only come in summer
 //   lamps     on a street, a junction, a track, in water or in a building; and shelters at the stops, the same
 // Exits with 1 when something is wrong. VERBOSE=1 lists where.
 import { readFileSync } from "node:fs";
@@ -11,6 +11,7 @@ import { buildRoutes, funicular, KINDS } from "../site/js/map/routes.js";
 import { carsOf, Funicular, Traffic } from "../site/js/map/traffic.js";
 import { pose } from "../site/js/map/vehicles.js";
 import { lampSpots } from "../site/js/map/lamps.js";
+import { moreBoats, shorePaths } from "../site/js/map/lakeside.js";
 import { shelterSpots } from "../site/js/map/shelters.js";
 import { onWalkway, walkway } from "../site/js/map/people.js";
 
@@ -80,9 +81,9 @@ function overlaps(vehicles, now) {
   return bad;
 }
 
-function checkPeople(M, around) {
+function checkPeople(who, routes, around) {
   const walls = [], wet = [], tracks = []; let n = 0;
-  for (const way of Object.values(M.routes).map((s) => walkway(line(s), around))) for (const lane of [0, .5, 1]) for (let d = 0; d < way.n; d += 3) {
+  for (const way of Object.values(routes).map((s) => walkway(line(s), around))) for (const lane of [0, .5, 1]) for (let d = 0; d < way.n; d += 3) {
     const [x, y, seen] = onWalkway(way, d, lane), middle = pointAt(way, d);
     if (seen < .02) continue;
     n++;
@@ -90,14 +91,14 @@ function checkPeople(M, around) {
     if (around.water.hit(x, y) && !around.water.near(...middle, 3)) wet.push([x, y]);
     if (around.rails.near(x, y) && !around.rails.near(...middle, 4)) tracks.push([x, y]);
   }
-  report("people inside a wall", walls, n);
-  report("people in the water", wet, n);
-  report("people on a track", tracks, n);
+  report(`${who} inside a wall`, walls, n);
+  report(`${who} in the water`, wet, n);
+  report(`${who} on a track`, tracks, n);
 }
 
-function checkBoats(M, water) {
+function checkBoats(boats, water) {
   const dry = []; let n = 0;
-  for (const [x, y, r] of M.life?.boats || []) for (let a = 0; a < 6.28; a += .1) { const q = [x + Math.cos(a) * r * .8, y + Math.sin(a) * r * .55]; n++; if (!water.hit(...q)) dry.push(q); }
+  for (const [x, y, r] of boats) for (let a = 0; a < 6.28; a += .1) { const q = [x + Math.cos(a) * r * .8, y + Math.sin(a) * r * .55]; n++; if (!water.hit(...q)) dry.push(q); }
   if (n) report("boats on land", dry, n);
 }
 
@@ -115,8 +116,10 @@ for (const key of process.argv[2] ? [process.argv[2]] : CAMPUSES) {
   checkRoutes(rope ? [...plan.routes, rope] : plan.routes, around.houses, drawnHeights(M, high));
   checkTraffic(plan);
   if (rope) checkRope(rope);
-  checkPeople(M, around);
-  checkBoats(M, around.water);
+  checkPeople("people", M.routes, around);
+  const shore = shorePaths(M, around);
+  if (Object.keys(shore).length) checkPeople("people by the lake", shore, around);
+  checkBoats([...M.life?.boats || [], ...moreBoats(M, around)], around.water);
   checkStanding("lamps", lampSpots(M, around), around);
   checkStanding("shelters", shelterSpots(M, plan.routes, around), around);
 }

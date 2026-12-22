@@ -6,7 +6,7 @@ Campus pictures of the map panel (site/img/c day, site/img/cd night): save camp(
 const FAR = { HG: 1250, HPH: 950, Y15: 950, OCT: 950 }; // about a third of the way out to the whole campus
 window.camp = (code, night) => go(code, night, FAR[code], 400, 300);
 window.go = async (code, night, d = 700, w = 640, h = 480) => {
-  const cv = document.getElementById('c'); window.E ??= new MAP3D(cv, { still: true, night: 1, winter: false });
+  const cv = document.getElementById('c'); window.E ??= new MAP3D(cv, { still: true, night: 1 });
   const E = window.E, key = Object.keys(MODEL).find((k) => MODEL[k].spots && MODEL[k].spots[code]); if (!key) return null;
   await E.load(key, MODEL[key]); E.use(key); E.size(w, h);
   E.night = night; E.N.value = night; E.lights = night; E.L.value = night; E.o.calm = true;
