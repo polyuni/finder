@@ -29,6 +29,12 @@ with tempfile.TemporaryDirectory() as tmp:
     # at night ETH being old is fine, room bookings still count
     night = now.replace(hour=22)
     assert not any(x.startswith("ETH") for x in health.problems(night, d))
+    # the weather: only once there is any, and stale after 30 minutes, at night too
+    write()
+    for minutes, found in ((29, []), (31, ["Weather is 31 min old"])):
+        (d / "weather.json").write_text(json.dumps({"generated": iso(minutes)}))
+        assert health.problems(now, d) == found, health.problems(now, d)
+    assert "Weather is 10 h old" in health.problems(night, d)
     (d / "trends.json").unlink()
     assert "trends.json is missing or unreadable" in health.problems(now, d)
 print("health ok")

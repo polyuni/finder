@@ -18,6 +18,7 @@ ZH = ZoneInfo("Europe/Zurich")
 DATA = Path(__file__).resolve().parent.parent / "site" / "data"
 DAYTIME = range(8, 21)  # ETH and UZH counts are only checked between 8:00 and 21:00
 REMIND = dt.timedelta(hours=24)
+WEATHER_STALE = dt.timedelta(minutes=30)  # from then on the site doesn't show the weather any more
 
 
 def age(when, now):
@@ -57,6 +58,10 @@ def problems(now, data=DATA):
         menus = load("menus.json")
         if menus is not None and age(menus["generated"], now) > dt.timedelta(hours=36):
             out.append(f"Mensa menus are {ago(age(menus['generated'], now))} old")
+    if (data / "weather.json").exists():  # only once it was fetched at all (scripts/fetch_weather.py)
+        weather = load("weather.json")
+        if weather is not None and age(weather["generated"], now) > WEATHER_STALE:
+            out.append(f"Weather is {ago(age(weather['generated'], now))} old")
     for name in ("forecast.json", "trends.json"):
         f = load(name)
         if f is not None and age(f["generated"], now) > dt.timedelta(minutes=40):

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
+import { darkness, lampLevel, sunPosition } from "../site/sun.js";
+import { forcedSky, weatherNow, weatherText } from "../site/weather.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -247,4 +249,26 @@ assert.equal(new Set(SEASONS.map((s) => s.id)).size, SEASONS.length);
 const party = [...SEASONS, { id: "party", name: "Party", start: "07-01", end: "07-02", on: { tree: "pink" } }];
 assert.equal(seasonLook(new Date(2027, 6, 2), party).tree, "pink");
 assert.equal(seasonsOn(new Date(2027, 6, 3), party).length, 1);
+
+// The sun. Known values: the worked example of NREL's Solar Position Algorithm (table A5.1), and noon in Zurich on the
+// longest day, when it stands 90° - 47.37° + 23.44° high, due south
+const near2 = (a, b, by) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
+const golden = sunPosition(new Date("2003-10-17T19:30:30Z"), [39.742476, -105.1786]);
+near2(golden.azimuth, 194.34, .02); near2(golden.elevation, 39.872, .02);
+const noon = sunPosition(new Date("2026-06-21T11:27:30Z"));
+near2(noon.azimuth, 180, .3); near2(noon.elevation, 66.07, .02);
+near2(sunPosition(new Date("2026-12-21T15:37:00Z")).elevation, -.83, .1); // sunset in the almanac: 16:37
+assert.equal(lampLevel(20), 0); assert.equal(lampLevel(-2), 1); assert.equal(darkness(5), 0); assert.equal(darkness(-10), 1);
+
+// The weather
+const wxAt = Date.parse("2026-12-22T19:00:00Z"), wxFile = { generated: "2026-12-22T18:45:00Z", temp: 6.1, rain: .2, sky: "rain", time: "2026-12-22T18:40:00Z", areas: { "Hönggerberg": { temp: -.4, rain: .2, sky: "snow" } } };
+const wx = (file, area = "Zentrum", more = {}) => weatherNow(file, area, { now: wxAt, forced: null, ...more });
+assert.equal(weatherText(wx(wxFile)), "6 °C · light rain");
+assert.equal(weatherText(wx(wxFile, "Hönggerberg")), "0 °C · snow");
+assert.equal(wx({ ...wxFile, generated: "2026-12-22T18:29:00Z" }), null); // older than 30 minutes
+assert.equal(wx(null), null); assert.equal(wx({}), null);
+assert.equal(weatherText({ temp: -3.6, sky: null }), "−4 °C"); assert.equal(weatherText({ temp: null, sky: "fog" }), "possible fog");
+assert.equal(weatherText({ temp: 9, rain: 1.2, sky: "rain" }), "9 °C · rain");
+assert.equal(wx(null, "Zentrum", { forced: "fog" }).sky, "fog");
+assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(forcedSky("?weather=hail"), null); assert.equal(forcedSky(""), null);
 console.log("logic ok");

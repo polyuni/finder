@@ -31,7 +31,7 @@ Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; 
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
-- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system, and trees that follow the seasons (`site/seasons.js`). Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
+- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system, and trees that follow the seasons (`site/seasons.js`). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows the weather as measured (rain, snow, possible fog; Settings → Map → Weather effects). Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
 - **Near me**: uses your browser's location. Distances are computed on your device, and your location never reaches the server.
 
 ## How it works
@@ -50,6 +50,8 @@ There's no backend. The site is plain static files, and two systemd timers on th
 | Mensa menus with photos (UZH: Obere and Untere Mensa, Platte 14, Mensa Irchel) | FOOD2050's public menu pages (`app.food2050.ch/de/zfv/…/menu/week/…`, the plans embedded on zfv.ch's mensa pages), read from the page's React server component data (`scripts/rsc.py`). Their hours are zfv.ch's, by period (`UZH_LECTURES` / `UZH_BREAKS` in `fetch_menus.py`, from uzh.ch's semester dates; update once a year): Untere Mensa dinner and Obere Mensa only in the lecture period, all closed at weekends and over Christmas; each dish's own page adds the photo, prices, allergens and nutrition, kept in `uzh_dishes.json` so a run only loads new ones | every 3 hours |
 | Food trucks on campus (ETH Polyterrasse, ETH Zentrum, Zentralbibliothek, ETH Hönggerberg, UZH Irchel), the next 7 days | Craftplaces' API (`api.craftplaces.com/api/v1/dip/<key>/week`, one key per point, in the `CRAFTPLACES_DIPS` secret: "polyterrasse=…,hoenggerberg=…,irchel=…"): visits with exact positions, cancellations, payments, food tags. foodtrucks-schweiz.ch's public location pages (`/trucks/location/zuerich-polyterrasse`, `…/zuerich-hoenggerberg`, `…/zuerich-uni-irchel`) add each truck's description and photos, and give the schedule when the secret is missing or the API doesn't answer. `scripts/fetch_foodtrucks.py` → `foodtrucks.json` | every 3 hours |
 
+| Weather right now, for the 3D map: temperature, rain, sunshine, radiation, humidity, wind | MeteoSwiss' open data (`data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv`), station Zürich / Fluntern (SMA), for the Hönggerberg Zürich / Affoltern (REH) if it is listed. `scripts/fetch_weather.py` → `weather.json`; clear, cloudy, rain, snow and (a guess) fog are derived from the measurements there | every 10 minutes |
+
 Visitors only ever load these copies, so ETH sees the same handful of requests whether 10 or 10,000 people use the site.
 
 ```
@@ -57,14 +59,16 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       app.js renders the Map tab (3D model, map3d.js)
                       profiles.js: saved filter profiles, per page
                       clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events
+                      sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
                       js/map/: what moves on the 3D map. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
+                      lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
                       geometry.js and mesh.js (helpers)
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, forecast.py, special_days.txt, closures.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_menus.py, test_foodtrucks.py, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, special_days.txt, closures.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -167,6 +171,7 @@ node scripts/check_paths.mjs             # 3D map: nothing drives or walks throu
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
+python3 scripts/test_weather.py          # MeteoSwiss' measurements
 python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
 ```
 

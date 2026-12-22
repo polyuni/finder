@@ -4,6 +4,8 @@
 import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn } from "./logic.js";
 import { nowMs, nowDate } from "./clock.js";
 import { SEASONS, seasonLook } from "./seasons.js";
+import { skyAt } from "./sun.js";
+import { forcedSky, weatherNow, weatherText } from "./weather.js";
 import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
@@ -84,8 +86,8 @@ const weekData = (days) => {
 async function load() {
   followClock();
   const opt = (p, d) => getJSON(p).catch(() => d);
-  const [spaces, avail, uzh, fc, run, extra, rooms, menus, trucks, health, closures] = await Promise.all([opt("data/spaces.json", { data: [] }), opt("data/availability.json", { data: [] }), opt("data/uzh_spaces.json", { spaces: [] }), opt("data/forecast.json", { spaces: {} }), opt("data/status.json", null), opt("data/eth_extra.json", null), opt("data/rooms.json", { rooms: [] }), opt("data/menus.json", null), opt("data/foodtrucks.json", null), opt("data/health.json", null), fetch("data/closures.txt", { cache: "no-store" }).then((x) => (x.ok ? x.text() : "")).catch(() => "")]);
-  RAW = { menus, trucks, fc, health, rooms, hist: null, closures: parseClosures(closures) };
+  const [spaces, avail, uzh, fc, run, extra, rooms, menus, trucks, health, weather, closures] = await Promise.all([opt("data/spaces.json", { data: [] }), opt("data/availability.json", { data: [] }), opt("data/uzh_spaces.json", { spaces: [] }), opt("data/forecast.json", { spaces: {} }), opt("data/status.json", null), opt("data/eth_extra.json", null), opt("data/rooms.json", { rooms: [] }), opt("data/menus.json", null), opt("data/foodtrucks.json", null), opt("data/health.json", null), opt("data/weather.json", null), fetch("data/closures.txt", { cache: "no-store" }).then((x) => (x.ok ? x.text() : "")).catch(() => "")]);
+  RAW = { menus, trucks, fc, health, weather, rooms, hist: null, closures: parseClosures(closures) };
   const days = weekDates(S.auto ? "" : S.date), b = {}; D = { days, b, spaces: [], rooms: [], mensas: [], dishes: [], rpred: [], mpred: [] };
   const today = fc.generated && new Date(fc.generated).toDateString() === NOWD.toDateString() ? fc.today || {} : {};
   const live = withExtra(new Map((avail.data || []).map((a) => [a.id, a.attributes])), extra), uzhAt = uzh.generated ? new Date(uzh.generated) : null;
@@ -167,7 +169,7 @@ const mapsTo = (b) => `https://www.google.com/maps/dir/?api=1&travelmode=walking
 
 /* ---- What you chose: kept on this device (the same keys as before the redesign, so nothing is lost) ---- */
 const uni0 = store.get("uni", "both");
-const S = { mmv: store.get("mmv", "dishes"), tlive: "", tra: "", tb: "", tab: "", prev: "home", at: store.get("at", "HG"), uni: uni0 === "eth" || uni0 === "uzh" ? uni0 : "", area: "", sort: store.get("ssort", "near"), more: false, live: false, day: 0, from: 540, dur: 60, seats: 0, ra: "", rsort: store.get("rsort", "near"), open: new Set(), bmore: false, md: 0, pg: [0, 1, 2].includes(store.get("priceGroup", 0)) ? store.get("priceGroup", 0) : 0, mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null, tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", false), fopen: "", geo: null, opts: false, saved: store.get("savedTab", "") };
+const S = { mmv: store.get("mmv", "dishes"), tlive: "", tra: "", tb: "", tab: "", prev: "home", at: store.get("at", "HG"), uni: uni0 === "eth" || uni0 === "uzh" ? uni0 : "", area: "", sort: store.get("ssort", "near"), more: false, live: false, day: 0, from: 540, dur: 60, seats: 0, ra: "", rsort: store.get("rsort", "near"), open: new Set(), bmore: false, md: 0, pg: [0, 1, 2].includes(store.get("priceGroup", 0)) ? store.get("priceGroup", 0) : 0, mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null, tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", false), wx: store.get("weather", !matchMedia("(prefers-reduced-motion: reduce)").matches), fopen: "", geo: null, opts: false, saved: store.get("savedTab", "") };
 let favs = new Set(store.get("favs", []));
 const sf = () => store.get("spaceF", {}) || {}, rf = () => store.get("roomF", {}) || {}, mh = () => { const { trucks, ...f } = store.get("mensaHide", {}) || {}; return f; }; // trucks: an older filter, now only the switch
 const setF = (k, f) => { for (const [x, v] of Object.entries(f)) if (v === 0 || v === "" || v == null) delete f[x]; store.set(k, f); };
@@ -802,10 +804,20 @@ V.saved = () => {
 const LAND = { Zentrum: "zentrum", "Hönggerberg": "hoenggerberg", Irchel: "irchel", Oerlikon: "oerlikon" }, C3 = { g: ["#1fb573", "#4fe39b"], a: ["#f6a93b", "#ffb84d"], r: ["#ef6a50", "#ff6a52"], n: ["#b4bac6", "#c9d2e4", null, .3] };
 // what the season turns on in the 3D campus (seasons.js)
 const look3 = () => seasonLook(NOWD);
-const sunset = () => { const y0 = new Date(NOWD.getFullYear(), 0, 1), doy = (NOWD - y0) / 864e5; return 1141 - 146 * Math.cos(2 * Math.PI * (doy + 10) / 365); };
-// how dark it is at minute t today: the real sunset and sunrise of the date in Zurich
-const dusk = (t) => { const ss = sunset(), sr = 1500 - ss, e = Math.min(1, Math.max(0, (t - (ss - 25)) / 110)), m = Math.min(1, Math.max(0, ((sr + 20) - t) / 80)), k = Math.max(e, m); return k * k * (3 - 2 * k); };
-const snowOn = () => S.snow ?? !!look3().snowfall;
+// The weather for the map: only for the current half hour of today, else null
+const mapWeather = () => (S.wx || forcedSky()) && isNow(S.t) ? weatherNow(RAW.weather, S.mapc) : null;
+// The light of the 3D scene at minute t of a day (now: this very moment): sun, dusk, street lights and weather
+const light3 = (now, day, t, weather, fresh) => {
+  const [y, m, d] = day.split("-").map(Number), sky = skyAt(now ? NOWD : new Date(y, m - 1, d, 0, t)), dark = document.documentElement.dataset.mode === "dark";
+  E3.sky(sky, weather?.sky, fresh); E3.night = dark ? .84 + sky.dark * .16 : 0; E3.lights = sky.lamps;
+};
+// Falling snow: as set by hand, else as measured now, else by the season
+const snowOn = () => {
+  const w = mapWeather(); if (w?.forced) return w.sky === "snow";
+  return S.snow ?? (w?.sky || w?.rain === 0 ? w.sky === "snow" : !!look3().snowfall);
+};
+const wxChip = () => { const el = $("#wxchip"), w = mapWeather(); if (!el) return; el.hidden = !w; if (w) el.innerHTML = `${ic(WXICON[w.sky] || "moon")}<b>${weatherText(w)}</b><small>${hm2(w.time)}</small>`; };
+const WXICON = { clear: "sun", cloudy: "cloud", fog: "cloud", rain: "rain", heavy_rain: "rain", snow: "flake" }, hm2 = (t) => { const d = new Date(t); return hm(d.getHours() * 60 + d.getMinutes()); };
 const inB = (kind, b) => kind === "study" ? D.spaces.filter((s) => s.b === b && ofUni(s)) : kind === "rooms" ? D.rooms.filter((r) => r.b === b && ofUni(r)) : D.mensas.filter((m) => m.b === b && m.meal === S.meal && ofUni(m));
 const mday = () => S.md, noMenu = () => `No menu ${dayWord(S.md)}`;
 const cheap = (b) => { const p = inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && !d.w && d.p?.[S.pg] > 4).map((d) => d.p[S.pg])); return p.length ? Math.min(...p) : null; };
@@ -849,7 +861,7 @@ const MDOCK = { study: ["Study places", "place", "places"], rooms: ["Classrooms"
 const mdock = () => { const [t, one, many] = MDOCK[S.mapk], n = spots().length; return `<div class="mdock"><span class="tx"><b>${t}</b><small>${plural(n, one, many)} · ${esc(S.mapc)}</small></span></div>`; };
 const LEG = { study: [["g", "Room"], ["a", "Filling up"], ["r", "Full"], ["n", "No count"]], rooms: [["g", "Many free"], ["a", "A few"], ["r", "None"]], mensa: [["g", "Open"], ["n", "Closed"]] };
 const FIG = `<svg viewBox="0 0 38 56" aria-hidden="true"><ellipse cx="19" cy="51" rx="13" ry="4" fill="rgba(16,19,27,.3)"/><path d="M19 22c-7 0-9 12-10 27 5 3 15 3 20 0-1-15-3-27-10-27z" fill="#12a066" class="fo" stroke-width="2.500"/><circle cx="19" cy="13" r="9.500" fill="#12a066" class="fo" stroke-width="2.500"/></svg>`;
-V.map = () => `<div class="mapv" id="mv"><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>Building the campus</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+V.map = () => `<div class="mapv" id="mv"><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>Building the campus</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><p class="chip wxchip" id="wxchip" title="Weather: MeteoSwiss" hidden></p>
   <div class="mside"><button class="mhide" type="button" data-act="mhide" aria-label="Hide panel" aria-expanded="true">${ic("left")}<span class="mhl"><span class="t1">${ic("map")}Full map</span><span class="t2">${ic("list")}Show list</span></span></button><div class="msin"><div class="mtop"><div class="seg3" role="group" aria-label="Show on the map">${[["study", "Study places", "book"], ["rooms", "Classrooms", "board"], ["mensa", "Mensa", "fork"]].map(([v, t, i]) => `<button type="button" data-sub="mapk:${v}" data-k="mapk:${v}" aria-pressed="${S.mapk === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div><div class="camp" role="group" aria-label="Campus">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${img(campPic(c), "", "", true, 400, 300)}<span>${c}</span></button>`).join("")}</div></div><div class="mlow"><div class="mnear${S.mapk === "mensa" ? " mm" : ""}">${S.mapk === "mensa" ? `<div class="seg2" role="group" aria-label="Show">${[["dishes", "Dishes", "fork"], ["mensas", "Mensas", "house"]].map(([v, t, i]) => `<button type="button" data-act="mmv" data-v="${v}" aria-pressed="${S.mmv === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div>` : `<span class="sic gr">${ic("nav")}</span><div class="st"><b>Nearest to you</b><small>${S.geo ? "Live location" : "Home base"}</small></div>`}<span class="sp2"></span><div class="spill"><button type="button" class="fh" data-act="mfav" aria-pressed="${!!S.mfav}" aria-label="Favorites first">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="map">${ic("nav")}${(sortsOf("map")[1].find(([v]) => v === S.msortm) || SORTS.map[1][0])[1]}${ic("down")}</button></div></div>${only()}<div class="mlist" id="mlist">${S.mapk === "mensa" && S.mmv === "dishes" ? mapDishes() : spots().map(li).join("") || `<p class="none-yet-s">Nothing of this kind on this campus.</p>`}</div></div></div>${mdock()}</div>
   <div class="mzoom"><button type="button" data-zoom="1.5" aria-label="Zoom in">${ic("plus")}</button><button type="button" data-zoom="0.667" aria-label="Zoom out">${ic("minus")}</button><button type="button" data-zoom="turn" aria-label="Turn the map">${ic("turn")}</button><button type="button" data-zoom="me" aria-label="Go to where I am">${ic("me")}</button></div></div>`;
 let E3 = null, cv3 = null, raf3 = 0, seq3 = 0; const smallMap = () => innerWidth <= 760, jsFile = {};
@@ -862,7 +874,7 @@ const geoDoor = () => { if (!S.geo || !E3?.q) return null; const M = E3.q.M, [e,
 const fit = (L) => { const P = L.map((b) => E3.q.M.spots[b]).filter(Boolean), mid = (i) => P.map((p) => p[i]).sort((a, b) => a - b)[P.length >> 1], m = P.length ? [mid(0), mid(1)] : [0, 0], N = P.filter((p) => Math.hypot(p[0] - m[0], p[1] - m[1]) < 620), x = N.map((p) => p[0]), y = N.map((p) => p[1]), w = Math.max(...x) - Math.min(...x), h = Math.max(...y) - Math.min(...y), s = smallMap(); if (s && D.b[S.at]?.c === S.mapc && door3) { const a = door3; return { x: a[0] + 60, y: a[1] - 40, d: 1750, az: 20, tilt: 52 }; } return N.length ? { x: (Math.max(...x) + Math.min(...x)) / 2, y: (Math.max(...y) + Math.min(...y)) / 2, d: Math.min(s ? 2700 : 2000, Math.max(850, Math.hypot(w, h) * (s ? 2.7 : 1.75) + 260)), az: 20, tilt: s ? 52 : 46 } : { x: 0, y: 0, d: 1800, az: 20, tilt: 46 }; };
 let cardH = 92;
 const sizeMap = () => { const el = $("#gl"); if (!el || !E3) return; const s = smallMap(); E3.size(el.clientWidth, el.clientHeight, s ? [0, Math.round((170 - 206 - cardH) / 2)] : [el.clientWidth > 900 ? 195 : 0, -24]); };
-const paintMap = (fresh) => { const t = {}; for (const b of spots().sort((a, b) => (state(b)[0] === "n") - (state(a)[0] === "n"))) { const [k, p] = state(b); t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]]; } E3.tint(t, fresh); E3.night = document.documentElement.dataset.mode === "dark" ? .84 + dusk(S.t) * .16 : 0; E3.lights = dusk(S.t); if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240); if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; }  };
+const paintMap = (fresh) => { const t = {}; for (const b of spots().sort((a, b) => (state(b)[0] === "n") - (state(a)[0] === "n"))) { const [k, p] = state(b); t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]]; } E3.tint(t, fresh); light3(isNow(S.t), S.date || todayIso(), S.t, mapWeather(), fresh); E3.snowy = snowOn() ? 1 : 0; wxChip(); if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240); if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }  };
 const drawPins = () => { const el = $("#pins"); if (!el) return; el.innerHTML = spots().map((b) => `<button class="pin ${state(b)[0]}${S.mapb === b ? " on" : ""}" type="button" data-pin="${b}" aria-label="${esc(spotName(b))}: ${state(b)[3]}">${pinIn(b)}</button>`).join("") + (door3 ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>` : ""); $$(".meter", el).forEach((m) => m.classList.add("in")); wide3 = null; placePins(); };
 let wide3 = null, door3 = null;
 // where a label may go when its own spot is taken: a little up or sideways first, then further
@@ -911,12 +923,12 @@ const bandFull = (b, t, wd) => {
 };
 const bandPaint = (fresh) => {
   if (!E3?.q || E3.key !== "zentrum") return;
-  const el = $("#bandT"), t = el ? +el.value : bandT0(), wd = WEEKEND() ? 0 : WD, dark = document.documentElement.dataset.mode === "dark", tint = {};
+  const el = $("#bandT"), t = el ? +el.value : bandT0(), wd = WEEKEND() ? 0 : WD, tint = {};
   for (const b of new Set(D.spaces.filter((x) => D.b[x.b]?.c === "Zentrum").map((x) => x.b))) {
     const p = bandFull(b, t, wd);
     tint[b] = p == null ? C3.n : [heat3(p, 0), heat3(p, 1), p / 100];
   }
-  E3.tint(tint, fresh); E3.way(); E3.rings(null); E3.night = dark ? .84 + dusk(t) * .16 : 0; E3.lights = dusk(t); E3.dirty = true; };
+  E3.tint(tint, fresh); E3.way(); E3.rings(null); light3(t === bandT0() && !WEEKEND(), D.days[wd] || todayIso(), t, null, fresh); };
 const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now(); const f = () => { const box = $("#band3"); if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return; bandRaf = requestAnimationFrame(f); const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000)); t0 = t; if (!document.hidden && E3) E3.step(dt); }; bandRaf = requestAnimationFrame(f); };
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
 const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
@@ -930,6 +942,7 @@ const bandWatch = () => { const box = $("#band3"); if (!box) return; bandSeen?.d
 document.addEventListener("input", (e) => { if (e.target.id !== "bandT") return; const el = e.target, t = +el.value; el.closest(".sl").style.setProperty("--v", (t - el.min) / (el.max - el.min)); el.setAttribute("aria-valuetext", bandLab(t)); $("#bandL").textContent = bandLab(t); bandPaint(false); });
 addEventListener("resize", () => { if (S.tab === "home") bandSize(); });
 const startMap = async () => {
+  wxChip();
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
     await Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
@@ -1330,7 +1343,7 @@ const prefsHtml = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.s
     <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>`)}
   ${smallMap() ? sec("app", "Phone app", appRows()) : ""}
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
-  ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button></div>`)}</form>
+  ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain, snow and fog as measured right now</small></span><i class="sw2"></i></button></div>`)}</form>
   ${syncHtml()}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
   ${sec("about", "About", `${aboutHtml()}${dataHtml()}`)}</div></div>`; };
@@ -1388,6 +1401,7 @@ const ACT = {
   stalehide() { S.staleHid = META.run || META.updated; stale(); },
   showmap() { S.showOnly = smallMap(); if (sheet.open && !smallMap()) closeSheet(); },
   snow() { S.snow = !snowOn(); store.set("snow", S.snow); if (E3) { E3.snowy = S.snow ? 1 : 0; if (calm.matches || S.still) E3.snow.value = E3.snowy; E3.dirty = true; } $$("[data-act=snow]").forEach((x) => x.setAttribute("aria-checked", snowOn())); },
+  wx() { S.wx = !S.wx; store.set("weather", S.wx); if (E3 && S.tab === "map") paintMap(); $$("[data-act=wx]").forEach((x) => x.setAttribute("aria-checked", S.wx)); $$("[data-act=snow]").forEach((x) => x.setAttribute("aria-checked", snowOn())); toast(S.wx ? "Weather effects on" : "Weather effects off"); },
   still() { S.still = !S.still; store.set("still", S.still); document.documentElement.classList.toggle("still", S.still); if (E3) { E3.o.calm = calm.matches; E3.dirty = true; } $$("[data-act=still]").forEach((x) => x.setAttribute("aria-checked", !S.still)); toast(S.still ? "Animations off" : "Animations on"); },
   both() { set("uni", ""); render("both", "Both universities are shown"); head(); },
   askx() { shut(); q.value = ""; q.blur(); unfloat(); },
@@ -1410,7 +1424,7 @@ const ACT = {
   pkb(b) { const k = b.dataset.for, v = b.dataset.v; if (k === "at") { store.set("homeMode", true); sheetClose(); moveTo(v); topChips(); return; } else { S[CAMPK[k]] = areaOf(v) || ""; S[BFK[k]] = S[BFK[k]] === v ? "" : v; } sheetClose(); if (S.tab === "map" && E3) { door3 = null; startMap(); } else render(); },
   mhide(b) { const h = $("#mv").classList.toggle("sidehid"); b.setAttribute("aria-expanded", !h); b.setAttribute("aria-label", h ? "Show panel" : "Hide panel"); setTimeout(() => { listHeight(); if (E3) { sizeMap(); E3.dirty = true; force3 = 1; } }, 380); },
   menu(b) { if ($("#dmenu")) return closeMenu(); const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark", row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`, tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${row("prefs", "gear", "Settings")}${row("about", "spark", "About")}</div>`); b.setAttribute("aria-expanded", "true"); },
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("wx", "rain", "Weather effects", S.wx)}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${row("prefs", "gear", "Settings")}${row("about", "spark", "About")}</div>`); b.setAttribute("aria-expanded", "true"); },
   prefs() { openPrefs(); },
   about() { S.ppage = "about"; openPrefs("pabout"); },
   ppage(b) { S.ppage = b.dataset.v; const p = $(".pset", prefs); if (p) { p.dataset.on = S.ppage; $$(".pnav button", prefs).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.ppage)); } }, pclose() { prefs.close(); }, syncnow() { openPrefs("syncsec"); },
