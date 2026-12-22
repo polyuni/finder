@@ -1,0 +1,47 @@
+/* Test mode only (js/test/load.js adds this file). Colors from css/tokens.css. */
+#testbtn {
+  position: fixed; z-index: 58; right: 0; top: 46%; display: flex; align-items: center; gap: 6px; padding: 12px 5px;
+  writing-mode: vertical-rl; border: 1px solid var(--border); border-right: 0; border-radius: 12px 0 0 12px;
+  background: var(--warn-bg); color: var(--warn); font-size: 12px; font-weight: 800; letter-spacing: .08em;
+}
+#testbtn b { writing-mode: horizontal-tb; letter-spacing: 0; }
+#testbtn[hidden], #testbtn b[hidden], #testpanel[hidden] { display: none; }
+
+#testpanel {
+  position: fixed; z-index: 80; right: 84px; top: 88px; bottom: 24px; width: 360px; display: flex; flex-direction: column;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--sh2); overflow: hidden;
+}
+#testpanel header { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 18px; background: var(--warn-bg); color: var(--warn); }
+#testpanel h2 { font-size: 17px; font-weight: 800; }
+#testpanel .testx { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: inherit; }
+#testpanel .tscroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 0 18px 18px; }
+#testpanel h3 { margin: 20px 0 8px; font-size: 13px; font-weight: 800; color: var(--text-muted); }
+#testpanel footer { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface); }
+#testpanel footer .btn { flex: 1; justify-content: center; }
+#testpanel .btn { min-height: 44px; height: auto; padding: 8px 14px; font-size: 14px; white-space: normal; }
+
+#testpanel .testrow { display: grid; grid-template-columns: 116px 1fr; align-items: center; gap: 2px 10px; margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+#testpanel .testrow small { grid-column: 2; font-weight: 600; font-size: 12px; color: var(--text-muted); }
+#testpanel .testrow .btn { grid-column: 2; }
+#testpanel :is(select, input) {
+  width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 700;
+}
+#testpanel select.on { background: var(--selected); color: var(--on-selected); }
+#testpanel .tbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+#testpanel .tclock { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; margin-bottom: 8px; }
+#testpanel .tclock output { grid-column: 1 / -1; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+#testpanel .tlist { list-style: none; margin: 0; padding: 0; font-size: 14px; font-weight: 700; }
+#testpanel .tlist li { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+#testpanel .tlist li + li { border-top: 1px solid var(--border); }
+#testpanel .tlist button { width: 40px; height: 40px; display: grid; place-items: center; color: var(--danger); }
+#testpanel .tlist .own { font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* Phone: a sheet above the tab bar */
+@media (max-width: 760px) {
+  #testpanel {
+    left: 0; right: 0; top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; height: 56dvh;
+    border-width: 1px 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}

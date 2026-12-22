@@ -1,0 +1,48 @@
+// Every request of the page passes here while test mode is on: the data files get their fakes, and nothing is ever
+// sent to the sync service. What the app wants to upload is answered here, from this device's sandbox.
+import { fake, now, raw, appGet } from "./state.js";
+import { fakeFile, covers } from "./data.js";
+
+const fetchReal = window.fetch.bind(window);
+const json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { "Content-Type": "application/json" } });
+const down = () => { throw new TypeError("Failed to fetch (test mode)"); };
+export const SAMPLE_CODE = "test-mode-0000";
+
+async function dataFile(file, input, init) {
+  const age = covers(file) ? fake("age") : "";
+  if (age === "missing") return new Response("", { status: 404 });
+  if (age === "error") down();
+  if (age === "slow") await new Promise((ok) => setTimeout(ok, 5000));
+  return fakeFile(file, await fetchReal(input, init), fetchReal);
+}
+
+/* ---- The sync service: read only. An "upload" is kept here and answers the next read. ---- */
+const mine = () => ({ favs: appGet("favs", []), updated: now(), likes: { d: appGet("dishes", {}), at: appGet("dishesAt", {}) } });
+async function favs(code, history, method, input, init) {
+  const key = `test:sync:${code}`, kept = raw.get(key);
+  if (method !== "GET") { raw.set(key, init.body); return json({ ok: true }); }
+  if (code === SAMPLE_CODE) return json(history ? { versions: [{ favs: [], updated: now() - 864e5 }] } : kept ? JSON.parse(kept) : mine());
+  return kept && !history ? json(JSON.parse(kept)) : fetchReal(input, init);
+}
+async function ratings(method, input, init) {
+  if (method !== "GET") return json({ error: "test mode: not sent" }, 503);
+  if (fake("ratings") === "none") return json({ ratings: {} });
+  if (fake("ratings") !== "some") return fetchReal(input, init);
+  const { dishes = [] } = await (await fetchReal("data/menus.json")).json();
+  return json({ ratings: Object.fromEntries(dishes.map((d, i) => [d.key, [1 + (i % 9) / 2, 3 + i]])) });
+}
+
+export function fakeNetwork() {
+  window.fetch = async (input, init = {}) => {
+    const url = new URL(input.url || input, location.href), method = (init.method || input.method || "GET").toUpperCase();
+    if (url.origin === location.origin) {
+      const file = url.pathname.match(/\/data\/([\w.]+)$/)?.[1];
+      return file && method === "GET" ? dataFile(file, input, init) : fetchReal(input, init);
+    }
+    const sync = url.pathname.match(/^\/favs\/([\w-]+)(\/history)?$/);
+    if ((sync || url.pathname === "/ratings") && fake("sync") === "down") down();
+    if (sync) return favs(sync[1], !!sync[2], method, input, init);
+    if (url.pathname === "/ratings") return ratings(method, input, init);
+    return method === "GET" ? fetchReal(input, init) : json({ error: "test mode: not sent" }, 503);
+  };
+}

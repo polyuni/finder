@@ -1,0 +1,154 @@
+// The rows of the panel. A new control is one entry in CONTROLS (a menu) or BUTTONS (something to fire).
+//   id        where the choice is kept (state.js); the fakes read it with fake(id)
+//   options   [value, text], the first one is the real thing; or a function of the app
+//   then      what the app must do after a change: "data" load again, "reload" the page, or a function (app, value)
+import { fake, now, iso, raw, appSet, appGet, appGone, appReal } from "./state.js";
+import { SAMPLE_CODE } from "./network.js";
+
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const $ = (q) => document.querySelector(q);
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/* ---- What some choices have to set up ---- */
+// The season also applies to a 3D map that is already there
+export function dress(app) {
+  app.S.snow = fake("season") ? null : appGet("snow", null);
+  const on = app.look3(), E = app.map3d(); if (!E) return;
+  E.o.tree = on.tree; E.gsnow.value = on.snowGround ? 1 : 0; E.snowy = app.S.tab === "map" && app.snowOn() ? 1 : 0; E.dirty = true;
+}
+const ADDAPP = {
+  first: () => ({}),
+  hour: () => ({ lastClosed: now() - HOUR - 1000 }),
+  day: () => ({ lastSeen: now() - DAY - 1000 }),
+  installed: () => ({ installed: true }),
+  off: () => ({ off: true }),
+  "": () => JSON.parse(raw.get("addApp")) || {},
+};
+function addToPhone(app, v) {
+  app.ACT.addclose(); appSet("addApp", ADDAPP[v]());
+  document.dispatchEvent(new Event("visibilitychange")); // the app looks again, as when it comes back to the front
+}
+function saved(app, v) {
+  const D = app.data(), KEYS = ["favs", "dishes", "dishesAt", "favsOps", "dishOps"], code = appGet("syncCode", "");
+  if (code) raw.del(`test:sync:${code}`);
+  if (!v) appReal(...KEYS);
+  else {
+    const some = v === "some", dishes = [...new Map(D.dishes.map((d) => [d.key, d])).values()].slice(0, 3);
+    appSet("favs", some ? [...D.spaces.slice(0, 3), ...D.rooms.slice(0, 2)].map((x) => x.key) : []);
+    appSet("dishes", some ? Object.fromEntries(dishes.map((d, i) => [d.key, { fav: true, r: 5 - i, name: d.n }])) : {});
+    appSet("dishesAt", {}); appSet("favsOps", []); appSet("dishOps", []);
+    if (code) raw.set(`test:sync:${code}`, JSON.stringify({ favs: appGet("favs", []), updated: now(), likes: { d: appGet("dishes", {}), at: {} } }));
+  }
+  location.reload();
+}
+const SYNC = ["syncCode", "syncedAt", "syncLog", "favsRev", "favsOps", "dishOps", "likesSeeded"];
+function syncState(app, v) {
+  appReal(...SYNC); raw.del(`test:sync:${SAMPLE_CODE}`);
+  if (v === "off") appGone(...SYNC);
+  if (v === "on") {
+    const place = app.data().spaces[0]?.key || "space:test";
+    appSet("syncCode", SAMPLE_CODE); appSet("syncedAt", now()); appSet("favsRev", 1); appSet("likesSeeded", true); appSet("favsOps", []); appSet("dishOps", []);
+    appSet("syncLog", [{ t: now() - HOUR, from: "other", add: [place], del: [] }, { t: now() - DAY, from: "here", add: [], del: [place] }]);
+  }
+  return app.refresh();
+}
+// Refused: ask right away, so that the message shows. Anything else starts with the page.
+const located = (app, v) => { if (!["denied", "unsupported"].includes(v)) return "reload"; app.S.geo = null; app.ACT.locate(); };
+const trucks = (app, v) => { if (v) appSet("showTrucks", true); else appReal("showTrucks"); return "data"; };
+const connection = () => { dispatchEvent(new Event(navigator.onLine ? "online" : "offline")); };
+const placesToBe = (app) => {
+  const B = app.data().b, name = (b) => B[b].n ? `${b}, ${B[b].n}` : b;
+  return [["", "Real"], ["denied", "Denied"], ["unsupported", "Not supported by the browser"], ["far", "Shared, far from campus"],
+    ...Object.keys(B).sort().map((b) => [b, `At ${name(b)}`])];
+};
+
+export const CONTROLS = [
+  { group: "Season or event" },
+  { id: "season", label: "Season or event", options: (app) => [["", "Auto (by the date)"], ["none", "None"], ...app.SEASONS.map((s) => [s.id, s.name])], then: (app) => { dress(app); } },
+
+  { group: "Data" },
+  { id: "age", label: "Data files", options: [["", "Real"], ["fresh", "Fresh"], ["old", "Older than 1 hour"], ["missing", "Missing"], ["error", "Load error"], ["slow", "Slow (5 s, “Loading…”)"]], then: (app, v) => v === "slow" ? "reload" : "data" },
+  { id: "only", label: "Applies to", options: [["", "All files"], ["counts", "Live counts (ETH)"], ["places", "Study places"], ["rooms", "Classroom bookings"], ["menus", "Menus"], ["forecast", "Forecast"], ["trucks", "Food trucks"]], then: "data", hint: "The bell needs “All files”." },
+  { id: "places", label: "Study places", options: [["", "Real"], ["full", "Full"], ["almost", "Almost full"], ["half", "Half full"], ["empty", "Empty"], ["none", "No live data"], ["closed", "Closed, no end date"], ["until", "Closed until a date"]], then: "data", hint: "Outside its opening hours a place stays closed: set the clock to noon." },
+  { id: "rooms", label: "Classrooms", options: [["", "Real"], ["free", "All free"], ["booked", "All booked"], ["until", "Closed until a date"]], then: "data" },
+  { id: "mensas", label: "Mensas", options: [["", "Real"], ["open", "Menus every day"], ["nomenu", "Open, no menus"], ["closed", "Closed, no end date"], ["until", "Closed until a date"]], then: "data" },
+  { id: "trucks", label: "Food trucks", options: [["", "Real"], ["open", "Here now"], ["later", "Coming in an hour"], ["left", "Already left"], ["sold", "Sold out"], ["none", "None"]], then: trucks },
+  { id: "forecast", label: "Forecast", options: [["", "Real"], ["none", "No usual levels"], ["fills", "Usually full 10:00–16:00"]], then: "data" },
+  { id: "ratings", label: "Everyone’s ratings", options: [["", "Real"], ["none", "None"], ["some", "Every dish rated"]], then: "reload" },
+
+  { group: "You and your device" },
+  { id: "location", label: "Location", options: placesToBe, then: located },
+  { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"]], then: connection },
+  { id: "saved", label: "Saved (♥)", options: [["", "Real"], ["none", "Nothing saved"], ["some", "Some places and dishes"]], then: saved },
+  { id: "sync", label: "Sync", options: [["", "Real"], ["off", "Not connected"], ["on", "Connected, with changes"], ["down", "Service can’t be reached"]], then: syncState },
+  { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },
+
+  { group: "Add to phone" },
+  { id: "addapp", label: "State", options: [["", "Real"], ["first", "First visit"], ["hour", "Dismissed 1 hour ago"], ["day", "1 day away"], ["installed", "Installed"], ["off", "Reminders switched off"]], then: addToPhone, hint: "Sets the state once, the app goes on from there. Only shown up to 760 px wide." },
+  { id: "phone", label: "Phone", options: [["", "Real"], ["iphone", "iPhone"], ["android", "Android"]], then: () => {} },
+  { fire: "addnow", label: "Show now", run: (app) => app.ACT.addhow() },
+];
+
+/* ---- Things to fire ---- */
+// Opens a page and clicks something on it, as a visitor would
+async function press(app, hash, target) {
+  if (hash && location.hash !== hash) app.go(hash);
+  await wait(200);
+  for (let i = 0; i < 20; i++) { const el = $(target); if (el) return el.click(); await wait(100); }
+  app.toast("Nothing here to open with these fakes");
+}
+async function pickDay(app, hash, days, time = 720) {
+  if (location.hash !== hash) app.go(hash);
+  await wait(200);
+  const d = new Date(now()); d.setDate(d.getDate() + days(d.getDay()));
+  app.ACT.today($("#todayBtn")); app.ACT.tdday({ dataset: { v: iso(d) } });
+  app.ACT.tdstep({ dataset: { v: -1440 } }); app.ACT.tdstep({ dataset: { v: time - 420 } }); // from the earliest time, 7:00
+  app.ACT.tdgo();
+}
+const FILTERS = { "#study": ["spaceF", { seats: 99999 }], "#rooms": ["roomF", { lecture: 1, seminar: 1 }], "#mensa": ["mensaHide", { min: 999 }] };
+async function noResults(app, hash) { appSet(...FILTERS[hash]); app.go(hash); await wait(200); app.render("-"); }
+async function setFake(app, id, v) { await app.choose(id, v); await wait(100); if (!$("#stale").matches(":popover-open")) $("#bellBtn").click(); }
+const toSaturday = (wd) => (6 - wd + 7) % 7 || 7;
+
+export const BUTTONS = [
+  ["Notifications", [
+    ["bellold", "Data out of date", (app) => setFake(app, "age", "old")],
+    ["belloff", "You’re offline", (app) => setFake(app, "offline", "1")],
+    ["toast", "Short message", (app) => app.toast("This is a test message")],
+    ["satmsg", "Weekend picked", (app) => pickDay(app, "#rooms", toSaturday)],
+  ]],
+  ["Popups", [
+    ["today", "Date and time", (app) => press(app, "", "#todayBtn")],
+    ["where", "Location", (app) => press(app, "", "#liveBtn")],
+    ["build", "Pick a building", (app) => app.ACT.campsheet({ dataset: { for: "at" }, closest: () => $("#bsheet") })],
+    ["menu", "Menu", (app) => press(app, "", "#menuBtn")],
+    ["filter", "Filters", (app) => press(app, "#study", '[data-act="fsheet"]')],
+    ["sort", "Sort by", (app) => press(app, "#study", '[data-act="sortmenu"]')],
+    ["prefs", "Settings", (app) => app.ACT.prefs()],
+    ["about", "About", (app) => app.ACT.about()],
+    ["place", "Study place", (app) => app.go("#place-0")],
+    ["room", "Classroom", (app) => app.go("#room-0")],
+    ["bld", "Building", (app) => app.go("#bld-HG")],
+    ["dish", "Dish", (app) => press(app, "#mensa", '#main a[href^="#dish-"]')],
+    ["rate", "Rate a dish", (app) => press(app, "#mensa", "#main [data-rate]")],
+    ["heart", "Heart a dish", (app) => press(app, "#mensa", "#main [data-dfav]")],
+    ["pin", "Building on the map", (app) => press(app, "#map", "#mlist [data-pin]")],
+  ]],
+  ["Another day", [
+    ["tomorrow", "Next weekday (“Back to now”)", (app) => pickDay(app, "#study", (wd) => wd === 5 ? 3 : wd === 6 ? 2 : 1)],
+    ["past", "A past day (“Measured”)", (app) => pickDay(app, "#trends", (wd) => wd === 1 ? -3 : wd === 0 ? -2 : -1)],
+    ["later", "In 3 weeks (predicted)", (app) => pickDay(app, "#rooms", (wd) => 22 - (wd || 7))],
+    ["back", "Back to now", (app) => app.ACT.whennow()],
+  ]],
+  ["Empty lists", [
+    ["nostudy", "Study places", (app) => noResults(app, "#study")],
+    ["norooms", "Classrooms", (app) => noResults(app, "#rooms")],
+    ["nomensa", "Dishes", (app) => noResults(app, "#mensa")],
+    ["notrend", "Trends", async (app) => { app.go("#trends"); app.S.tr = "places"; app.S.tb = "TEST"; /* a building that has nothing */ await wait(200); app.render("-"); }],
+    ["nohits", "Search", async (app) => { app.go("#home"); await wait(200); const q = $("#q"); q.focus(); q.value = "zzzz"; q.dispatchEvent(new Event("input", { bubbles: true })); }],
+    ["filtersback", "My filters again", (app) => { appReal(...Object.values(FILTERS).map(([k]) => k)); app.S.tb = ""; app.render("-"); }],
+  ]],
+  ["Pictures", [
+    ["photos", "Photos on this page fail", () => document.querySelectorAll("#main img, .bsheet img, dialog img, #plates img").forEach((x) => x.dispatchEvent(new Event("error")))],
+  ]],
+];

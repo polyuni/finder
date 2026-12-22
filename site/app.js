@@ -1527,6 +1527,8 @@ Object.assign(ACT, addApp.actions);
 /* ---- Start ---- */
 (async () => {
   await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); addApp.start();
+  // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
+  globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, look3, snowOn, refresh, showWhen, render, go, toast });
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
   addEventListener("load", () => setTimeout(() => Object.keys(PICS).forEach(loadPic), 800));
   if (await pullFavs()) quiet();
