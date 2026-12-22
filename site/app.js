@@ -1031,19 +1031,33 @@ const lookUp = (q) => {
   return INDEX.filter((x) => !S.uni || x.u === S.uni).map((x) => { const v = x.a === t || x.k === t ? 100 : x.a.startsWith(t) ? 70 : all(x.p) ? 55 : all(x.t) ? 35 : t.length > 2 && x.c.includes(t) ? 15 : 0; return [x, v && v + x.r]; })
     .filter((x) => x[1]).sort((a, b) => b[1] - a[1] || dist(a[0].b) - dist(b[0].b)).slice(0, 8).map((x) => x[0]);
 };
-const q = $("#q"), hits = $("#hits"); let found = [], on = -1;
+// The field sits in the header picture; from the menu it floats over the page, and on a phone it fills the screen
+const ask = $("#ask"), q = $("#q"), hits = $("#hits"); let found = [], on = -1;
+const askFull = () => { ask.classList.add("full"); document.body.classList.add("asking"); fitHits(); };
+const unfloat = () => {
+  ask.classList.remove("full"); document.body.classList.remove("asking");
+  if (ask.classList.contains("float")) { ask.classList.remove("float"); $("#askhome").append(ask); }
+};
+// The list ends above the edge of the window (phone: above the tab bar or the keyboard) and scrolls inside
+const fitHits = () => {
+  const view = visualViewport?.height || innerHeight; ask.style.setProperty("--view", `${Math.round(view)}px`); if (ask.classList.contains("full")) return;
+  const r = ask.getBoundingClientRect(), edge = smallMap() ? 100 : 16, want = 330, room = view - r.bottom - 10 - edge;
+  const up = ask.classList.contains("float") || room >= want ? 0 : Math.max(0, Math.min(want - room, r.top - 84));
+  if (up) scrollBy(0, up); hits.style.maxHeight = `${Math.round(Math.max(180, Math.min(430, room + up)))}px`;
+};
 const showHits = () => {
-  found = lookUp(q.value); on = found.length ? 0 : -1; const open = !!tight(q.value); hits.hidden = !open; q.setAttribute("aria-expanded", open);
+  found = lookUp(q.value); on = found.length ? 0 : -1; const open = !!tight(q.value), was = !hits.hidden; hits.hidden = !open; q.setAttribute("aria-expanded", open); if (open && !was) fitHits();
   hits.innerHTML = found.map((x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? `<img src="${esc(x.img)}" width="48" height="48" alt="">` : `<span class="ic">${ic(x.ic)}</span>`}<span style="min-width:0"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span><em>${esc(x.e())}</em></li>`).join("") || `<li class="none" role="option" aria-disabled="true">Nothing found. Try a building like HG, or a dish like curry.</li>`; mark();
 };
 const mark = () => { $$("[data-hit]", hits).forEach((li, i) => li.setAttribute("aria-selected", i === on)); on >= 0 && !hits.hidden ? q.setAttribute("aria-activedescendant", `hit${on}`) : q.removeAttribute("aria-activedescendant"); $(`#hit${on}`)?.scrollIntoView({ block: "nearest" }); };
 const shut = () => { hits.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); };
 const take = (i) => { const x = found[i]; if (!x) return; shut(); q.value = ""; unfloat(); $("#main").focus({ preventScroll: true }); go(x.h); };
-q.addEventListener("input", showHits); q.addEventListener("focus", () => { if (q.value) showHits(); });
+q.addEventListener("input", showHits); q.addEventListener("focus", () => { if (smallMap()) askFull(); if (q.value) showHits(); });
+addEventListener("resize", () => { if (!hits.hidden) fitHits(); }); visualViewport?.addEventListener("resize", () => { if (ask.classList.contains("full")) fitHits(); });
 q.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.hidden) return showHits(); if (found.length) { on = (on + (e.key === "ArrowDown" ? 1 : found.length - 1)) % found.length; mark(); } } else if (e.key === "Escape") { if (!hits.hidden) { e.preventDefault(); shut(); } else unfloat(); } });
 $("#ask").addEventListener("submit", (e) => { e.preventDefault(); if (tight(q.value)) take(on); else q.focus(); });
-document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#ask")) { shut(); if (!e.target.closest("[data-act=find]")) unfloat(); } });
-$("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) shut(); });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#ask,#bsheet,#bsback")) { shut(); if (!e.target.closest("[data-act=find]")) unfloat(); } });
+$("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !ask.classList.contains("full")) shut(); });
 
 /* ---- Details open out of the picture that was tapped (a slower, softer landing than before) ---- */
 const sheet = $("#sheet"), prefs = $("#prefs"), scope = $("#scope"), X0 = `<button class="close" type="button" data-act="close" aria-label="Close">${ic("x")}</button>`; let tapped = null;
@@ -1128,7 +1142,6 @@ sheet.addEventListener("close", tidy);
 for (const d of [sheet, prefs]) d.addEventListener("click", (e) => { if (e.target === d) d === sheet ? closeSheet() : d.close(); });
 sheet.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
 addEventListener("hashchange", read);
-const ask = $("#ask"), unfloat = () => { if (ask.classList.contains("float")) { ask.classList.remove("float"); $("#askhome").append(ask); } };
 const seek = () => $("#nav").classList.toggle("seek", S.tab === "map" || scrollY > 360); addEventListener("scroll", seek, { passive: true });
 
 /* ---- Controls ---- */
@@ -1239,6 +1252,7 @@ const ACT = {
   snow() { S.snow = !snowOn(); store.set("snow", S.snow); if (E3) { E3.snowy = S.snow ? 1 : 0; if (calm.matches || S.still) E3.snow.value = E3.snowy; E3.dirty = true; } $$("[data-act=snow]").forEach((x) => x.setAttribute("aria-checked", snowOn())); },
   still() { S.still = !S.still; store.set("still", S.still); document.documentElement.classList.toggle("still", S.still); if (E3) { E3.o.calm = calm.matches; E3.dirty = true; } $$("[data-act=still]").forEach((x) => x.setAttribute("aria-checked", !S.still)); toast(S.still ? "Animations off" : "Animations on"); },
   both() { set("uni", ""); render("both", "Both universities are shown"); head(); },
+  askx() { shut(); q.value = ""; q.blur(); unfloat(); },
   find() { if (ask.classList.contains("float")) return unfloat(); document.body.append(ask); ask.classList.add("float"); q.focus(); },
   saved() { if (S.tab === "saved") go(`#${S.prev || "home"}`); else go("#saved"); },
   theme(b) { look(b.dataset.v === "auto" ? "" : b.dataset.v); setTimeout(reprefs, 50); },
@@ -1340,10 +1354,8 @@ document.addEventListener("change", (e) => {
   if (k === "pmin") { const f = mh(); f.min = e.target.value === "" ? null : +e.target.value; setF("mensaHide", f); fill(1); return; }
   set(k, e.target.value); if (k === "at") moveTo(S.at); else if (prefs.open) { render("-"); head(); } else fill(1);
 });
-const at = $("#at");
-const fillAt = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)); at.innerHTML = CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).sort((a, b) => btitle(a).localeCompare(btitle(b))).map((b) => [b, b === "HG" ? "ETH main building" : btitle(b)]), S.at)}</optgroup>`).join(""); };
-const moveTo = (b, geo) => { S.at = b; at.value = b; if (!geo) store.set("at", b); if (!geo) S.geo = null; head(); if (S.tab === "map") { S.mapc = D.b[b].c; S.mapb = null; } bubbles(); render(S.tab === "map" ? undefined : "-", `Walking times from ${bname(b)}`); };
-at.addEventListener("change", () => moveTo(at.value));
+const atLabel = () => { $("#at b").textContent = bname(S.at); };
+const moveTo = (b, geo) => { S.at = b; atLabel(); if (!hits.hidden) showHits(); if (!geo) store.set("at", b); if (!geo) S.geo = null; head(); if (S.tab === "map") { S.mapc = D.b[b].c; S.mapb = null; } bubbles(); render(S.tab === "map" ? undefined : "-", `Walking times from ${bname(b)}`); };
 addEventListener("resize", () => { pill(); if (S.tab === "map") { sizeMap(); force3 = 1; } }); document.fonts.ready.then(pill);
 // a photo that doesn't load: its fallback (the model of the building), else nothing
 document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else if (t.closest(".dc .ph")) t.outerHTML = noPic; else t.style.visibility = "hidden"; }, true);
@@ -1361,7 +1373,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && ME
 
 /* ---- Start ---- */
 (async () => {
-  await load(); index(); fillAt(); if (!D.b[S.at]) S.at = "HG"; at.value = S.at; S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read();
+  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read();
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
   addEventListener("load", () => setTimeout(() => Object.keys(PICS).forEach(loadPic), 800));
   if (await pullFavs()) quiet();
