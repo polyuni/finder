@@ -1009,7 +1009,7 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .bhd h3{font-size:19px;font-weight:800}
 .bhd p{font-size:13px;font-weight:700;color:var(--text-muted)}.bhd p strong{color:var(--accent);font-weight:800}
 .bhd .btn{display:none}
-.bgo{display:grid;place-items:center;flex:none;margin-left:auto;color:var(--text-muted)}
+.bgo{display:grid;place-items:center;flex:none;margin-left:auto;color:var(--text-muted)}.bgo .i{transform:scaleX(-1)}
 /* the whole card opens the building popup; room names and hearts keep their own action */
 #res>.bld{margin-top:16px}
 .bld{position:relative;cursor:pointer}
