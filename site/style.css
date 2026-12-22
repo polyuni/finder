@@ -1202,6 +1202,10 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 /* classrooms that are nearly always free */
 .rank li { border-radius: 16px; }
 
+/* arrive by: a library and the latest time to get a seat */
+.arrive li { grid-template-columns: 30px 60px minmax(0, 1fr) auto; }
+.arrive b { font-size: 25px; font-weight: 900; letter-spacing: -.3px; text-align: right; }
+
 /* this week: places x days, three cells a day (phone: one) */
 .hm, .hmp { --line2: color-mix(in srgb, var(--text-muted) 28%, var(--border)); margin-top: 18px; }
 .hm .r { display: grid; grid-template-columns: 212px repeat(var(--d), minmax(0, 1fr)); align-items: center; gap: 8px; padding: 7px 0; }
@@ -1301,6 +1305,10 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
   .gc .bt { margin: 0 0 0 auto; }
   .pct { font-size: 34px; letter-spacing: -1px; }
   .pct small { font-size: 16px; }
+
+  .arrive li { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .arrive img { grid-row: auto; }
+  .arrive b { font-size: 19px; }
 
   .hmp-r { display: grid; grid-template-columns: repeat(var(--d), minmax(0, 1fr)); gap: 4px; }
   .hmp-h { margin-top: 4px; font-size: 11px; font-weight: 800; color: var(--text-muted); text-align: center; }

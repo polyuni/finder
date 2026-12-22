@@ -494,19 +494,47 @@ R.trends = () => {
     <div class="head sec0"><h2>Classrooms that are nearly always free</h2><p>Share of the week free, 08:00 to 18:00, 20 seats or more</p></div><ol class="rank">${L.map(([r, p], i) => `<li><span class="no">${i + 1}</span><span class="ic">${ic("board")}</span><div><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s} seats, ${near(r.b).toLowerCase()}</small></div>${meter(p, 1)}<em class="g">${Math.round(p)}% free</em></li>`).join("")}</ol>${weekGrid()}${calmestDay()}`;
 };
 
+// Arrive by: the last half hour before a library is usually full, for the saved places, otherwise the main libraries
+const MAIN_LIBS = ["HG", "GLC", "ZB"], FULL_AT = 90; // FULL in scripts/forecast.py
+const arriveLibs = () => {
+  const L = D.spaces.filter((s) => ofUni(s) && s.fc), mine = L.filter((s) => favs.has(s.key)).sort((a, b) => dist(a.b) - dist(b.b));
+  return mine.length ? mine : MAIN_LIBS.map((b) => L.filter((s) => s.b === b).sort((x, y) => y.s - x.s)[0]).filter(Boolean);
+};
+// The minute it usually gets full: when the usual level reaches 90%, or the usual time of the first full count
+const fullFrom = (s, wd) => {
+  const level = range30(OPEN, CLOSE - 30).find((t) => usual(s, t, wd) >= FULL_AT), t = Math.min(level ?? CLOSE, mins(s.fc.full?.[wd]?.by) ?? CLOSE);
+  return t < CLOSE ? t : null;
+};
+// [the time or a short word, why]
+const arriveBy = (s) => {
+  const wd = S.tday, isT = wd === WD && isToday(), hours = s.n ? [0, 1440] : s.hw[wd], from = fullFrom(s, wd), until = mins(s.fc.full?.[wd]?.until);
+  if (s.closed || hours === null || (isT && hours && NOW >= hours[1])) return ["Closed", ""];
+  if (isT && s.pct >= FULL_AT) return ["Full now", until > NOW ? `usually room again from ${hm(until)}` : ""];
+  if (from == null) return ["Any time", "usually doesn’t fill up"];
+  const by = Math.max(Math.ceil(from / 30) * 30 - 30, hours?.[0] ?? OPEN), why = `usually full from ${hm(from)}`;
+  if (!isT || NOW <= by) return [hm(by), why];
+  if (until && until <= NOW) return ["Any time", `usually room again since ${hm(until)}`];
+  if (s.pct != null) return ["Now", `${s.pct}% full, ${why}`];
+  return [until ? `After ${hm(until)}` : "–", why];
+};
+const arriveRow = (s, i) => {
+  const [when, why] = arriveBy(s);
+  return `<li><span class="no">${i + 1}</span>${s.pic ? img(s.pic, render3(s.b)) : `<span class="ic">${ic("book")}</span>`}<div><a href="#place-${s.i}">${esc(s.name)}</a><small>${near(s.b)}${why ? ` · ${why}` : ""}</small></div><b>${when}</b></li>`;
+};
+
 /* ---- Predictions: what the counts of the past weeks say about today ---- */
 const predictBody = () => {
   const L = D.spaces.filter((s) => ofUni(s) && s.fc), soon = (s, h) => usual(s, Math.min(1290, NOW + h * 60), WD);
   const go = WEEKEND() ? [] : D.spaces.filter((s) => ofUni(s) && s.pct != null && s.pct < 60 && openAt(s, NOW) !== false).map((s) => [s, Math.max(s.pct, soon(s, 1) ?? 0, soon(s, 2) ?? 0)]).filter((x) => x[1] < 75).sort((a, b) => dist(a[0].b) - dist(b[0].b) || a[1] - b[1]).slice(0, 4);
   const fills = L.map((s) => [s, s.fc.full?.[WD]]).filter(([, f]) => f?.by && mins(f.by) > NOW).sort((a, b) => mins(a[1].by) - mins(b[1].by)).slice(0, 8);
-  const best = L.filter((s) => openAt(s, 720, S.tday) !== false).sort((a, b) => dist(a.b) - dist(b.b)).slice(0, 10).map((s) => { let w = null; for (let t = 480; t <= 1080; t += 30) { const v = [0, 30, 60, 90].map((x) => usual(s, t + x, S.tday)); if (v.some((x) => x == null)) continue; const m = v.reduce((a, b) => a + b, 0) / 4; if (!w || m < w[1]) w = [t, m]; } return [s, w]; }).filter((x) => x[1]);
+  const libs = arriveLibs(), mine = libs.some((s) => favs.has(s.key));
   const stayFree = WEEKEND() || NOW >= 1200 ? [] : D.rooms.filter((r) => ofUni(r) && freeTo(r, Math.max(OPEN, NOW), WD) >= CLOSE).sort((a, b) => dist(a.b) - dist(b.b) || b.s - a.s).slice(0, 6);
   const fd = RAW.menus ? D.dishes.filter((d) => d.i >= TD() && me(d).fav && ofUni(D.mensas[d.m])).sort((a, b) => a.i - b.i || dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b)).filter((d, i, A) => A.findIndex((x) => x.n === d.n && x.i === d.i) === i).slice(0, 8) : [];
   const sec = (h, p, body) => `<div class="head sec0"><h2>${h}</h2><p>${p}</p></div>${body}`;
   return `<div class="tbody"><p class="only">Predictions come from the counts of the past weeks (the usual level for each half hour of each weekday) and the bookings. They are a guide, not a promise.</p>
     ${go.length ? sec("Go now", "Room now, and usually still room in the next two hours", `<div class="grid">${go.map(([s, p]) => card(s, 1).replace("</article>", `<p class="why">${ic("spark")}${s.pct}% now, at most ${p}% until ${hm(Math.min(1320, NOW + 120))}</p></article>`)).join("")}</div>`) : sec("Go now", "", `<p class="none-yet-s">${WEEKEND() ? "It’s the weekend: no recommendation from live counts." : "No counted place near you has room now and stays calm for two hours."}</p>`)}
     ${fills.length ? sec("Fills up later today", `Places that were usually full on ${DAYNAMES[WD]}s`, `<ul class="fills">${fills.map(([s, f]) => `<li><a href="#place-${s.i}">${esc(s.name)}</a><span>Usually full by ${esc(f.by)}${f.until ? `, room again from ${esc(f.until)}` : ""}</span></li>`).join("")}</ul>`) : ""}
-    ${sec(`Best time to go ${dayWord(S.tday)}`, "The calmest two hours between 8:00 and 20:00, near you", `${best.length ? `<ol class="rank">${best.map(([s, [t, m]], i) => `<li><span class="no">${i + 1}</span>${s.pic ? img(s.pic, render3(s.b)) : `<span class="ic">${ic("book")}</span>`}<div><a href="#place-${s.i}">${esc(s.name)}</a><small>${near(s.b)}</small></div>${meter(m)}<em class="${tone3(m)}">${hm(t)}–${hm(t + 120)}, ~${Math.round(m)}%</em></li>`).join("")}</ol>` : `<p class="none-yet-s">Not enough counts for that day yet.</p>`}`)}
+    ${sec("Arrive by", `Latest time to still get a seat ${dayWord(S.tday)}, ${mine ? "at your saved places" : "at the main libraries"}`, libs.length ? `<ol class="rank arrive">${libs.map(arriveRow).join("")}</ol>` : `<p class="none-yet-s">Not enough counts for that day yet.</p>`)}
     ${stayFree.length ? sec("Classrooms free until closing", "Booked by nobody for the rest of today", `<section class="bld" style="margin-top:0"><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${stayFree.map((r) => row(r, Math.max(OPEN, NOW), WD)).join("")}</ul></section>`) : ""}
     ${fd.length ? sec("Your favourite dishes this week", "Dishes you gave a heart, on the coming menus", `<section class="bld" style="margin-top:0"><ul class="plain">${fd.map((d) => plain(d, fd.some((x) => x.pic)).replace("<p>", `<p>${d.i === WD ? "Today" : DAYNAMES[d.i]}, ${esc(D.mensas[d.m].n)}. `)).join("")}</ul></section>`) : ""}</div>`;
 };
