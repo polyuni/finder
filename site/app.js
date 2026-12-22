@@ -74,7 +74,7 @@ const weekData = (days) => {
   });
 };
 async function load() {
-  tick();
+  followClock();
   const opt = (p, d) => getJSON(p).catch(() => d);
   const [spaces, avail, uzh, fc, run, extra, rooms, menus, trucks, health, closures] = await Promise.all([opt("data/spaces.json", { data: [] }), opt("data/availability.json", { data: [] }), opt("data/uzh_spaces.json", { spaces: [] }), opt("data/forecast.json", { spaces: {} }), opt("data/status.json", null), opt("data/eth_extra.json", null), opt("data/rooms.json", { rooms: [] }), opt("data/menus.json", null), opt("data/foodtrucks.json", null), opt("data/health.json", null), fetch("data/closures.txt", { cache: "no-store" }).then((x) => (x.ok ? x.text() : "")).catch(() => "")]);
   RAW = { menus, trucks, fc, health, rooms, hist: null, closures: parseClosures(closures) };
@@ -163,7 +163,20 @@ const S = { mmv: store.get("mmv", "dishes"), tlive: "", tra: "", tb: "", tab: ""
 let favs = new Set(store.get("favs", []));
 const sf = () => store.get("spaceF", {}) || {}, rf = () => store.get("roomF", {}) || {}, mh = () => store.get("mensaHide", {}) || {};
 const setF = (k, f) => { for (const [x, v] of Object.entries(f)) if (v === 0 || v === "" || v == null) delete f[x]; store.set(k, f); };
-const pickWhen = () => { tick(); const t0 = T0(), wk = weekDates(); if (D?.days && RAW?.rooms && D.days[0] !== wk[0]) weekData(wk); S.date = wk[TD()]; S.day = S.md = S.tday = TD(); S.from = WEEKEND() ? 540 : Math.min(1260, Math.max(480, t0)); S.t = t0; S.meal = t0 < 900 ? "lunch" : "dinner"; };
+// S.auto: the pages follow the clock. It is off only while a day or time picked by hand is shown.
+const pickWhen = () => {
+  tick(); const t0 = T0(), wk = weekDates();
+  if (D?.days && RAW?.rooms && D.days[0] !== wk[0]) weekData(wk);
+  S.auto = true; S.date = wk[TD()]; S.day = S.md = S.tday = TD(); S.t = t0;
+  S.from = WEEKEND() ? 540 : Math.min(1260, Math.max(480, t0)); S.meal = t0 < 900 ? "lunch" : "dinner";
+};
+// Every minute: move the shown time on with the clock. A picked time stays, until the next day;
+// so does a meal chosen in the filters, until the next half hour changes it by itself.
+const followClock = () => {
+  const day = NOWD.toDateString(), t0 = T0(), meal = S.meal; tick();
+  const newDay = NOWD.toDateString() !== day; if (!newDay && (!S.auto || T0() === t0)) return;
+  pickWhen(); if (!newDay && (t0 < 900) === (S.t < 900)) S.meal = meal;
+};
 pickWhen();
 S.max = sf().full ?? 100; S.maxp = 20;
 const ofUni = (x) => !S.uni || (x.u ?? x.uni ?? D.b[x.b]?.u) === S.uni;
@@ -238,8 +251,9 @@ const card = (s, eager, big) => {
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
-// the picked day and time are the ones the pages start with (at the weekend: Monday)
-const onNow = () => S.t === T0() && (!S.date || S.date === weekDates()[TD()]);
+// the day and time the pages start with (at the weekend: Monday)
+const startsAt = (date, t) => t === T0() && date === weekDates()[TD()];
+const onNow = () => S.auto || startsAt(S.date, S.t);
 const resetBtn = () => onNow() ? "" : `<button class="btn ghost" type="button" data-act="whennow">${ic("refresh")}Reset to now</button>`;
 const noneBtns = (act) => `<div class="nyb"><button class="btn main" type="button" data-act="${act}" data-k="clear">Clear filters</button>${resetBtn()}</div>`;
 const hoursTxt = (s) => s.n ? "Day and night" : s.h ? `${hm(s.h[0])}–${hm(s.h[1])}` : s.h === null ? "Closed today" : "";
@@ -1176,13 +1190,13 @@ const SITE = "https://polyuni.github.io/finder/";
 /* ---- Top bar: "Today" (date and time for every page) and the location control ---- */
 const homeMode = () => !S.geo && store.get("homeMode", false);
 const dayLab = (d) => d === iso(NOWD) ? "Today" : `${DAYNAMES[wdOf(d)].slice(0, 3)} ${+d.slice(8)}`;
-const whenLabel = () => isNow(S.t) ? "Today" : `${dayLab(S.date || iso(NOWD))}, ${hm(S.t)}`;
+const whenLabel = () => S.auto ? dayLab(S.date) : `${dayLab(S.date)}, ${hm(S.t)}`; // at the weekend the pages start on Monday
 const plusDays = (date, n) => { const d = new Date(`${date}T12:00`); d.setDate(d.getDate() + n); return iso(d); };
 // Only study places have a level at weekends (Trends page); classrooms and menus then stay on Friday
 const putWhen = (date, t) => {
   const week = weekDates(date), wd = wdOf(date); if (D.days[0] !== week[0]) weekData(week);
   S.date = date; S.tday = wd; S.day = S.md = Math.min(4, wd);
-  S.t = Math.min(1320, Math.max(420, t)); S.from = Math.min(1260, Math.max(480, S.t)); S.meal = S.t < 900 ? "lunch" : "dinner";
+  S.t = Math.min(1320, Math.max(420, t)); S.auto = startsAt(date, S.t); S.from = Math.min(1260, Math.max(480, S.t)); S.meal = S.t < 900 ? "lunch" : "dinner";
 };
 const noWeekend = (date) => {
   if (wdOf(date) < 5) return date;
@@ -1195,8 +1209,9 @@ const pickTrendDay = (date, t) => {
   if (h.getBoundingClientRect().top < 0) h.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
   $("h2", h).focus({ preventScroll: true });
 };
-const setWhen = (date, t, weekends) => { putWhen(weekends ? date : noWeekend(date), t); head(); bubbles(); topChips(); if (S.tab === "map" && E3) { paintMap(); drawPins(); reMapList(); } else render(); };
-const topChips = () => { const l = $("#todayL"); if (l) l.textContent = whenLabel(); $("#todayBtn")?.classList.toggle("set", !isNow(S.t)); const nb = $("#nowBtn"); if (nb) nb.hidden = isNow(S.t); const b = $("#liveBtn"); if (!b) return; const m = S.geo ? "live" : homeMode() ? "home" : "off"; b.dataset.m = m; b.innerHTML = `${ic(m === "home" ? "house" : m === "off" ? "pinoff" : "pin")}<span>${m === "live" ? "Live" : m === "home" ? `Home · ${esc(S.at)}` : "Location not shared"}</span>${m === "live" ? '<i class="ldot"></i>' : ""}`; b.setAttribute("aria-label", m === "live" ? "Live location" : m === "home" ? `Home base ${S.at}` : "Location not shared"); };
+const showWhen = () => { head(); bubbles(); if (S.tab === "map" && E3) { paintMap(); drawPins(); reMapList(); } else render(); };
+const setWhen = (date, t, weekends) => { putWhen(weekends ? date : noWeekend(date), t); showWhen(); };
+const topChips = () => { const l = $("#todayL"); if (l) l.textContent = whenLabel(); $("#todayBtn")?.classList.toggle("set", !S.auto); const nb = $("#nowBtn"); if (nb) nb.hidden = S.auto; const b = $("#liveBtn"); if (!b) return; const m = S.geo ? "live" : homeMode() ? "home" : "off"; b.dataset.m = m; b.innerHTML = `${ic(m === "home" ? "house" : m === "off" ? "pinoff" : "pin")}<span>${m === "live" ? "Live" : m === "home" ? `Home · ${esc(S.at)}` : "Location not shared"}</span>${m === "live" ? '<i class="ldot"></i>' : ""}`; b.setAttribute("aria-label", m === "live" ? "Live location" : m === "home" ? `Home base ${S.at}` : "Location not shared"); };
 const nextDays = () => { const o = [], d = new Date(NOWD); d.setHours(12, 0, 0, 0); if (!WEEKEND()) o.push(iso(d)); while (o.length < 5) { d.setDate(d.getDate() + 1); if ((d.getDay() + 6) % 7 < 5) o.push(iso(d)); } return o; };
 const TDW = { d: "", t: 0 };
 const tdBody = () => { const T = TDW, L = nextDays(), act = `Show ${dayLab(T.d)}, ${hm(T.t)}`; return `<div class="tdc"><h3>Date and time</h3><small class="cap">DAY</small><div class="tdays">${L.map((d) => `<button type="button" class="chip" data-act="tdday" data-v="${d}" aria-pressed="${T.d === d}">${dayLab(d)}</button>`).join("")}<label class="chip ical${L.includes(T.d) ? "" : " on"}" title="Pick another date">${ic("cal")}<input type="date" id="tdcal" value="${T.d}" aria-label="Pick another date"></label></div><div class="tdrow"><small class="cap">TIME</small><button type="button" class="tnow" data-act="whennow">${ic("refresh")}Now</button></div><b class="tbig2" id="tdt">${hm(T.t)}</b><div class="tdsl"><button type="button" class="tpm" data-act="tdstep" data-v="-15" aria-label="15 minutes earlier">${ic("minus")}</button><div class="tdr"><input type="range" id="tdr" min="420" max="1320" step="15" value="${T.t}" aria-label="Time" style="--p:${(T.t - 420) / 900}"><div class="tdk">${[420, 600, 780, 960, 1140, 1320].map((m) => `<span>${String(m / 60).padStart(2, "0")}</span>`).join("")}</div></div><button type="button" class="tpm" data-act="tdstep" data-v="15" aria-label="15 minutes later">${ic("plus")}</button></div><p class="tdn">Steps of 15 min, or tap minus and plus</p><button type="button" class="btn main tgo" data-act="tdgo" id="tdgo">${act}</button></div>`; };
@@ -1246,7 +1261,7 @@ const ACT = {
   tdgo() { setWhen(TDW.d, TDW.t); sheetClose(); },
   trendwe(b) { store.set("trendWeekend", !weekendOn()); b.setAttribute("aria-checked", weekendOn()); fill(); },
   trendweek(b) { setWhen(plusDays(S.date, +b.dataset.v), S.t, S.tr === "places"); focusOn(b.dataset.k); },
-  whennow() { pickWhen(); setWhen(S.date, S.t); sheetClose(); },
+  whennow() { pickWhen(); showWhen(); sheetClose(); },
   usehome() { S.geo = null; store.set("homeMode", true); sheetClose(); topChips(); if (S.tab === "map" && E3) { drawPins(); reMapList(); } else render(); },
   update(b) { b.disabled = true; refresh().then(() => { toast("Up to date"); reprefs(); }); },
   locate() { sheetClose(); store.set("homeMode", false); locate(); },
@@ -1328,7 +1343,7 @@ const wknote = (t) => `<span class="wknote">${ic("cal")}<span>${t}</span></span>
 // TODO(data): the design's "New version available" item needs a signal from the service worker
 const stale = () => { const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && Date.now() - t > 60 * 60e3, off = !navigator.onLine; const show = (old || off) && !(old && !off && S.staleHid === t); bell.hidden = !show; if (!show && el.matches(":popover-open")) el.hidePopover(); document.body.classList.toggle("hasstale", show); el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`; };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
-const refresh = async () => { const day = NOWD.toDateString(); await load(); if (NOWD.toDateString() !== day) pickWhen(); index(); bubbles(); stale(); await Promise.all([pullFavs(), loadRatings()]); quiet(); };
+const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), loadRatings()]); quiet(); };
 addEventListener("online", stale); addEventListener("offline", stale);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded) refresh(); });
 
