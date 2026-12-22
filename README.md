@@ -31,7 +31,7 @@ Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; 
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
-- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system, and trees that follow the seasons (`site/seasons.js`). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows rain and snow as measured (Settings → Map → Weather effects); a small box says what the weather is like. Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
+- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system. It follows the season of the day shown (`site/seasons.js`): snow in winter, blossom and falling petals in spring, dark green trees, warmer light and more life by the lake in summer, colored and falling leaves in autumn, bare trees at the end of November. Settings → Map → Season effects switches that off (a normal green map); with "reduce motion" on the device only the colors change. `?season=autumn` in the address shows one on any day (`winter`, `early-spring`, `spring`, `late-spring`, `summer`, `early-autumn`, `autumn`, `late-autumn`, `none`: [what they look like](docs/TESTING.md#seasons)). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows rain and snow as measured (Settings → Map → Weather effects); a small box says what the weather is like. Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
 - **Near me**: uses your browser's location. Distances are computed on your device, and your location never reaches the server.
 
 ## How it works
@@ -58,12 +58,14 @@ Visitors only ever load these copies, so ETH sees the same handful of requests w
 site/                 index.html, app.js (UI), logic.js (pure helpers + building coordinates), style.css
                       app.js renders the Map tab (3D model, map3d.js)
                       profiles.js: saved filter profiles, per page
-                      clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events
+                      clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events,
+                      the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
-                      js/map/: what moves on the 3D map. lines.js (which lines run where), network.js (finds their way on
+                      js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
+                      trees.js (tree colors, bare trees), falling.js (petals, leaves), lakeside.js (summer by the lake),
                       geometry.js and mesh.js (helpers)
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)

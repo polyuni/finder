@@ -1,5 +1,5 @@
 // The TEST button and its panel: a bottom sheet on the phone, a floating window on wider screens.
-import { CONTROLS, BUTTONS, dress } from "./controls.js";
+import { CONTROLS, BUTTONS, seasonSnow } from "./controls.js";
 import { fake, setFake, setClock, now, iso, hhmm, raw, wipe, appChanged } from "./state.js";
 
 const $ = (q) => document.querySelector(q);
@@ -83,7 +83,7 @@ export const choose = (id, value) => inTurn(async () => {
   if (then === "data") await again();
   paint();
 });
-export const setTime = (ms) => inTurn(async () => { setClock(ms); app.S.staleHid = null; await app.refresh(); app.ACT.whennow(); dress(app); paint(); });
+export const setTime = (ms) => inTurn(async () => { setClock(ms); app.S.staleHid = null; await app.refresh(); app.ACT.whennow(); paint(); });
 const preset = async (k) => { const p = PRESETS[k][1]; setTime(p && at(await nextDay(p[0]), p[1])); };
 
 const show = (on) => { $("#testpanel").hidden = !on; $("#testbtn").hidden = on; raw.set("test:open", on ? "1" : ""); if (on) paint(); };
@@ -123,5 +123,5 @@ export function buildPanel() {
 }
 // app.js hands over what the panel needs (see connect() there)
 export function connectPanel(x) {
-  app = { ...x, choose }; dress(app); paint();
+  app = { ...x, choose }; seasonSnow(app); paint();
 }

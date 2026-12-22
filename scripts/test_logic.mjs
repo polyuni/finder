@@ -238,17 +238,50 @@ assert.equal(popupDue({ lastClosed: T1 - H1 }, T1), true);
 assert.equal(popupDue({ lastClosed: T1 - 5 * H1, lastShown: T1 - H1 + 1 }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - 48 * H1, installed: true }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - 48 * H1, off: true }, T1), false);
-// Seasons: every day has the look it had before the list (winter Dec to Feb, spring to May, summer to Aug, autumn to Nov)
-import { SEASONS, seasonsOn, seasonLook } from "../site/seasons.js";
-for (let d = new Date(2028, 0, 1, 12); d.getFullYear() === 2028; d.setDate(d.getDate() + 1)) {
-  const m = d.getMonth(), winter = [11, 0, 1].includes(m), look = seasonLook(d);
-  assert.equal(look.tree, winter ? "#b9c3b6" : m < 5 ? "#b8dfa6" : m < 8 ? "#8fca88" : "#dfb07a");
-  assert.deepEqual([!!look.snowGround, !!look.snowfall], [winter, winter]);
+// Seasons: what the map shows on the days around every change, with the same call as look3() in app.js; 2028 has a 29 February
+import { SEASONS, pickedSeason, seasonInAddress, seasonsOn, seasonLook } from "../site/seasons.js";
+const mapOn = (day, year = 2028) => seasonLook(new Date(`${year}-${day}T12:00`));
+const EFFECTS = ["petals", "leaves", "bare", "warm", "lake", "snowGround", "snowfall"];
+for (const [day, id, effects] of [
+  ["02-28", "winter", "snowGround snowfall"], ["02-29", "winter", "snowGround snowfall"],
+  ["03-01", "early-spring", ""], ["03-14", "early-spring", ""],
+  ["03-15", "spring", "petals"], ["04-30", "spring", "petals"],
+  ["05-01", "late-spring", ""], ["05-31", "late-spring", ""],
+  ["06-01", "summer", "warm lake"], ["08-31", "summer", "warm lake"],
+  ["09-01", "early-autumn", ""], ["09-30", "early-autumn", ""],
+  ["10-01", "autumn", "leaves"], ["11-25", "autumn", "leaves"],
+  ["11-26", "late-autumn", "bare"], ["11-30", "late-autumn", "bare"],
+  ["12-01", "winter", "snowGround snowfall"], ["12-31", "winter", "snowGround snowfall"], ["01-01", "winter", "snowGround snowfall"],
+]) {
+  assert.deepEqual(seasonsOn(new Date(`2028-${day}T12:00`)).map((s) => s.id), [id], day);
+  assert.equal(EFFECTS.filter((k) => mapOn(day)[k]).join(" "), effects, day);
 }
+assert.ok(mapOn("02-28", 2027).snowGround); assert.ok(!mapOn("03-01", 2027).snowGround); // a year without 29 February
+// one season on every day, no gaps
+for (let d = new Date(2027, 0, 1, 12); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) assert.equal(seasonsOn(d).length, 1, String(d));
 assert.equal(new Set(SEASONS.map((s) => s.id)).size, SEASONS.length);
-const party = [...SEASONS, { id: "party", name: "Party", start: "07-01", end: "07-02", on: { tree: "pink" } }];
-assert.equal(seasonLook(new Date(2027, 6, 2), party).tree, "pink");
-assert.equal(seasonsOn(new Date(2027, 6, 3), party).length, 1);
+// an event on top: both count, the event wins
+const party = [...SEASONS, { id: "party", name: "Party", start: "10-30", end: "10-31", on: { tree: "pink" } }];
+assert.equal(seasonLook(new Date(2027, 9, 31), party).tree, "pink"); assert.ok(seasonLook(new Date(2027, 9, 31), party).leaves);
+assert.equal(seasonsOn(new Date(2027, 10, 1), party).length, 1);
+// ?season= shows one on any day
+assert.equal(seasonInAddress("?season=autumn"), "autumn"); assert.equal(seasonInAddress("?test=1&season=none"), "none");
+assert.equal(seasonInAddress("?season=fall"), null); assert.equal(seasonInAddress(""), null); assert.equal(pickedSeason(), null);
+globalThis.location = { search: "?season=late-autumn" }; assert.ok(mapOn("07-01").bare);
+globalThis.testMode = { season: () => "summer" }; assert.ok(mapOn("01-01").lake); assert.ok(!mapOn("01-01").snowGround); // its menu goes before the address
+globalThis.testMode = { season: () => "none" }; assert.deepEqual(mapOn("01-01"), {});
+delete globalThis.testMode;
+delete globalThis.location;
+
+// The trees: each one keeps its color, all colors are used about as often, petals fall from trees in blossom only
+import { colorsOf } from "../site/js/map/trees.js";
+import { amountOf, shedding } from "../site/js/map/falling.js";
+const { tree: leaves } = mapOn("10-15"), { tree: spring, petals } = mapOn("04-01"), foliage = colorsOf(3000, leaves);
+assert.deepEqual(foliage, colorsOf(3000, leaves)); assert.deepEqual(foliage.slice(0, 50), colorsOf(50, leaves));
+for (const c of leaves) assert.ok(Math.abs(foliage.filter((x) => x === c).length / 3000 - 1 / leaves.length) < .04, c);
+const inBloom = colorsOf(3000, spring); assert.ok(shedding(inBloom, petals).every((i) => petals.includes(inBloom[i])));
+assert.equal(shedding(["pink", "pink"], petals).length, 2); // an event recolored them: from any tree
+for (const kind of ["petals", "leaves"]) for (const n of [600, 3900]) { assert.ok(amountOf(kind, n, true) < amountOf(kind, n, false) / 2); assert.ok(amountOf(kind, n, true) > 50); }
 
 // The sun. Known values: the worked example of NREL's Solar Position Algorithm (table A5.1), and noon in Zurich on the
 // longest day, when it stands 90° - 47.37° + 23.44° high, due south

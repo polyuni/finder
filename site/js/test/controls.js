@@ -4,19 +4,15 @@
 //   then      what the app must do after a change: "data" load again, "reload" the page, or a function (app, value)
 import { fake, now, iso, raw, appSet, appGet, appGone, appReal } from "./state.js";
 import { SAMPLE_CODE } from "./network.js";
-import { effects, leaveOut } from "./map.js";
+import { effects, leaveOut, seasonEffects } from "./map.js";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const $ = (q) => document.querySelector(q);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /* ---- What some choices have to set up ---- */
-// The season also applies to a 3D map that is already there
-export function dress(app) {
-  app.S.snow = fake("season") ? null : appGet("snow", null);
-  const on = app.look3(), E = app.map3d(); if (!E) return;
-  E.o.tree = on.tree; E.gsnow.value = on.snowGround ? 1 : 0; E.snowy = app.S.tab === "map" && app.snowOn() ? 1 : 0; E.dirty = true;
-}
+// With a picked season the switch for falling snow is left alone: the season decides
+export const seasonSnow = (app) => { app.S.snow = fake("season") ? null : appGet("snow", null); };
 const ADDAPP = {
   first: () => ({}),
   hour: () => ({ lastClosed: now() - HOUR - 1000 }),
@@ -65,7 +61,7 @@ const placesToBe = (app) => {
 
 export const CONTROLS = [
   { group: "Season or event" },
-  { id: "season", label: "Season or event", options: (app) => [["", "Auto (by the date)"], ["none", "None"], ...app.SEASONS.map((s) => [s.id, s.name])], then: (app) => { dress(app); } },
+  { id: "season", label: "Season or event", options: (app) => [["", "Auto (by the date)"], ["none", "None"], ...app.SEASONS.map((s) => [s.id, s.name])], then: (app) => { seasonSnow(app); app.showWhen(); }, hint: "Auto follows the day the page shows, and so the clock above." },
 
   { group: "Data" },
   { id: "age", label: "Data files", options: [["", "Real"], ["fresh", "Fresh"], ["old", "Older than 1 hour"], ["missing", "Missing"], ["error", "Load error"], ["slow", "Slow (5 s, “Loading…”)"]], then: (app, v) => v === "slow" ? "reload" : "data" },
@@ -80,9 +76,10 @@ export const CONTROLS = [
   { group: "3D map" },
   { id: "weather", label: "Weather", options: [["", "Real"], ["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Light rain"], ["heavy_rain", "Heavy rain"], ["snow", "Snow"], ["fog", "Possible fog"], ["stale", "Older than 30 minutes"], ["missing", "Missing"]], then: "data", hint: "On the map, for now only: not with another time picked." },
   { id: "effects", label: "Weather effects", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: effects },
+  { id: "seasonfx", label: "Season effects", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: seasonEffects, hint: "Off only shows with the season on Auto." },
   { id: "sun", label: "Sun", options: [["", "Real (by the clock)"], ["midday", "Midday"], ["low", "Low, before sunset"], ["dusk", "Dusk"], ["night", "Night"]], then: (app) => app.showWhen() },
   { id: "lights", label: "Street lights and lit windows", options: [["", "Real (from sunset)"], ["on", "On"], ["off", "Off"]], then: (app) => app.showWhen() },
-  { id: "parts", label: "Leave out", options: [["", "Nothing"], ["lamps", "Street lights"], ["stops", "Platforms and shelters"], ["vehicles", "Trams, trains, buses"], ["people", "People"], ["boats", "Boats"]], then: leaveOut },
+  { id: "parts", label: "Leave out", options: [["", "Nothing"], ["lamps", "Street lights"], ["stops", "Platforms and shelters"], ["vehicles", "Trams, trains, buses"], ["people", "People"], ["boats", "Boats"], ["falling", "Petals and leaves"]], then: leaveOut },
 
   { group: "You and your device" },
   { id: "location", label: "Location", options: placesToBe, then: located },
@@ -90,6 +87,7 @@ export const CONTROLS = [
   { id: "saved", label: "Saved (♥)", options: [["", "Real"], ["none", "Nothing saved"], ["some", "Some places and dishes"]], then: saved },
   { id: "sync", label: "Sync", options: [["", "Real"], ["off", "Not connected"], ["on", "Connected, with changes"], ["down", "Service can’t be reached"]], then: syncState },
   { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },
+  { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: (app) => app.showWhen(), hint: "For petals, leaves and the season’s snow." },
 
   { group: "Add to phone" },
   { id: "addapp", label: "State", options: [["", "Real"], ["first", "First visit"], ["hour", "Dismissed 1 hour ago"], ["day", "1 day away"], ["installed", "Installed"], ["off", "Reminders switched off"]], then: addToPhone, hint: "Sets the state once, the app goes on from there. Only shown up to 760 px wide." },

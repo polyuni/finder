@@ -1,4 +1,4 @@
-// Faked device: phone type, installed app, location, connection, 3D graphics.
+// Faked device: phone type, installed app, reduced motion, location, connection, 3D graphics.
 import { fake } from "./state.js";
 
 const UA = {
@@ -27,7 +27,8 @@ function phone() {
   const installed = () => fake("addapp") === "installed";
   over(navigator, "userAgent", () => UA[fake("phone")] || ua());
   over(navigator, "standalone", () => installed() || standalone());
-  window.matchMedia = (q) => installed() && /display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : media(q);
+  const yes = (q) => installed() && /display-mode:\s*standalone/.test(q) || fake("motion") && /prefers-reduced-motion:\s*reduce/.test(q);
+  window.matchMedia = (q) => yes(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : media(q);
   // Chrome offers to install the site when it isn't installed; the app would then forget the faked "installed"
   addEventListener("beforeinstallprompt", (e) => { if (fake("addapp")) e.stopImmediatePropagation(); });
 }

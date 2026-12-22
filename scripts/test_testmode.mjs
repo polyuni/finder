@@ -21,7 +21,7 @@ const REAL = { theme: '"dark"', favs: '["space:my real one"]', dishes: '{"curry"
 
 const problems = [], PICTURES = ["bellold", "belloff", "addnow", "nostudy", "rate"];
 let count = 0;
-const MAP = ["map3d", "season", "weather", "effects", "sun", "lights", "parts"]; // menus that change the 3D map
+const MAP = ["map3d", "season", "weather", "effects", "seasonfx", "motion", "sun", "lights", "parts"]; // menus that change the 3D map
 const SCREENS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 async function part(name, step) {
   // a dead proxy: whatever a page asks of another site ends here

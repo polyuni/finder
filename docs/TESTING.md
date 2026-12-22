@@ -28,7 +28,11 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "Measured" on a past day | a past day picked | Another day: A past day |
 | Predicted bookings and menus | no data for that week yet | Another day: In 3 weeks |
 | "No lectures or menus at the weekend" | weekend picked on Classrooms or Mensa | Notifications: Weekend picked |
-| Tree colors, snow, Christmas trees, snowmen | the season (`site/seasons.js`); falling snow also from the weather | Season or event |
+| The season on the map: tree colors, blossom, bare trees, snow, Christmas trees, snowmen | the day the page shows (`site/seasons.js`); falling snow also from the weather | Season or event; or the Clock; or Another day |
+| Petals and leaves in the air | 15 Mar to 30 Apr, 1 Oct to 25 Nov | Season or event: Spring: blossom, Autumn: colored leaves |
+| Fewer leaves in rain | the weather | Season or event: Autumn: colored leaves, with 3D map, Weather: Heavy rain |
+| Warmer light, more boats and people by the lake (Zentrum) | June to August | Season or event: Summer |
+| The season changes at midnight, without a reload | the date | Clock: 30 Sep, 23:59, then wait on the map |
 
 ### Data
 
@@ -75,7 +79,9 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
 | "The 3D model can't be shown" | no WebGL | You and your device, 3D map: Can't be shown |
 | Weather effects switched off | Settings, Map; off by itself with "reduce motion" | 3D map, Weather effects |
-| The map without street lights, platforms and shelters, vehicles, people or boats | | 3D map, Leave out |
+| Season effects switched off: the normal green map | Settings, Map | 3D map, Season effects |
+| Season in colors only, nothing falling | "reduce motion" on the device | You and your device, Reduce motion |
+| The map without street lights, platforms and shelters, vehicles, people, boats, or petals and leaves | | 3D map, Leave out |
 | Banner on Home, strip on Classrooms and Map | first visits, phone | Add to phone: First visit |
 | Pop-up an hour after closing it, after a day away | last visit, last closed | Add to phone: Dismissed 1 hour ago, 1 day away |
 | Nothing shown in the installed app | installed | Add to phone: Installed |
@@ -95,16 +101,30 @@ Temporary: it triggers everything on the site that normally depends on the time,
 
 ## Seasons
 
-All seasons and events are one list, `SEASONS` in `site/seasons.js`. A new one is one new entry, and the panel's menu picks it up by itself:
+All seasons and events are one list, `SEASONS` in `site/seasons.js`. The map shows the one of the day picked on the page. Each can be forced in the panel (Season or event) or, also without test mode, in the address: `?season=autumn#map`. `none` is the normal green map.
+
+| `?season=` | Days | On the map |
+|---|---|---|
+| `winter` | 1 Dec to 28/29 Feb | snow, Christmas trees, snowmen; snow falls when nothing is measured |
+| `early-spring` | 1 to 14 Mar | light green trees |
+| `spring` | 15 Mar to 30 Apr | pink and white blossom between green trees, a few petals falling |
+| `late-spring` | May | fresh light green |
+| `summer` | 1 Jun to 31 Aug | dark green, warmer and a bit brighter light; Zentrum: 5 more boats, people by the lake |
+| `early-autumn` | September | still green |
+| `autumn` | 1 Oct to 25 Nov | orange, red and yellow, leaves falling |
+| `late-autumn` | 26 to 30 Nov | bare trees |
+
+A new event is one new entry at the end, and the panel's menu picks it up by itself:
 
 ```js
 { id: "halloween", name: "Halloween", start: "10-25", end: "10-31", on: { tree: "#c9743a" } },
 ```
 
 - `start` and `end` are `"MM-DD"`, both days included; it may run over New Year.
-- `on` is what it turns on: `tree` (tree color), `snowGround` (snow on the ground, Christmas trees, snowmen), `snowfall` (falling snow).
-- When two overlap, both count and the later entry wins, so put events after the seasons. In test mode a picked event runs alone.
-- For something new (say `pumpkins: true`), read `look3().pumpkins` in `app.js` where it should appear, and describe it at the top of `seasons.js`.
+- `on` is what it turns on. All of it is described at the top of `seasons.js`.
+- When two overlap, both count and the later entry wins, so put events after the seasons. A picked one runs alone.
+- For something new (say `pumpkins: true`), read `season.pumpkins` in `dress()` in `map3d.js`, which puts up and takes away what a season brings, and describe it at the top of `seasons.js`.
+- `npm test` checks the days around every change.
 
 ## Adding a control
 
@@ -116,7 +136,7 @@ Check all controls for errors (needs Playwright and data in `site/data`):
 node scripts/test_testmode.mjs
 ```
 
-The weather can also be forced without test mode: `?weather=rain` (or `heavy_rain`, `snow`, `fog`, `cloudy`, `clear`) in the address.
+The weather can also be forced without test mode: `?weather=rain` (or `heavy_rain`, `snow`, `fog`, `cloudy`, `clear`) in the address, and [the season](#seasons) with `?season=`; both together work too.
 
 Everything that moves on the map, the street lights and the shelters are checked without a browser: nothing in a wall, in the water, under the ground, on a street it shouldn't be on, or in each other.
 
@@ -131,12 +151,12 @@ The reminder "Test mode still included: remove before release" in the footer and
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
 2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file. If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`: delete the line with `js/test/load.js`.
-4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, and `SEASONS, ` in the import of `seasons.js`.
+4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`.
 5. `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
-6. `site/seasons.js`: delete the two lines with `picked` in `seasonsOn`, and the mentions of test mode in the comments.
+6. `site/seasons.js`: change `globalThis.testMode?.season() || seasonInAddress()` to `seasonInAddress()`, and drop the mentions of test mode in the comments. `scripts/test_logic.mjs`: delete the lines with `globalThis.testMode` under "Seasons".
 7. `site/sun.js`: change `{ ...sunPosition(date), ...globalThis.testMode?.sun() }` to `sunPosition(date)` and `sun.lamps ?? lampLevel(…)` to `lampLevel(…)`, and drop the comment about test mode. `site/sync.js`: drop "also in test mode" from the comment above `newRev`.
 8. `.github/workflows/update.yml`: delete the `# TEST MODE` comment and the two `sed` lines below it.
-9. `CLAUDE.md`: delete the line "Remove test mode before release …". `README.md`: delete the "Test mode" lines.
+9. `CLAUDE.md`: delete the line "Remove test mode before release …". `README.md`: delete the "Test mode" lines, and point the link next to `?season=autumn` to where "Seasons" is now.
 10. Check that nothing is left, then run `npm test` and open the site once:
 
 ```bash
