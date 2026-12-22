@@ -3,6 +3,7 @@
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
 import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn } from "./logic.js";
 import { nowMs, nowDate } from "./clock.js";
+import { SEASONS, seasonLook } from "./seasons.js";
 import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
@@ -799,12 +800,12 @@ V.saved = () => {
 
 /* ---- Map: the campus as a 3D model ---- */
 const LAND = { Zentrum: "zentrum", "Hönggerberg": "hoenggerberg", Irchel: "irchel", Oerlikon: "oerlikon" }, C3 = { g: ["#1fb573", "#4fe39b"], a: ["#f6a93b", "#ffb84d"], r: ["#ef6a50", "#ff6a52"], n: ["#b4bac6", "#c9d2e4", null, .3] };
-const MON = () => NOWD.getMonth(), WINTER = () => [11, 0, 1].includes(MON());
-const seasonTree = () => WINTER() ? "#b9c3b6" : MON() < 5 ? "#b8dfa6" : MON() < 8 ? "#8fca88" : "#dfb07a";
+// what the season turns on in the 3D campus (seasons.js)
+const look3 = () => seasonLook(NOWD);
 const sunset = () => { const y0 = new Date(NOWD.getFullYear(), 0, 1), doy = (NOWD - y0) / 864e5; return 1141 - 146 * Math.cos(2 * Math.PI * (doy + 10) / 365); };
 // how dark it is at minute t today: the real sunset and sunrise of the date in Zurich
 const dusk = (t) => { const ss = sunset(), sr = 1500 - ss, e = Math.min(1, Math.max(0, (t - (ss - 25)) / 110)), m = Math.min(1, Math.max(0, ((sr + 20) - t) / 80)), k = Math.max(e, m); return k * k * (3 - 2 * k); };
-const snowOn = () => S.snow ?? WINTER();
+const snowOn = () => S.snow ?? !!look3().snowfall;
 const inB = (kind, b) => kind === "study" ? D.spaces.filter((s) => s.b === b && ofUni(s)) : kind === "rooms" ? D.rooms.filter((r) => r.b === b && ofUni(r)) : D.mensas.filter((m) => m.b === b && m.meal === S.meal && ofUni(m));
 const mday = () => S.md, noMenu = () => `No menu ${dayWord(S.md)}`;
 const cheap = (b) => { const p = inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && !d.w && d.p?.[S.pg] > 4).map((d) => d.p[S.pg])); return p.length ? Math.min(...p) : null; };
@@ -920,7 +921,7 @@ const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
 const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
   try { await Promise.all([script("vendor/three.min.js"), script("map3d.js"), script("img/model/zentrum.js")]); if (S.tab !== "home" || !$("#band3")) return;
-    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: seasonTree(), winter: WINTER() }); }
+    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: look3().tree, winter: !!look3().snowGround }); }
     if (smallMap()) Object.keys(E3.S).forEach((k) => k !== "zentrum" && E3.free(k)); await E3.load("zentrum", window.MODEL.zentrum); const b2 = $("#band3"); if (S.tab !== "home" || !b2) return;
     b2.append(cv3); b2.classList.add("live"); bandSize(); const h = E3.q.M.spots.HG || [0, 0], u = E3.q.M.spots.KOL || h; E3.up.value = 1; E3.snowy = 0; E3.snow.value = 0;
     E3.fly({ x: (h[0] * 2 + u[0]) / 3, y: (h[1] * 2 + u[1]) / 3, d: smallMap() ? 1300 : 1050, az: 24, tilt: 50 }, true); bandPaint(true); E3.N.value = E3.night; E3.L.value = E3.lights; bandLoop();
@@ -932,7 +933,7 @@ const startMap = async () => {
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
     await Promise.all([script("vendor/three.min.js"), script("map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
-    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: seasonTree(), winter: WINTER() }); }
+    if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, tree: look3().tree, winter: !!look3().snowGround }); }
     const first = !E3.S[key]; $("#gl").append(cv3); if (smallMap()) Object.keys(E3.S).forEach((k) => k !== key && E3.free(k)); await E3.load(key, window.MODEL[key]); if (me !== seq3 || !$("#gl")) return;
     E3.o.calm = calm.matches; sizeMap(); door3 = S.geo ? geoDoor() : homeDoor(); const b = S.mapb, v = fit(spots()); E3.fly(v, true); if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: v.d * 1.5, az: v.az - 34, tilt: 32 }); } else E3.up.value = 1;
     E3.way(); E3.rings(D.b[S.at]?.c === S.mapc || geoDoor() ? door3 : null, [307, 615]); E3.snowy = snowOn() ? 1 : 0; if (S.still || calm.matches) E3.snow.value = E3.snowy; paintMap(true); E3.N.value = E3.night; E3.L.value = E3.lights; drawPins(); mv.classList.add("ready"); loop3(); force3 = 1; if (b) { const so = S.showOnly && smallMap(); pick(b, so ? "show" : "open"); } S.showOnly = false;
