@@ -2,6 +2,7 @@
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
 import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn } from "./logic.js";
+import { nowMs, nowDate } from "./clock.js";
 import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
@@ -24,11 +25,11 @@ const mins = (t) => { const m = String(t || "").match(/(\d{1,2})[:.](\d\d)/); re
 const span = (s) => { const m = String(s || "").match(/(\d{1,2})[:.](\d\d)\D+(\d{1,2})[:.](\d\d)/); return m ? [+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]] : null; };
 
 /* ---- The clock: the real one. Weekdays only for classrooms and menus; at the weekend the next week is shown. ---- */
-let NOWD = new Date(), NOW = NOWD.getHours() * 60 + NOWD.getMinutes(), WD = (NOWD.getDay() + 6) % 7, NS = Math.floor(NOW / 30);
+let NOWD = nowDate(), NOW = NOWD.getHours() * 60 + NOWD.getMinutes(), WD = (NOWD.getDay() + 6) % 7, NS = Math.floor(NOW / 30);
 const WEEKEND = () => WD > 4;
 const TD = () => (WEEKEND() ? 0 : WD); // the weekday the pages start on
 const T0 = () => Math.min(1290, Math.max(420, NS * 30)); // "now" on the time sliders
-const tick = () => { NOWD = new Date(); NOW = NOWD.getHours() * 60 + NOWD.getMinutes(); WD = (NOWD.getDay() + 6) % 7; NS = Math.floor(NOW / 30); };
+const tick = () => { NOWD = nowDate(); NOW = NOWD.getHours() * 60 + NOWD.getMinutes(); WD = (NOWD.getDay() + 6) % 7; NS = Math.floor(NOW / 30); };
 const weekDates = (base) => { const d = base ? new Date(`${base}T12:00`) : new Date(NOWD); const w = (d.getDay() + 6) % 7; d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - w + (!base && WEEKEND() ? 7 : 0)); return [0, 1, 2, 3, 4].map((i) => { const x = new Date(d); x.setDate(d.getDate() + i); return iso(x); }); };
 const todayIso = () => iso(NOWD);
 const DATE = () => NOWD.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -1505,7 +1506,7 @@ const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl in
 const wknote = (t) => `<span class="wknote">${ic("cal")}<span>${t}</span></span>`;
 // Old data or offline (design: a bell with a badge next to Today, the note in its popover)
 // TODO(data): the design's "New version available" item needs a signal from the service worker
-const stale = () => { const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && Date.now() - t > 60 * 60e3, off = !navigator.onLine; const show = (old || off) && !(old && !off && S.staleHid === t); bell.hidden = !show; if (!show && el.matches(":popover-open")) el.hidePopover(); document.body.classList.toggle("hasstale", show); el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`; };
+const stale = () => { const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine; const show = (old || off) && !(old && !off && S.staleHid === t); bell.hidden = !show; if (!show && el.matches(":popover-open")) el.hidePopover(); document.body.classList.toggle("hasstale", show); el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`; };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
 const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), loadRatings()]); quiet(); };
 addEventListener("online", stale); addEventListener("offline", stale);

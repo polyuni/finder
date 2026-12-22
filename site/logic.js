@@ -1,9 +1,10 @@
 // Pure helpers, no DOM. Tested by scripts/test_logic.mjs.
+import { nowMs, nowDate } from "./clock.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // Counts that ETH's live feed leaves out (scripts/fetch_eth_extra.py: the Infozentrum HCI G 5.1), merged into its
 // map id → attributes, in the same shape. ETH's own count wins; a reading older than 30 minutes is ignored.
-export function withExtra(live, extra, now = Date.now()) {
+export function withExtra(live, extra, now = nowMs()) {
   const at = extra?.generated && new Date(extra.generated);
   if (!at || now - at > 30 * 60e3) return live;
   for (const [id, e] of Object.entries(extra.places || {})) {
@@ -125,7 +126,7 @@ const DAY_START = 7, DAY_END = 21; // teaching buildings are realistically usabl
 
 // busy: [[isoFrom, isoTo], ...] in local time. Returns {free, until: Date|null, next: Date|null, nextFree: Date|null}.
 // free means no booking, not that nobody is in the room. next: start of the next booking today, if any.
-export function roomStatus(busy, now = new Date()) {
+export function roomStatus(busy, now = nowDate()) {
   const dayEnd = new Date(now); dayEnd.setHours(DAY_END, 0, 0, 0);
   const h = now.getHours();
   if (h < DAY_START || h >= DAY_END) return { free: false, closed: true, until: null, nextFree: null };
@@ -150,7 +151,7 @@ export function shortStay(st, at, walk = 0) {
 }
 
 // Today's bookings clipped to 07–21, as [startFraction, endFraction] for a timeline bar.
-export function dayTimeline(busy, now = new Date()) {
+export function dayTimeline(busy, now = nowDate()) {
   const s = new Date(now); s.setHours(DAY_START, 0, 0, 0);
   const span = (DAY_END - DAY_START) * 3600e3;
   return busy
@@ -160,7 +161,7 @@ export function dayTimeline(busy, now = new Date()) {
 }
 
 // One day 07–21 as consecutive blocks [from, to, booked], overlapping bookings merged.
-export function daySchedule(busy, day = new Date()) {
+export function daySchedule(busy, day = nowDate()) {
   const at = (h) => { const d = new Date(day); d.setHours(h, 0, 0, 0); return d; };
   const start = at(DAY_START), end = at(DAY_END), out = [];
   let t = start;
@@ -188,7 +189,7 @@ const fmtSpan = (s) => `${fmtMin(s[0])}–${fmtMin(s[1])}`;
 
 // Returns {open: true|false|null (unknown), today: "08:00–17:00"|"Closed"|null, mealNow, mealText: "11:15–14:00, 17:30–19:30"|null,
 // mealUntil: "14:00" while a meal time is on}.
-export function openingStatus(hours, has24h, at = new Date()) {
+export function openingStatus(hours, has24h, at = nowDate()) {
   const day = at.getDay(), now = at.getHours() * 60 + at.getMinutes();
   let today, meals = [];
   for (const line of hours) {
