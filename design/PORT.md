@@ -186,10 +186,11 @@ On purpose not like the design:
 
 - The first section's tabs are Trends / Prediction (live feature) instead of
   Yesterday / Today / Tomorrow; the day comes from the Today control.
-- The week label has no arrows: the counts are kept per weekday, not per week.
+- The week arrows change the bookings; for study places every week shows the
+  same usual level, because the counts are kept per weekday, not per week.
 - The filter button stays (desktop: with word, phone: only the symbol).
-- Graph: the accent line and area are cut at the Today control's time and fade
-  out after it; the muted line keeps showing the usual level of the whole day.
+- Graph: solid line and area up to now, dashed line with a lighter area after
+  it; the marker is at the Today control's time, the muted line is the usual level.
   Today's line is `--accent` (was `--link`), like in the design.
 - Heat colors are `.q1`-`.q5` (design `.c1`-`.c5`; `.c1`/`.c4` are the campus
   pictures live). Classrooms: one row for each building, Mon-Fri.

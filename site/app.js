@@ -548,7 +548,8 @@ const trendDay = (pred) => {
   const hi = ok.reduce((a, b) => !a || b[1] > a[1] ? b : a, null), lo = ok.reduce((a, b) => !a || b[1] < a[1] ? b : a, null);
   const pq = (h, x) => `<div><small>${h}</small><b>${x ? `${Math.round(x[1])}% <span>${hm(x[0])}</span>` : "–"}</b></div>`;
   const word = rooms ? `${pctOr(v)}% booked` : { g: "quiet", a: "moderate", r: "busy" }[tone3(v)], where = S.tb || (S.tra ? AREA[S.tra] : "All campuses");
-  const meas = rooms ? CLOSE : isT ? NOW : null;
+  // bookings are known ahead (o.next says so), unless they were taken over from another week
+  const known = rooms && !D.rpred?.[wd], past = S.date < iso(NOWD), meas = isT && (known || !rooms) ? NOW : past && known ? CLOSE : null;
   return `<div class="head"><h2 tabindex="-1">${isT ? "Today" : `${DAYNAMES[wd]} ${+S.date.slice(8)}`}</h2><div class="tswitch" role="tablist"><a href="#trends" role="tab" aria-selected="${!pred}">Trends</a><a href="#predict" role="tab" aria-selected="${pred}">Prediction</a></div></div>
   <div class="nowbox"><div class="l"><div class="kl">${isNow(S.t) ? "NOW" : isT ? "TODAY" : DAYNAMES[wd].toUpperCase()} · ${hm(t0)}</div>
       <div class="huge">${pctOr(v)}${v == null ? "" : "<small>%</small>"}</div>
@@ -556,7 +557,7 @@ const trendDay = (pred) => {
       <div class="who">${esc(where)} · ${rooms ? plural(L.length, "classroom") : plural(L.length, "study place")}</div>
       <div class="ce">${cert(L, wd)}</div>
       <div class="pq onlyd">${pq("PEAK", hi)}${pq("QUIETEST", lo)}</div></div>
-    ${lchart(day, { meas, cut: t0, usual: isT && !rooms ? T.map((t) => [t, avgOf(L, (s) => usual(s, t, wd))]) : null, word: rooms ? "Booked" : isT ? "Today, measured" : "", label: "How full, by time of day" })}</div>`;
+    ${lchart(day, { meas, cut: t0, usual: isT && !rooms ? T.map((t) => [t, avgOf(L, (s) => usual(s, t, wd))]) : null, word: rooms ? "Booked" : isT ? "Today, measured" : "", next: known ? "Booked ahead" : nextWord(), label: "How full, by time of day" })}</div>`;
 };
 V.trends = () => {
   const pred = S.tab === "predict";
@@ -781,7 +782,6 @@ const fact = (i, t) => `<li>${ic(i)}<span>${t}</span></li>`;
 const saveBtn = (key, name) => `<button class="btn ghost" type="button" data-save="${esc(key)}" data-word aria-pressed="${favs.has(key)}" aria-label="Save ${esc(name)}">${ic("heart")}<span>${favs.has(key) ? "Saved" : "Save"}</span></button>`;
 const route = (b) => `<a class="btn dir" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}Directions</a>`;
 const bigPic = (src, fb, alt, cap) => src ? `<figure class="big">${img(src, fb, "", true).replace('alt=""', `alt="${esc(alt)}"`)}<figcaption>${cap}</figcaption></figure>` : "";
-let lcN = 0;
 // The value of a line at minute t, on the straight line between its two nearest points
 const lcAt = (P, t) => {
   const j = P.findIndex(([m]) => m >= t); if (j < 0) return null;
@@ -793,24 +793,26 @@ const lcPart = (P, a, b) => {
   const ends = [a, b].map((t) => [t, lcAt(P, t)]).filter(([, v]) => v != null);
   return [...P.filter(([t]) => t > a && t < b), ...ends].sort((x, y) => x[0] - y[0]).filter(([t], i, L) => !i || t !== L[i - 1][0]);
 };
-/* The day as a line (design .chart): solid as far as it was measured (o.meas), dashed after that. It is cut at o.cut
-   (now, or the time in the Today control): a marker there, then line and area fade out. o.usual: the usual level, muted. */
-const LCW = 600, LCH = 240, LCFADE = 80;
+/* The day as a line (design .chart): solid and full color as far as it was measured (o.meas), after that dashed with a
+   lighter area (o.next: its name in the legend). o.cut: a marker at now, or at the time in the Today control.
+   o.usual: the usual level, muted. */
+const LCW = 600, LCH = 240;
+// Past days have no counts of their own, only the usual level
+const nextWord = () => S.date < iso(NOWD) ? "Usually" : "Forecast";
 const lchart = (pts, o) => {
   const P = pts.filter(([, v]) => v != null), U = (o.usual || []).filter(([, v]) => v != null); if (P.length < 2) return `<div class="chart"><p class="none-yet-s">No counts for this day yet.</p></div>`;
   const x0 = Math.min(o.cut, P[0][0], ...U.slice(0, 1).map((p) => p[0])), x1 = Math.max(o.cut, P.at(-1)[0], ...U.slice(-1).map((p) => p[0]));
-  const X = (t) => (t - x0) / (x1 - x0) * LCW, Y = (v) => LCH - v / 100 * (LCH - 12), pc = (t) => (t - x0) / (x1 - x0) * 100, id = `lc${++lcN}`, xc = X(o.cut);
+  const X = (t) => (t - x0) / (x1 - x0) * LCW, Y = (v) => LCH - v / 100 * (LCH - 12), pc = (t) => (t - x0) / (x1 - x0) * 100, xc = X(o.cut);
   const xy = (Q) => Q.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(" "), line = (Q, cls) => Q.length > 1 ? `<polyline class="${cls}" points="${xy(Q)}"/>` : "";
-  const m = Math.min(x1, Math.max(x0, o.meas ?? x0)), base = U.length ? U : P, dot = lcAt(P, o.cut);
-  const fade = `<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${xc}" x2="${xc + LCFADE}" y1="0" y2="0"><stop offset="0" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <mask id="${id}" maskUnits="userSpaceOnUse" x="-5" y="-5" width="${LCW + 10}" height="${LCH + 10}"><rect x="-5" y="-5" width="${LCW + 10}" height="${LCH + 10}" fill="url(#${id}g)"/></mask></defs>`;
-  const svg = `<svg viewBox="0 0 ${LCW} ${LCH}" preserveAspectRatio="none" role="img" aria-label="${esc(o.label || "Chart")}, until ${hm(o.cut)}">${fade}
-    ${[0, 25, 50, 75, 100].map((v) => `<line class="gl" x1="0" x2="${LCW}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("")}${line(base, "us")}
-    <g mask="url(#${id})"><polygon class="ar" points="${X(P[0][0]).toFixed(1)},${LCH} ${xy(P)} ${X(P.at(-1)[0]).toFixed(1)},${LCH}"/>${line(lcPart(P, x0, m), "ln")}${line(lcPart(P, m, x1), "ln fc")}</g>
+  const area = (Q, cls) => Q.length > 1 ? `<polygon class="${cls}" points="${X(Q[0][0]).toFixed(1)},${LCH} ${xy(Q)} ${X(Q.at(-1)[0]).toFixed(1)},${LCH}"/>` : "";
+  const m = Math.min(x1, Math.max(x0, o.meas ?? x0)), past = lcPart(P, x0, m), next = lcPart(P, m, x1), dot = lcAt(P, o.cut);
+  const svg = `<svg viewBox="0 0 ${LCW} ${LCH}" preserveAspectRatio="none" role="img" aria-label="${esc(o.label || "Chart")}${past.length > 1 && next.length > 1 ? `: solid until ${hm(m)}, forecast after` : ""}">
+    ${[0, 25, 50, 75, 100].map((v) => `<line class="gl" x1="0" x2="${LCW}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("")}${line(U, "us")}
+    ${area(past, "ar")}${area(next, "ar fc")}${line(past, "ln")}${line(next, "ln fc")}
     <line class="cutl" x1="${xc}" x2="${xc}" y1="0" y2="${LCH}"/></svg>`;
   const end = (p) => p < 4 ? " a" : p > 96 ? " z" : "", tick = (t, cls, s) => `<span class="${cls}${end(pc(t))}" style="left:${pc(t).toFixed(2)}%">${s}</span>`;
   const hours = []; for (let h = Math.ceil(x0 / 60); h * 60 <= x1; h++) if (h % 2 && Math.abs(h * 60 - o.cut) >= 75) hours.push(tick(h * 60, "", String(h).padStart(2, "0")));
-  const key = [o.word && m > x0 ? `<span><i class="swa day"></i>${o.word}</span>` : "", m < x1 && (o.meas == null || o.cut > m) ? `<span><i class="swa day fc"></i>Forecast</span>` : "", `<span><i class="swa us"></i>${U.length ? "Usually" : "Rest of the day"}</span>`].join("");
+  const key = [o.word && past.length > 1 ? `<span><i class="swa day"></i>${o.word}</span>` : "", next.length > 1 ? `<span><i class="swa day fc"></i>${o.next || "Forecast"}</span>` : "", U.length ? `<span><i class="swa us"></i>Usually</span>` : ""].join("");
   return `<div class="chart"><div class="plot">${svg}<span class="ya" style="top:${Y(100) / LCH * 100}%">100%</span><span class="ya" style="top:${Y(50) / LCH * 100}%">50%</span>
     ${dot == null ? "" : `<i class="cutd" style="left:${pc(o.cut).toFixed(2)}%;top:${(Y(dot) / LCH * 100).toFixed(2)}%"></i>`}</div>
     <div class="ax">${hours.join("")}${tick(o.cut, "cg", hm(o.cut))}</div><div class="lgd">${key}</div></div>`; };
@@ -820,7 +822,7 @@ const pfoot = (b, key, name, kind) => `<div class="pfoot"><a class="btn main" hr
 const placeChart = (s, T, C, U) => {
   const isT = isToday() && S.tday === WD, live = isT && full(s, NOW) != null && NOW > OPEN && NOW < CLOSE;
   const pts = [...T.map((t, j) => [t, C[j]]).filter(([t]) => t !== NOW || !live), ...(live ? [[NOW, full(s, NOW)]] : [])].sort((a, b) => a[0] - b[0]);
-  return lchart(pts, { meas: isT ? NOW : null, cut: cutTime(), usual: isT ? T.map((t, j) => [t, U[j]]) : null, word: isT ? "Today" : "", label: "How full it is" });
+  return lchart(pts, { meas: isT ? NOW : null, cut: cutTime(), usual: isT ? T.map((t, j) => [t, U[j]]) : null, word: isT ? "Today" : "", next: nextWord(), label: "How full it is" });
 };
 const DETAIL = {
   place(i) {
