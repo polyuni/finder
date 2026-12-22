@@ -56,14 +56,16 @@ const hoursOn = (hours, wd) => {
   return a == null ? null : [a, b];
 };
 // The rooms and dishes of one week (Mon to Fri). A day without data takes the same weekday nearest to it: a prediction.
+// A day on which a university was closed says nothing about a normal one: only if there is no other
 const wdOf = (d) => (new Date(`${d}T12:00`).getDay() + 6) % 7, ddays = (a, b) => Math.round((new Date(`${a}T12:00`) - new Date(`${b}T12:00`)) / 864e5);
 // A dish keeps its number while the page is open: links on the page and in the search stay right when a week is rebuilt
 const dishNos = new Map(), dishNo = (key) => { if (!dishNos.has(key)) dishNos.set(key, dishNos.size); return dishNos.get(key); };
 const dishAt = (id) => D.dishes.find((d) => d.id === +id);
+const normalDay = (date) => !closureOf(date, { uni: "eth" }) && !closureOf(date, { uni: "uzh" });
 const weekData = (days) => {
   D.days = days; const rooms = RAW.rooms || { rooms: [] }, have = new Set();
   for (const r of rooms.rooms || []) for (const [a] of r.busy || []) have.add(iso(new Date(a)));
-  const alt = days.map((d) => have.has(d) ? d : [...have].filter((x) => wdOf(x) === wdOf(d)).sort((x, y) => Math.abs(ddays(x, d)) - Math.abs(ddays(y, d)))[0] || null);
+  const alt = days.map((d) => have.has(d) ? d : [...have].filter((x) => wdOf(x) === wdOf(d)).sort((x, y) => normalDay(y) - normalDay(x) || Math.abs(ddays(x, d)) - Math.abs(ddays(y, d)))[0] || null);
   D.rpred = days.map((d, k) => alt[k] !== d);
   D.rooms = (rooms.rooms || []).filter((r) => D.b[r.building]).map((r, i) => {
     const x = days.map(() => []);
@@ -79,8 +81,8 @@ const weekData = (days) => {
   D.dishes = []; D.mpred = days.map(() => false);
   days.forEach((date, k) => {
     let L = on[date] || [];
-    if (!L.length) { if (date < today) L = fromHist(date, date); else { const src = [...new Set([...Object.keys(on), ...Object.keys(hon)])].filter((x) => x < date && wdOf(x) === wdOf(date)).sort().pop(); if (src) { L = [...(on[src] || []).map((d) => ({ ...d, date })), ...fromHist(src, date)]; D.mpred[k] = true; } } }
-    for (const d of L) { const m = MI[d.m]; if (m == null) continue; D.dishes.push({ id: dishNo(`${d.date}|${d.m}|${d.meal}|${d.line}|${d.name}`), i: k, m, l: d.line || "", n: d.name, d: (d.desc || "").replace(/\s*\|\s*/g, ", "), p: d.p, v: d.veg || 0, pic: d.img || "", w: d.per || "", meal: d.meal || "lunch", key: d.key, raw: d, tags: mensa.dietTags(d), pred: D.mpred[k] }); }
+    if (!L.length) { if (date < today) L = fromHist(date, date); else { const src = [...new Set([...Object.keys(on), ...Object.keys(hon)])].filter((x) => x < date && wdOf(x) === wdOf(date)).sort((x, y) => normalDay(x) - normalDay(y) || x.localeCompare(y)).pop(); if (src) { L = [...(on[src] || []).map((d) => ({ ...d, date })), ...fromHist(src, date)]; D.mpred[k] = true; } } }
+    for (const d of L) { const m = MI[d.m]; if (m == null || mensaClosure(D.mensas[m], date, !D.mpred[k])) continue; D.dishes.push({ id: dishNo(`${d.date}|${d.m}|${d.meal}|${d.line}|${d.name}`), i: k, m, l: d.line || "", n: d.name, d: (d.desc || "").replace(/\s*\|\s*/g, ", "), p: d.p, v: d.veg || 0, pic: d.img || "", w: d.per || "", meal: d.meal || "lunch", key: d.key, raw: d, tags: mensa.dietTags(d), pred: D.mpred[k] }); }
   });
   for (const m of D.mensas) m.hd = days.map((_, k) => mensaHours(m, k));
 };
