@@ -5,6 +5,7 @@ import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExt
 import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
+import { addBanner, initAddApp } from "./addapp.js";
 
 const ETH = "https://ethz.ch";
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } } };
@@ -292,7 +293,7 @@ V.home = () => {
   const roomy = L.filter((s) => lev(s) < 50).length, RM = D.rooms.filter(ofUni), free = roomsNow(), rt = roomT(), ME = D.mensas.filter((m) => ofUni(m) && nowD() < 5 && m.hd[nowD()]), open = ME.filter((m) => eatOpen(m)).length;
   const tile = (h, i, t, n, of, what, none) => `<a href="#${h}"><span class="t">${ic(i)}${t}</span>${of ? `<p><b data-n="${n}">${n}</b> of ${of} ${what}</p>${meter(n / of * 100, 1)}` : `<p>${none}</p>`}</a>`;
   const hb = [...new Set(free.map((r) => r.b))].sort((a, b) => dist(a) - dist(b))[0], rooms = free.filter((r) => r.b === hb).sort((a, b) => freeTo(b, rt, S.day) - freeTo(a, rt, S.day)).slice(0, 4), eat = plates(S.md, S.meal).slice(0, 4);
-  return `<div class="wrap view"><div class="now">${tile("study", "book", "Study places", roomy, L.length, "counted places have room", "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : RM.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : "Buildings are closing")}${tile("mensa", "fork", "Mensa", open, ME.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
+  return `<div class="wrap view">${addBanner}<div class="now">${tile("study", "book", "Study places", roomy, L.length, "counted places have room", "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : RM.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : "Buildings are closing")}${tile("mensa", "fork", "Mensa", open, ME.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
     ${one ? `<div class="head sec0"><h2>${S.auto ? "Best place right now" : `Best place${at}`}</h2><a class="btn sm" href="#study">All study places</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>No live count right now</h2><p>${META.updated ? `The last count came in at ${hm(META.updated.getHours() * 60 + META.updated.getMinutes())}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${META.updated.toLocaleDateString("en-GB")}`}.` : "The counts couldn’t be loaded."} The places and their usual levels are still there.</p><div class="nyb"><a class="btn main" href="#study">Look at study places</a>${resetBtn()}</div></div>`}
     ${bandHtml()}
     ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${D.days[S.md] === todayIso() ? "" : ` on ${DAYNAMES[S.md]}`}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", "No dishes with a photo at this time.")}
@@ -360,7 +361,7 @@ const popInView = () => {
   if (by > 0) scrollBy({ top: by, behavior: calm.matches ? "auto" : "smooth" });
 };
 addEventListener("resize", () => { if (!popAt) return; if (innerWidth > 760) placePop(); else sheetClose(); });
-const sheetClose = () => { popAt = null; for (const id of ["bsheet", "bsback"]) { const e = $(`#${id}`); if (e) e.outerHTML = ""; } };
+const sheetClose = () => { const add = $("#bsheet.addhow"); popAt = null; for (const id of ["bsheet", "bsback"]) { const e = $(`#${id}`); if (e) e.outerHTML = ""; } if (add) addApp.closed(); };
 /* ---- Filter popup: profiles, then a section per filter, Clear filters at the bottom right ---- */
 const fsec = (title, body, hint = "") => `<section><small class="cap">${title}${hint ? ` <em>${hint}</em>` : ""}</small>${body}</section>`;
 const fseg = (k2, L, v) => `<div class="fseg">${L.map(([x, t]) => `<button type="button" data-act="fset" data-k2="${k2}" data-v="${x}" data-k="${k2}:${x}" aria-pressed="${String(v) === String(x)}">${t}</button>`).join("")}</div>`;
@@ -936,7 +937,7 @@ const startMap = async () => {
     E3.way(); E3.rings(D.b[S.at]?.c === S.mapc || geoDoor() ? door3 : null, [307, 615]); E3.snowy = snowOn() ? 1 : 0; if (S.still || calm.matches) E3.snow.value = E3.snowy; paintMap(true); E3.N.value = E3.night; E3.L.value = E3.lights; drawPins(); mv.classList.add("ready"); loop3(); force3 = 1; if (b) { const so = S.showOnly && smallMap(); pick(b, so ? "show" : "open"); } S.showOnly = false;
   } catch (e) { if (me === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; console.warn(e); }
 };
-const listHeight = () => { const L = $("#mlist"); if (L && smallMap()) { const h = Math.max(64, $(".mside")?.offsetHeight || 92); $("#mv").style.setProperty("--lh", `${h}px`); if (h !== cardH) { cardH = h; sizeMap(); force3 = 1; if (E3) E3.dirty = true; } } };
+const listHeight = () => { const L = $("#mlist"); if (L && smallMap()) { const h = Math.max(64, $(".mside")?.offsetHeight || 92) + ($("#addstrip")?.offsetHeight || 0); $("#mv").style.setProperty("--lh", `${h}px`); if (h !== cardH) { cardH = h; sizeMap(); force3 = 1; if (E3) E3.dirty = true; } } };
 const walkable = (b) => !!b && !(S.geo && !geoDoor()) && D.b[S.at]?.c === S.mapc && b !== S.at && walk(S.at, b) <= 15;
 // Desktop panel: once a card has folded out, scroll it into view, as much of it as fits
 const showCard = (b) => {
@@ -1402,7 +1403,7 @@ const ACT = {
   pkb(b) { const k = b.dataset.for, v = b.dataset.v; if (k === "at") { store.set("homeMode", true); sheetClose(); moveTo(v); topChips(); return; } else { S[CAMPK[k]] = areaOf(v) || ""; S[BFK[k]] = S[BFK[k]] === v ? "" : v; } sheetClose(); if (S.tab === "map" && E3) { door3 = null; startMap(); } else render(); },
   mhide(b) { const h = $("#mv").classList.toggle("sidehid"); b.setAttribute("aria-expanded", !h); b.setAttribute("aria-label", h ? "Show panel" : "Hide panel"); setTimeout(() => { listHeight(); if (E3) { sizeMap(); E3.dirty = true; force3 = 1; } }, 380); },
   menu(b) { if ($("#dmenu")) return closeMenu(); const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark", row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`, tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${row("prefs", "gear", "Settings")}${row("about", "spark", "About")}</div>`); b.setAttribute("aria-expanded", "true"); },
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${row("prefs", "gear", "Settings")}${smallMap() ? row("addhow", "phone", "Add app to phone") : ""}${row("about", "spark", "About")}</div>`); b.setAttribute("aria-expanded", "true"); },
   prefs() { openPrefs(); },
   about() { S.ppage = "about"; openPrefs("pabout"); },
   ppage(b) { S.ppage = b.dataset.v; const p = $(".pset", prefs); if (p) { p.dataset.on = S.ppage; $$(".pnav button", prefs).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.ppage)); } }, pclose() { prefs.close(); }, syncnow() { openPrefs("syncsec"); },
@@ -1505,9 +1506,20 @@ const refresh = async () => { await load(); index(); bubbles(); stale(); await P
 addEventListener("online", stale); addEventListener("offline", stale);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded) refresh(); });
 
+/* ---- Add the app to your phone (addapp.js) ---- */
+const typing = () => document.activeElement?.matches("input:not([type=range],[type=checkbox],[type=radio]), textarea, select");
+const addApp = initAddApp({
+  open(html) { sheetOpen(html, "addhow"); const el = $("#bsheet"); el.setAttribute("aria-label", "Add the app to your phone"); el.tabIndex = -1; el.focus({ preventScroll: true }); },
+  refill: sheetFill,
+  close() { if ($("#bsheet.addhow")) sheetClose(); },
+  busy: () => !!$("dialog[open], #bsheet, #dmenu, :popover-open, .ask:is(.full, .float), input:active") || typing() || fingers.size > 0,
+  changed: listHeight,
+});
+Object.assign(ACT, addApp.actions);
+
 /* ---- Start ---- */
 (async () => {
-  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read();
+  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); addApp.start();
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
   addEventListener("load", () => setTimeout(() => Object.keys(PICS).forEach(loadPic), 800));
   if (await pullFavs()) quiet();

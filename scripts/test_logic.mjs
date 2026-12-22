@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
+import { popupDue } from "../site/addapp.js";
 
 // HG -> CAB is ~220 m
 const d = distance([47.37642, 8.547995], [47.37837, 8.548801]);
@@ -225,4 +226,13 @@ assert.ok(!sameFilters({ vegan: 1, pork: -1 }, { vegan: 1 }));
 assert.ok(sameFilters({ vegan: 1, words: "curry" }, { vegan: 1 }));
 assert.ok(!sameFilters({ vegan: 1 }, { vegan: 1, words: "curry" }));
 assert.ok(!sameFilters({}, { calm: 1, full: 50 }));
+// Add to phone: again an hour after closing, after a day away, once an hour at most, never once installed
+const H1 = 3600e3, T1 = 1e12;
+assert.equal(popupDue({}, T1), false);
+assert.equal(popupDue({ lastSeen: T1 - 23 * H1 }, T1), false);
+assert.equal(popupDue({ lastSeen: T1 - 24 * H1 }, T1), true);
+assert.equal(popupDue({ lastClosed: T1 - H1 + 1 }, T1), false);
+assert.equal(popupDue({ lastClosed: T1 - H1 }, T1), true);
+assert.equal(popupDue({ lastClosed: T1 - 5 * H1, lastShown: T1 - H1 + 1 }, T1), false);
+assert.equal(popupDue({ lastClosed: T1 - 48 * H1, installed: true }, T1), false);
 console.log("logic ok");
