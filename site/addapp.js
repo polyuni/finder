@@ -5,14 +5,14 @@ const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
 const TILE = `<span class="apptile"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></span>`;
 const X = `<button class="addx" type="button" data-act="addclose" aria-label="Close">${ic("x")}</button>`;
 
-/* ---- What is kept on the device: { installed, lastClosed, lastSeen, lastShown }, times in ms ---- */
+/* ---- What is kept on the device: { installed, off, lastClosed, lastSeen, lastShown }, times in ms ---- */
 let kept = {};
 const state = () => { try { kept = JSON.parse(localStorage.getItem(KEY)) || kept; } catch { /* private mode: this visit only */ } return kept; };
 const keep = (x) => { kept = { ...state(), ...x }; try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* not kept */ } };
 
 // The sheet comes up by itself an hour after it, the banner or a strip was closed, and after a day away; once an hour at most
 export const popupDue = (s, now) => {
-  if (s.installed || now - (s.lastShown || 0) < HOUR) return false;
+  if (s.installed || s.off || now - (s.lastShown || 0) < HOUR) return false;
   return s.lastClosed ? now - s.lastClosed >= HOUR : !!s.lastSeen && now - s.lastSeen >= DAY;
 };
 
@@ -61,13 +61,16 @@ const inApp = () => matchMedia("(display-mode: standalone)").matches || navigato
 // ui: { open(html), refill(html), close(), busy(), changed() } from app.js
 export function initAddApp(ui) {
   let due = false; // stays set while a popup, typing or a map drag is in the way
-  const allowed = () => !inApp() && !state().installed;
+  const reminds = () => !state().installed && !state().off;
+  const allowed = () => !inApp() && reminds();
   const paint = () => {
     const on = allowed() && !state().lastClosed, was = document.body.classList.contains("addapp-on");
     if (on !== was) { document.body.classList.toggle("addapp-on", on); ui.changed(); }
   };
   const closed = () => { due = false; if (allowed()) keep({ lastClosed: Date.now() }); paint(); };
   const installed = () => { due = false; keep({ installed: true }); ui.close(); paint(); };
+  // The switch in Settings. On again: as on the first visit, so the banner is back at once and no pop-up follows it
+  const remind = (on) => { due = false; keep(on ? { off: false, installed: false, lastClosed: 0, lastShown: Date.now() } : { off: true }); paint(); };
   const check = () => {
     if (document.hidden || !onPhone()) return;
     const now = Date.now(); due ||= popupDue(state(), now); keep({ lastSeen: now }); paint();
@@ -83,11 +86,12 @@ export function initAddApp(ui) {
     addtab(b) { ui.refill(howHtml(b.dataset.v)); document.querySelector(`.addtabs [data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true }); },
     addclose: closed,
     added: installed,
+    addremind(b) { remind(!reminds()); b.setAttribute("aria-checked", reminds()); },
   };
   document.body.insertAdjacentHTML("beforeend", STRIP);
   if (inApp()) keep({ installed: true }); // Android: the browser and the installed app share this
   addEventListener("appinstalled", installed);
   addEventListener("beforeinstallprompt", () => { if (state().installed) { keep({ installed: false }); paint(); } }); // Chrome only offers it when it isn't installed (any more)
   paint();
-  return { actions, closed, start };
+  return { actions, closed, start, reminds, inApp };
 }

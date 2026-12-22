@@ -235,4 +235,5 @@ assert.equal(popupDue({ lastClosed: T1 - H1 + 1 }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - H1 }, T1), true);
 assert.equal(popupDue({ lastClosed: T1 - 5 * H1, lastShown: T1 - H1 + 1 }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - 48 * H1, installed: true }, T1), false);
+assert.equal(popupDue({ lastClosed: T1 - 48 * H1, off: true }, T1), false);
 console.log("logic ok");
