@@ -48,7 +48,8 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Food trucks: open until, times, "was here", "sold out", none | plan and time | Food trucks (also turns their switch on) |
 | "Usually full", "Fills up today", no usual level | forecast | Forecast |
 | Everyone's stars, "Rate" | ratings of the sync service | Everyone's ratings |
-| Weather on the map: clear, cloudy, rain, heavy rain, snow, possible fog, with the chip | `weather.json`, now and today only | 3D map, Weather |
+| Weather box on the map: clear, cloudy, rain, heavy rain, snow, possible fog, dry | `weather.json`, now and today only | 3D map, Weather |
+| Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |
 | No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |
 | Weather only for now | another time picked on the map | 3D map, Weather: Light rain, then Another day: Next weekday |
 | Photo missing: the building's model instead | photo doesn't load | Pictures: Photos on this page fail |

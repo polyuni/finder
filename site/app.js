@@ -5,7 +5,7 @@ import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, roomTitle, getJSON, withExt
 import { nowMs, nowDate } from "./clock.js";
 import { SEASONS, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
-import { forcedSky, weatherNow, weatherText } from "./weather.js";
+import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
 import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
@@ -804,8 +804,10 @@ V.saved = () => {
 const LAND = { Zentrum: "zentrum", "Hönggerberg": "hoenggerberg", Irchel: "irchel", Oerlikon: "oerlikon" }, C3 = { g: ["#1fb573", "#4fe39b"], a: ["#f6a93b", "#ffb84d"], r: ["#ef6a50", "#ff6a52"], n: ["#b4bac6", "#c9d2e4", null, .3] };
 // what the season turns on in the 3D campus (seasons.js)
 const look3 = () => seasonLook(NOWD);
-// The weather for the map: only for the current half hour of today, else null
-const mapWeather = () => (S.wx || forcedSky()) && isNow(S.t) ? weatherNow(RAW.weather, S.mapc) : null;
+// The weather for the map: only for the current half hour of today, else null. The box always says it; what the 3D
+// scene makes of it (mapWeather) can be switched off in the settings
+const measured = () => isNow(S.t) ? weatherNow(RAW.weather, S.mapc) : null;
+const mapWeather = () => S.wx || forcedSky() ? measured() : null;
 // The light of the 3D scene at minute t of a day (now: this very moment): sun, dusk, street lights and weather
 const light3 = (now, day, t, weather, fresh) => {
   const [y, m, d] = day.split("-").map(Number), sky = skyAt(now ? NOWD : new Date(y, m - 1, d, 0, t)), dark = document.documentElement.dataset.mode === "dark";
@@ -816,8 +818,14 @@ const snowOn = () => {
   const w = mapWeather(); if (w?.forced) return w.sky === "snow";
   return S.snow ?? (w?.sky || w?.rain === 0 ? w.sky === "snow" : !!look3().snowfall);
 };
-const wxChip = () => { const el = $("#wxchip"), w = mapWeather(); if (!el) return; el.hidden = !w; if (w) el.innerHTML = `${ic(WXICON[w.sky] || "moon")}<b>${weatherText(w)}</b><small>${hm2(w.time)}</small>`; };
-const WXICON = { clear: "sun", cloudy: "cloud", fog: "cloud", rain: "rain", heavy_rain: "rain", snow: "flake" }, hm2 = (t) => { const d = new Date(t); return hm(d.getHours() * 60 + d.getMinutes()); };
+// The weather box on the map: a picture, how warm, what it's like and when that was measured
+const WXICON = { clear: ["sun", "or"], cloudy: ["cloud", ""], fog: ["cloud", ""], rain: ["rain", "bl"], heavy_rain: ["rain", "bl"], snow: ["flake", "bl"] };
+const wxBox = () => {
+  const el = $("#wxbox"), w = measured(); if (!el) return;
+  el.hidden = !w; if (!w) return;
+  const [icon, tone] = WXICON[w.sky] || ["moon", "vi"], at = new Date(w.time), time = hm(at.getHours() * 60 + at.getMinutes()), temp = weatherTemp(w), word = weatherWord(w);
+  el.innerHTML = `<span class="sic ${tone}">${ic(icon)}</span><span class="st"><b>${temp || word}</b><small>${[temp && word, time].filter(Boolean).join(" · ")}</small></span>`;
+};
 const inB = (kind, b) => kind === "study" ? D.spaces.filter((s) => s.b === b && ofUni(s)) : kind === "rooms" ? D.rooms.filter((r) => r.b === b && ofUni(r)) : D.mensas.filter((m) => m.b === b && m.meal === S.meal && ofUni(m));
 const mday = () => S.md, noMenu = () => `No menu ${dayWord(S.md)}`;
 const cheap = (b) => { const p = inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && !d.w && d.p?.[S.pg] > 4).map((d) => d.p[S.pg])); return p.length ? Math.min(...p) : null; };
@@ -861,7 +869,7 @@ const MDOCK = { study: ["Study places", "place", "places"], rooms: ["Classrooms"
 const mdock = () => { const [t, one, many] = MDOCK[S.mapk], n = spots().length; return `<div class="mdock"><span class="tx"><b>${t}</b><small>${plural(n, one, many)} · ${esc(S.mapc)}</small></span></div>`; };
 const LEG = { study: [["g", "Room"], ["a", "Filling up"], ["r", "Full"], ["n", "No count"]], rooms: [["g", "Many free"], ["a", "A few"], ["r", "None"]], mensa: [["g", "Open"], ["n", "Closed"]] };
 const FIG = `<svg viewBox="0 0 38 56" aria-hidden="true"><ellipse cx="19" cy="51" rx="13" ry="4" fill="rgba(16,19,27,.3)"/><path d="M19 22c-7 0-9 12-10 27 5 3 15 3 20 0-1-15-3-27-10-27z" fill="#12a066" class="fo" stroke-width="2.500"/><circle cx="19" cy="13" r="9.500" fill="#12a066" class="fo" stroke-width="2.500"/></svg>`;
-V.map = () => `<div class="mapv" id="mv"><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>Building the campus</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><p class="chip wxchip" id="wxchip" title="Weather: MeteoSwiss" hidden></p>
+V.map = () => `<div class="mapv" id="mv"><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>Building the campus</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><div class="wxbox" id="wxbox" role="group" aria-label="Weather now" hidden></div>
   <div class="mside"><button class="mhide" type="button" data-act="mhide" aria-label="Hide panel" aria-expanded="true">${ic("left")}<span class="mhl"><span class="t1">${ic("map")}Full map</span><span class="t2">${ic("list")}Show list</span></span></button><div class="msin"><div class="mtop"><div class="seg3" role="group" aria-label="Show on the map">${[["study", "Study places", "book"], ["rooms", "Classrooms", "board"], ["mensa", "Mensa", "fork"]].map(([v, t, i]) => `<button type="button" data-sub="mapk:${v}" data-k="mapk:${v}" aria-pressed="${S.mapk === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div><div class="camp" role="group" aria-label="Campus">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${img(campPic(c), "", "", true, 400, 300)}<span>${c}</span></button>`).join("")}</div></div><div class="mlow"><div class="mnear${S.mapk === "mensa" ? " mm" : ""}">${S.mapk === "mensa" ? `<div class="seg2" role="group" aria-label="Show">${[["dishes", "Dishes", "fork"], ["mensas", "Mensas", "house"]].map(([v, t, i]) => `<button type="button" data-act="mmv" data-v="${v}" aria-pressed="${S.mmv === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div>` : `<span class="sic gr">${ic("nav")}</span><div class="st"><b>Nearest to you</b><small>${S.geo ? "Live location" : "Home base"}</small></div>`}<span class="sp2"></span><div class="spill"><button type="button" class="fh" data-act="mfav" aria-pressed="${!!S.mfav}" aria-label="Favorites first">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="map">${ic("nav")}${(sortsOf("map")[1].find(([v]) => v === S.msortm) || SORTS.map[1][0])[1]}${ic("down")}</button></div></div>${only()}<div class="mlist" id="mlist">${S.mapk === "mensa" && S.mmv === "dishes" ? mapDishes() : spots().map(li).join("") || `<p class="none-yet-s">Nothing of this kind on this campus.</p>`}</div></div></div>${mdock()}</div>
   <div class="mzoom"><button type="button" data-zoom="1.5" aria-label="Zoom in">${ic("plus")}</button><button type="button" data-zoom="0.667" aria-label="Zoom out">${ic("minus")}</button><button type="button" data-zoom="turn" aria-label="Turn the map">${ic("turn")}</button><button type="button" data-zoom="me" aria-label="Go to where I am">${ic("me")}</button></div></div>`;
 let E3 = null, cv3 = null, raf3 = 0, seq3 = 0; const smallMap = () => innerWidth <= 760, jsFile = {};
@@ -874,13 +882,14 @@ const geoDoor = () => { if (!S.geo || !E3?.q) return null; const M = E3.q.M, [e,
 const fit = (L) => { const P = L.map((b) => E3.q.M.spots[b]).filter(Boolean), mid = (i) => P.map((p) => p[i]).sort((a, b) => a - b)[P.length >> 1], m = P.length ? [mid(0), mid(1)] : [0, 0], N = P.filter((p) => Math.hypot(p[0] - m[0], p[1] - m[1]) < 620), x = N.map((p) => p[0]), y = N.map((p) => p[1]), w = Math.max(...x) - Math.min(...x), h = Math.max(...y) - Math.min(...y), s = smallMap(); if (s && D.b[S.at]?.c === S.mapc && door3) { const a = door3; return { x: a[0] + 60, y: a[1] - 40, d: 1750, az: 20, tilt: 52 }; } return N.length ? { x: (Math.max(...x) + Math.min(...x)) / 2, y: (Math.max(...y) + Math.min(...y)) / 2, d: Math.min(s ? 2700 : 2000, Math.max(850, Math.hypot(w, h) * (s ? 2.7 : 1.75) + 260)), az: 20, tilt: s ? 52 : 46 } : { x: 0, y: 0, d: 1800, az: 20, tilt: 46 }; };
 let cardH = 92;
 const sizeMap = () => { const el = $("#gl"); if (!el || !E3) return; const s = smallMap(); E3.size(el.clientWidth, el.clientHeight, s ? [0, Math.round((170 - 206 - cardH) / 2)] : [el.clientWidth > 900 ? 195 : 0, -24]); };
-const paintMap = (fresh) => { const t = {}; for (const b of spots().sort((a, b) => (state(b)[0] === "n") - (state(a)[0] === "n"))) { const [k, p] = state(b); t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]]; } E3.tint(t, fresh); light3(isNow(S.t), S.date || todayIso(), S.t, mapWeather(), fresh); E3.snowy = snowOn() ? 1 : 0; wxChip(); if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240); if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }  };
+const paintMap = (fresh) => { const t = {}; for (const b of spots().sort((a, b) => (state(b)[0] === "n") - (state(a)[0] === "n"))) { const [k, p] = state(b); t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]]; } E3.tint(t, fresh); light3(isNow(S.t), S.date || todayIso(), S.t, mapWeather(), fresh); E3.snowy = snowOn() ? 1 : 0; wxBox(); if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240); if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }  };
 const drawPins = () => { const el = $("#pins"); if (!el) return; el.innerHTML = spots().map((b) => `<button class="pin ${state(b)[0]}${S.mapb === b ? " on" : ""}" type="button" data-pin="${b}" aria-label="${esc(spotName(b))}: ${state(b)[3]}">${pinIn(b)}</button>`).join("") + (door3 ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>` : ""); $$(".meter", el).forEach((m) => m.classList.add("in")); wide3 = null; placePins(); };
 let wide3 = null, door3 = null;
 // where a label may go when its own spot is taken: a little up or sideways first, then further
 const NUDGE = [[0, 0], [0, -16], [-.3, 0], [.3, 0], [-.3, -16], [.3, -16], [0, -32], [-.6, 0], [.6, 0], [-.6, -32], [.6, -32], [0, -56]];
 const placePins = () => {
   const el = $("#pins"); if (!el || !E3?.q) return; const P = $$(".pin", el); wide3 ??= new Map(P.map((p) => { p.classList.remove("mini"); return [p, $(".b", p).offsetWidth || 40]; })); const used = [];
+  const wx = $("#wxbox"); if (wx?.offsetWidth) used.push([wx.offsetLeft - 4, -99, wx.offsetLeft + wx.offsetWidth + 24, wx.offsetTop + wx.offsetHeight]); // labels keep clear of the weather box, and don't move up behind the header
   const me = $(".me", el); if (me && door3) { const w = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(w ? w.at : door3)); if (w) { me.classList.toggle("go", w.k < 1); me.classList.toggle("there", w.k >= 1); const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * w.k))} min`, o = $("b", me); if (o.textContent !== v) o.textContent = v; } else me.className = "me"; me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; for (const r of $$(".rl", el)) { const q = E3.point(door3[0] + +r.dataset.r * .707, door3[1] - +r.dataset.r * .707); r.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; }
     // the live marker comes first: no label may cover it
     if (x > -40 && y > -60 && x < innerWidth + 40 && y < innerHeight + 60) used.push([x - 22, y - (me.classList.contains("go") ? 96 : 62), x + 22, y + 4]); }
@@ -942,7 +951,7 @@ const bandWatch = () => { const box = $("#band3"); if (!box) return; bandSeen?.d
 document.addEventListener("input", (e) => { if (e.target.id !== "bandT") return; const el = e.target, t = +el.value; el.closest(".sl").style.setProperty("--v", (t - el.min) / (el.max - el.min)); el.setAttribute("aria-valuetext", bandLab(t)); $("#bandL").textContent = bandLab(t); bandPaint(false); });
 addEventListener("resize", () => { if (S.tab === "home") bandSize(); });
 const startMap = async () => {
-  wxChip();
+  wxBox();
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
     await Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
@@ -1343,7 +1352,7 @@ const prefsHtml = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.s
     <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>`)}
   ${smallMap() ? sec("app", "Phone app", appRows()) : ""}
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
-  ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain, snow and fog as measured right now</small></span><i class="sw2"></i></button></div>`)}</form>
+  ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button></div>`)}</form>
   ${syncHtml()}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
   ${sec("about", "About", `${aboutHtml()}${dataHtml()}`)}</div></div>`; };
