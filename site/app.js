@@ -305,11 +305,24 @@ const campLabel = (k) => { const a = AREAS.find(([x]) => x === S[CAMPK[k]]), b =
 const pkList = (k) => { const src = k === "rooms" ? D.rooms : k === "mensa" ? D.mensas : k === "at" ? Object.keys(D.b).map((b) => ({ b })) : D.spaces; const L = [...new Set(src.filter(ofUni).map((x) => x.b))].filter((b) => D.b[b]); return L.sort((x, y) => (!render3(y) - !render3(x)) || x.localeCompare(y)); };
 const pkCount = (n) => `${plural(n, "building")}${n > 12 ? ", scroll for more" : ""}`;
 const pkHtml = (k) => { const ak = S.pka ?? S[CAMPK[k]] ?? "", cur = k === "at" ? S.at : S[BFK[k]], L = pkList(k), here = (b) => !ak || areaOf(b) === ak; return `<div class="pkh"><h3>${k === "at" ? "Pick a building" : "Campus and building"}</h3><button type="button" class="pkx" data-act="pkclose" aria-label="Close">${ic("x")}</button></div><p class="pkcur">${esc(k === "at" ? `Now: ${btitle(S.at)}` : campLabel(k))}</p><div class="pkuni" role="group" aria-label="University">${[["", "Both"], ["eth", "ETH"], ["uzh", "UZH"]].map(([v, t]) => `<button type="button" data-act="pkuni" data-v="${v}" data-for="${k}" aria-pressed="${S.uni === v}">${t}</button>`).join("")}</div><div class="pkcamp">${[["", "All"], ...AREAS].filter(([v]) => !v || !S.uni || (v === "uz" ? S.uni === "uzh" : v === "ez" || v === "hb" ? S.uni === "eth" : true)).map(([v, t]) => `<button type="button" data-act="pkarea" data-for="${k}" data-v="${v}" aria-pressed="${ak === v}"><span class="pp">${v ? img(render3(AREAPIC[v]) || render3("HG"), "", "") : `<span class="c4">${["HG", "HPH", "Y15", "OCT"].map((b) => `<img src="${render3(b)}" alt="">`).join("")}</span>`}</span><small>${t}</small></button>`).join("")}</div><label class="pks">${ic("find")}<input id="pksearch" type="search" placeholder="Search a building, e.g. HG or CAB" autocomplete="off" data-for="${k}"></label><div class="pkgrid" id="pkgrid">${L.map((b) => `<button type="button" data-act="pkb" data-for="${k}" data-v="${b}" data-q="${esc((b + " " + bname(b)).toLowerCase())}" data-here="${here(b)}"${here(b) ? "" : " hidden"} aria-pressed="${cur === b}">${render3(b) ? `<img src="${render3(b)}" alt="" loading="lazy">` : bfill(b)}<b>${esc(b)}</b></button>`).join("")}</div><p class="pkn" id="pkn">${pkCount(L.filter(here).length)}</p>`; };
-const ctlHead = (k, note = "", tabs = "") => { const [sk, L] = SORTS[k], cur = L.find(([v]) => v === S[sk]) || L[0], fav = S[sk] === "fav", n = fcount(k), b = S[BFK[k]];
-  return `<div class="ctl2${tabs ? " mn" : ""}"><div class="ctlA"><button type="button" class="campcard" data-act="campsheet" data-for="${k}">${b && render3(b) ? `<img class="c1" src="${render3(b)}" alt="">` : `<span class="c4">${["HG", "HPH", "Y15", "OCT"].map((x) => `<img src="${render3(x)}" alt="" width="20" height="20">`).join("")}</span>`}<span class="st"><small>CAMPUS AND BUILDING</small><b>${esc(campLabel(k))}</b></span><span class="cv">${ic("down")}</span></button>
-  <button type="button" class="fbtn3${n ? " on" : ""}" data-act="fsheet" data-for="${k}" aria-label="Filters${n ? `, ${n} on` : ""}">${ic("filter")}<span class="ft">Filters</span>${n ? `<b>${n}</b>` : ""}</button></div>
-  <div class="sortpill"><button type="button" class="fh" data-act="favfirst" data-for="${k}" aria-pressed="${fav}" aria-label="Favorites first">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="${k}"><small>Sort</small>${ic(cur[2])}<span>${fav ? "Favorites" : cur[1]}</span>${ic("down")}</button></div>
-  <p class="ctlC"><span class="sic gr">${ic(fav ? "heart" : cur[2])}</span><b>${fav ? "Favorites first" : `${cur[1]}${cur[0] === "near" ? " to you" : ""}`}</b><span class="sepd">·</span><span>${S.geo ? "Live location" : "Home base"}</span></p>${tabs}${note ? `<div class="ctlN">${note}</div>` : ""}</div>`; };
+// Page title: icon, name and the campus and building button (Study places, Classrooms, Mensa, Trends)
+const titleRow = (k, icon, name) => {
+  const b = S[BFK[k]], area = AREA[S[CAMPK[k]]] || "", place = b || area;
+  return `<div class="tl1${area && !b && name.length > 8 ? " long" : ""}">${ic(icon)}<h1>${name}</h1><span class="in onlyd">in</span>
+      <button type="button" class="cmp" data-act="campsheet" data-for="${k}" aria-label="Campus and building: ${esc(place || "all")}">${ic("pin")}<span class="onlyd">${esc(b && k === "trends" ? btitle(b) : place || "All campuses")}</span><span class="onlyp">${esc(place || "All")}</span>${ic("down")}</button></div>`;
+};
+const filterBtn = (k) => { const n = fcount(k); return `<button type="button" class="fbtn3${n ? " on" : ""}" data-act="fsheet" data-for="${k}" aria-label="Filters${n ? `, ${n} on` : ""}">${ic("filter")}<span class="ft">Filters</span>${n ? `<b>${n}</b>` : ""}</button>`; };
+const sortBox = (k) => {
+  const [sk, L] = SORTS[k], cur = L.find(([v]) => v === S[sk]) || L[0], fav = S[sk] === "fav";
+  return `<div class="sortpill"><button type="button" class="fh" data-act="favfirst" data-for="${k}" aria-pressed="${fav}" aria-label="Favorites first">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="${k}"><small>Sort</small>${ic(fav ? "heart" : cur[2])}<span>${fav ? "Favorites" : cur[1]}</span>${ic("down")}</button></div>`;
+};
+// Classrooms: shorter / longer, the same steps as in the filters
+const DURS = [60, 120, 180, 240];
+const durStep = (n, label) => { const v = n < 0 ? DURS.filter((x) => x < S.dur).at(-1) : DURS.find((x) => x > S.dur); return `<button type="button" class="cb${n > 0 ? " flip" : ""}" data-act="durstep" data-v="${v ?? S.dur}" data-k="dur${n}" aria-label="${label}"${v ? "" : ` aria-disabled="true"`}>${ic("left")}</button>`; };
+const durPick = () => `<div class="wk2 onlyd" role="group" aria-label="Free for at least">${durStep(-1, "Shorter")}<div class="wt"><small>FREE FOR AT LEAST</small><b aria-live="polite">${SAY.dur(S.dur)}</b></div>${durStep(1, "Longer")}</div>`;
+const PAGE = { study: ["book", "Study places"], rooms: ["board", "Classrooms"], mensa: ["fork", "Mensa"] };
+const ctlHead = (k, note = "", tabs = "") => `<div class="trh pgh">${titleRow(k, ...PAGE[k])}
+    <div class="tr2">${k === "rooms" ? durPick() : ""}${tabs}${sortBox(k)}${filterBtn(k)}</div></div>${note ? `<div class="pgn">${note}</div>` : ""}`;
 const SX = `<button class="bsx" type="button" data-act="sheetx" aria-label="Close">${ic("x")}</button>`;
 const sheetIn = (html) => `<i class="grab"></i>${/class="(pkx|mpx)"/.test(html) ? "" : SX}${html}`;
 const sheetFill = (html) => { const b = $("#bsheet"); if (b) b.innerHTML = sheetIn(html); };
@@ -653,12 +666,11 @@ const weekPick = (W) => {
 };
 // Page title: name, campus and building, Study places / Classrooms, the week, filters
 const trendTop = (pred) => {
-  const W = trendDays(), n = fcount("trends"), place = S.tb || (S.tra ? AREA[S.tra] : "");
-  return `<div class="trh"><div class="tl1">${ic(pred ? "spark" : "trend")}<h1>${pred ? "Prediction" : "Trends"}</h1><span class="in onlyd">in</span>
-      <button type="button" class="cmp" data-act="campsheet" data-for="trends" aria-label="Campus and building: ${esc(place || "all")}">${ic("pin")}<span class="onlyd">${esc(S.tb ? btitle(S.tb) : place || "All campuses")}</span><span class="onlyp">${esc(place || "All")}</span>${ic("down")}</button></div>
+  const W = trendDays();
+  return `<div class="trh">${titleRow("trends", pred ? "spark" : "trend", pred ? "Prediction" : "Trends")}
     <div class="tr2"><div class="seg2" role="group" aria-label="Trends for">${[["places", "Study places"], ["rooms", "Classrooms"]].map(([v, t]) => `<button type="button" data-sub="tr:${v}" data-k="tr:${v}" aria-pressed="${S.tr === v}">${t}</button>`).join("")}</div>
       ${weekPick(W)}
-      <button type="button" class="fbtn3${n ? " on" : ""}" data-act="fsheet" data-for="trends" aria-label="Filters${n ? `, ${n} on` : ""}">${ic("filter")}<span class="ft">Filters</span>${n ? `<b>${n}</b>` : ""}</button></div></div>`;
+      ${filterBtn("trends")}</div></div>`;
 };
 
 // 01: the big number at the chosen time, next to the graph of the day
@@ -1280,6 +1292,7 @@ const ACT = {
   find() { if (ask.classList.contains("float")) return unfloat(); document.body.append(ask); ask.classList.add("float"); q.focus(); },
   saved() { if (S.tab === "saved") go(`#${S.prev || "home"}`); else go("#saved"); },
   theme(b) { look(b.dataset.v === "auto" ? "" : b.dataset.v); setTimeout(reprefs, 50); },
+  durstep(b) { set("dur", b.dataset.v); render(b.dataset.k, `Free for at least ${SAY.dur(S.dur)}`); },
   fsheet(b) { const k = b.dataset.for; sheetOpen(fsheetHtml(k), "fs", b); $("#bsheet").dataset.k = k; },
   sheetdone() { sheetClose(); render(); },
   favfirst(b) { const [sk] = SORTS[b.dataset.for]; set(sk, S[sk] === "fav" ? "near" : "fav"); render(); },
