@@ -148,7 +148,7 @@ const opt = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}"${String
 const field = (label, key, list, v, cls = "") => `<label class="field ${cls}"><span>${label}</span><select data-set="${key}" data-k="${key}">${opt(list, v)}</select></label>`;
 const subs = (label, key, list) => `<div class="subs" data-subs="${key}" role="group" aria-label="${label}">${list.map(([v, t, n]) => `<button type="button" data-sub="${key}:${v}" data-k="${key}:${v}" aria-pressed="${String(S[key]) === String(v)}">${t}${n == null ? "" : ` <span class="num">${n}</span>`}</button>`).join("")}</div>`;
 const days = () => D.days.map((d, i) => [i, `${DAYNAMES[i].slice(0, 3)} ${+d.slice(8)}`]);
-const dayWord = (i) => i === WD ? "today" : `on ${DAYNAMES[i]}`;
+const dayWord = (i) => i === WD && D.days[0] === weekDates(iso(NOWD))[0] ? "today" : `on ${DAYNAMES[i]}`;
 
 /* ---- One shape for everything: the rounded bar that fills up, and the slider with the same shape ---- */
 const tone3 = (p) => p == null ? "n" : p >= 80 ? "r" : p >= 50 ? "a" : "g";
