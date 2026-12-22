@@ -1122,6 +1122,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .ce { margin: 10px 0 14px; }
 .cert { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border: 1px solid color-mix(in srgb, var(--link) 40%, transparent); border-radius: var(--pill); background: var(--link-bg); color: var(--link); font-size: 12px; font-weight: 800; white-space: nowrap; }
 .cert>span { display: flex; align-items: flex-end; gap: 2px; }
+.certs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.certs small { font-size: 12px; font-weight: 700; color: var(--text-muted); }
 .cert i { width: 5px; border-radius: 2px; background: currentColor; }
 .cert i.o { opacity: .25; }
 .pq { display: flex; margin-top: auto; border-top: 1px solid var(--border); }

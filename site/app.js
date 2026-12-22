@@ -460,12 +460,20 @@ const weekGrid = () => {
     ${legend("onlyp")}`;
 };
 
-// How sure the usual level is: one bar for each past day it is made of (up to five).
-// TODO(data): a certainty in percent, as in the design; forecast.json has only the number of days counted
+// How sure the usual level is: a percentage (design .cert, a bar for every 20%) and the past days it is made of.
+// TODO(data): forecast.json has no certainty yet, so this shows "–". Proposed, in scripts/forecast.py for each weekday:
+//   certainty = 100 * min(1, n / 8) * (1 - min(1, mad / 25))
+//   n = past days used, mad = mean distance in points between those days' counts and the forecast, 08:00 to 20:00.
+// Written as "certainty": [Mon..Sun: pct|null] for each space, it shows here without further changes.
+const certainty = (L, wd) => avgOf(L, (s) => s.fc?.certainty?.[wd] ?? null);
+const certPill = (c) => {
+  const bars = [5, 6.5, 8, 9.5, 11].map((h, i) => `<i${c != null && c > i * 20 ? "" : ` class="o"`} style="height:${h}px"></i>`).join("");
+  return `<span class="cert"${c == null ? ` title="Not calculated yet"` : ""}><span aria-hidden="true">${bars}</span>Certainty ${c == null ? "–" : `${Math.round(c)}%`}</span>`;
+};
 const cert = (L, wd) => {
-  const n = S.tr === "rooms" ? 5 : Math.round(avgOf(L, (s) => s.fc?.n?.[wd] ?? null) ?? 0); if (!n) return "";
-  const bars = [5, 6.5, 8, 9.5, 11].map((h, i) => `<i${i < n ? "" : ` class="o"`} style="height:${h}px"></i>`).join("");
-  return `<span class="cert"><span aria-hidden="true">${bars}</span>${S.tr === "rooms" ? "From the bookings" : `From ${plural(n, "past day")}`}</span>`;
+  if (S.tr === "rooms") return `<span class="cert">From the bookings</span>`;
+  const n = Math.round(avgOf(L, (s) => s.fc?.n?.[wd] ?? null) ?? 0); if (!n) return "";
+  return `<span class="certs">${certPill(certainty(L, wd))}<small>From ${plural(n, "past day")}</small></span>`;
 };
 
 // Calmest day: the day with the lowest level from 8 to 20, its hours, and all days next to each other

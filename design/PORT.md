@@ -194,7 +194,8 @@ On purpose not like the design:
   Today's line is `--accent` (was `--link`), like in the design.
 - Heat colors are `.q1`-`.q5` (design `.c1`-`.c5`; `.c1`/`.c4` are the campus
   pictures live). Classrooms: one row for each building, Mon-Fri.
-- "Certainty" shows how many past days the level comes from, not a percentage.
+- "Certainty" shows "–" until forecast.json has a percentage (TODO(data) at
+  `certainty()`); next to it: how many past days the level comes from.
 
 ## Section 7 port notes (Main page)
 
