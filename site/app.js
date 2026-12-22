@@ -844,6 +844,12 @@ const showCard = (b) => {
   const by = up < 0 || c.height > v.height - 2 * pad ? up : Math.max(0, down);
   if (Math.abs(by) > 1) box.scrollBy({ top: by, behavior: calm.matches ? "auto" : "smooth" });
 };
+// Runs fn when the card's fold-out animation is over (or after a second, if there is none)
+const whenOpen = (el, fn) => {
+  const fold = $(".in", el); let t = 0;
+  const end = (e) => { if (e && e.propertyName !== "grid-template-rows") return; clearTimeout(t); fold.removeEventListener("transitionend", end); fn(); };
+  fold.addEventListener("transitionend", end); t = setTimeout(end, 1000);
+};
 const pick = (b, from) => {
   if (S.mapb === b && (from === "list" || from === "pin") && !(smallMap() && !$("#bsheet.mpop"))) b = null;
   S.mapb = b || null; const exp = !smallMap(); for (const e of $$("#mlist [data-li]")) if (e.classList.contains("on") || e.dataset.li === b) { const on = e.dataset.li === b; let h = ""; if (on && exp) { const tmp = document.createElement("div"); tmp.innerHTML = li(e.dataset.li); h = $(".in>div", tmp).innerHTML; } $(".in>div", e).innerHTML = h; e.classList.toggle("on", on); $("button", e).setAttribute("aria-expanded", on && exp); }
@@ -851,7 +857,7 @@ const pick = (b, from) => {
   if (from === "show") { const mv = $("#mv"); if (mv && !mv.classList.contains("sidehid")) { mv.classList.add("sidehid"); const hb = $(".mhide"); if (hb) { hb.setAttribute("aria-expanded", "false"); hb.setAttribute("aria-label", "Show panel"); } setTimeout(() => { listHeight(); if (E3) { sizeMap(); E3.dirty = true; force3 = 1; } }, 380); } }
   else if (b && smallMap() && from !== "swipe") { sheetOpen(`<button type="button" class="mpx" data-act="pkclose" aria-label="Close">${ic("x")}</button><div class="mpop li on" data-li="${b}">${xcard(b)}</div>`, "mpop"); requestAnimationFrame(() => $$("#bsheet .meter").forEach((m) => m.classList.add("in"))); }
   else if (!b && smallMap() && $("#bsheet.mpop")) sheetClose();
-  const el = $(`[data-li="${b}"]`), box = $("#mlist"); if (el && from !== "swipe") { if (smallMap()) box.scrollTo({ left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior: calm.matches ? "auto" : "smooth" }); else setTimeout(showCard, 420, b); }
+  const el = $(`[data-li="${b}"]`), box = $("#mlist"); if (el && from !== "swipe") { if (smallMap()) box.scrollTo({ left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior: calm.matches ? "auto" : "smooth" }); else whenOpen(el, () => showCard(b)); }
   if (!E3?.q) return; E3.follow = null; for (const p of $$(".pin")) { const on = p.dataset.pin === b; if (on || p.classList.contains("on")) { p.classList.toggle("on", on); p.innerHTML = pinIn(p.dataset.pin); $$(".meter", p).forEach((m) => m.classList.add("in")); } } wide3 = null;
   if (b) { const s = E3.q.M.spots[b]; E3.hop(b); E3.way(walkable(b) ? S.at : null, b); if (s) { const w = E3.q.way, a = w && w.n < 900 && door3 ? door3 : s, far = Math.hypot(a[0] - s[0], a[1] - s[1]); const k = smallMap() ? .72 : .5; E3.fly({ x: s[0] * k + a[0] * (1 - k), y: s[1] * k + a[1] * (1 - k), d: Math.max(smallMap() ? 1150 : 760, far * (smallMap() ? 5 : 2.5) + 420) }); }
     // a place without a count: the little figure walks there and the card says how long it takes and how many seats there are
@@ -941,7 +947,7 @@ const DETAIL = {
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(s.name)}</h2>${s.u ? `<a class="btn web" href="${esc(s.u)}" target="_blank" rel="noopener">${ic("globe")}Website</a>` : ""}</div><p class="xs">${esc(s.sub || s.b)} · ${esc(bname(s.b))}</p>
       ${c ? `<div class="xshut">${shutTag(c)}${s.s ? `<span>${s.s} seats</span>` : ""}</div>` : p == null ? `<div class="big3 n"><b>${s.s ? `${s.s} seats` : "Not counted"}</b></div><p class="xs">${s.uni === "uzh" && s.t === "Zentralbibliothek" ? "The ZB shows its count on its home page; right now it shows none." : "Nobody counts how full it is right now."}${usual(s, NOW) != null ? ` Usually ${usual(s, NOW)}% full at this time.` : ""}</p>`
         : `<div class="big3 ${tone3(p)}"><b>${100 - p}% free</b><small>${note}</small></div><div class="xbar ${tone3(p)}">${meter(p)}</div><p class="xs">${s.s ? `${Math.round(s.s * (1 - p / 100))} of ${s.s} seats free.` : ""}${was != null ? ` Was ${was}% full at ${hm(NS * 30 - 30)}.` : ""}</p>`}
-      ${C.some((v) => v != null) || U.some((v) => v != null) ? `<div class="tcard"><div class="tch"><b>Trend ${isToday() ? "today" : dayWord(S.tday)}</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${placeChart(s, T, C, U)}</div>` : ""}
+      ${!c?.to && (C.some((v) => v != null) || U.some((v) => v != null)) ? `<div class="tcard"><div class="tch"><b>Trend ${isToday() ? "today" : dayWord(S.tday)}</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${placeChart(s, T, C, U)}</div>` : ""}
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", c ? shutText(c) : "Opening hours", hrs.length ? hrs.map(esc).join("<br>") + (s.n ? "<br>Day and night with an ETH card" : "") : "On the library’s page")}${s.s ? gk("chair", `${s.s} seats`, "") : ""}${s.q.filter((q) => FEAT[q]).map((q) => gk(FEAT[q][0], FEAT[q][1], "")).join("")}</ul>
       ${also.length ? `<h3 class="gkh">Close to it</h3><ul class="rlist">${also.map((x) => [x, closedAt(x) ? null : x.pct, closedAt(x)]).map(([x, xp, xc]) => `<li><i class="dot ${tone3(xp)}"></i><a href="#place-${x.i}">${esc(x.name)}</a><small>${esc(near(x.b))}</small><em class="${tone3(xp)}">${xc ? shutText(xc) : xp == null ? (x.s ? `${x.s} seats` : "") : `${100 - xp}% free`}</em></li>`).join("")}</ul>` : ""}
       ${pfoot(s.b, s.key, s.name, "study")}</div>`;
