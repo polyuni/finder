@@ -117,6 +117,8 @@ async function part(name, step) {
   await page.evaluate(() => document.querySelector("[data-texit]").click()); await page.waitForTimeout(1200);
   const left = await page.evaluate(() => [location.search, !!window.testMode, !!document.querySelector("#testmode"), Object.keys(localStorage).filter((k) => k.startsWith("test:")).length, document.querySelectorAll("#foot .testnote").length]);
   check(JSON.stringify(left) === '["",false,false,0,1]', `after Exit: ${left}`);
+  check(await page.locator("#foot .testnote").isVisible(), "no reminder in the footer");
+  await page.evaluate(() => { document.querySelector("#foot .testnote").scrollIntoView({ block: "center", behavior: "instant" }); }); await page.waitForTimeout(400); await shot("footer-reminder");
   await page.evaluate(() => document.querySelector("#menuBtn").click()); check(await page.locator("#dmenu .testnote").isVisible(), "no reminder in the menu");
   await shot("menu-reminder"); console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); await browser.close();
 }

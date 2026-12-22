@@ -16,7 +16,8 @@
 
   const note = (tag) => Object.assign(document.createElement(tag), { className: "testnote", textContent: REMINDER });
   addEventListener("DOMContentLoaded", () => {
-    document.querySelector("#foot .cr")?.append(note("p"));
+    const p = note("p"); p.style.gridColumn = "1 / -1"; // not in the About part: phones don't show that
+    document.querySelector("#foot .wrap")?.append(p);
     // app.js adds the menu each time it opens
     new MutationObserver((list) => {
       for (const { addedNodes } of list) for (const el of addedNodes) if (el.id === "dmenu") el.append(note("small"));
