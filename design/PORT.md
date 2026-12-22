@@ -200,16 +200,19 @@ On purpose not like the design:
 Lives in part 7 of `site/style.css`; markup in `V.home`, `card()` and
 `bandHtml()` (app.js). On purpose not like the design:
 
+- The hero photo fills the width and runs under the top bar (no framed card);
+  title and search start where the cards start.
 - `#hero.tall` does not clip (`overflow: hidden`): the search results open below
-  the search bar and would be cut off. Only the photo (`.pics`) is rounded.
+  the search bar and would be cut off.
 - Phone search bar: one row as in the design, without the first magnifier (the
   round button already shows it), so both fields fit.
-- The small cards are the Study card (`card()`), so the walking time sits on the
-  photo on desktop, not in the text line.
-- The campus picture is the live 3D model. The legend uses the model's colors
-  (`--map-free`, `--map-mid`, `--map-full`) and turns red at 80%, the "full" level
-  used everywhere else. `heat3()` in app.js has the same stops.
-- `.slider` is a real range input, so it also works with touch and the keyboard.
+- Study cards everywhere: the walking time is on the right of the text line, not on
+  the photo; no update time next to "% full"; bigger bar and taller photo.
+- The big card has no buttons; lunch comes before the classrooms.
+- The campus picture is the live 3D model. Buildings go from green to
+  orange to red (`heat3()` in app.js), red from 80%, the "full" level used
+  everywhere else. There is no legend.
+- The time slider is the shared slider (`.sl`), not the design's thin `.slider`.
 - Footer: the grid is on `footer .wrap`; the 56px / 40px above it is the bottom
   padding of `.view`. The credits and data sources keep their full text.
 - Empty lists: "Reset to now" (`resetBtn()`) shows only when another day or time

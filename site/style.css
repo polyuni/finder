@@ -1310,14 +1310,14 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .tcard .swa.fc { --bg: var(--surface-2); }
 
 /* ==== New design (design/static.html) 7: Main page ==== */
-/* --- hero: framed card. The hero itself must not clip, or the search results would be cut off --- */
-#hero.tall { display: flex; flex-direction: column; justify-content: flex-end; margin: 94px 24px 0; height: 400px; min-height: 0; padding: 32px; border-radius: 28px; color: var(--text); background: var(--surface-2); }
-#hero.tall .pics { border-radius: inherit; }
-:root[data-mode] #hero.tall .pics::after { background: linear-gradient(180deg, transparent 20%, color-mix(in srgb, var(--bg) 88%, transparent)); }
-#hero.tall .lead { position: relative; z-index: 5; bottom: auto; width: auto; margin: 0; }
+/* --- hero: the photo fills the width and runs under the top bar; text and search start where the cards start.
+   The hero itself must not clip, or the search results would be cut off --- */
+#hero.tall { display: flex; flex-direction: column; justify-content: flex-end; height: min(640px, 78vh); min-height: 480px; padding-bottom: 56px; color: var(--text); background: var(--surface-2); }
+:root[data-mode] #hero.tall .pics::after { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 40%, transparent) 45%, color-mix(in srgb, var(--bg) 94%, transparent)); }
+#hero.tall .lead { position: relative; z-index: 5; inset: auto; }
 #hero.tall .lead h1 { font-size: 60px; font-weight: 900; line-height: 1.05; letter-spacing: -1px; text-shadow: none; }
 #hero.tall .lead>p { margin-top: 12px; font-size: 17px; font-weight: 700; color: var(--text); text-shadow: none; }
-#hero.tall~#main { margin-top: 0; }
+#hero.tall~#main { margin-top: 0; border-radius: 0; }
 #hero.tall~#main .view { padding-top: 0; }
 
 /* --- search --- */
@@ -1329,12 +1329,12 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .ask .go { flex: none; background: var(--accent); color: var(--on-accent); }
 
 /* --- summary cards --- */
-.now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
-.now a { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); transition: background .25s; }
+.now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; padding-top: 32px; }
+.now a { display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); transition: background .25s; }
 .now a:hover { background: var(--surface-2); }
 .now span.t { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--accent); }
 .now p { margin: 0; font-size: 15px; font-weight: 800; }
-.now .meter { flex: none; }
+.now .meter { flex: none; height: 12px; border-radius: 6px; }
 
 /* --- section titles --- */
 #hero.tall~#main .head { flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 12px; margin: 36px 0 16px; }
@@ -1348,10 +1348,8 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .duo .big1 .ph { flex: 1; height: auto; min-height: 300px; aspect-ratio: auto; }
 .duo .big1 .pb { flex: none; }
 .duo .big1 h3 { margin: 0; font-size: 26px; letter-spacing: normal; }
-.duo .big1 .line { margin: 0; }
-.duo .big1 .acts { position: relative; z-index: 2; margin-top: 6px; }
 
-/* --- campus band: text, time slider and legend on the left, the campus on the right --- */
+/* --- campus band: text and time slider on the left, the campus on the right --- */
 .band { display: grid; grid-template-columns: 1fr 1.3fr; gap: 28px; margin-top: 40px; padding: 28px; border-radius: 28px; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .band .tx { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .band h2 { font-size: 40px; font-weight: 900; line-height: 1.05; letter-spacing: normal; }
@@ -1362,24 +1360,9 @@ dialog.scope[open]{animation:mpop .22s var(--out)}dialog.scope .grab{display:non
 .band .pic.live canvas { opacity: 1; }
 .band .pic.live img { opacity: 0; }
 
-/* time slider: a thin track with a 22px knob; the input is 34px high so it is easy to grab */
-.slider { width: 100%; margin: 16px 0 0; }
-.slider input { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 34px; margin: 0; background: none; cursor: pointer; }
-.slider input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
-.slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
-.slider input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 22px; height: 22px; margin-top: -8px; border: 3px solid var(--accent); border-radius: 50%; background: var(--bg); }
-.slider input::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border: 3px solid var(--accent); border-radius: 50%; background: var(--bg); }
-/* each label sits under the knob's place for that time (--x: 0 to 1) */
-.slider .ticks { position: relative; height: 18px; margin: 0 11px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
-.slider .ticks span { position: absolute; left: calc(var(--x) * 100%); transform: translateX(-50%); white-space: nowrap; }
-.slider .ticks span:first-child { transform: translateX(-11px); }
-.slider .ticks span:last-child { transform: translateX(calc(11px - 100%)); }
-
-/* legend: chosen time + color scale (same stops as heat3() in app.js) */
-.band .lg { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; gap: 10px 16px; margin: 22px 0; }
-.band .grd { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 220px; max-width: 320px; }
-.band .grd i { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--map-free), var(--map-mid) 50%, var(--map-full) 80%); }
-.band .grd span { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+/* the time slider is the shared one (.sl) */
+.band .sl { width: 100%; margin: 24px 0 22px; }
+.band .slk span:last-child:not(:first-child) { transform: translateX(-50%); }
 
 /* --- footer (every page) --- */
 .wrap.view { padding-bottom: 56px; }
@@ -1395,7 +1378,7 @@ footer p+p { margin-top: 8px; }
 footer p a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 760px) {
-  #hero.tall { margin: 72px 16px 0; height: 360px; padding: 20px; border-radius: 24px; }
+  #hero.tall { height: 500px; min-height: 0; padding-bottom: 28px; }
   #hero.tall .lead h1 { font-size: 34px; }
   #hero.tall .lead>p { font-size: 15px; }
   /* one row: the magnifier is left out here, the round button already shows it */
@@ -1406,14 +1389,13 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
   .ask label .i { display: none; }
   .ask small { white-space: nowrap; }
   .ask .go { width: 48px; height: 48px; }
-  .now { grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+  .now { grid-template-columns: 1fr; gap: 8px; padding-top: 20px; }
+  .now a { padding: 18px; }
   #hero.tall~#main .head { margin: 28px 0 12px; }
-  #hero.tall~#main .head h2 { font-size: 19px; }
+  #hero.tall~#main .head h2 { font-size: 19px !important; }
   .duo { grid-template-columns: 1fr 1fr; gap: 8px; }
   .duo .big1 { grid-column: span 2; grid-row: auto; }
   .duo .big1 .ph { min-height: 180px; border-radius: 18px !important; }
-  .duo .big1 .ph .wchip { display: flex; }
-  .duo .big1 .line .wl { display: none; }
   .duo .big1 h3 { font-size: 19px; }
   .band { grid-template-columns: 1fr; gap: 16px; margin-top: 28px; padding: 18px; border-radius: 24px; }
   .band h2 { font-size: 28px; }

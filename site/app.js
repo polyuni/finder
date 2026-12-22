@@ -214,8 +214,8 @@ V.home = () => {
   return `<div class="wrap view"><div class="now">${tile("study", "book", "Study places", roomy, L.length, "counted places have room", "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, WEEKEND() || NOW >= CLOSE ? 0 : RM.length, "are free for the next hour", WEEKEND() ? "Weekend: see Monday’s free rooms" : "Buildings are closing")}${tile("mensa", "fork", "Mensa", open, ME.length, "mensas are open now", WEEKEND() ? "Weekend: menus for Monday" : "No menus for today")}</div>${only()}
     ${one ? `<div class="head sec0"><h2>Best place right now</h2><a class="btn sm" href="#study">All study places</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>No live count right now</h2><p>${META.updated ? `The last count came in at ${hm(META.updated.getHours() * 60 + META.updated.getMinutes())}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${META.updated.toLocaleDateString("en-GB")}`}.` : "The counts couldn’t be loaded."} The places and their usual levels are still there.</p><div class="nyb"><a class="btn main" href="#study">Look at study places</a>${resetBtn()}</div></div>`}
     ${bandHtml()}
-    ${rooms.length ? `<div class="head sec0"><h2>Free classrooms close by</h2><a class="btn sm" href="#rooms">All free classrooms</a></div><section class="bld" style="margin-top:0"><header>${bpic(hb, "thumb")}<div><h3>${esc(btitle(hb))}</h3><p>${near(hb)}, <strong>${free.filter((r) => r.b === hb).length} free</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, NOW, WD, 1)).join("")}</ul></section>` : homeNone("Free classrooms close by", "No classroom is free right now.")}
-    ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${WEEKEND() ? " on Monday" : ""}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", "No dishes with a photo at this time.")}</div>`;
+    ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${WEEKEND() ? " on Monday" : ""}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", "No dishes with a photo at this time.")}
+    ${rooms.length ? `<div class="head sec0"><h2>Free classrooms close by</h2><a class="btn sm" href="#rooms">All free classrooms</a></div><section class="bld" style="margin-top:0"><header>${bpic(hb, "thumb")}<div><h3>${esc(btitle(hb))}</h3><p>${near(hb)}, <strong>${free.filter((r) => r.b === hb).length} free</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, NOW, WD, 1)).join("")}</ul></section>` : homeNone("Free classrooms close by", "No classroom is free right now.")}</div>`;
 };
 
 /* ---- Study places ---- */
@@ -665,19 +665,20 @@ const loop3 = () => { cancelAnimationFrame(raf3); let t0 = performance.now(); co
 let force3 = 0;
 // home: the whole campus as a 3D model, tinted by how full the study buildings are at the time on the slider
 const bandT0 = () => (WEEKEND() ? 720 : Math.min(1260, Math.max(480, Math.ceil(T0() / 30) * 30)));
-const bandLab = (t) => `${t === bandT0() && !WEEKEND() ? "Now" : WEEKEND() ? "Mon" : "Today"}, ${hm(t === bandT0() && !WEEKEND() ? T0() : t)}`;
+const bandLab = (t) => WEEKEND() ? `Mon, ${hm(t)}` : t === bandT0() ? `Now, ${hm(T0())}` : hm(t);
 const BANDEND = 1290;
-const bandTicks = (t0) => [t0, ...[840, 960, 1080, 1200].filter((t) => t > t0 + 45), BANDEND].map((t) => `<span style="--x:${(t - t0) / (BANDEND - t0)}">${t === t0 && !WEEKEND() ? "Now" : hm(t)}</span>`).join("");
+const bandTicks = (t0) => [t0, ...[840, 960, 1080, 1200].filter((t) => t > t0 + 45)].map((t) => `<span style="--x:${(t - t0) / (BANDEND - t0)}">${t === t0 && !WEEKEND() ? "Now" : hm(t)}</span>`).join("");
 const bandHtml = () => {
   const t0 = bandT0(), dir = document.documentElement.dataset.mode === "dark" ? "bd" : "b";
   return `<section class="band"><div class="tx">
     <h2>See the whole campus at once</h2><p>Drag the time to see which buildings still have room ${WEEKEND() ? "on Monday" : "later today"}.</p>
-    <div class="slider"><input type="range" id="bandT" min="${t0}" max="${BANDEND}" step="30" value="${t0}" aria-label="Time" aria-valuetext="${bandLab(t0)}"><div class="ticks" aria-hidden="true">${bandTicks(t0)}</div></div>
-    <div class="lg"><span class="chip sel" id="bandL">${bandLab(t0)}</span><div class="grd" role="img" aria-label="Color scale: green empty, orange half full, red full"><i></i><span><span>0% empty</span><span>50% half full</span><span>100% full</span></span></div></div>
+    <div class="sl" style="--v:0"><div class="slh"><label for="bandT">Time</label><output id="bandL">${bandLab(t0)}</output></div>
+      <div class="slt"><i></i><input type="range" id="bandT" min="${t0}" max="${BANDEND}" step="30" value="${t0}" aria-valuetext="${bandLab(t0)}"></div>
+      <div class="slk" aria-hidden="true">${bandTicks(t0)}</div></div>
     <a class="btn main" href="#map">${ic("map")}Open the map</a></div>
     <a class="pic" id="band3" href="#map" aria-label="Open the campus map"><img src="img/${dir}/HG.webp" alt="" loading="lazy" onerror="this.src='img/b/HG.webp'"></a></section>`;
 };
-// a building's color: green when empty, orange half full, red from 80% on (j: 0 by day, 1 lit at night). Same stops as .grd
+// a building's color: green when empty, orange half full, red from 80% on (j: 0 by day, 1 lit at night). 80% is "full" everywhere
 const mixHex = (a, b, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
 const heat3 = (p, j) => p == null ? C3.n[j] : p < 50 ? mixHex(C3.g[j], C3.a[j], p / 50) : mixHex(C3.a[j], C3.r[j], Math.min(1, (p - 50) / 30));
 let bandRaf = 0, bandSeen = null;
@@ -694,7 +695,7 @@ const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset
     E3.fly({ x: (h[0] * 2 + u[0]) / 3, y: (h[1] * 2 + u[1]) / 3, d: smallMap() ? 1300 : 1050, az: 24, tilt: 50 }, true); bandPaint(true); E3.N.value = E3.night; E3.L.value = E3.lights; bandLoop();
   } catch (e) { console.warn(e); } };
 const bandWatch = () => { const box = $("#band3"); if (!box) return; bandSeen?.disconnect(); if (!("IntersectionObserver" in window)) { bandStart(); return; } bandSeen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { bandSeen.disconnect(); bandStart(); } }, { rootMargin: "300px" }); bandSeen.observe(box); };
-document.addEventListener("input", (e) => { if (e.target.id !== "bandT") return; const el = e.target, t = +el.value; el.setAttribute("aria-valuetext", bandLab(t)); $("#bandL").textContent = bandLab(t); bandPaint(false); });
+document.addEventListener("input", (e) => { if (e.target.id !== "bandT") return; const el = e.target, t = +el.value; el.closest(".sl").style.setProperty("--v", (t - el.min) / (el.max - el.min)); el.setAttribute("aria-valuetext", bandLab(t)); $("#bandL").textContent = bandLab(t); bandPaint(false); });
 addEventListener("resize", () => { if (S.tab === "home") bandSize(); });
 const startMap = async () => {
   const me = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
