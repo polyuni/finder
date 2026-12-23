@@ -148,6 +148,28 @@ async function part(name, step) {
     count++; if (PICTURES.includes(id)) await shot(`button-${id}`);
   }
   }
+  // Study buddy, answered by its fake: a friend's card, your own link, the phone's page
+  if (step === "buddy") {
+    const text = (q) => page.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, " ").trim() ?? "", q);
+    const off = /BUDDY = false/.test(await readFile(join(SITE, "buddy.js"), "utf8")); // as the site has it
+    const press = async (q) => { await page.evaluate((x) => document.querySelector(x).click(), q); await page.waitForTimeout(250); };
+    const choose = async (v) => { where = `${name}, study buddy = ${v || "real"}`; await openPanel(); await page.evaluate((x) => { const e = document.querySelector('[data-tset="buddy"]'); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, v); await settled(); await goTo("#home", 300); };
+    const settings = async () => { await press("#menuBtn"); await press("#dmenu [data-act=prefs]"); };
+    await choose("friend"); check(/^Kim is at CAB or LFWSince \d\d:\d\d, \d+ min walk/.test(await text("#buds")), `${where}: the card says "${await text("#buds")}"`);
+    await goTo("#study", 300); check((await text("#buds")).startsWith("Kim is at"), `${where}: no card on Study places`); await shot("buddy");
+    await goTo("#map", 2500); check(await text(".budpin") === "Kim", `${where}: no label on the map`); await goTo("#home", 200);
+    await choose("paused"); check(await text("#buds") === "Kim isn’t at a library right now", `${where}: "${await text("#buds")}"`);
+    await choose("on"); check(await text("#buds") === "", `${where}: a friend is left`);
+    await settings(); await page.evaluate(() => { document.querySelector("#pbuddy [name=name]").value = "Alex"; }); await press("[data-buddy=new] button"); await press("[data-act=budhere]");
+    check(/WHAT FRIENDS SEE ?At \w/.test(await text("#pbuddy")), `${where}: not shown at a library`);
+    await page.goto(`${URL0}buddy-setup.html`); await page.waitForTimeout(400); await press("[data-test=leave]");
+    check(await text("#answer") === "It works: your friends don’t see you at a library.", `${where}: the phone's page says "${await text("#answer")}"`); await shot("buddy-setup");
+    check(!await page.locator("#testbtn").count(), `${where}: the panel is on the phone's page`);
+    await page.goto(`${URL0}#buddy=${"f".repeat(32)}`); await settled(); check(!page.url().includes("buddy"), `${where}: the token stays in the address`);
+    await choose(""); if (off) check(!await page.locator("#buds").count(), `${where}: still something there`); await settings(); if (off) check(!(await text("#prefs")).includes("Study buddy"), `${where}: still in Settings`);
+    await page.goto(`${URL0}buddy-setup.html`); await page.waitForTimeout(300); if (off) check(await text("#state") === "This isn’t available.", `${where}: the phone's page is there`);
+    check(!sent.length, `sent to a server: ${sent}`); check(await kept() === before, `${where}: real settings changed`); count += 4;
+  }
   if (step !== "safety") { console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); return browser.close(); }
 
   // Settings, Universities: with one of them its study places are shown, and only those
@@ -187,7 +209,7 @@ async function part(name, step) {
   await shot("menu-reminder"); console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); await browser.close();
 }
 // the long ones first, so that none is left over at the end
-const STEPS = [...Array.from({ length: MENUPARTS }, (_, i) => `menus${i + 1}`), "safety", "buttons2", "clock", "buttons1"];
+const STEPS = [...Array.from({ length: MENUPARTS }, (_, i) => `menus${i + 1}`), "safety", "buttons2", "clock", "buttons1", "buddy"];
 const parts = STEPS.flatMap((s) => ["desktop", "phone"].map((n) => [n, s])).filter((x) => !process.env.ONLY || x.join("-") === process.env.ONLY);
 // four at a time, one per core of a small computer
 await Promise.all([0, 1, 2, 3].map(async () => { for (let p; (p = parts.shift());) await part(...p).catch((e) => problems.push(`${p.join("-")}: ${e.message}`)); }));

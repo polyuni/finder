@@ -11,6 +11,7 @@ import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
+import { startBuddy } from "./buddy.js";
 
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
@@ -346,7 +347,7 @@ V.home = () => {
   const roomy = L.filter((s) => lev(s) < 50).length, RM = D.rooms.filter(ofUni), free = roomsNow(), rt = roomT(), ME = D.mensas.filter((m) => ofUni(m) && nowD() < 5 && m.hd[nowD()]), open = ME.filter((m) => eatOpen(m)).length;
   const tile = (h, i, t, n, of, what, none) => `<a href="#${h}"><span class="t">${ic(i)}${t}</span>${of ? `<p><b data-n="${n}">${n}</b> of ${of} ${what}</p>${meter(n / of * 100, 1)}` : `<p>${none}</p>`}</a>`;
   const hb = [...new Set(free.map((r) => r.b))].sort((a, b) => dist(a) - dist(b))[0], rooms = free.filter((r) => r.b === hb).sort((a, b) => freeTo(b, rt, S.day) - freeTo(a, rt, S.day)).slice(0, 4), eat = plates(S.md, S.meal).slice(0, 4);
-  return `<div class="wrap view">${addBanner}<div class="now">${tile("study", "book", "Study places", roomy, L.length, "counted places have room", "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : RM.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : "Buildings are closing")}${tile("mensa", "fork", "Mensa", open, ME.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
+  return `<div class="wrap view">${addBanner}${buddy ? buddy.cards() : ""}<div class="now">${tile("study", "book", "Study places", roomy, L.length, "counted places have room", "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : RM.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : "Buildings are closing")}${tile("mensa", "fork", "Mensa", open, ME.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
     ${one ? `<div class="head sec0"><h2>${S.auto ? "Best place right now" : `Best place${at}`}</h2><a class="btn sm" href="#study">All study places</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>No live count right now</h2><p>${META.updated ? `The last count came in at ${hm(META.updated.getHours() * 60 + META.updated.getMinutes())}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${META.updated.toLocaleDateString("en-GB")}`}.` : "The counts couldn’t be loaded."} The places and their usual levels are still there.</p><div class="nyb"><a class="btn main" href="#study">Look at study places</a>${resetBtn()}</div></div>`}
     ${bandHtml()}
     ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${D.days[S.md] === todayIso() ? "" : ` on ${DAYNAMES[S.md]}`}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", "No dishes with a photo at this time.")}
@@ -476,7 +477,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") sheetClose
 
 V.study = () => {
   const base = studyBase();
-  return `<div class="wrap view">${ctlHead("study", examOn() ? wknote(`Exam session${sortOf("study") === EXAMSORT ? ": quiet places first" : ""}`) : "")}${only()}<div id="res">${R.study()}</div></div>`;
+  return `<div class="wrap view">${ctlHead("study", examOn() ? wknote(`Exam session${sortOf("study") === EXAMSORT ? ": quiet places first" : ""}`) : "")}${only()}${buddy ? buddy.cards() : ""}<div id="res">${R.study()}</div></div>`;
 };
 
 /* ---- Classrooms ---- */
@@ -983,12 +984,13 @@ const script = (src) => jsFile[src] ??= new Promise((ok, no) => { const s = docu
 const lv95 = (lat, lon) => { const p = (lat * 3600 - 169028.66) / 1e4, l = (lon * 3600 - 26782.5) / 1e4; return [2600072.37 + 211455.93 * l - 10938.51 * l * p - .36 * l * p * p - 44.54 * l ** 3, 1200147.07 + 308807.95 * p + 3745.25 * l * l + 76.63 * p * p - 194.56 * l * l * p + 119.79 * p ** 3]; };
 const edgeAt = (lat, lon) => { const M = E3.q.M, [e, n] = lv95(lat, lon), mx = M.w / 2 - 60, my = M.d / 2 - 60; return [Math.max(-mx, Math.min(mx, e - M.e)), Math.max(-my, Math.min(my, n - M.n))]; };
 const homeDoor = () => { const h = D.b[S.at] ? S.at : "HG"; return D.b[h]?.c === S.mapc ? E3.door(h) : D.b[h] ? edgeAt(D.b[h].y, D.b[h].x) : null; };
+const spotAt = (lat, lon) => { const [e, n] = lv95(lat, lon); return E3.point(e - E3.q.M.e, n - E3.q.M.n); }; // on the screen
 const geoDoor = () => { if (!S.geo || !E3?.q) return null; const M = E3.q.M, [e, n] = lv95(...S.geo), x = e - M.e, y = n - M.n; return Math.abs(x) < M.w / 2 - 40 && Math.abs(y) < M.d / 2 - 40 ? [x, y] : null; };
 const fit = (L) => { const P = L.map((b) => E3.q.M.spots[b]).filter(Boolean), mid = (i) => P.map((p) => p[i]).sort((a, b) => a - b)[P.length >> 1], m = P.length ? [mid(0), mid(1)] : [0, 0], N = P.filter((p) => Math.hypot(p[0] - m[0], p[1] - m[1]) < 620), x = N.map((p) => p[0]), y = N.map((p) => p[1]), w = Math.max(...x) - Math.min(...x), h = Math.max(...y) - Math.min(...y), s = smallMap(); if (s && D.b[S.at]?.c === S.mapc && door3) { const a = door3; return { x: a[0] + 60, y: a[1] - 40, d: 1750, az: 20, tilt: 52 }; } return N.length ? { x: (Math.max(...x) + Math.min(...x)) / 2, y: (Math.max(...y) + Math.min(...y)) / 2, d: Math.min(s ? 2700 : 2000, Math.max(850, Math.hypot(w, h) * (s ? 2.7 : 1.75) + 260)), az: 20, tilt: s ? 52 : 46 } : { x: 0, y: 0, d: 1800, az: 20, tilt: 46 }; };
 let cardH = 92;
 const sizeMap = () => { const el = $("#gl"); if (!el || !E3) return; const s = smallMap(); E3.size(el.clientWidth, el.clientHeight, s ? [0, Math.round((170 - 206 - cardH) / 2)] : [el.clientWidth > 900 ? 195 : 0, -24]); };
 const paintMap = (fresh) => { const t = {}; for (const b of spots().sort((a, b) => (state(b)[0] === "n") - (state(a)[0] === "n"))) { const [k, p] = state(b); t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]]; } E3.tint(t, fresh); E3.wear(look3(), !lessMotion()); light3(isNow(S.t), S.date || todayIso(), S.t, mapWeather(), fresh); E3.snowy = snowOn() ? 1 : 0; wxBox(); if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240); if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }  };
-const drawPins = () => { const el = $("#pins"); if (!el) return; el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotName(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + (door3 ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>` : ""); $$(".meter", el).forEach((m) => m.classList.add("in")); wide3 = null; placePins(); };
+const drawPins = () => { const el = $("#pins"); if (!el) return; el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotName(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + (door3 ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>` : "") + (buddy ? buddy.pins(S.mapc) : ""); $$(".meter", el).forEach((m) => m.classList.add("in")); wide3 = null; placePins(); };
 let wide3 = null, door3 = null;
 // where a label may go when its own spot is taken: a little up or sideways first, then further
 const NUDGE = [[0, 0], [0, -16], [-.3, 0], [.3, 0], [-.3, -16], [.3, -16], [0, -32], [-.6, 0], [.6, 0], [-.6, -32], [.6, -32], [0, -56]];
@@ -998,6 +1000,7 @@ const placePins = () => {
   const me = $(".me", el); if (me && door3) { const w = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(w ? w.at : door3)); if (w) { me.classList.toggle("go", w.k < 1); me.classList.toggle("there", w.k >= 1); const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * w.k))} min`, o = $("b", me); if (o.textContent !== v) o.textContent = v; } else me.className = "me"; me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; for (const r of $$(".rl", el)) { const q = E3.point(door3[0] + +r.dataset.r * .707, door3[1] - +r.dataset.r * .707); r.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; }
     // the live marker comes first: no label may cover it
     if (x > -40 && y > -60 && x < innerWidth + 40 && y < innerHeight + 60) used.push([x - 22, y - (me.classList.contains("go") ? 96 : 62), x + 22, y + 4]); }
+  if (buddy) buddy.placePins(el, spotAt, used);
   const L = P.map((p) => [p, E3.at(p.dataset.pin)]).sort((a, b) => b[0].classList.contains("on") - a[0].classList.contains("on") || a[0].classList.contains("off") - b[0].classList.contains("off") || a[0].classList.contains("n") - b[0].classList.contains("n"));
   const over = (B, q) => B.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]), lines = [];
   for (const [p, at] of L) {
@@ -1450,7 +1453,7 @@ const syncHtml = () => {
 };
 const dataHtml = () => `<small class="cap">DATA</small><div class="kvl">${kv("Live counts", stamp(META.updated))}${kv("Classrooms", stamp(META.roomsAt))}${kv("Menus", stamp(META.menusAt))}${META.run ? kv("Last update run", stamp(META.run)) : ""}</div><p class="fnote">New data comes about every 10 minutes; the page checks every minute.</p><div class="pbtns"><button class="btn blt" type="button" data-act="update">${ic("refresh")}Update now</button></div>`;
 const aboutHtml = () => `<div class="about">${[...$$("#foot p")].filter((p) => /credit|Data:|roominfo/i.test(p.textContent)).map((p) => `<p>${p.innerHTML}</p>`).join("")}</div>`;
-const PPAGES = [["sync", "Sync", "refresh"], ["look", "Appearance", "sun"], ["loc", "Location", "pin"], ["map", "Map", "map"], ["share", "Share", "go"], ["about", "About", "spark"]];
+const PPAGES = [["sync", "Sync", "refresh"], ["buddy", "Study buddy", "group"], ["look", "Appearance", "sun"], ["loc", "Location", "pin"], ["map", "Map", "map"], ["share", "Share", "go"], ["about", "About", "spark"]];
 const srow = (i, tone, t, right = "", act = "", sub = "") => `<${act ? `button type="button" data-act="${act}"` : "div"} class="srow"><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</${act ? "button" : "div"}>`;
 const sgrp = (h, rows, id = "") => `<section class="sgrp"${id ? ` id="${id}"` : ""}><h3>${h}</h3><div class="scard">${rows}</div></section>`;
 const sw = (on) => `<i class="sw2" aria-hidden="true"></i>`.replace("sw2", `sw2${on ? " on" : ""}`);
@@ -1460,17 +1463,17 @@ const remindRow = () => `<button type="button" class="srow" role="switch" data-a
 const appRows = () => `<div class="scard">${srow("phone", "gr", "Add app to phone", ic("go"), "addhow")}${addApp.inApp() ? "" : remindRow()}</div>`;
 const prefsHtml = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))), th = store.get("theme", "auto") || "auto", n = nsaved(), pg = S.ppage || (sync.SYNC_URL ? "sync" : "look");
   const sec = (id, h, body) => `<section class="pg" id="p${id}" data-pg="${id}"><div class="psh"><h3>${h}</h3></div>${body}</section>`;
-  return `<div class="in pset" data-on="${pg}" tabindex="-1">${X0}<nav class="pnav"><h2 id="pt">Settings</h2>${PPAGES.filter(([k]) => k !== "sync" || sync.SYNC_URL).map(([k, t, i]) => `<button type="button" data-act="ppage" data-v="${k}" aria-pressed="${pg === k}">${ic(i)}${t}</button>`).join("")}</nav><div class="pbody"><h2 class="pt2">Settings</h2><form method="dialog" onsubmit="return false">
+  return `<div class="in pset" data-on="${pg}" tabindex="-1">${X0}<nav class="pnav"><h2 id="pt">Settings</h2>${PPAGES.filter(([k]) => (k !== "sync" || sync.SYNC_URL) && (k !== "buddy" || buddy)).map(([k, t, i]) => `<button type="button" data-act="ppage" data-v="${k}" aria-pressed="${pg === k}">${ic(i)}${t}</button>`).join("")}</nav><div class="pbody"><h2 class="pt2">Settings</h2><form method="dialog" onsubmit="return false">
   ${sec("look", "Appearance", `<small class="cap">LOOK</small><div class="scard">${srow("moon", "vi", "Theme", `<span class="seg" role="group" aria-label="Theme">${[["auto", "refresh", "Default"], ["light", "sun", "Light"], ["dark", "moon", "Dark"]].map(([v, i, t]) => `<button type="button" data-act="theme" data-v="${v}" aria-label="${t}" aria-pressed="${th === v}">${ic(i)}</button>`).join("")}</span>`)}</div>
     <small class="cap">SHOW</small><div class="scard"><label class="srow"><span class="sic gr">${ic("book")}</span><span class="st"><b>Universities</b></span>${psel("uni", opt([["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni))}</label><label class="srow"><span class="sic vi">${ic("quiet")}</span><span class="st"><b>Exam mode</b><small>Quiet places first in the exam session</small></span>${psel("exam", opt([["auto", "Automatic"], ["on", "On"], ["off", "Off"]], S.exam))}</label><label class="srow"><span class="sic or">${ic("coin")}</span><span class="st"><b>Mensa prices for</b></span>${psel("pg", opt([[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg))}</label><label class="srow"><span class="sic or">${ic("fork")}</span><span class="st"><b>Food trucks with the mensas</b></span><input type="checkbox" class="switch" data-trucks${store.get("showTrucks", false) ? " checked" : ""}></label></div>
     <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>`)}
   ${smallMap() ? sec("app", "Phone app", appRows()) : ""}
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
   ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="seasons" aria-checked="${!!S.seasons}"><span class="sic gr">${ic("leaf")}</span><span class="st"><b>Season effects</b><small>Blossom, autumn leaves and winter on the map</small></span><i class="sw2"></i></button></div>`)}</form>
-  ${syncHtml()}
+  ${syncHtml()}${buddy ? buddy.panel() : ""}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
   ${sec("about", "About", `<div class="scard">${srow("nav", "gr", "Take the tour", ic("go"), "tour", "A one-minute look around")}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`; };
-const openPrefs = (to) => { if (to === "syncsec") S.ppage = "sync"; prefs.innerHTML = prefsHtml(); if (!prefs.open) { prefs.showModal(); $(".pset", prefs).focus({ preventScroll: true }); /* not the X: iPhones draw a ring around it */ } if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" }); if (sync.syncOn()) sync.versions().then((v) => { vers = v || []; if (prefs.open && vers.length && !$("[data-act=undo]", prefs)) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; } }).catch(() => {}); };
+const openPrefs = (to) => { if (to === "syncsec") S.ppage = "sync"; prefs.innerHTML = prefsHtml(); if (!prefs.open) { prefs.showModal(); $(".pset", prefs).focus({ preventScroll: true }); /* not the X: iPhones draw a ring around it */ } if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" }); if (buddy) buddy.opened(); if (sync.syncOn()) sync.versions().then((v) => { vers = v || []; if (prefs.open && vers.length && !$("[data-act=undo]", prefs)) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; } }).catch(() => {}); };
 const reprefs = () => { if (prefs.open) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; } };
 prefs.addEventListener("submit", async (e) => {
   if (!e.target.matches("[data-join]")) return; e.preventDefault(); const code = sync.cleanCode(e.target.elements.code.value);
@@ -1669,6 +1672,19 @@ const addApp = initAddApp({
 });
 Object.assign(ACT, addApp.actions);
 
+/* ---- Study buddy (buddy.js): null while it is switched off, then nothing of it is loaded or shown ---- */
+let buddy = null;
+const buddyUi = {
+  S, esc, ic, near, dist, toast,
+  data: () => D,
+  busy: () => !!store.trial, // the tour isn't disturbed
+  pinsChanged() { if (S.tab === "map" && E3?.q) drawPins(); },
+};
+const useBuddy = async () => {
+  buddy = await startBuddy(buddyUi); if (!buddy) return;
+  Object.assign(ACT, buddy.actions); buddyUi.pinsChanged();
+};
+
 /* ---- Guided tour: tour.js, loaded when it is needed. When it comes by itself: tour-due.js ---- */
 // What the tour changes to show the pages as a new visitor sees them: no filters, every campus, now
 const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from"];
@@ -1747,7 +1763,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) lookA
 
 /* ---- Start ---- */
 (async () => {
-  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); visitTour(); addApp.start();
+  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); visitTour(); addApp.start(); useBuddy().catch((e) => console.warn(e));
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });

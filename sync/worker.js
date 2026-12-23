@@ -14,7 +14,18 @@
 //   GET  /ratings  → {"ratings": {dishKey: [average, count]}}
 //   POST /ratings  ← {"device": "<random id>", "key": dishKey, "r": 0–5}  → {"rating": [average, count]} (0 removes it)
 //
-// Only the website may call it from a browser (CORS); entries expire after ~13 months without a change.
+// Study buddy: "I'm at this library", for whoever has the link (README "Study buddy"; the site has it switched off):
+//   POST   /buddy/new            ← {"name": "Kim"}  → {"write": "<32 hex>", "view": "<32 hex>"}
+//   POST   /buddy/<write>/place  ← {"zone": "hg"}: here; {"zone": null}: left; {"left": "hg"}: left, unless shown elsewhere by now
+//                                  (or in the address: ?zone=hg, ?zone=, ?left=hg)  → {"zone", "since", "pause"}
+//   POST   /buddy/<write>/pause  ← {"pause": true | false}  → {"pause"}
+//   POST   /buddy/<write>/rotate → {"view": "<new>"}: the old link stops working, the write token stays
+//   DELETE /buddy/<write>        erases everything about it
+//   GET    /buddy/<view>         → {"name", "zone", "since"}: zone and since are null when away, and when paused
+// How it is kept, and for how long: see "Study buddy" below.
+//
+// Only the website may call it from a browser (CORS); entries expire after ~13 months without a change. The one route
+// that also works without a website is "place": a phone's automation sends no Origin, a page of another site always does.
 // Setup: see "Favourites sync" in the README.
 
 const ORIGINS = ["https://polyuni.github.io"]; // the site (http://localhost:<port> is allowed for testing)
@@ -34,13 +45,147 @@ const likeMap = (m) => m && typeof m === "object" && !Array.isArray(m) && Object
   && Object.entries(m).every(([k, e]) => k.length <= 300 && entry(e));
 const validLikes = (l) => l && typeof l === "object" && likeMap(l.d || {}) && likeMap(l.at || {}) && Object.keys(l).every((k) => k === "d" || k === "at");
 
+/* ---- Study buddy ----
+   Whoever makes a link is the one seen. Two tokens of 128 random bits: "write" stays on the phone and says where it is,
+   "view" is in the link for friends and can only read. Neither is kept here, only their SHA-256 (a random token can't be
+   found again from it). Three small entries:
+     buddy:link:<hash of write>   {name, pause, view: <hash of view>}   TTL, like the favourites
+     buddy:view:<hash of view>    <hash of write>                       TTL, the way from a friend's link to it
+     buddy:place:<hash of write>  {zone, since}                         10 hours: a forgotten "left" doesn't show for longer
+   Nothing else: no coordinates, no earlier places, no address or browser of whoever calls, and nothing is logged.
+   KV may answer with an older value for about a minute, so a pause or a new link can take that long to reach every friend. */
+const TOKEN = /^[0-9a-f]{32}$/, ZONE = /^[a-z0-9-]{1,20}$/;
+const FOR_PHONES = /^\/buddy\/[^/]+\/place$/;
+const PLACE_TTL = 10 * 3600; // seconds
+const MAX_NAME = 20, MAX_SMALL = 1000;
+
+const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const newToken = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+const sha256 = async (text) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+
+// Looks at every character, also after a difference: how long it takes says nothing about where they differ
+function sameHash(a, b) {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// Without control and invisible characters; [...] so that an emoji isn't cut in half
+function cleanName(name) {
+  if (typeof name !== "string") return "";
+  const text = name.slice(0, MAX_SMALL).replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim();
+  return [...text].slice(0, MAX_NAME).join("").trim();
+}
+
+// A short JSON object, null if it is anything else. No body at all counts as an empty one
+async function smallBody(req) {
+  if (Number(req.headers.get("Content-Length")) > MAX_SMALL) return null;
+  const text = await req.text();
+  if (text.length > MAX_SMALL) return null;
+  try {
+    const body = JSON.parse(text.trim() || "{}");
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  } catch { return null; }
+}
+
+const linkKey = (write) => `buddy:link:${write}`, viewKey = (view) => `buddy:view:${view}`, placeKey = (write) => `buddy:place:${write}`;
+
+// The two entries of a link, always written together so that they also expire together
+async function keepLink(kv, write, link) {
+  await kv.put(viewKey(link.view), write, { expirationTtl: TTL });
+  await kv.put(linkKey(write), JSON.stringify(link), { expirationTtl: TTL });
+}
+async function placeOf(kv, write) {
+  const place = JSON.parse((await kv.get(placeKey(write))) || "null");
+  return place && Date.now() - place.since < PLACE_TTL * 1000 ? place : null;
+}
+
+// What a "place" request wants: {zone} to be shown there, {left} to stop being shown; null if it can't be read
+async function wantedPlace(req, url) {
+  const inAddress = url.searchParams.has("zone") || url.searchParams.has("left");
+  const body = inAddress ? Object.fromEntries(url.searchParams) : await smallBody(req);
+  if (!body || (body.zone === undefined && body.left === undefined)) return null;
+  const [zone, left] = [body.zone, body.left].map((x) => (x == null ? "" : String(x).trim().toLowerCase()));
+  if ((zone && !ZONE.test(zone)) || (left && !ZONE.test(left))) return null;
+  return { zone, left };
+}
+
+const BUDDY = {
+  async place({ kv, write, link, req, url, json }) {
+    const want = await wantedPlace(req, url);
+    if (!want) return json(400, { error: "expected {zone: \"hg\"}, {zone: null} or {left: \"hg\"}" });
+    if (link.pause) return json(200, { zone: null, since: null, pause: true }); // not even kept
+    let now = await placeOf(kv, write);
+    // The circles round the libraries overlap: leaving one says nothing once another was entered
+    const stays = want.zone ? now?.zone === want.zone : !now || (want.left && want.left !== now.zone);
+    if (!stays) {
+      now = want.zone ? { zone: want.zone, since: Date.now() } : null;
+      if (now) await kv.put(placeKey(write), JSON.stringify(now), { expirationTtl: PLACE_TTL });
+      else await kv.delete(placeKey(write));
+    }
+    return json(200, { zone: now?.zone ?? null, since: now?.since ?? null, pause: false });
+  },
+  async pause({ kv, write, link, req, json }) {
+    const pause = (await smallBody(req))?.pause;
+    if (typeof pause !== "boolean") return json(400, { error: "expected {pause: true or false}" });
+    if (pause !== link.pause) {
+      await keepLink(kv, write, { ...link, pause });
+      if (pause && (await placeOf(kv, write))) await kv.delete(placeKey(write));
+    }
+    return json(200, { pause });
+  },
+  // Once the link's entry names the new token the old one is dead, even if its own entry couldn't be deleted
+  async rotate({ kv, write, link, json }) {
+    const view = newToken();
+    await keepLink(kv, write, { ...link, view: await sha256(view) });
+    await kv.delete(viewKey(link.view));
+    return json(200, { view });
+  },
+};
+
+async function newLink(req, kv, json) {
+  const name = cleanName((await smallBody(req))?.name);
+  if (!name) return json(400, { error: "expected {name: 1 to 20 characters}" });
+  const write = newToken(), view = newToken();
+  await keepLink(kv, await sha256(write), { name, pause: false, view: await sha256(view) });
+  return json(200, { write, view });
+}
+async function seen(view, kv, none, json) {
+  const write = await kv.get(viewKey(view)), link = write && JSON.parse((await kv.get(linkKey(write))) || "null");
+  if (!link || !sameHash(link.view, view)) return none();
+  const place = link.pause ? null : await placeOf(kv, write);
+  return json(200, { name: link.name, zone: place?.zone ?? null, since: place?.since ?? null });
+}
+async function erase(kv, write, link, json) {
+  await kv.delete(linkKey(write)); // first: from here on nobody sees anything
+  await Promise.all([kv.delete(placeKey(write)), kv.delete(viewKey(link.view))]);
+  return json(200, { erased: true });
+}
+
+// A token that is unknown, erased or not one at all always gets the same answer
+async function buddy(req, env, url, json) {
+  const kv = env.FAVS, none = () => json(404, { error: "not found" }), no = () => json(405, { error: "method not allowed" });
+  const [, token, what] = url.pathname.match(/^\/buddy\/([^/]+)(?:\/([^/]+))?$/) || [];
+  if (what !== undefined && !Object.hasOwn(BUDDY, what)) return none();
+  if (token === "new" && !what) return req.method === "POST" ? newLink(req, kv, json) : no();
+  if (!(what ? ["POST"] : ["GET", "DELETE"]).includes(req.method)) return no();
+  if (!TOKEN.test(token || "")) return none();
+  const hash = await sha256(token);
+  if (req.method === "GET") return seen(hash, kv, none, json);
+  const link = JSON.parse((await kv.get(linkKey(hash))) || "null");
+  if (!link) return none();
+  return what ? BUDDY[what]({ kv, write: hash, link, req, url, json }) : erase(kv, hash, link, json);
+}
+
 export default {
+  sameHash, // for its test (scripts/test_buddy.mjs)
   async fetch(req, env) {
+    const url = new URL(req.url), isBuddy = url.pathname.startsWith("/buddy/");
     const origin = req.headers.get("Origin") || "";
     const allowed = ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
     const cors = allowed ? {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, PUT, POST",
+      "Access-Control-Allow-Methods": isBuddy ? "GET, POST, DELETE" : "GET, PUT, POST",
       "Access-Control-Allow-Headers": "Content-Type",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
@@ -50,7 +195,8 @@ export default {
     });
 
     if (req.method === "OPTIONS") return new Response(null, { status: allowed ? 204 : 403, headers: cors });
-    if (!allowed) return json(403, { error: "origin not allowed" });
+    if (!allowed && (origin || !FOR_PHONES.test(url.pathname))) return json(403, { error: "origin not allowed" });
+    if (isBuddy) return buddy(req, env, url, json);
 
     if (new URL(req.url).pathname === "/ratings") {
       const all = JSON.parse((await env.FAVS.get("ratings:all")) || "{}");

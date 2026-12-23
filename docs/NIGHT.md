@@ -180,6 +180,37 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** Settings, Universities: Only UZH, then Study places. Mensa with another day picked: tap a heart.
 
+## 8/11: Study buddy (switched off)
+
+**Done, nothing shows on the site**
+- `sync/worker.js` has the routes: new link, place, pause, new link for friends, erase, read. It keeps only hashes of the tokens, the name, the library, since when, and pause. The place disappears after 10 hours, the link after 400 days without a change.
+- 26 circles for 56 buildings (`scripts/make_zones.mjs`, `site/zones.js`).
+- Settings panel, friends' line on Home and Study places, label on the map, setup page for phones (`site/buddy-setup.html`).
+- The only switch is `BUDDY = false` in `site/buddy.js`. While it is off, the rest isn't even loaded.
+- Tests with a fake KV for every route. The old favourites and ratings routes answer exactly as before.
+
+**Differs from the plan**
+- "Merge buildings closer than 200 m" step by step would have made one circle of the whole Zentrum. Now no circle holds buildings more than 200 m apart.
+- Leaving names the library too (`?left=hg`): the circles overlap, and leaving HG after entering CAB would otherwise remove CAB.
+- A pause or a new link can take about a minute to reach every friend, because Cloudflare's KV may answer with older values.
+- `site/sw.js` no longer keeps the part of an address after the `#`: it would have kept a friend's link.
+
+**Not tested:** real phones and the real Cloudflare Worker.
+
+**To deploy, only when you want it**
+1. Cloudflare dashboard > Workers & Pages > polyuni-sync > Edit code: replace everything with `sync/worker.js`, Deploy. The `FAVS` binding and the address stay the same.
+2. In the Worker's settings, under Observability, keep Workers Logs off: the addresses contain the tokens.
+3. Check that favourites still sync.
+4. Set `BUDDY = true` in `site/buddy.js` and publish the site.
+5. Settings > Study buddy: create a link, open it on another device, tap "I'm here now", "I left", then "Stop and erase".
+
+**Phone steps** (create the link on the phone you carry, then Settings > Study buddy > Let my phone do it; names may differ by version)
+- iPhone: Shortcuts > Automation > + > Arrive, choose the building and drag the circle to about the radius shown. Run Immediately. Action "Get Contents of URL": paste the arrive address, method POST. The same with Leave and the leave address.
+- Android: in MacroDroid set up a geofence with the middle and radius shown. One macro for entering (HTTP request, POST, arrive address, no body), one for leaving. Allow location all the time. The free version has 5 macros, a library needs 2.
+- To try out first: on iPhone, pasting coordinates in the place search and POST with an empty body; on Android, the HTTP request with POST and no body.
+
+**To check:** `?test=1`, You and your device, Study buddy: "On, a friend is at a library". Look at Home, Study places, the map and Settings.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
