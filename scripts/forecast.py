@@ -2,15 +2,23 @@
 
 record: one line per run in site/data/.history/YYYY-MM-DD.jsonl, {"t": "HH:MM", "p": {id: pct}}, from the files
         fetch_live.sh just wrote (no extra request to ETH/UZH). The leading dot keeps it off the website (Caddyfile).
-build:  for every space, weekday and half hour, a weighted average of past days, newest counting most:
-        - once a space has MIN_SAME_WEEKDAY past Mondays, a Monday is predicted from Mondays only;
-        - before that, from all past weekdays (or weekend days, for Sat/Sun);
-        - each day weighs 0.5 ** (age in days / HALF_LIFE), so last week counts double the week before;
+build:  for every space, weekday and half hour, a weighted average of past days (pool() says which, fade() how much they count):
+        - a weekday's curve is for the next such day, today included, and for the phase that day is in (periods.txt:
+          "semester", "lernphase"; the days between two periods are a phase too, "break");
+        - it is made of the same weekday in the same phase, from all history: 1 for a day of this run of the phase (this
+          semester), 0.5 for one of an earlier run;
+        - with fewer than 4 of them (added up like that), semester days of the same weekday join, newest first, 0.5 each,
+          until it is 4; if there still aren't enough, other weekdays of the phase or the semester (for Sat/Sun: weekend days);
+        - last week counts double the week before, within each run: an earlier one doesn't fade away next to the new one;
         - days in special_days.txt (holidays, breaks) are left out, and for a closed place its days in closures.txt.
 full:   when a place usually gets full (FULL % or more, as the site calls it) on each weekday, from the same days: the
         median time it first got full and the median time it had space again, if it got full on at least half of them.
-Writes {"generated", "slot": 30, "spaces": {id: {"days": [Mon..Sun: [48 pct|null]], "basis": [Mon..Sun: "weekday"|"days"|null],
-"n": [Mon..Sun: past days used], "full": [Mon..Sun: {"by": "HH:MM"|null, "until": "HH:MM"|null, "days": n full, "of": n} | null]}},
+Writes {"generated", "slot": 30, "spaces": {id: each of these a list, Mon..Sun; null, 0 or false for a weekday without a curve:
+  "days": [48 pct|null], the curve
+  "basis": "weekday" (only this weekday), "days" (other weekdays too) or "any" (only days of other phases)
+  "basis_phase": the phase it is for, "mixed": true with semester days in the curve of another phase
+  "n": past days used, "neff": the same with the half days counted as halves, "certainty": 0 to 100 or null (certainty.py)
+  "full": {"by": "HH:MM"|null, "until": "HH:MM"|null, "days": n full, "of": n} or null}},
 "today": {id: [48 pct|null]} (today's measurements so far),
 "past": {"YYYY-MM-DD": {id: [48 pct|null]}}} (what was measured on the last PAST_DAYS days, holidays too). Ids: ETH roomGlobalIdentifier, "uzh:" + title for UZH.
 "by"/"until" are null when it got full on fewer than half the days; "until" also when it usually stays full until closing.
@@ -23,14 +31,18 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import closures
+from certainty import certainty
+from trends import periods
 
 ZH = ZoneInfo("Europe/Zurich")
 DATA = Path(__file__).resolve().parent.parent / "site" / "data"
 SPECIAL = Path(__file__).resolve().parent / "special_days.txt"
+PERIODS = Path(__file__).resolve().parent / "periods.txt"
 SLOT = 30  # minutes
-WEEKS = 8  # older days weigh < 0.5 ** 8 anyway
 HALF_LIFE = 7  # days
-MIN_SAME_WEEKDAY = 3
+SEMESTER, BREAK = "semester", "break"  # normal days, and the days between two periods
+NEED = 4  # full days: a curve made of less gets other days too
+HALF = 0.5  # what such a day counts, or one of an earlier semester
 STALE = dt.timedelta(minutes=15)
 PAST_DAYS = 14  # this week and the one before, shown as measured on the Trends page
 FULL = 90  # % from which the site calls a place full (FULL in app.js)
@@ -131,15 +143,24 @@ def full_times(f):
     return out
 
 
+def past_files(history, today, skip):
+    """[(date, file)] of all days before today, special days left out. Not today: "usual" must not include the count it
+    is compared with. trends.py's trim() says how long a day is kept."""
+    out = []
+    for f in history.glob("*.jsonl") if history.exists() else []:
+        try:
+            day = dt.date.fromisoformat(f.stem)
+        except ValueError:
+            continue
+        if day < today and day not in skip:
+            out.append((day, f))
+    return sorted(out)
+
+
 def load_full(history, today, skip, closed=lambda k, day: False):
     """{(id, date): full_times entry} for the same days as load()."""
-    out = {}
-    for i in range(1, WEEKS * 7 + 1):
-        day = today - dt.timedelta(i)
-        if day not in skip:
-            out.update({(k, day): v for k, v in full_times(history / f"{day}.jsonl").items()
-                        if v[2] >= MIN_SAMPLES and not closed(k, day)})
-    return out
+    return {(k, day): v for day, f in past_files(history, today, skip) for k, v in full_times(f).items()
+            if v[2] >= MIN_SAMPLES and not closed(k, day)}
 
 
 def hhmm(minutes):
@@ -169,40 +190,87 @@ def usually_full(entries):
 
 
 def load(history, today, skip, closed=lambda k, day: False):
-    """{(id, date): {slot: mean pct}} for the last WEEKS weeks before today, special days left out, and for each place
-    the days it was closed (closures.py)."""
-    out = {}
-    for i in range(1, WEEKS * 7 + 1):  # not today: "usual" must not include the count it is compared with
-        day = today - dt.timedelta(i)
-        if day not in skip:
-            out.update({(k, day): slots for k, slots in read_day(history / f"{day}.jsonl").items() if not closed(k, day)})
+    """{(id, date): {slot: mean pct}} for all past days, special days left out, and for each place the days it was
+    closed (closures.py)."""
+    return {(k, day): slots for day, f in past_files(history, today, skip) for k, slots in read_day(f).items()
+            if not closed(k, day)}
+
+
+def run_of(day, spans):
+    """(phase, which one of them): the line of periods.txt a day is in, or the gap between two lines ("break")."""
+    for i, (first, last, kind) in enumerate(spans):
+        if first <= day <= last:
+            return kind, i
+    return BREAK, sum(last < day for _, last, _ in spans)
+
+
+def pool(past, target, runs):
+    """The days a curve for the day `target` is made of, {day: 1 or 0.5}; runs: {day: run_of()} for all of them."""
+    phase = runs[target][0]
+    alike = sorted((d for d in past if (d.weekday() >= 5) == (target.weekday() >= 5)), reverse=True)
+    same = [d for d in alike if d.weekday() == target.weekday()]
+    out = {d: 1 if runs[d] == runs[target] else HALF for d in same if runs[d][0] == phase}
+
+    def fill(days, phases):
+        for d in days:
+            if sum(out.values()) >= NEED:
+                return
+            if runs[d][0] in phases:
+                out.setdefault(d, HALF)
+
+    fill(same, {SEMESTER})
+    fill(alike, {phase, SEMESTER})
+    if not out:  # a new place, or the first weekend of a semester: better days of another phase than no curve
+        fill(same + alike, {run[0] for run in runs.values()})
     return out
 
 
-def build(days, today, full=None):
-    """days: {(id, date): {slot: pct}}, full: {(id, date): full_times entry} → the "spaces" part of forecast.json."""
-    by_space = defaultdict(dict)
+def basis_of(days, target, runs):
+    """What the days of a pool have in common with the day the curve is for: "weekday", "days" or "any"."""
+    if all(runs[d][0] not in (runs[target][0], SEMESTER) for d in days):
+        return "any"
+    return "weekday" if all(d.weekday() == target.weekday() for d in days) else "days"
+
+
+def fade(days, runs):
+    """What each day of a pool counts in the curve: half for every week it is older than the newest day of its run."""
+    newest = {runs[d]: d for d in sorted(days)}
+    return {d: w * 0.5 ** ((newest[runs[d]] - d).days / HALF_LIFE) for d, w in days.items()}
+
+
+def curve(past, weights):
+    """The weighted average of the days, for each half hour that any of them has."""
+    vals = []
+    for slot in range(24 * 60 // SLOT):
+        pts = [(past[d][slot], w) for d, w in weights.items() if slot in past[d]]
+        vals.append(round(sum(v * w for v, w in pts) / sum(w for _, w in pts)) if pts else None)
+    return vals
+
+
+def one_weekday(past, target, runs, full):
+    """What forecast.json says about one place on the weekday of `target`. past: {date: {slot: pct}}, full: {date: entry}."""
+    days = pool(past, target, runs)
+    weights, n_eff, phase = fade(days, runs), sum(days.values()), runs[target][0]
+    return {"days": curve(past, weights), "basis": basis_of(days, target, runs) if days else None,
+            "basis_phase": phase if days else None, "mixed": phase != SEMESTER and any(runs[d][0] == SEMESTER for d in days),
+            "n": len(days), "neff": n_eff, "certainty": certainty([past[d] for d in days], list(weights.values()), n_eff),
+            "full": usually_full([full[d] for d in days if d in full])}
+
+
+def build(days, today, full=None, spans=()):
+    """days: {(id, date): {slot: pct}}, full: {(id, date): full_times entry}, spans: periods() of trends.py → the "spaces"
+    part of forecast.json."""
+    by_space, fulls = defaultdict(dict), defaultdict(dict)
     for (k, day), slots in days.items():
         by_space[k][day] = slots
-    full = full or {}
+    for (k, day), entry in (full or {}).items():
+        fulls[k][day] = entry
+    week = sorted((today + dt.timedelta(i) for i in range(7)), key=dt.date.weekday)  # the days the curves are for
+    runs = {d: run_of(d, spans) for d in {*week, *(day for _, day in days)}}
     out = {}
     for k, past in by_space.items():
-        res = {"days": [], "basis": [], "n": [], "full": []}
-        for wd in range(7):
-            same = [d for d in past if d.weekday() == wd]
-            if len(same) >= MIN_SAME_WEEKDAY:
-                use, basis = same, "weekday"
-            else:  # not enough Mondays yet: all recent weekdays (or weekend days)
-                use, basis = [d for d in past if (d.weekday() >= 5) == (wd >= 5)], "days"
-            vals = []
-            for slot in range(24 * 60 // SLOT):
-                pts = [(past[d][slot], 0.5 ** ((today - d).days / HALF_LIFE)) for d in use if slot in past[d]]
-                vals.append(round(sum(v * w for v, w in pts) / sum(w for _, w in pts)) if pts else None)
-            res["days"].append(vals)
-            res["basis"].append(basis if use else None)
-            res["n"].append(len(use))
-            res["full"].append(usually_full([full[k, d] for d in use if (k, d) in full]))
-        out[k] = res
+        weekdays = [one_weekday(past, target, runs, fulls[k]) for target in week]
+        out[k] = {field: [w[field] for w in weekdays] for field in weekdays[0]}
     return out
 
 
@@ -222,8 +290,10 @@ def main():
     history = DATA / ".history"
     record(now, history)
     skip = special_days(SPECIAL.read_text()) if SPECIAL.exists() else set()
+    spans = periods(PERIODS.read_text()) if PERIODS.exists() else []
     closed = closures.load()
-    spaces = build(load(history, now.date(), skip, closed), now.date(), load_full(history, now.date(), skip, closed))
+    days, full = load(history, now.date(), skip, closed), load_full(history, now.date(), skip, closed)
+    spaces = build(days, now.date(), full, spans)
     today = measured(history / f"{now.date()}.jsonl")
     tmp = DATA / "forecast.json.tmp"
     tmp.write_text(json.dumps({"generated": now.isoformat(), "slot": SLOT, "spaces": spaces, "today": today,

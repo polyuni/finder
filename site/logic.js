@@ -294,4 +294,31 @@ export const occupancyLevel = (pct) =>
 export const vsUsual = (pct, usual) => pct == null || usual == null ? null
   : pct > usual + 10 ? "busier than usual" : pct < usual - 10 ? "less busy than usual" : "as busy as usual";
 
+// What the usual level on a weekday is made of (data/forecast.json, scripts/forecast.py), for one place or many: how many
+// past days, and in words what to know about them: { days: 6, marks: ", including normal-period days, early" }. With many
+// places a mark counts when it is true for more than half of them. Null without a usual level.
+const EARLY = 4; // full days: NEED in scripts/forecast.py
+export function madeOf(forecasts, wd) {
+  const F = forecasts.filter((f) => f?.n?.[wd]), most = (is) => F.filter(is).length > F.length / 2;
+  if (!F.length) return null;
+  const others = [
+    most((f) => f.mixed?.[wd]) && "normal-period days",
+    most((f) => f.basis?.[wd] === "days") && "other weekdays",
+    most((f) => f.basis?.[wd] === "any") && "days of other periods",
+  ].filter(Boolean);
+  const early = most((f) => f.neff?.[wd] < EARLY);
+  return {
+    days: Math.round(F.reduce((sum, f) => sum + f.n[wd], 0) / F.length),
+    marks: (others.length ? `, including ${others.join(" and ")}` : "") + (early ? ", early" : ""),
+  };
+}
+
+// How full a place gets at most during a stay. levels: one for each half hour, null where nobody counted; open: is it open
+// in that half hour? A gap is skipped while it is open. Null if it closes in between or less than half of the stay is known.
+export function stayLevel(levels, open) {
+  const known = levels.filter((v) => v != null);
+  if (levels.some((v, i) => v == null && !open[i])) return null;
+  return known.length && known.length * 2 >= levels.length ? Math.max(...known) : null;
+}
+
 export const hhmm = (d) => d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });

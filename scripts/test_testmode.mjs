@@ -96,6 +96,11 @@ async function part(name, step) {
         const L = await page.$$eval("#res .off", (E) => E.map((e) => `${e.querySelector(".shutwhy")?.textContent} | ${e.querySelector(".opens")?.textContent}`));
         check(L.length && L.every((x) => /^· \w+ \| Opens \d+ \w+, \d\d:\d\d to \d\d:\d\d$/.test(x)), `${where}: closed places without a reason and opening hours: ${L[0]}`);
       }
+      if (id === "certainty") {
+        await goTo("#trends", 200); const text = await page.$eval(".nowbox .ce", (e) => e.textContent);
+        check(({ high: /^Certainty 88%From 12 past days$/, early: /^Certainty 21%From 3 past days, early$/, none: /^Certainty –From 1 past day, including normal-period days, early$/,
+          mixed: /^Certainty 37%From 8 past days, including normal-period days and other weekdays$/ }[v] || /^Certainty (\d+%|–)From \d+ past days?/).test(text), `${where}: the page says "${text}"`);
+      }
       if (MAP.includes(id)) {
         await goTo("#map", 700);
         if (id === "weather" && v) check(await page.evaluate(() => !document.querySelector("#wxbox").hidden) === !["stale", "missing"].includes(v), `${where}: the weather box is ${["stale", "missing"].includes(v) ? "shown" : "missing"}`);

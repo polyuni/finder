@@ -12,8 +12,8 @@ many samples counts no more than one with few.
 
 Writes {"generated", "since": first day with history, "current": period of today or null,
 "hours": [7..21], "days": {period: days counted}, "periods": [{"from", "to", "kind"}],
-"spaces": {id: {period: {"v": [Mon..Fri: [pct|null per hour]], "n": [Mon..Fri: days]}}}}.
-Ids as in forecast.json: ETH roomGlobalIdentifier, "uzh:" + title for UZH.
+"spaces": {id: {period: {"v": [Mon..Fri: [pct|null per hour]], "n": [Mon..Fri: days], "c": [Mon..Fri: certainty|null]}}}}.
+"c" is how sure "v" is, 0 to 100 (certainty.py): every day counts the same, as in "v". Ids as in forecast.json: ETH roomGlobalIdentifier, "uzh:" + title for UZH.
 """
 import datetime as dt
 import json
@@ -23,6 +23,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import closures
+from certainty import certainty
 
 ZH = ZoneInfo("Europe/Zurich")
 HERE = Path(__file__).resolve().parent
@@ -30,7 +31,7 @@ DATA = HERE.parent / "site" / "data"
 HOURS = list(range(7, 22))  # 7:00 … 21:00
 DAYS = 400  # a little over a year: last year's Lernphase still counts until this year's has data
 KINDS = ("semester", "lernphase")
-RECENT = 60  # days every history file is kept (forecast.py uses the last 8 weeks)
+RECENT = 60  # days every history file is kept: weekends and the days between periods are for forecast.py only
 
 
 def periods(text):
@@ -67,27 +68,36 @@ def kind_of(day, spans):
     return next((k for a, b, k in spans if a <= day <= b), None)
 
 
-def hourly(f, until=24):
-    """{id: {hour: mean pct}} from one day's history file, hours before `until` only."""
+def half_hours(f, until=24):
+    """{id: {half hour of the day: [sum of pct, counts]}} from one day's history file, hours before `until` only."""
     sums = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))
     for line in f.read_text().splitlines():
         try:
             r = json.loads(line)
-            h = int(r["t"].split(":")[0])
+            h, m = map(int, r["t"].split(":"))
         except (ValueError, KeyError):
             continue  # a line cut off by a crash
         if h >= until:
             continue
         for k, v in r["p"].items():
-            s = sums[k][h]
+            s = sums[k][(h * 60 + m) // 30]
             s[0] += v
             s[1] += 1
-    return {k: {h: t / n for h, (t, n) in hs.items()} for k, hs in sums.items()}
+    return sums
+
+
+def means(halves, size):
+    """{part of the day: mean pct} of one place, in parts of `size` half hours: 2 for the hours."""
+    parts = defaultdict(lambda: [0.0, 0])
+    for i, (t, n) in halves.items():
+        parts[i // size][0] += t
+        parts[i // size][1] += n
+    return {i: t / n for i, (t, n) in parts.items()}
 
 
 def build(history, today, spans, skip, closed=lambda k, day: False):
     acc = defaultdict(lambda: defaultdict(lambda: [[[0.0, 0] for _ in HOURS] for _ in range(5)]))
-    ndays = defaultdict(lambda: defaultdict(lambda: [0] * 5))
+    counts = defaultdict(lambda: defaultdict(lambda: [[] for _ in range(5)]))  # the half hours of every day, for "c"
     counted = {k: 0 for k in KINDS}
     files = sorted(history.glob("*.jsonl")) if history.exists() else []
     since = None
@@ -101,11 +111,12 @@ def build(history, today, spans, skip, closed=lambda k, day: False):
         if (today - day).days > DAYS or day > today or day.weekday() >= 5 or not kind or skip.get(day) == "day":
             continue
         wd = day.weekday()
-        hs = {k: v for k, v in hourly(f, 12 if skip.get(day) == "pm" else 24).items() if not closed(k, day)}
+        hs = {k: v for k, v in half_hours(f, 12 if skip.get(day) == "pm" else 24).items() if not closed(k, day)}
         if hs:
             counted[kind] += 1
-        for k, vals in hs.items():
-            ndays[k][kind][wd] += 1
+        for k, halves in hs.items():
+            counts[k][kind][wd].append(means(halves, 1))
+            vals = means(halves, 2)
             for i, h in enumerate(HOURS):
                 if h in vals:
                     c = acc[k][kind][wd][i]
@@ -113,14 +124,16 @@ def build(history, today, spans, skip, closed=lambda k, day: False):
                     c[1] += 1
     spaces = {}
     for k, by_kind in acc.items():
-        spaces[k] = {kind: {"v": [[round(t / n) if n else None for t, n in day] for day in grid], "n": ndays[k][kind]}
+        spaces[k] = {kind: {"v": [[round(t / n) if n else None for t, n in day] for day in grid],
+                            "n": [len(days) for days in counts[k][kind]],
+                            "c": [certainty(days, [1] * len(days), len(days)) for days in counts[k][kind]]}
                      for kind, grid in by_kind.items()}
     return {"since": since and since.isoformat(), "days": counted, "spaces": spaces}
 
 
 def trim(history, today, spans, skip):
-    """Delete history files nobody reads any more, so the data branch stays small: after RECENT days only the
-    weekdays inside a period (not special) are kept, for the Trends tab, and after DAYS days none. Returns the count."""
+    """Delete history files that say little by now, so the data branch stays small: after RECENT days only the weekdays
+    inside a period (not special) are kept, and after DAYS days none. forecast.py reads what is left. Returns the count."""
     gone = 0
     for f in sorted(history.glob("*.jsonl")) if history.exists() else []:
         try:

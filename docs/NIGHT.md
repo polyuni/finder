@@ -31,6 +31,25 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** `?test=1`, Clock: Closure day, then Study places, Classrooms, Map and Trends. Or Study places: Closed, with reason and opening hours.
 
+## 2/11: Certainty number
+
+**Done**
+- `scripts/certainty.py` has your formula as one pure function, used by `forecast.py` and `trends.py`.
+- The forecast uses the same weekday in the same phase, from all history; an earlier semester or Lernphase counts half. With fewer than 4 such days, semester days join at half weight.
+- The pill on the Trends page shows the number. Under it: "From 12 past days", "including normal-period days", "early".
+- Best picks and calmest day use the same fallback, and say so under the picks.
+
+**Differs from the plan**
+- `trends.json` has "c" as planned, but no page reads that file any more. The page gets everything from `forecast.json`.
+- In these first weeks even semester days are too few. Then other weekdays help out, marked "including other weekdays".
+
+**Decisions**
+- Days between two periods (Christmas week, early September) are a phase of their own.
+- For many places together, a mark shows when it is true for more than half of them.
+- "Last week counts double the week before" is measured within each semester, so that an earlier one doesn't vanish next to the new one.
+
+**To check:** Trends page, or `?test=1`, Certainty: High, Early, Mixed, Not known. For the first day of the Lernphase: Clock 4 January 2027, 11:00.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
