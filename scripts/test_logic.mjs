@@ -270,6 +270,8 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   for (const bad of ["", "# 2027-01-25 2027-02-19 HG 08:00-22:00", "2027-01-25 2027-02-19 HG", "2027-01-25 2027-02-19 HG 8:00-22:00", "2027-01-25 2027-02-19 HG 22:00-08:00", "2027-01-25 2027-02-30 HG 08:00-22:00", "2027-02-19 2027-01-25 HG 08:00-22:00"])
     assert.deepEqual(parseExamHours(bad), [], bad);
   assert.equal(on("2027-01-30 HG 10:00-14:00 one day", "2027-01-30"), "Exam hours 10:00 to 14:00"); assert.deepEqual(parseExamHours(undefined), []);
+  // the same cases as in test_closures.py, whose --check looks through the file
+  for (const [line, ok] of JSON.parse(readFileSync(new URL("closure_cases.json", import.meta.url))).exam) assert.equal(parseExamHours(line).length, +ok, line);
   // several lines: the place before its building, then the one for fewer days; not for a whole university
   const many = `2027-01-25 2027-02-19 HG 06:00-23:00\n${math}\n2027-02-06 2027-02-07 uzh:MathBib 10:00-14:00\n2027-01-25 2027-02-19 ETH 05:00-23:00`;
   assert.deepEqual(["2027-01-29", "2027-01-30", "2027-02-06"].map((d) => on(many, d)), ["06:00 to 23:00", "09:00 to 17:00", "10:00 to 14:00"].map((t) => `Exam hours ${t}`));

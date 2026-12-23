@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,6 +36,59 @@ lines, wrong = closures.read(text)
 assert [(c.who, c.uni, c.src, c.note) for c in lines] == [("HG", "eth", "", "Party")], lines
 assert [w.split(":")[0] for w in wrong] == ["line 2"] * 4 + ["line 3", "line 4"], wrong
 assert "reson=" in wrong[0] and "src=radio" in wrong[1] and "uni= is there twice" in wrong[2] and "reopen=8-20" in wrong[3], wrong
+
+# --check, the lines written by hand: what is wrong comes with file and line number
+KNOWN = closures.Names({"HG", "ZB", "RAI"}, {"HGH30.1", "uzh:UB Law", "uzh:MathBib"})
+
+
+def checked(known=KNOWN, now=D(2027, 2, 10), **texts):
+    return closures.check({f: texts.get(f.partition(".")[0], "") for f in closures.FILES}, known, now)
+
+
+fine = {"closures": "# note\n2027-03-01 HG Party\n2027-03-01 HG uni=eth Party\n\n2027-03-01 2027-03-02 uzh:UB_Law reason=exam\n2027-03-01 HGH30.1\n2027-03-01 ALL Everyone\n",
+        "special_days": "2027-04-19 pm  Afternoon off\n2027-03-26 2027-04-04  Easter break\n2027-05-17 UZH reason=holiday Whit Monday\n2027-11-20 ETH Day\n",
+        "exam_hours": "# 2027 not yet\n2027-03-01 2027-03-05 HG 08:00-22:00 days=mon-fri\n2027-03-01 2027-03-05 HG 08:00-20:00 days=sat\n"}
+assert checked(**fine) == ([], []), checked(**fine)
+for texts, want in [
+        ({"closures": "\n2027-02-30 HG"}, "closures.txt:2: no such day"), ({"closures": "2027-03-02 2027-03-01 HG"}, "closures.txt:1: the last day is before the first"),
+        ({"closures": "2027-03-01 HG reopen=20:00-08:00"}, "closures.txt:1: reopen=20:00-08:00 makes no sense"), ({"closures": "2027-03-01 HG Reason=exam"}, "there is no field Reason="),
+        ({"closures": "2027-03-01 HGH30.2"}, "there is no place or building HGH30.2, maybe HGH30.1?"), ({"closures": "2027-03-01 UB_Law"}, "UB Law, maybe uzh:UB_Law?"),
+        ({"closures": "2027-03-01 2027-1-3 HG"}, "there is no place or building 2027-1-3"), ({"closures": "2027-03-01 HG Party\n2027-03-01 2027-03-01 HG Paint"}, "closures.txt:2: the same as closures.txt:1"),
+        ({"closures": "2027-05-17 UZH", "special_days": "2027-05-17 UZH closed"}, "special_days.txt:1: the same as closures.txt:1"),
+        ({"special_days": "2027-05-17 UZH reson=holiday"}, "special_days.txt:1: there is no field reson="), ({"special_days": "2027-13-26 2027-04-04 Easter"}, "special_days.txt:1: no such day"),
+        ({"special_days": "2027-03-26 2027-4-04 Easter"}, "2027-4-04 is not a day like"), ({"special_days": "Easter"}, "it needs: first last note"),
+        ({"exam_hours": "2027-03-01 ETH 08:00-22:00"}, "exam_hours.txt:1: ETH is not possible here"), ({"exam_hours": "2027-03-01 HG 08:00-22:00 day=sat"}, "there is no field day= here"),
+        ({"exam_hours": "2027-03-01 HG 08:00-22:00 days=sat days=sun"}, "days= is there twice"), ({"exam_hours": "2027-03-01 HGG 08:00-22:00"}, "there is no place or building HGG"),
+        ({"exam_hours": "2027-03-01 HG 08:00-22:00 days=sat\n2027-03-01 HG 09:00-22:00 days=Sat"}, "exam_hours.txt:2: the same as exam_hours.txt:1")]:
+    wrong, _ = checked(**texts)
+    assert len(wrong) == 1 and want in wrong[0], (texts, wrong)
+for line, ok in CASES["exam"]:  # as the site reads them
+    x, wrong = closures.read_exam_line(line)
+    assert bool(x and not wrong) == ok and bool(wrong) != ok, (line, x, wrong)
+# lines that are over are only mentioned: the averages need the closures for as long as the counts of those days are kept
+over = {"closures": "2027-01-01 2027-02-10 HG running\n2027-01-01 2027-02-09 HG over\n2025-12-24 2026-01-04 HG long over", "exam_hours": "2027-01-01 2027-01-31 HG 08:00-22:00"}
+assert checked(**over) == ([], ["closures.txt:2: ended on 9 Feb 2027, leave it until 15 Mar 2028 for the averages", "closures.txt:3: ended on 4 Jan 2026, it can go",
+                                "exam_hours.txt:1: ended on 31 Jan 2027, it can go"]), checked(**over)
+# without the lists of places an id only has to look like one
+assert checked(closures.Names({"HG"}, set()), closures="2027-03-01 HGH30.2\n2027-03-01 uzh:UB_Lore\n2027-03-01 MathBib\n2027-03-01 HGX")[0] == [
+    "closures.txt:3: there is no place or building MathBib", "closures.txt:4: there is no place or building HGX, maybe HG?"]
+with tempfile.TemporaryDirectory() as tmp:
+    assert closures.names(Path(tmp)).ids == set() and {"HG", "ZB", "Y27"} <= closures.names(Path(tmp)).buildings
+# every building the site knows, however logic.js is written
+site = subprocess.run(["node", "--input-type=module", "-e", 'import { BUILDINGS } from "./site/logic.js"; console.log(Object.keys(BUILDINGS).join(" "))'],
+                      cwd=HERE.parent, capture_output=True, text=True, check=True).stdout.split()
+assert closures.buildings() == set(site) and len(site) > 50, closures.buildings() ^ set(site)
+# the command: 1 if something is wrong
+sys.argv, real = ["closures.py", "--check"], closures.read_files
+for text, want in (("2027-03-01 HG", None), ("2027-03-01 HGG", "1 thing to put right")):
+    closures.read_files = lambda: {"closures.txt": text}
+    with redirect_stdout(io.StringIO()) as out:
+        try:
+            code = closures.main()
+        except SystemExit as e:
+            code = e.code
+    assert code == want and ("WRONG: closures.txt:1: " in out.getvalue()) == bool(want), (code, out.getvalue())
+closures.read_files = real
 
 # closures.txt and special_days.txt as they are: nothing wrong in them, and ETH's Christmas is one of the closures
 assert closures.read((HERE / "closures.txt").read_text())[1] == []
