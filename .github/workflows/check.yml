@@ -1,5 +1,6 @@
 # The tests that need neither a browser nor data, and a look at the lines written by hand (closures, exam hours).
 # On every pull request and every push to main. It only reads: no secrets, nothing is published.
+# Of the data only the current menus: an allergen name that site/allergens.js doesn't know must be noticed.
 name: Check
 
 on:
@@ -21,6 +22,12 @@ jobs:
 
       - name: Closures and exam hours
         run: python3 scripts/closures.py --check
+
+      - name: The current menus
+        run: |
+          mkdir -p site/data
+          { git fetch -q --depth=1 origin data && git archive FETCH_HEAD menus.json uzh_dishes.json | tar -x -C site/data; } ||
+            echo "::warning::no menus from the data branch, only the allergen names seen before are checked"
 
       - name: Tests
         if: always()
