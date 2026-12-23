@@ -778,7 +778,7 @@ const arriveBy = (s) => {
 };
 const arriveRow = (s, i) => {
   const [when, why] = arriveBy(s);
-  return `<li><span class="no">${i + 1}</span>${s.pic ? img(s.pic, render3(s.b)) : `<span class="ic">${ic("book")}</span>`}<div><a href="#place-${s.i}">${esc(s.name)}</a><small>${near(s.b)}${why ? ` · ${why}` : ""}</small></div><b>${when}</b></li>`;
+  return `<li><span class="no">${i + 1}</span>${s.pic ? img(s.pic, modelOf(s.b)) : `<span class="ic">${ic("book")}</span>`}<div><a href="#place-${s.i}">${esc(s.name)}</a><small>${near(s.b)}${why ? ` · ${why}` : ""}</small></div><b>${when}</b></li>`;
 };
 
 /* ---- Predictions: what the counts of the past weeks say about today ---- */
@@ -1245,9 +1245,9 @@ const hitEnd = (text, tone = "", shut = null) => `<em${tone ? ` class="${tone}"`
 const placeEnd = (s) => { const p = isNow(S.t) ? s.pct : full(s, S.t), c = closedAt(s); return c ? hitEnd(untilText(c), "", c) : hitEnd(p == null ? "" : `${p}% full`, tone3(p)); };
 const roomEnd = (r) => { const e = freeTo(r, roomT(), S.day), c = roomsShut(r.b); return c ? hitEnd(untilText(c), "", c) : hitEnd(e ? `Free until ${hm(e)}` : "Booked", e ? "g" : "r"); };
 const index = () => { INDEX = [
-  ...D.spaces.map((s) => ({ h: `#place-${s.i}`, n: s.name, s: `Study place, ${s.photo ? s.sub : bname(s.b)}`, e: () => placeEnd(s), img: s.pic || render3(s.b), b: s.b, u: s.uni, w: `${s.name} ${s.t} ${s.b} ${D.b[s.b].n} ${/UB |Biblio|Library|MathBib/.test(s.t + s.d) ? "library Bibliothek" : ""}`, r: 3 })),
+  ...D.spaces.map((s) => ({ h: `#place-${s.i}`, n: s.name, s: `Study place, ${s.photo ? s.sub : bname(s.b)}`, e: () => placeEnd(s), img: s.pic || render3(s.b), fb: modelOf(s.b), b: s.b, u: s.uni, w: `${s.name} ${s.t} ${s.b} ${D.b[s.b].n} ${/UB |Biblio|Library|MathBib/.test(s.t + s.d) ? "library Bibliothek" : ""}`, r: 3 })),
   ...[...new Map(D.mensas.map((m) => [m.n, m])).values()].map((m) => ({ h: `#map-mensa-${m.b}`, n: m.n, s: `Mensa${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}`, e: () => hitEnd(near(m.b), "", mensaShut(m)), ic: "fork", b: m.b, u: m.u, w: `${m.n} mensa ${m.b}`, r: 4 })),
-  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, n: d.n, s: `${D.mensas[d.m].n}, ${d.d}`, e: () => hitEnd(price(d) && `CHF ${price(d)}`), img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
+  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, n: d.n, s: [D.mensas[d.m].n, d.d].filter(Boolean).join(", "), e: () => hitEnd(price(d) && `CHF ${price(d)}`), img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
   ...D.rooms.map((r) => ({ h: `#room-${r.i}`, n: rname(r), s: `Classroom${r.s ? `, ${r.s} seats` : ""}`, e: () => roomEnd(r), ic: "board", b: r.b, u: r.uni, w: rname(r), r: 1 })),
   ...[...new Set([...D.spaces, ...D.rooms].map((x) => x.b))].map((b) => ({ h: `#map-study-${b}`, n: btitle(b), s: `Building, ${D.b[b].c}`, e: () => hitEnd(near(b)), img: render3(b), ic: "pin", b, u: D.b[b].u, k: tight(b), w: `${b} ${bname(b)} ${b === "HG" || b === "KOL" ? "Hauptgebäude" : ""}`, r: 0 })),
 ].map((x) => ({ ...x, a: tight(x.n), p: plainText(x.n), t: plainText(x.w), c: tight(x.w) })); };
@@ -1283,7 +1283,7 @@ const fitHits = () => {
   const up = ask.classList.contains("float") || room >= want ? 0 : Math.max(0, Math.min(want - room, r.top - 84));
   if (up) scrollBy(0, up); hits.style.maxHeight = `${Math.round(Math.max(180, Math.min(430, room + up)))}px`;
 };
-const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? `<img src="${esc(x.img)}" width="48" height="48" alt="">` : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span>${x.e()}</li>`;
+const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? img(x.img, x.fb, "", true, 48, 48) : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span>${x.e()}</li>`;
 const showHits = () => {
   const typed = !!tight(q.value), groups = typed ? [["", lookUp(q.value)]] : ask.classList.contains("full") ? ideas() : [], was = !hits.hidden;
   found = groups.flatMap(([, L]) => L); on = typed && found.length ? 0 : -1; let i = 0;
@@ -1641,7 +1641,7 @@ const atLabel = () => { $("#at b").textContent = bname(S.at); };
 const moveTo = (b, geo) => { S.at = b; atLabel(); if (!hits.hidden) showHits(); if (!geo) store.set("at", b); if (!geo) S.geo = null; head(); if (S.tab === "map") { S.mapc = D.b[b].c; S.mapb = null; } bubbles(); render(S.tab === "map" ? undefined : "-", `Walking times from ${bname(b)}`); };
 addEventListener("resize", () => { pill(); if (S.tab === "map") { sizeMap(); force3 = 1; } }); document.fonts.ready.then(pill);
 // a photo that doesn't load: its fallback (the model of the building), else nothing
-document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else if (t.closest(".dc .ph")) t.outerHTML = noPic; else t.style.visibility = "hidden"; }, true);
+document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else if (t.closest(".dc .ph, .dp, .dd .xph")) t.outerHTML = noPic; else if (t.closest(".hits")) t.outerHTML = `<span class="ic">${ic("fork")}</span>`; else if (t.closest(".scp")) t.outerHTML = ic("fork"); else t.style.visibility = "hidden"; }, true);
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
 const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; if (S.tab === "map") return mapTime(); if (["home", "saved", "predict", "lab"].includes(S.tab)) render(); else if (S.tab === "study" && !!$(".pgn") !== examOn()) render("-"); /* a new day began or ended exam mode */ else fill(); };
