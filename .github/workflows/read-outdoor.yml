@@ -1,0 +1,27 @@
+# Can GitHub read the city's velo parking and fountains, and OpenStreetMap? Reads them right now, although the data update only does so
+# once a week, and prints what is in them and how many points each campus gets. Changes nothing: no data saved, nothing published.
+# By hand: Actions > "Read the outdoor data now" > Run workflow. Also when a pull request changes this file.
+name: Read the outdoor data now
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/read-outdoor.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read them
+        shell: bash # stops on an error although the output goes through tee
+        run: |
+          python3 -u scripts/fetch_outdoor.py --show 2>&1 | tee outdoor.txt
+          { echo '```'; cat outdoor.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -84,6 +84,10 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |
 | No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |
 | Weather only for now | another time picked on the map | 3D map, Weather: Light rain, then Another day: Next weekday |
+| "Outside" on the map: velo parking, fountains, bikes and scooters as small pins, close ones joined with a number; their popups; "Velo parking: 2 min, 40 places" in a building's popup | the switches under Outside; `outdoor.json`, sharedmobility.ch | 3D map, Outside: Many (made-up places; also turns the switches on) |
+| "None near this campus" under the switches | nothing in the data | 3D map, Outside: None |
+| Bikes and scooters "Not live", no numbers, single ones gone | data older than 15 minutes | 3D map, Outside: Old data |
+| "Not available right now" under the switches | a source doesn't answer | 3D map, Outside: Not available |
 | Photo missing: the building's model instead (also on the map), for a dish a plain tile | photo doesn't load | Pictures: Photos on this page fail |
 
 ### Empty lists

@@ -3,6 +3,7 @@
 import { fake, now, raw, appGet } from "./state.js";
 import { fakeFile, covers } from "./data.js";
 import { buddyAnswer } from "./buddy.js";
+import { fakesOutside, outsideAnswer } from "./outside.js";
 
 const fetchReal = window.fetch.bind(window);
 const json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { "Content-Type": "application/json" } });
@@ -36,6 +37,7 @@ async function ratings(method, input, init) {
 export function fakeNetwork() {
   window.fetch = async (input, init = {}) => {
     const url = new URL(input.url || input, location.href), method = (init.method || input.method || "GET").toUpperCase();
+    if (fakesOutside(url)) return outsideAnswer(url);
     if (url.origin === location.origin) {
       const file = url.pathname.match(/\/data\/([\w.]+)$/)?.[1];
       return file && method === "GET" ? dataFile(file, input, init) : fetchReal(input, init);

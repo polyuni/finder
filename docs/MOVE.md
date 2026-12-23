@@ -32,7 +32,7 @@ From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with 
    ```
    Worked: `grep Content-Security deploy/docker-web/Caddyfile` shows four `sha256-…` and an address ending in `workers.dev`, and `git diff --summary` lists `mode change` for `scripts/*.sh`. (The installer makes these scripts executable. If git doesn't know that, the first `git pull` that touches one of them stops.) Commit and merge.
 
-   From then on: whoever changes an inline `<script>` or `on…="…"` in the pages also puts the new hash from `python3 -I deploy/csp.py site` into the Caddyfile. `deploy/build.sh` stops if one is missing. A new host for pictures goes into `img-src` and on `site/privacy.html`; if `site/sw.js` keeps its photos (`PHOTO_SITES`), into `connect-src` too.
+   From then on: whoever changes an inline `<script>` or `on…="…"` in the pages also puts the new hash from `python3 -I deploy/csp.py site` into the Caddyfile. `deploy/build.sh` stops if one is missing. A new host for pictures goes into `img-src` and on `site/privacy.html`; if `site/sw.js` keeps its photos (`PHOTO_SITES`), into `connect-src` too. A new address the page reads data from (like `api.sharedmobility.ch` for the shared bikes) goes into `connect-src`.
 
 2. **The sync service accepts both addresses.**
    ```bash
@@ -230,7 +230,7 @@ new file mode 100644
 index 0000000..529bba8
 --- /dev/null
 +++ b/deploy/build.sh
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,31 @@
 +#!/bin/bash
 +# The site as visitors get it: site/ without its data, into _site/, every code file stamped with the commit (?v=).
 +# The offline copy (site/sw.js) needs the stamps, or it mixes a new page with old code. The sed lines are those of
@@ -245,10 +245,11 @@ index 0000000..529bba8
 +(
 +  cd "$new"
 +  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
-+  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js admin/*.js
++  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
 +  sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" buddy.js
++  sed -i -E "s#\"\./js/outdoor/main\.js\"#\"./js/outdoor/main.js?v=$v\"#" app.js
 +  # TEST MODE: remove before release (docs/TESTING.md)
 +  sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" index.html buddy-setup.html privacy.html
 +  sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" js/test/*.js
@@ -291,10 +292,10 @@ index a9e00bb..2229d8d 100644
  		# everything is small: re-check on every visit so a deploy or new data shows immediately
  		header Cache-Control "no-cache"
 -		# connect-src: (the old 2D map that loaded OpenFreeMap tiles is gone)
-+		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json (and scripts/truck_info.json), spaces.json, site/photos.js; connect-src: SYNC_URL in site/sync.js, PHOTO_SITES in site/sw.js
++		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json (and scripts/truck_info.json), spaces.json, site/photos.js; connect-src: SYNC_URL in site/sync.js, PHOTO_SITES in site/sw.js, the shared bikes in site/js/outdoor/sharing.js
  		header {
 -			Content-Security-Policy "default-src 'self'; img-src 'self' https://ethz.ch data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org"
-+			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com"
++			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL https://api.sharedmobility.ch https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com"
  			X-Content-Type-Options nosniff
  			Referrer-Policy strict-origin-when-cross-origin
  			X-Frame-Options SAMEORIGIN

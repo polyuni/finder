@@ -46,7 +46,7 @@ setLook();
     <p>In the storage of this browser. It stays until you delete it. Some browsers also delete it by themselves when you haven’t been here for a while.</p>
     <ul class="prvlist">
       <li><b>Favorites</b> Saved study places, classrooms and food trucks, and your hearts and stars for dishes.</li>
-      <li><b>Settings</b> For example the theme, your home base, the price group, the map’s effects, and that you allowed your location (not where you were).</li>
+      <li><b>Settings</b> For example the theme, your home base, the price group, the map’s effects, what “Outside” on the map shows, and that you allowed your location (not where you were).</li>
       <li><b>Filters and searches</b> What you picked on each page, your filter profiles, and the last 6 things you opened from the search.</li>
       <li><b>Reminders</b> When the tour and “Add the app to your phone” were shown, and when you were last here, so that they don’t keep coming back.</li>
       <li><b>A random number</b> Made when you first rate a dish, so that each device counts once.</li>
@@ -58,7 +58,7 @@ setLook();
     <details>
       <summary>Names in the browser’s storage</summary>
       <p><b>Favorites</b> <code class="stored">favs</code> <code class="stored">dishes</code> <code class="stored">dishesAt</code> <code class="stored">dishSplit</code></p>
-      <p><b>Settings</b> <code class="stored">theme</code> <code class="stored">uni</code> <code class="stored">examMode</code> <code class="stored">priceGroup</code> <code class="stored">showTrucks</code> <code class="stored">homeMode</code> <code class="stored">at</code> <code class="stored">geoOk</code> <code class="stored">snow</code> <code class="stored">weather</code> <code class="stored">seasons</code> <code class="stored">still</code> <code class="stored">trendWeekend</code></p>
+      <p><b>Settings</b> <code class="stored">theme</code> <code class="stored">uni</code> <code class="stored">examMode</code> <code class="stored">priceGroup</code> <code class="stored">showTrucks</code> <code class="stored">outside</code> <code class="stored">homeMode</code> <code class="stored">at</code> <code class="stored">geoOk</code> <code class="stored">snow</code> <code class="stored">weather</code> <code class="stored">seasons</code> <code class="stored">still</code> <code class="stored">trendWeekend</code></p>
       <p><b>Filters and searches</b> <code class="stored">spaceF</code> <code class="stored">roomF</code> <code class="stored">mensaHide</code> <code class="stored">sprof</code> <code class="stored">rprof</code> <code class="stored">mprof</code> <code class="stored">tprof</code> <code class="stored">ssort</code> <code class="stored">rsort</code> <code class="stored">msort</code> <code class="stored">mmv</code> <code class="stored">savedTab</code> <code class="stored">recent</code></p>
       <p><b>Reminders</b> <code class="stored">tour</code> <code class="stored">addApp</code></p>
       <p><b>Random number</b> <code class="stored">dev</code></p>
@@ -124,8 +124,9 @@ setLook();
       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
       <dt>Google</dt><dd>The same photos in full size, only if the small ones don’t load <span>storage.googleapis.com</span></dd>
       <dt>Food trucks</dt><dd>Their photos and logos, from Craftplaces, unless you switched the food trucks off <span>www.food-trucks-deutschland.de, s3.eu-central-1.amazonaws.com</span></dd>
+      <dt>sharedmobility.ch</dt><dd>Shared bikes and scooters, from the Swiss Federal Office of Energy: only while “Bikes and scooters” is switched on under “Outside” on the map, at most once a minute. It is asked for what is around the campus shown, always the same point. Your location is never sent; how far you walk is worked out on your device. <span>api.sharedmobility.ch</span></dd>
     </dl>
-    <p>Links to other sites are opened only when you tap them. “Directions” opens Google Maps with the place of the building, not with your location.</p>
+    <p>Links to other sites are opened only when you tap them. “Directions” and “Route” open Google Maps with the place you want to go to, not with your location. The button of a bike provider opens its app or website.</p>
   </section>
 
   <section class="panel">

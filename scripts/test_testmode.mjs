@@ -21,7 +21,7 @@ const REAL = { theme: '"dark"', favs: '["space:my real one"]', dishes: '{"curry"
 
 const problems = [], PICTURES = ["bellold", "belloff", "addnow", "nostudy", "rate"];
 let count = 0;
-const MAP = ["map3d", "season", "weather", "effects", "seasonfx", "motion", "sun", "lights", "parts"]; // menus that change the 3D map
+const MAP = ["map3d", "outside", "season", "weather", "effects", "seasonfx", "motion", "sun", "lights", "parts"]; // menus that change the 3D map
 // For the menus a weaker graphics card: everything on the map is still drawn, with coarser shadows and rougher edges. The map is drawn
 // in software here, and most of the time of this check goes into that
 const WEAK = `{
@@ -86,6 +86,9 @@ async function part(name, step) {
     }, thing);
   };
   const TRUCKS = { open: [/Open until/, true], later: [/Opens at/, true], left: [/Was here until/, true], sold: [/Sold out/, true], cancelled: [/Cancelled/, true], unsure: [/Not confirmed/, true], season: [/^Food trucks \S+No food trucks at ETH until \d+ \w+\.$/, false], none: [/No food trucks today\./, false] };
+  const NEAREST = /^Nearest: \d+ min/, NOT = /^Not available right now$/, OUTSIDE = {
+    many: [NEAREST, NEAREST, /^\d+ on this campus, \d+ minutes ago$/], none: [/^None near/, /^None near/, /^None on this campus/], old: [NEAREST, NEAREST, /^Not live, last data 40 minutes ago$/], down: [NOT, NOT, NOT],
+  };
   const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
 
   if (step === "safety") {
@@ -153,6 +156,12 @@ async function part(name, step) {
       if (MAP.includes(id)) {
         await goTo("#map", 700);
         if (id === "weather" && v) check(await page.evaluate(() => !document.querySelector("#wxbox").hidden) === !["stale", "missing"].includes(v), `${where}: the weather box is ${["stale", "missing"].includes(v) ? "shown" : "missing"}`);
+        if (id === "outside" && v) {
+          await page.waitForSelector(".outpins", { state: "attached", timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
+          await page.evaluate(() => document.querySelector(".outbtn").click()); await page.waitForSelector("[data-ostate]", { timeout: 4000 }).catch(() => {});
+          const L = await page.$$eval("[data-ostate]", (E) => E.map((e) => e.textContent)), want = OUTSIDE[v];
+          check(L.length === 3 && L.every((t, i) => want[i].test(t)), `${where}: the switches say "${L.join('", "')}"`);
+        }
         await goTo("#study", 100);
       }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
