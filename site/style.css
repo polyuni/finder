@@ -730,7 +730,7 @@ dialog.scope[open] { animation: mpop .22s var(--out); }
 .price{min-width:0;font-size:20px;font-weight:800}.price small{font-size:12px;color:var(--text-muted)}
 /* rating: blue stars, empty ones on the track color; "Rate" in blue */
 .fo .rt,.fo .rt.none{flex:none;gap:6px;margin:0;padding:0;color:var(--link);font-size:15px;font-weight:800}
-.fo .rt:hover{background:none}.fo .rt::before{content:"";position:absolute;inset:-7px -8px}
+.fo .rt:hover{background:none}.rt::before,.dp .heart.mini::before{content:"";position:absolute;inset:-7px -8px}
 .stars{display:flex;align-items:center;gap:2px;color:var(--link)}
 .rt .stars .i{width:16px;height:16px;fill:currentColor;stroke:none}.stars .i.o{color:var(--track)}
 .stars::after{content:attr(data-n);display:none;margin-left:3px;color:var(--text)}
