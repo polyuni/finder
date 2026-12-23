@@ -19,7 +19,11 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Lunch or dinner, "Dinner nearby" | from 15:00 | Clock: Weekday evening |
 | Classrooms closed at night, "Buildings are closing" | before 7:00, from 22:00 | Clock: Outside opening hours |
 | Place closed by its opening hours | outside its hours | Clock: Outside opening hours |
-| "Closed until 3 Jan · Christmas" on ETH's places and classrooms, grey labels with the date on the map; closed ones last in every list and in no suggestion | `closures.txt` (with the ETH lines of `special_days.txt`) | Clock: Closure day |
+| A day on which both universities are closed: "Closed until 3 Jan · Christmas" on study places, libraries, classrooms, mensas and food trucks, grey labels with the date on the map; closed ones last in every list and in no suggestion | public holidays and calendars (`auto_closures.py`), `closures.txt`, `special_days.txt` | Clock: Closure day |
+| No predicted menu on a closed day, or where a mensa doesn't serve that meal: "Closed until …" under "Without a menu …" | a day whose menus aren't out yet | Clock: Closure day, then Another day: In 3 weeks; or pick 26 Mar 2027 (Good Friday) and 6 Apr 2027 (a normal day) by hand |
+| "No menu today": a mensa that is open, but has published no menu | `menus.json` | Mensas: Open, no menus; Meal: Dinner in the filters |
+| "Holiday: opening hours may differ" on what stays open; "Many places are closed today …" in its popup | a holiday | Clock: Closure day; or Closures: Public holiday today |
+| "Holiday: ETH and UZH are closed until …" in the date window | a closed day picked there | Clock: 23 Dec 2026, then Date and time: 24 Dec |
 | Exam mode: "Exam session: quiet places first" under the title of Study places, sorted by "Quiet first" (on the map too), "Exam session" at the week on the Trends page | the day shown is in an exam session of `periods.txt`, with "Automatic" in Settings | Clock: Exam session day; or You and your device, Exam mode: On |
 | The same while planning: an exam day picked, seen from today | an exam day picked | Another day: An exam day (planning ahead) |
 | "Exam hours 09:00 to 17:00" on a card, more hours in the popup of a place | `exam_hours.txt` | Clock: Exam session, Saturday (ETH Mathematics Library); or Data, Exam hours: Some places open longer |
@@ -53,7 +57,13 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Closed badge without a date | feed, opening hours | Study places or Mensas: Closed, no end date |
 | Closed badge with a date only | `closures.txt` | Study places, Classrooms or Mensas: Closed until a date |
 | Closed badge with a reason ("· Christmas") and a second line, "Opens 4 Jan, 08:00 to 20:00": card, popups, card on the map | `reason=`, `reopen=` and the note in `closures.txt` | Study places, Classrooms or Mensas: Closed, with reason and opening hours |
+| A public holiday on any day | an automatic line for both universities | Closures: Public holiday today |
+| A building that stays open on a holiday, with its hours | `open=10:00-16:00` in a line | Closures: Holiday, HG open 10:00–16:00 |
+| The note on open places without a holiday, because 30 % of a kind or more are closed | many lines in `closures.txt` | Closures: Many places closed |
+| A list of holidays that can't be read: the closures stay as they were, "Something is missing: UZH's list of holidays …" in Settings, About | `health.json` | Closures: A source is broken |
+| No closures at all | | Closures: None |
 | All rooms free, all booked | bookings | Classrooms |
+| "No bookings yet for Tuesday" | no bookings and no normal day to go by, as in the Christmas week | Clock: 27 Dec 2026, then a day in January picked, with data of that week |
 | "No menu", "No menus are published for that day" | no dishes, no hours | Mensas |
 | Menus on a day that has none (e.g. at Christmas) | | Mensas: Menus every day |
 | Food trucks: open until, times, "was here", "sold out", none | plan and time | Food trucks (also turns their switch on) |

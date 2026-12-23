@@ -1,6 +1,6 @@
-"""Closed places: reads the lines of closures.txt, so that forecast.py and trends.py can leave out the days a place was
-closed. closures.txt explains the lines. The site reads them by the same rules (parseClosures and closureOn in
-site/logic.js): change both.
+"""Closed places: reads the lines of closures.txt and those that auto_closures.py found by itself, so that forecast.py and
+trends.py can leave out the days a place was closed. closures.txt explains the lines. The site reads them by the same rules
+(parseClosures and closureOn in site/logic.js): change both.
 
 One difference: the site keeps a place open that an ETH card opens day and night while the rest of ETH is closed. Here
 it counts as closed, because such a day says nothing about a normal one.
@@ -8,7 +8,7 @@ it counts as closed, because such a day says nothing about a normal one.
     python3 scripts/closures.py --check
 
 goes through the lines written by hand (closures.txt, special_days.txt, exam_hours.txt), says what is wrong in which line
-and then ends with 1. The workflow check.yml runs it, and so do the two that write lines (closure-issue.yml, closure-drafts.yml).
+and then ends with 1. The workflow check.yml runs it, and closure-issue.yml looks at new lines by the same rules.
 """
 import datetime as dt
 import difflib
@@ -24,6 +24,7 @@ DATA = HERE.parent / "site" / "data"
 LINE = re.compile(r"(\d{4}-\d\d-\d\d)\s+(?:(\d{4}-\d\d-\d\d)\s+)?(\S+)\s*(.*)", re.ASCII)
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d", re.ASCII)
 GENERAL = {"ETH": "eth", "UZH": "uzh", "ALL": "all"}
+AUTO = "auto"  # src= of the lines nobody wrote (auto_closures.py): every line written by hand counts before them
 # The Zentralbibliothek belongs to neither university and keeps its own holidays: only a line that names it closes it
 OWN_HOLIDAYS = {"ZB"}
 
@@ -37,6 +38,7 @@ class Closure(NamedTuple):
     reopen: str = ""
     src: str = ""
     note: str = ""
+    open: str = ""  # "yes" or hours: the line says that it is open on those days
 
 
 class Place(NamedTuple):
@@ -54,7 +56,8 @@ FIELDS = {  # does a value make sense?
     "uni": lambda v: v in ("eth", "uzh", "all"),
     "reason": lambda v: v in ("holiday", "renovation", "exam", "other"),
     "reopen": is_hours,
-    "src": lambda v: v in ("poster", "web", "manual"),
+    "src": lambda v: v in ("poster", "web", "manual", AUTO),
+    "open": lambda v: v == "yes" or is_hours(v),
 }
 
 
@@ -92,8 +95,9 @@ def read_line(line):
         elif key in fields:
             wrong.append(f"{key}= is there twice")
         else:
-            fields[key] = value if FIELDS[key](value) else ""
-            wrong += [] if fields[key] else [f"{word} makes no sense"]
+            ok = FIELDS[key](value)
+            fields[key] = value if ok else "yes" if key == "open" else ""  # a line that opens never becomes one that closes
+            wrong += [] if ok else [f"{word} makes no sense"]
     return Closure(first, last, who, note=" ".join(note), **fields), wrong
 
 
@@ -121,11 +125,17 @@ def closeness(c, place):
     return 1 if c.who == "ETH" and not c.uni else 2
 
 
-def closure_on(closures, day, place):
-    """The closure that counts for a place on a day, or None: the one that names it most closely, then the one that
-    ends last."""
+def line_on(closures, day, place):
+    """The line that counts for a place on a day, or None: written by hand before automatic, then the one that names it most
+    closely, one that opens before one that closes, and the one that ends last."""
     hits = [c for c in closures if c.first <= day <= c.last and closeness(c, place)]
-    return max(hits, key=lambda c: (closeness(c, place), c.last), default=None)
+    return max(hits, key=lambda c: (c.src != AUTO, closeness(c, place), bool(c.open), c.last), default=None)
+
+
+def closure_on(closures, day, place):
+    """The closure that counts for a place on a day, or None if there is none or the line that counts opens it."""
+    c = line_on(closures, day, place)
+    return None if c is None or c.open else c
 
 
 def places(data=DATA):
@@ -154,15 +164,24 @@ def finder(closures, known):
     return closed
 
 
+def automatic(data=DATA):
+    """The lines that auto_closures.py found, as text; "" before its first run."""
+    try:
+        return (data / "closures_auto.txt").read_text()
+    except OSError:
+        return ""
+
+
 def load(here=HERE, data=DATA):
-    """closed(id, day) from closures.txt and the lists of places. Without the file nothing is closed; what is wrong in it
-    goes to the log."""
+    """closed(id, day) from closures.txt, the automatic lines and the lists of places. Without lines nothing is closed; what is
+    wrong in them goes to the log."""
     try:
         closures, wrong = read((here / "closures.txt").read_text())
     except OSError as e:
         closures, wrong = [], [str(e)]
     for w in wrong:
         print(f"closures.txt: {w}", file=sys.stderr)
+    closures += read(automatic(data))[0]
     return finder(closures, places(data) if closures else {})
 
 
@@ -274,6 +293,7 @@ def check(texts, known, now):
         for n, line in enumerate(text.splitlines(), 1):
             x, problems = read_one.get(name, read_line)(line)
             if x:
+                problems.append(f"src={AUTO} is only for lines nobody wrote" if getattr(x, "src", "") == AUTO else "")
                 problems.append(who_wrong(x.who, known, isinstance(x, Closure)))
                 same = (type(x), *x[:4])  # the days, who, and uni= or days=
                 problems.append(f"the same as {seen[same]}" if same in seen else "")

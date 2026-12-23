@@ -1,6 +1,6 @@
 #!/bin/sh
 # Puts closures.txt, as it was just changed here, on a branch of its own and opens a pull request to main, or updates the one
-# that is open. It never pushes to main. For closure-issue.yml and closure-drafts.yml; needs git, gh, GH_TOKEN and GITHUB_REPOSITORY.
+# that is open. It never pushes to main. For closure-issue.yml; needs git, gh, GH_TOKEN and GITHUB_REPOSITORY.
 #
 #   sh scripts/closure_pr.sh <branch> <file with the text: its first line is the title>
 #
@@ -11,7 +11,7 @@
 set -eu
 branch=$1 text=$2 repo=$GITHUB_REPOSITORY
 case $branch in
-  closures-draft | closure/issue-[0-9]*) ;;
+  closure/issue-[0-9]*) ;;
   *) echo "not a branch for closures: $branch" >&2; exit 2 ;;
 esac
 bot="41898282+github-actions[bot]@users.noreply.github.com"

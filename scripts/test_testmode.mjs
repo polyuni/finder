@@ -71,6 +71,17 @@ async function part(name, step) {
   check(await page.locator("#testpanel").isVisible(), "the panel opens"); const before = await kept();
   await page.goto(`${URL0}#study`); await settled(); // remembered without ?test=1
 
+  // What a page shows of closures: how many open and closed things, and how many of them say "opening hours may differ"
+  const closedOn = async (hash, thing) => {
+    await goTo(hash, 200);
+    return page.evaluate((q) => {
+      document.querySelector("#res :is([data-act=more], [data-act=bmore])")?.click();
+      const L = [...document.querySelectorAll(`#res ${q}`)], note = (E) => E.filter((e) => e.querySelector(".hnote")).length, [off, on] = [true, false].map((x) => L.filter((e) => e.classList.contains("off") === x));
+      return { on: on.length, off: off.length, noteOn: note(on), noteOff: note(off), text: document.querySelector("#res").textContent };
+    }, thing);
+  };
+  const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
+
   if (step === "safety") {
   // the TEST button keeps clear of the navigation and the map's controls
   await page.evaluate(() => { document.querySelector("#testpanel").hidden = true; document.querySelector("#testbtn").hidden = false; });
@@ -95,6 +106,19 @@ async function part(name, step) {
         await goTo(id === "rooms" ? "#rooms" : "#study", 100);
         const L = await page.$$eval("#res .off", (E) => E.map((e) => `${e.querySelector(".shutwhy")?.textContent} | ${e.querySelector(".opens")?.textContent}`));
         check(L.length && L.every((x) => /^· \w+ \| Opens \d+ \w+, \d\d:\d\d to \d\d:\d\d$/.test(x)), `${where}: closed places without a reason and opening hours: ${L[0]}`);
+      }
+      if (id === "closures" && v) {
+        await page.evaluate(() => localStorage.setItem("showTrucks", "true"));
+        for (const [hash, thing] of THINGS) {
+          const x = await closedOn(hash, v === "many" ? thing.replace(".drow", ".drow:not(.trk)") : thing), at = `${where}, ${hash}`;
+          check(!x.noteOff, `${at}: a closed place says that its hours may differ`);
+          if (v === "none") check(!x.noteOn, `${at}: the note on a normal day`); else if (v !== "broken") check(x.off > 0 && x.noteOn === x.on, `${at}: ${x.off} closed, ${x.on} open, ${x.noteOn} with the note`);
+          if (v === "holiday" && hash === "#rooms") check(!x.on, `${at}: ${x.on} buildings are open on a holiday`);
+          if (v === "except" && hash === "#rooms") check(/ETH main building[^]{0,80}free/.test(x.text), `${at}: HG isn't open`);
+        }
+        const said = await page.evaluate(async () => { document.querySelector("#menuBtn").click(); await new Promise((ok) => setTimeout(ok, 200)); document.querySelector("#dmenu [data-act=prefs]").click(); const t = document.querySelector("#prefs").textContent; document.querySelector("#prefs [data-act=close]").click(); return t; });
+        check(/Something is missing: UZH's list of holidays/.test(said) === (v === "broken"), `${where}: Settings, About doesn't say what it should`);
+        await goTo("#study", 100);
       }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
@@ -133,6 +157,15 @@ async function part(name, step) {
     if (k === "closure") {
       const off = await page.evaluate(() => { document.querySelector("[data-act=more]")?.click(); return [...document.querySelectorAll("#res .card")].map((e) => e.classList.contains("off")); });
       check(off.includes(true) && off.lastIndexOf(false) < off.indexOf(true), `${where}: the closed study places are not the last ones`);
+      await page.evaluate(() => localStorage.setItem("showTrucks", "true"));
+      for (const [hash, thing] of THINGS) {
+        const x = await closedOn(hash, thing);
+        check(x.off > 0 && x.noteOn === x.on && !x.noteOff, `${where}, ${hash}: ${x.off} closed, ${x.on} open, ${x.noteOn} and ${x.noteOff} with the note`);
+        if (hash === "#rooms") check(!x.on, `${where}: ${x.on} buildings with classrooms are open`);
+      }
+      const trucks = await page.evaluate(() => [...document.querySelectorAll("#res h2")].find((h) => h.textContent.startsWith("Food trucks"))?.closest(".head").nextElementSibling.querySelectorAll(".drow:not(.off)").length ?? 0);
+      check(!trucks, `${where}: ${trucks} food trucks are there`);
+      await goTo("#study", 150);
     }
     if (k === "sunday" || k === "closure") await shot(`clock-${k}`);
   }
@@ -188,7 +221,8 @@ async function part(name, step) {
       const e = document.querySelector('#prefs [data-set="uni"]'); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true }));
       document.querySelector("#prefs").close();
     }, uni);
-    await goTo("#study", 200); await page.evaluate(() => document.querySelector("[data-act=more]")?.click()); await page.waitForTimeout(200);
+    await goTo("#study", 200); // all of them: both lists show only the first ones
+    for (const more of ["live", "more"]) { await page.evaluate((x) => document.querySelector(`#res [data-act=${x}]`)?.click(), more); await page.waitForTimeout(200); }
     places[uni] = await page.$$eval("#res .card", (L) => L.length);
   }
   check(places.eth && places.uzh && places.eth + places.uzh === places[""], `${where}: ${places.eth} study places of ETH, ${places.uzh} of UZH, ${places[""]} of both`); count++;

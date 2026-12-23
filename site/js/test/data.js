@@ -80,7 +80,10 @@ const EDIT = {
   "menus.json"(data) {
     const m = fake("mensas"); if (!m) return;
     const days = window3();
-    for (const x of Object.values(data.mensas)) x.days = ["nomenu", "open"].includes(m) ? Object.fromEntries(days.map((d) => [d, x.hours])) : {};
+    for (const x of Object.values(data.mensas)) {
+      const on = ["nomenu", "open"].includes(m) ? days : [];
+      Object.assign(x, { days: Object.fromEntries(on.map((d) => [d, x.hours])), official: days }); // "official": also on a holiday
+    }
     if (m !== "open") { data.dishes = []; return; }
     // the day with the most dishes, on every day
     const on = {}; for (const d of data.dishes) (on[d.date] ??= []).push(d);
@@ -99,6 +102,9 @@ const EDIT = {
 };
 
 /* ---- Closures with an end date go into data/closures.txt, as real ones do ---- */
+// "Many places closed": four of ten study places, classrooms (whole buildings) and mensas, without a holiday. Not the food trucks: only
+// a closure of a whole university sends them away
+const MANY = 0.4;
 const real = async (fetchReal, file) => { try { return await (await fetchReal(`data/${file}`, { cache: "no-store" })).json(); } catch { return {}; } };
 // "reopen": the lines also say why it is closed, by a note or only a reason, and when it opens again
 const DETAILS = { places: "reason=holiday reopen=08:00-20:00 Christmas", rooms: "reason=renovation reopen=07:00-22:00", mensas: "reopen=11:00-14:00 New kitchen" };
@@ -115,8 +121,20 @@ function lastDay(text) {
   for (const [, a, b = a] of byStart) if (b > to && a <= iso(new Date(+new Date(`${to}T12:00`) + DAY))) to = b;
   return to;
 }
+async function manyClosed(days, fetchReal) {
+  const get = (file) => real(fetchReal, file), rooms = {};
+  for (const b of await WHO.rooms(get)) rooms[b] = (rooms[b] || 0) + 1;
+  const total = Object.values(rooms).reduce((a, n) => a + n, 0), big = Object.keys(rooms).sort((a, b) => rooms[b] - rooms[a]), shut = [];
+  for (let n = 0; n < total * MANY; n += rooms[shut.at(-1)]) shut.push(big[shut.length]);
+  const some = (L) => L.slice(0, Math.ceil(L.length * MANY)), who = [...some(await WHO.places(get)), ...shut, ...some([...new Set(await WHO.mensas(get))])];
+  return [...new Set(who)].map((x) => `${days} ${x} reason=renovation`);
+}
 async function closures(text, fetchReal) {
-  const lines = [], days = `${dayFrom(-1)} ${lastDay(text)}`;
+  const lines = [], days = `${dayFrom(-1)} ${lastDay(text)}`, c = fake("closures");
+  if (c === "holiday") lines.push(`${iso(new Date(now()))} ALL uni=all reason=holiday src=auto Test holiday`);
+  if (c === "except") lines.push(`${days} ALL reason=holiday Test holiday`, `${days} HG open=10:00-16:00`);
+  if (c === "many") lines.push(...await manyClosed(days, fetchReal));
+  if (c === "none") return "";
   for (const id of Object.keys(WHO).filter(dated)) {
     const details = fake(id) === "reopen" ? DETAILS[id] : "";
     for (const who of new Set(await WHO[id]((file) => real(fetchReal, file)))) lines.push(`${days} ${who} ${details}`);
@@ -135,15 +153,22 @@ async function examHours(fetchReal) {
     .map((who) => `${dayFrom(-1)} ${dayFrom(27)} ${who} 06:00-23:30 test`).join("\n");
 }
 
+// What health.py writes when a list of holidays can't be read: the site goes on with the last good lines
+const brokenSource = () => {
+  const since = new Date(now() - 4 * DAY).toISOString(), at = new Date(now() - MIN).toISOString();
+  return { checked: at, ok: false, since, notified: since, problems: [`UZH's list of holidays (closures) is odd since ${since.slice(0, 10)}, the last good lines stay: the table isn't there`] };
+};
+
 // Is anything about this file faked? If not, the app gets the real answer as it is.
 const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
   "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty"),
   "rooms.json": fake("rooms"), "menus.json": fake("mensas"), "menu_history.json": fake("mensas"), "foodtrucks.json": fake("trucks"),
-  "closures.txt": dated("places") || dated("rooms") || dated("mensas"),
+  "closures.txt": dated("places") || dated("rooms") || dated("mensas") || (fake("closures") && fake("closures") !== "broken"),
 }[file];
 
 export async function fakeFile(file, res, fetchReal) {
   if (file === "weather.json" && fake("weather")) return fakeWeather();
+  if (file === "health.json" && fake("closures") === "broken") return new Response(JSON.stringify(brokenSource()));
   if (file === "exam_hours.txt") return fake("examhours") ? new Response(await examHours(fetchReal)) : res;
   if (!res.ok || !touched(file)) return res;
   if (file === "closures.txt") return new Response(await closures(await res.text(), fetchReal));

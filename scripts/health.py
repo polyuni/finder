@@ -19,6 +19,7 @@ DATA = Path(__file__).resolve().parent.parent / "site" / "data"
 DAYTIME = range(8, 21)  # ETH and UZH counts are only checked between 8:00 and 21:00
 REMIND = dt.timedelta(hours=24)
 WEATHER_STALE = dt.timedelta(minutes=30)  # from then on the site doesn't show the weather any more
+CLOSURES_UNREAD = dt.timedelta(days=3)  # holidays change rarely: a list that doesn't answer for a day or two is no problem
 
 
 def age(when, now):
@@ -28,6 +29,17 @@ def age(when, now):
 def ago(d):
     m = int(d.total_seconds() // 60)
     return f"{m} min" if m < 120 else f"{m // 60} h" if m < 48 * 60 else f"{m // 1440} days"
+
+
+def closure_problems(now, state):
+    """What is wrong with the lists of holidays (scripts/auto_closures.py). One that says something odd counts at once, one that
+    doesn't answer after some days. The site goes on with the last good lines."""
+    late = lambda day: now.date() - dt.date.fromisoformat(day) >= CLOSURES_UNREAD  # noqa: E731
+    out = [f"The daily look for closures is stuck since {state['tried']}"] if late(state["tried"]) else []
+    for s in state["sources"].values():
+        if s["problem"] and (s["odd"] or late(s["since"])):
+            out.append(f"{s['name']} (closures) is {'odd' if s['odd'] else 'not answering'} since {s['since']}, the last good lines stay: {s['problem']}")
+    return out
 
 
 def problems(now, data=DATA):
@@ -62,6 +74,9 @@ def problems(now, data=DATA):
         weather = load("weather.json")
         if weather is not None and age(weather["generated"], now) > WEATHER_STALE:
             out.append(f"Weather is {ago(age(weather['generated'], now))} old")
+    if (data / "closures_auto.json").exists():  # only once it ran at all
+        closures = load("closures_auto.json")
+        out += closure_problems(now, closures) if closures else []
     for name in ("forecast.json", "trends.json"):
         f = load(name)
         if f is not None and age(f["generated"], now) > dt.timedelta(minutes=40):

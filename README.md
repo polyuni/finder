@@ -51,6 +51,7 @@ There's no backend. The site is plain static files, and two systemd timers on th
 | Mensa menus with photos (UZH: Obere and Untere Mensa, Platte 14, Mensa Irchel) | FOOD2050's public menu pages (`app.food2050.ch/de/zfv/…/menu/week/…`, the plans embedded on zfv.ch's mensa pages), read from the page's React server component data (`scripts/rsc.py`). Their hours are zfv.ch's, by period (`UZH_LECTURES` / `UZH_BREAKS` in `fetch_menus.py`, from uzh.ch's semester dates; update once a year): Untere Mensa dinner and Obere Mensa only in the lecture period, all closed at weekends and over Christmas; each dish's own page adds the photo, prices, allergens and nutrition, kept in `uzh_dishes.json` so a run only loads new ones | every 3 hours |
 | Food trucks on campus (ETH Polyterrasse, ETH Zentrum, Zentralbibliothek, ETH Hönggerberg, UZH Irchel), the next 7 days | Craftplaces' API (`api.craftplaces.com/api/v1/dip/<key>/week`, one key per point, in the `CRAFTPLACES_DIPS` secret: "polyterrasse=…,hoenggerberg=…,irchel=…"): visits with exact positions, cancellations, payments, food tags. foodtrucks-schweiz.ch's public location pages (`/trucks/location/zuerich-polyterrasse`, `…/zuerich-hoenggerberg`, `…/zuerich-uni-irchel`) add each truck's description and photos, and give the schedule when the secret is missing or the API doesn't answer. `scripts/fetch_foodtrucks.py` → `foodtrucks.json` | every 3 hours |
 
+| Closures: public holidays, the holidays of ETH and UZH | worked out from the date of Easter; ETH's academic calendar (`idapps.ethz.ch/pcm-pub-services/v2/entries`); UZH's list of opening hours on holidays (`uzh.ch/de/explore/info/hours/holidays.html`); the tables of the ETH Library (`library.ethz.ch`, Special opening hours) and the Mathematics Library (`math.ethz.ch/library/opening-hours.html`). `scripts/auto_closures.py` → `closures_auto.txt`, `closures_auto.json`, see [Closures](#closures) | once a day |
 | Weather right now, for the 3D map: temperature, rain, sunshine, radiation, humidity, wind | MeteoSwiss' open data (`data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv`), station Zürich / Fluntern (SMA), for the Hönggerberg Zürich / Affoltern (REH) if it is listed. `scripts/fetch_weather.py` → `weather.json`; clear, cloudy, rain, snow and (a guess) fog are derived from the measurements there | every 10 minutes |
 
 Visitors only ever load these copies, so ETH sees the same handful of requests whether 10 or 10,000 people use the site.
@@ -59,6 +60,7 @@ Visitors only ever load these copies, so ETH sees the same handful of requests w
 site/                 index.html, app.js (UI), logic.js (pure helpers + building coordinates), style.css
                       app.js renders the Map tab (3D model, map3d.js)
                       profiles.js: saved filter profiles, per page
+                      mensa-plan.js: what the mensas serve on a day and when, predicted menus, closed until when
                       clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events,
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
@@ -76,7 +78,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, draft_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_testmode.mjs, test_tour.mjs, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_testmode.mjs, test_tour.mjs, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -98,7 +100,7 @@ GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron
 | Live data | every 10 minutes | `{"ref":"main","inputs":{"source":"timer"}}` |
 | Room bookings | every 8 hours | `{"ref":"main","inputs":{"source":"timer","rooms":"true"}}` |
 
-A third job, once a day, looks for [new holidays](#closures): `POST https://api.github.com/repos/polyuni/finder/actions/workflows/closure-drafts.yml/dispatches` with the same headers and the body `{"ref":"main"}`.
+Holidays need no job of their own: the first run of each day looks for them (see [Closures](#closures)).
 
 The token is a fine-grained GitHub token for this repository only, with "Actions: Read and write". When it expires, cron-job.org's jobs start failing: create a new token and paste it into all of them.
 
@@ -249,8 +251,9 @@ python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
 python3 scripts/test_certainty.py        # how sure the forecast is
 python3 scripts/test_closures.py         # closures, and that closed days stay out of the forecast and the trends
-python3 scripts/test_draft_closures.py   # draft lines from the calendars of ETH and UZH
-python3 scripts/test_closure_workflows.py # from an issue or the calendars to a pull request (needs git)
+python3 scripts/test_draft_closures.py   # what is read out of the calendars of ETH and UZH, public holidays
+python3 scripts/test_auto_closures.py    # closures by themselves: odd lists, lines by hand, once a day
+python3 scripts/test_closure_workflows.py # from an issue to a pull request (needs git)
 python3 scripts/closures.py --check      # the lines written by hand: closures, special days, exam hours
 python3 scripts/test_weather.py          # MeteoSwiss' measurements
 python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
@@ -340,33 +343,55 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 - **A room is missing** (e.g. a department room like `CAB H 56`): add it to `scripts/extra_rooms.txt` as `BUILDING FLOOR ROOM`.
 - **A building has no distance:** add its coordinates to `BUILDINGS` in `site/logic.js`. Take them from the Google Maps link on `https://ethz.ch/en/utils/location.html?building=XYZ&floor=..&room=..`.
 - **Forecast:** each weekday and half hour is a weighted average of the same weekday in the same period (`scripts/periods.txt`), last week counting double the week before. An earlier semester, Lernphase or exam session counts half, faded from its own last week, so that it doesn't vanish next to the new one. With fewer than 4 such days, semester days of the same weekday join for half each, newest first, until it is 4 (in the exam session Lernphase days before them); if that isn't enough, other weekdays do. Days of an exam session never join a normal day. Holidays and breaks in `scripts/special_days.txt` are left out: add next semester's dates from ETH's academic calendar.
-- **Something is closed for a while:** add a line, see [Closures](#closures).
+- **Something is closed for a while:** holidays come by themselves, for the rest add a line, see [Closures](#closures).
 - **Opening hours look wrong:** they're parsed from ETH's text (`openingStatus` in `site/logic.js`), because ETH's own `isOpen` flag is unreliable. Add a case to `scripts/test_logic.mjs` when you fix one.
 
 ## Closures
 
-One line in `scripts/closures.txt` closes a place, a building or a university for some days (all of ETH: here or in `scripts/special_days.txt`, in the same form). The top of that file explains every field:
+**Holidays come by themselves**, nobody has to write or merge anything. The first data update of each day (`scripts/auto_closures.py`, run by `fetch_live.sh`) reads
+
+- the public holidays of the canton of Zurich, worked out from the date of Easter (they close both universities and the Zentralbibliothek),
+- ETH's academic calendar,
+- UZH's list of opening hours on holidays,
+- the ETH Library's table of special opening hours (reading room, architecture and civil engineering, GESS and green library) and
+- the Mathematics Library's closed days and reduced hours,
+
+and writes the closures of the next 400 days to `closures_auto.txt` on the `data` branch. The site puts them together with the lines in this repository. What happens when:
+
+- **A list doesn't answer, looks different or says something odd** (a closure over 21 days, only days that are over, a place nobody knows, many more lines than last time, most of them gone): its last good lines stay. Something odd is reported at once, silence after three days, by the same email as other data problems (`scripts/health.py`). `closures_auto.json` on the `data` branch has the details.
+- **Half days** (Sechseläuten, the morning of 24 December) and words the script doesn't know close nothing. They are listed in `closures_auto.json` under `notes`.
+- **“Closed except HG 10:00-16:00”** in one of the lists keeps that building open with these hours.
+- **An automatic closure is wrong?** Say in `scripts/closures.txt` that it is open: `2027-05-01 UZH open=yes`, or `2027-05-01 HG open=10:00-17:00` for a building with hours. A line written by hand always counts before an automatic one.
+- `python3 scripts/auto_closures.py --show` prints what the lists close in the next 12 months, and what can't be read. It changes nothing.
+
+A library's page only ever closes that library. The other libraries (Infozentrum, UZH's libraries, Zentralbibliothek) have their closures in running text, which can't be read reliably: what goes beyond the holidays above needs a line. Mensas close by their own menu plans, see below.
+
+**On a holiday** study places, classrooms, mensas and food trucks are closed. Exceptions:
+
+- A mensa stays open only if a menu or hours were published for that very day (`official` in `menus.json`; a plan that is the same all year isn't enough). Each such day is written to the log of the update and to `closures_auto.json` under `open_anyway`.
+- Places that an ETH card opens day and night stay open.
+- The Zentralbibliothek is closed on public holidays, but not when only UZH is.
+
+What stays open says “Holiday: opening hours may differ” (`hoursMayDiffer` in `site/logic.js`): when the place's university is closed, or when lines close at least 30 % of all places of that kind.
+
+**For everything else** one line in `scripts/closures.txt` closes a place, a building or a university for some days (all of ETH: here or in `scripts/special_days.txt`, in the same form). The top of that file explains every field:
 
 ```
 2026-12-24 2027-01-03 HG reason=holiday reopen=08:00-20:00 src=manual Christmas
 ```
 
 - The site shows "Closed until 3 Jan · Christmas" and "Opens 4 Jan, 08:00 to 20:00" there, and a grey label with the date on the map. Closed places come last in every list and are never suggested ("Open then", best place, Go now, calmest day), on the day you look at, not only today.
-- If several lines cover a day, the one that names the place most closely counts: place, building, UZH or ALL, ETH. If another closure follows right after, its end is shown.
+- If several lines cover a day, one written by hand counts before an automatic one (`src=auto`), then the one that names the place most closely: place, building, UZH or ALL, ETH. Of two alike the one with `open=` counts. If another closure follows right after, its end is shown.
 - Closed days are left out of the forecast and the Trends tab, for that place only (days in `special_days.txt`: for all).
-- `scripts/fetch_live.sh` puts the lines of both files into `site/data/closures.txt` for the site. `site/logic.js` and `scripts/closures.py` read them by the same rules; `scripts/closure_cases.json` has the cases both are tested with.
+- `scripts/fetch_live.sh` puts the lines of both files and the automatic ones into `site/data/closures.txt` for the site. `site/logic.js` and `scripts/closures.py` read them by the same rules; `scripts/closure_cases.json` has the cases both are tested with.
 
 You don't have to write the lines yourself:
 
 - **The form:** https://polyuni.github.io/finder/admin/closure.html (nothing links to it) makes the line, shows what visitors will read and opens a filled-in GitHub issue. The page itself stores and sends nothing.
 - **An issue becomes a pull request:** `closure-issue.yml` takes the lines out of an issue with the label `closure`, or with a title that begins with "Closure:". It answers in the issue with the address of the pull request, or with what is wrong. Only issues of the repository's owner count. To try again, change the issue, take the label off and put it on again. That also helps when a pull request has a conflict because another one was merged first.
-- **New holidays:** once a day `closure-drafts.yml` compares ETH's academic calendar and UZH's list of holidays with the lines (`scripts/draft_closures.py`) and puts new ones into one pull request. Half days are only listed in its text, the site can't show them. No line is suggested twice: delete it in the pull request or close that, and it stays away. A list that suddenly looks different is skipped with a warning in the run. The libraries' own news pages can't be read reliably, so the text has their links.
 - **The check:** `python3 scripts/closures.py --check` goes through all lines written by hand: real days in the right order, known fields, places and buildings that exist, nothing twice. Lines that are over are only mentioned: leave closures in for 13 months, as long as the averages need them.
 
-These workflows only open pull requests: nothing gets to `main` without you. GitHub doesn't start `check.yml` by itself on them, so they check the lines themselves. To do once:
-
-1. **Settings → Actions → General → Workflow permissions**: tick "Allow GitHub Actions to create and approve pull requests". Without it you get a link that opens the pull request by hand.
-2. Add the daily job at cron-job.org, see [Hosting](#hosting-on-github-pages-this-repo). To try it: Actions → Closure drafts → Run workflow.
+The workflow only opens pull requests: nothing gets to `main` without you. GitHub doesn't start `check.yml` by itself on them, so it checks the lines itself. To do once: **Settings → Actions → General → Workflow permissions**, tick "Allow GitHub Actions to create and approve pull requests". Without it you get a link that opens the pull request by hand.
 
 The label `closure` comes with the first issue.
 

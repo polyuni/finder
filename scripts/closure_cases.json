@@ -1,5 +1,5 @@
 {
-  "about": "How closure lines are read. Both test_logic.mjs (the site) and test_closures.py (forecast and trends) must pass these. exam: can a line of exam_hours.txt be used? form: fields of site/admin/closure.html and their line, which closure_issue.py takes.",
+  "about": "How closure lines are read. Both test_logic.mjs (the site) and test_closures.py (forecast and trends) must pass these. opening: lines of which some open a place while others are closed, and what counts on a day: the note (null: open) and what the site says. exam: can a line of exam_hours.txt be used? form: fields of site/admin/closure.html and their line, which closure_issue.py takes.",
   "read": [
     ["# a comment", null],
     ["", null],
@@ -26,6 +26,48 @@
     [{"who": "uzh:UB Business Studies, study room", "from": "2027-02-01", "reason": "exam", "note": "Student’s day (all)"}, "2027-02-01 2027-02-01 uzh:UB_Business_Studies,_study_room reason=exam src=poster Student’s day (all)"],
     [{"who": "uzh:UB Study Center Irchel East/South", "from": "2027-02-01"}, "2027-02-01 2027-02-01 uzh:UB_Study_Center_Irchel_East/South reason=holiday src=poster"],
     [{"who": "uzh:UB Educational Science (FRE)", "from": "2027-02-01"}, "2027-02-01 2027-02-01 uzh:UB_Educational_Science_(FRE) reason=holiday src=poster"]
+  ],
+  "open": [
+    ["2027-05-01 UZH open=yes", "yes"],
+    ["2026-12-27 2026-12-30 Y15 open=10:00-17:00 src=web Study centre", "10:00-17:00"],
+    ["2026-12-27 2026-12-30 Y15 open=10-17 a mistake never closes it", "yes"],
+    ["2027-02-05 HG Open day", ""],
+    ["2027-02-05 HG src=auto Party", ""]
+  ],
+  "opening": [
+    "2026-12-24 2027-01-03 UZH reason=holiday Christmas",
+    "2026-12-28 2026-12-30 RAI open=10:00-17:00",
+    "2026-12-29 2026-12-29 uzh:UB_Law Paint",
+    "2027-01-01 2027-01-01 uzh:UB_Law open=yes",
+    "2027-01-04 2027-01-05 KOL reopen=09:00-12:00 Floor",
+    "2027-01-06 KOL open=yes",
+    "2027-05-01 2027-05-01 ALL uni=all reason=holiday src=auto Labour Day",
+    "2027-05-01 2027-05-03 UZH uni=uzh reason=holiday src=auto Labour Day",
+    "2027-05-01 ETH open=yes",
+    "2027-05-02 2027-05-03 uzh:UB_Law open=09:00-12:00 src=auto",
+    "2027-05-02 UZH reason=holiday Storm",
+    "2027-06-01 2027-06-05 HG reason=other src=auto Wrong",
+    "2027-06-03 2027-06-04 HG open=yes",
+    "2027-06-08 2027-06-09 UZH Party",
+    "2027-06-08 2027-06-08 UZH open=yes"
+  ],
+  "opened": [
+    ["closed until the day before a line opens it, and its hours that day", "2026-12-24", ["uzh:UB History", "RAI", "uzh"], "Christmas", "Closed until 27 Dec · Christmas", "Opens 28 Dec, 10:00 to 17:00"],
+    ["open while the rest is closed", "2026-12-29", ["uzh:UB History", "RAI", "uzh"], null, null, "600-1020"],
+    ["closed again after it", "2026-12-31", ["uzh:UB History", "RAI", "uzh"], "Christmas", "Closed until 3 Jan · Christmas", ""],
+    ["elsewhere nothing opens", "2026-12-24", ["uzh:UB Psychology", "BIN", "uzh"], "Christmas", "Closed until 3 Jan · Christmas", ""],
+    ["a line for the place closes it in an open building", "2026-12-29", ["uzh:UB Law", "RAI", "uzh"], "Paint", "Closed until 29 Dec · Paint", "Opens 30 Dec, 10:00 to 17:00"],
+    ["open with the usual hours", "2027-01-01", ["uzh:UB Law", "RAI", "uzh"], null, null, "usual"],
+    ["and closed until then", "2026-12-31", ["uzh:UB Law", "RAI", "uzh"], "Christmas", "Closed until 31 Dec · Christmas", ""],
+    ["another closure follows, then a line that opens it", "2027-01-02", ["uzh:UB Economics", "KOL", "uzh"], "Christmas", "Closed until 5 Jan", "Opens 6 Jan, 09:00 to 12:00"],
+    ["a line by hand cancels automatic ones, also for more than it names", "2027-05-01", ["CABF31", "CAB", "eth"], null, null, "usual"],
+    ["but not for the other university", "2027-05-01", ["uzh:UB Economics", "KOL", "uzh"], "Labour Day", "Closed until 3 May · Labour Day", ""],
+    ["automatic: the place before its university", "2027-05-03", ["uzh:UB Law", "RAI", "uzh"], null, null, "540-720"],
+    ["by hand before automatic, however closely that names the place", "2027-05-02", ["uzh:UB Law", "RAI", "uzh"], "Storm", "Closed until 2 May · Storm", "Opens 3 May, 09:00 to 12:00"],
+    ["some days of an automatic line cancelled", "2027-06-02", ["HGF30.1", "HG", "eth"], "Wrong", "Closed until 2 Jun · Wrong", ""],
+    ["on these days", "2027-06-04", ["HGF30.1", "HG", "eth"], null, null, "usual"],
+    ["then it counts again", "2027-06-05", ["HGF30.1", "HG", "eth"], "Wrong", "Closed until 5 Jun · Wrong", ""],
+    ["equally close: open", "2027-06-08", ["uzh:UB Economics", "KOL", "uzh"], null, null, "usual"]
   ],
   "exam": [
     ["2027-01-09 2027-02-14 uzh:MathBib 09:00-17:00 days=sat-sun math.ethz.ch, 11 Dec 2026", true],

@@ -26,13 +26,16 @@ if [ ! -f "$DIR/weather.json" ] || [ -n "$(find "$DIR/weather.json" -mmin +8)" ]
   python3 "$(dirname "$0")/fetch_weather.py" || echo "weather fetch failed" >&2
 fi
 # Mensa menus with photos (this week and next): every 3 hours, so a menu ETH changes during the day shows up
-if [ ! -f "$DIR/menus.json" ] || [ -n "$(find "$DIR/menus.json" -mmin +180)" ] || ! grep -q '"v":4,' "$DIR/menus.json"; then
+if [ ! -f "$DIR/menus.json" ] || [ -n "$(find "$DIR/menus.json" -mmin +180)" ] || ! grep -q '"v":5,' "$DIR/menus.json"; then
   python3 "$(dirname "$0")/fetch_menus.py" || echo "menu fetch failed" >&2
 fi
 # The food trucks at the Polyterrasse, on the Hönggerberg and at Irchel (the next 7 days): every 3 hours too
 if [ ! -f "$DIR/foodtrucks.json" ] || [ -n "$(find "$DIR/foodtrucks.json" -mmin +180)" ] || ! grep -q '"v":2,' "$DIR/foodtrucks.json"; then
   python3 "$(dirname "$0")/fetch_foodtrucks.py" || echo "food truck fetch failed" >&2
 fi
+# Public holidays, the holidays of ETH and UZH: it asks for the lists once a day at most and keeps what it found in the data (before the
+# forecast, which leaves these days out)
+python3 "$(dirname "$0")/auto_closures.py" || echo "closures by themselves failed" >&2
 # Occupancy history and the forecast built from it: one sample per run (every 10 minutes). Older than 7 minutes,
 # not 9: the timer's runs start a minute or two late or early, and with 9 a run often found it "too fresh" and
 # skipped its sample. Two runs close together (a push right after the timer) just skip the second.
@@ -45,9 +48,10 @@ if [ ! -f "$DIR/trends.json" ]; then
   python3 "$(dirname "$0")/trends.py" || echo "trends failed" >&2
 fi
 # Closures for the site: the days a whole university is closed, "ETH closed ..." or "ETH reason=... ..." in special_days.txt
-# (not every note that starts with ETH is one), and the lines of closures.txt
+# (not every note that starts with ETH is one), the lines of closures.txt, and the ones that came by themselves (src=auto: the site lets
+# every line written by hand count before them)
 HERE="$(dirname "$0")"
-{ grep -E "^[0-9-]+ +([0-9-]+ +)?(ETH|UZH|ALL) +(closed|[a-z]+=)" "$HERE/special_days.txt" || true; grep -v "^#" "$HERE/closures.txt" || true; } > "$DIR/closures.txt"
+{ grep -E "^[0-9-]+ +([0-9-]+ +)?(ETH|UZH|ALL) +(closed|[a-z]+=)" "$HERE/special_days.txt" || true; grep -v "^#" "$HERE/closures.txt" || true; cat "$DIR/closures_auto.txt" 2>/dev/null || true; } > "$DIR/closures.txt"
 # Exam hours for the site: the lines of exam_hours.txt, without its comments
 grep -v "^#" "$HERE/exam_hours.txt" > "$DIR/exam_hours.txt" || true
 # A one-off ETH hiccup is fine; only fail (and alert) once the live data is 15+ minutes old.

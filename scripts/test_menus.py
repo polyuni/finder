@@ -1,8 +1,8 @@
 """python3 scripts/test_menus.py: the mensa menu reader in scripts/fetch_menus.py, on an answer shaped like ETH's."""
 import datetime as dt
 
-from fetch_menus import (apply_detail, eth_origin, by_group, carried_over, dish_key, due, mensas, nice_name, parse_eth, parse_uzh_detail,
-                         parse_uzh_week, prices, update_history, uzh_hours, words)
+from fetch_menus import (add_official, apply_detail, eth_origin, by_group, carried_over, dish_key, due, mensas, nice_name, parse_eth, parse_uzh_detail,
+                         parse_uzh_week, prices, update_history, uzh_hours, uzh_off, words)
 import json
 import rsc
 
@@ -174,6 +174,22 @@ ms = mensas([MON], hours, {"eth:9:lunch": {"days": {"2026-12-07": "11:00–14:00
 assert ms["eth:9:lunch"]["days"] == {"2026-12-07": "11:00–14:00", "2026-12-08": "11:15–13:30"}  # kept + new, this week only
 assert ms["eth:9:lunch"]["hours"] == "11:15–13:30" and ms["eth:9:lunch"]["building"] == "MM"
 assert "2026-12-12" not in ms["uzh:mensa:lunch"]["days"] and ms["uzh:obere-mensa:lunch"]["building"] == "MEN"
+
+# The days a plan was made for: a mensa stays open on a holiday only with one of them. A plan for many weeks doesn't count
+official, week = set(), dt.date(2026, 12, 7)
+parse_eth(ROOT, MON, {}, official)
+assert official == {("eth:9:lunch", "2026-12-08"), ("eth:9:dinner", "2026-12-08")}, official
+standing = json.loads(json.dumps(ROOT))
+standing["weekly-rota-array"][0].update({"valid-from": "2026-06-15", "valid-to": "2027-06-06"})
+official, hours = set(), {}
+assert len(parse_eth(standing, MON, hours, official)) == 4 and hours and not official, official
+ms = {m: {"uni": m[:3]} for m in ("eth:9:lunch", "eth:9:dinner", "uzh:mensa:lunch", "uzh:platte-14:lunch")}
+prev = {"eth:9:lunch": {"official": ["2026-12-09", "2026-12-15"]}}
+add_official(ms, [{"m": "uzh:mensa:lunch", "date": "2026-12-08"}, {"m": "eth:9:dinner", "date": "2026-12-08"}], {("eth:9:lunch", "2026-12-08")}, prev, [("eth", dt.date(2026, 12, 14))])
+assert [ms[m]["official"] for m in ms] == [["2026-12-08", "2026-12-15"], [], ["2026-12-08"], []], ms  # the week that didn't load: as last time
+# when a meal isn't served at UZH: from the lecture periods, a weekend in between doesn't split it
+assert uzh_off("untere-mensa", "dinner", day("2026-12-15"), 200) == [["2026-12-21", "2027-02-19"], ["2027-06-07", "2027-07-02"]], uzh_off("untere-mensa", "dinner", day("2026-12-15"), 200)
+assert uzh_off("untere-mensa", "lunch", day("2026-12-15"), 200) == [["2026-12-21", "2027-01-01"]] and uzh_off("mensa", "lunch", day("2026-12-15")) == []
 
 print("menus ok")
 

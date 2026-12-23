@@ -11,13 +11,19 @@ let app = null;
 
 /* ---- Clock presets: the next day of that kind, counted from the real today ---- */
 const at = (d, h) => +new Date(new Date(d).setHours(h, 0, 0, 0));
+// The days a whole university is closed: [{ from, to, who: ETH, UZH or ALL }]
 async function closures() {
-  try { return [...(await (await fetch("data/closures.txt", { cache: "no-store" })).text()).matchAll(/^(\S+)\s+(?:(\S+)\s+)?(?:ETH|ALL)\b/gm)].map(([, from, to = from]) => ({ from, to })); } catch { return []; }
+  try {
+    const text = await (await fetch("data/closures.txt", { cache: "no-store" })).text();
+    return [...text.matchAll(/^(\S+)\s+(?:(\d\S+)\s+)?(ETH|UZH|ALL)\b(?!.*\bopen=)/gm)].map(([, from, to = from, who]) => ({ from, to, who }));
+  } catch { return []; }
 }
+// fits(day of the week, how many universities are closed, is it an exam day)
 async function nextDay(fits) {
-  const [shut, exams] = await Promise.all([closures(), examSessions()]), d = new Date(); d.setHours(12, 0, 0, 0);
+  const [lines, exams] = await Promise.all([closures(), examSessions()]), d = new Date(); d.setHours(12, 0, 0, 0);
   const on = (list) => list.some((c) => c.from <= iso(d) && iso(d) <= c.to);
-  for (let i = 0; i < 400; i++, d.setDate(d.getDate() + 1)) if (fits(d.getDay(), on(shut), on(exams))) return d;
+  const shut = () => ["ETH", "UZH"].filter((uni) => on(lines.filter((c) => c.who === uni || c.who === "ALL"))).length;
+  for (let i = 0; i < 400; i++, d.setDate(d.getDate() + 1)) if (fits(d.getDay(), shut(), on(exams))) return d;
   return new Date(new Date().getFullYear(), 11, 25, 12); // nothing like that on the list
 }
 const work = (wd, shut) => wd > 0 && wd < 6 && !shut;
@@ -27,7 +33,7 @@ const PRESETS = {
   evening: ["Weekday evening", [work, 18]],
   sunday: ["Sunday", [(wd) => wd === 0, 14]],
   night: ["Outside opening hours", [work, 23]],
-  closure: ["Closure day", [(wd, shut) => shut && wd > 0 && wd < 6, 12]],
+  closure: ["Closure day", [(wd, shut) => shut === 2 && wd > 0 && wd < 6, 12]],
   exam: ["Exam session day", [(wd, shut, exam) => exam && work(wd, shut), 12]],
   examwe: ["Exam session, Saturday", [(wd, shut, exam) => exam && wd === 6 && !shut, 12]],
 };

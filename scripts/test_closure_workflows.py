@@ -1,6 +1,6 @@
-"""python3 scripts/test_closure_workflows.py: from an issue, or from the calendars, to a pull request with closures.
+"""python3 scripts/test_closure_workflows.py: from an issue to a pull request with closures.
 
-GitHub can't be asked here, so the real shell lines of closure-issue.yml and closure-drafts.yml run in a copy of the repository, with
+GitHub can't be asked here, so the real shell lines of closure-issue.yml run in a copy of the repository, with
 a second copy as "origin" and a small stand-in for the gh command."""
 import json
 import os
@@ -48,8 +48,6 @@ with open(box / "calls", "a") as f:
 pulls = json.loads((box / "pulls").read_text())
 if "/pulls?state=open" in path:
     print("".join(u for u, p in pulls.items() if path.endswith(":" + p["head"]) and p["open"]))
-elif "/pulls?state=closed" in path:
-    print(json.dumps([p["body"] for p in pulls.values() if path.endswith(":" + p["head"]) and not p["open"]]))
 elif path.endswith("/pulls"):
     if (box / "refuse").exists():
         print('{"message": "GitHub Actions is not permitted to create or approve pull requests."}')
@@ -87,18 +85,8 @@ class Repo:
         for name, text in (("closures", "# Closed places\n2026-12-22 2027-01-03 HGH30.1 reason=holiday Christmas"),
                            ("special_days", "2026-12-24 2027-01-03  ETH reason=holiday Christmas"), ("exam_hours", "# none")):
             (first / "scripts" / f"{name}.txt").write_text(text + "\n")
-        # the calendars don't come from the internet here
-        (first / "scripts" / "draft_closures.py").rename(first / "scripts" / "real_drafts.py")
-        (first / "scripts" / "draft_closures.py").write_text(
-            "import datetime, os, real_drafts\nfrom pathlib import Path\nreal_drafts.closures.today = lambda: datetime.date(2026, 12, 23)\n"
-            "real_drafts.read_sources.__defaults__ = (lambda url: Path(os.environ['BOX'], 'eth' if 'ethz' in url else 'uzh').read_text(),)\n"
-            "real_drafts.main()\n")
         self.box.mkdir()
         (self.box / "pulls").write_text("{}")
-        (self.box / "eth").write_text(json.dumps({"entry-array": [
-            {"content": {"title-en": title, "description-en": "Buildings closed"}, "date-time-indication": {"date-with-times-array": [{"date": day, "all-day": True}]}}
-            for title, day in (("Labour day", "2027-05-01"), ("Ascension day", "2027-05-06"))]}))
-        self.uzh()
         (tmp / "bin").mkdir()
         (tmp / "bin" / "gh").write_text(GH)
         (tmp / "bin" / "gh").chmod(0o755)
@@ -122,7 +110,7 @@ class Repo:
         return found or None
 
     def run(self, workflow, step, **env):
-        """One run of a workflow's step: (exit code, what it printed, the calls to GitHub, answers to issues only)"""
+        """One run of a workflow's step: (exit code, what it printed, the answers to issues)"""
         shutil.rmtree(self.tmp / "runner", ignore_errors=True)
         (self.tmp / "runner").mkdir()
         work = self.tmp / "runner" / "finder"
@@ -136,19 +124,8 @@ class Repo:
     def issue(self, number, body):
         return self.run("closure-issue.yml", "Pull request and answer", ISSUE_NUMBER=str(number), ISSUE_BODY=body)
 
-    def drafts(self):
-        return self.run("closure-drafts.yml", "New lines, pull request")
-
-    def uzh(self, *holidays):
-        rows = [("Datum", "Feiertag", "Zentrum", "Irchel", "Oerlikon (Nord)"), *((*h, *["geschlossen"] * 3) for h in holidays)]
-        (self.box / "uzh").write_text("<table>" + "".join(f"<tr>{''.join(f'<td>{c}</td>' for c in r)}</tr>" for r in rows) + "</table>")
-
-    def pulls(self, change=None):
-        pulls = json.loads((self.box / "pulls").read_text())
-        for p in pulls.values():
-            p.update(change or {})
-        (self.box / "pulls").write_text(json.dumps(pulls))
-        return pulls
+    def pulls(self):
+        return json.loads((self.box / "pulls").read_text())
 
     def added(self, branch):
         """What a branch adds to main, the one commit it has, and by whom"""
@@ -197,36 +174,5 @@ with tempfile.TemporaryDirectory() as tmp:
     code, said, answers = repo.issue(8, BODY)
     assert code == 0 and "https://github.com/someone/finder/compare/main...closure/issue-8?expand=1" in answers[0] and "Settings > Actions" in answers[0], said
     assert repo.issue(8, BODY)[2] == [] and repo.rev("closure/issue-8")
-
-    # The daily drafts: refused as well, that run fails so that GitHub writes an email, the next one doesn't
-    code, said, _ = repo.drafts()
-    assert code == 1 and "compare/main...closures-draft?expand=1" in said, said
-    assert repo.drafts()[0] == 0
-    (repo.box / "refuse").unlink()
-    code, said, _ = repo.drafts()  # allowed now
-    assert code == 0 and len(repo.pulls()) == 3, said
-    log, added, gone = repo.added("closures-draft")
-    eth_lines = ["2027-05-01 2027-05-01 ETH reason=holiday src=web Labour Day", "2027-05-06 2027-05-06 ETH reason=holiday src=web Ascension"]
-    assert log == ["github-actions[bot]|Closures: 2 new lines from the calendars of ETH and UZH"] and added == eth_lines and not gone, (log, added)
-    before = repo.rev("closures-draft")
-    assert repo.drafts()[0] == 0 and repo.rev("closures-draft") == before and len(repo.pulls()) == 3
-    # new holidays: the open pull request gets them
-    repo.uzh(("6.5.2027", "Auffahrt"))
-    code, said, _ = repo.drafts()
-    assert code == 0 and len(repo.pulls()) == 3 and repo.added("closures-draft")[1] == [*eth_lines, "2027-05-06 2027-05-06 UZH reason=holiday src=web Ascension"], said
-    assert "3 new lines" in list(repo.pulls().values())[2]["title"]
-    # the owner takes a line out of it: it stays out
-    work = Path(tmp) / "owner"
-    repo.git(tmp, "clone", "-q", "-b", "closures-draft", str(repo.origin), str(work))
-    f = work / "scripts" / "closures.txt"
-    f.write_text("".join(x for x in f.read_text().splitlines(True) if "Labour" not in x))
-    repo.commit(work, "Not on Labour Day")
-    repo.git(work, "push", "-q", "origin", "closures-draft")
-    before = repo.rev("closures-draft")
-    assert repo.drafts()[0] == 0 and repo.rev("closures-draft") == before
-    # and closed: none of its lines comes back
-    repo.pulls({"open": False})
-    code, said, _ = repo.drafts()
-    assert code == 0 and "No new lines" in said and len(repo.pulls()) == 3 and repo.rev("closures-draft") == before, said
 
 print("closure workflows ok")

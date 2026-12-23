@@ -1782,6 +1782,18 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 .bld.off .bhd { margin-bottom: 0; }
 /* a closed day in a classroom's week */
 .day.shutday { display: flex; align-items: center; padding-left: 10px; font-size: 11.5px; font-weight: 700; color: var(--text); }
+/* "Holiday: opening hours may differ": the notice pill, but with room for more than one line */
+.wknote.hnote, :root[data-mode=dark] .wknote.hnote { display: flex; align-items: flex-start; justify-content: flex-start; width: fit-content; max-width: 100%; height: auto; min-height: 26px; margin: 8px 0 0; padding: 5px 10px; border-radius: 13px; line-height: 1.35; white-space: normal; }
+.hnote .i { width: 14px; height: 14px; margin-top: 1px; }
+.hnote a { color: inherit; text-decoration: underline; }
+.pd .hnote, #tdh .hnote, .mgh+.hnote { margin: 12px 0; }
+.card.pc .hnote { margin-bottom: 8px; }
+/* mensas without a menu and food trucks: closed ones a little dimmed, as the cards */
+.drow.off .dp { opacity: .55; filter: grayscale(.6); }
+.drow.off .dn>:is(a, b, p) { opacity: .75; }
+.dn>.shuttag { margin-top: 6px; }
+.dn>.shuttag b { color: inherit; font-size: inherit; }
+.drow .dn p.hnote { margin-top: 6px; color: var(--on-selected); font-size: 12px; }
 /* on the map: a grey label with the date, the chosen one with its name too */
 #pins .pin.off .b { background: var(--surface-2)!important; color: var(--text-muted)!important; box-shadow: inset 0 0 0 2px var(--text-muted), 0 6px 16px var(--shadow)!important; }
 #pins .pin.off.on .b { flex-direction: column; justify-content: center; gap: 0; background: var(--text-muted)!important; color: var(--surface)!important; line-height: 1.2; }
