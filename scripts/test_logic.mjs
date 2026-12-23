@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
+import { closureLine, issueUrl, missing } from "../site/admin/closure-line.js";
 import { darkness, lampLevel, sunPosition } from "../site/sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "../site/weather.js";
 
@@ -255,6 +256,27 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.deepEqual(said(allClosed([a, { ...a, why: "Paint", reopen: null }])), ["Closed until 3 Jan", "", "until 3 Jan"]);
   assert.equal(closedText(allClosed([a, { to: null }])), "Closed"); // one of them only for the night
   assert.equal(closedText(allClosed([{ word: "No menu", to: null }, { word: "No menu", to: null }])), "No menu");
+}
+
+{ // the form for a closure (site/admin): its line, what is missing, the address of the issue
+  const { form } = JSON.parse(readFileSync(new URL("closure_cases.json", import.meta.url)));
+  const empty = { who: "", from: "", to: "", reason: "holiday", opens: "", closes: "", src: "poster", note: "" };
+  for (const [fields, line] of form) {
+    const f = { ...empty, ...fields };
+    assert.equal(closureLine(f), line); assert.deepEqual(missing(f), [], line);
+  }
+  const ready = { ...empty, who: "HG", from: "2026-12-24" }, wrong = (more) => missing({ ...ready, ...more });
+  assert.deepEqual(missing(empty), ["Choose what is closed.", "Fill in the first closed day."]);
+  for (const [more, want] of [[{ to: "2026-12-23" }, "before the first"], [{ opens: "08:00" }, "both times"], [{ closes: "20:00" }, "both times"], [{ opens: "20:00", closes: "08:00" }, "close later"],
+    [{ opens: "08:00", closes: "08:00" }, "close later"], [{ note: "x".repeat(25) }, "25 characters"], [{ from: "12026-12-24" }, "can't read"],
+    ...["a # b", "color=red", "`x`", "<b>", "a|b", "@someone"].map((note) => [{ note }, "simple punctuation"])]) {
+    assert.equal(wrong(more).length, 1, want); assert.ok(wrong(more)[0].includes(want), wrong(more)[0]);
+  }
+  const url = new URL(issueUrl({ ...ready, to: "2027-01-03", note: "Christmas & New Year" }, "HG, Main building")), q = url.searchParams;
+  assert.equal(url.origin + url.pathname, "https://github.com/polyuni/finder/issues/new"); assert.equal(q.get("labels"), "closure");
+  assert.equal(q.get("title"), "Closure: HG, Main building, 24 Dec to 3 Jan");
+  assert.equal(q.get("body").split("```")[1], "\n2026-12-24 2027-01-03 HG reason=holiday src=poster Christmas & New Year\n");
+  assert.ok(new URL(issueUrl(ready, "HG")).searchParams.get("title").endsWith("HG, 24 Dec"));
 }
 
 { // exam hours: on their days they take the place of the normal ones

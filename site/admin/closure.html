@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add a closure · PolyUni Room Finder</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="closure.css">
+<script type="module" src="closure.js"></script>
+</head>
+<body>
+<!-- For whoever looks after the site: nothing links here. How it goes on from the issue: README, "Closures" -->
+<main class="cf">
+  <h1>Add a closure</h1>
+  <p class="cfsub">Fill this in, then open the issue on GitHub. This page stores and sends nothing itself.</p>
+
+  <form id="form" novalidate>
+    <fieldset class="panel">
+      <legend>What is closed?</legend>
+      <label for="q">Search a building or study place</label>
+      <input id="q" type="search" autocomplete="off" placeholder="HG, library, Irchel …" aria-controls="places">
+      <div id="places" class="cflist"></div>
+      <p id="nolist" class="cfhint" hidden>The list of study places couldn't be loaded. Buildings and universities still work.</p>
+    </fieldset>
+
+    <fieldset class="panel">
+      <legend>When?</legend>
+      <div class="cfgrid">
+        <p><label for="from">First closed day</label><input id="from" type="date"></p>
+        <p><label for="to">Last closed day</label><input id="to" type="date" aria-describedby="tohint"></p>
+      </div>
+      <p id="tohint" class="cfhint">Leave the last day empty if it is only one day.</p>
+    </fieldset>
+
+    <fieldset class="panel">
+      <legend>What visitors read</legend>
+      <div class="cfgrid">
+        <p><label for="reason">Reason</label><span class="psel"><select id="reason">
+          <option value="holiday">Holiday</option><option value="renovation">Renovation</option><option value="exam">Exams</option><option value="other">Other</option>
+        </select><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></p>
+        <p><label for="note">Short note, if you like</label><input id="note" type="text" maxlength="24" autocomplete="off" placeholder="Christmas"></p>
+      </div>
+      <p class="cfhint">With a note, visitors read it instead of the reason.</p>
+      <div class="cfgrid">
+        <p><label for="opens">Opens again at</label><input id="opens" type="time" aria-describedby="openshint"></p>
+        <p><label for="closes">and closes that day at</label><input id="closes" type="time" aria-describedby="openshint"></p>
+      </div>
+      <p id="openshint" class="cfhint">The hours on the day after the closure. Leave both empty if you don't know them.</p>
+    </fieldset>
+
+    <fieldset class="panel">
+      <legend>Where do you have it from?</legend>
+      <p><label for="src">Source, not shown to visitors</label><span class="psel"><select id="src">
+        <option value="poster">A poster</option><option value="web">A website</option><option value="manual">Something else</option>
+      </select><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></p>
+    </fieldset>
+  </form>
+
+  <section class="panel" aria-labelledby="linehead">
+    <h2 id="linehead">The line</h2>
+    <output id="line" class="cfline" for="form"></output>
+    <div role="status">
+      <ul id="todo" class="cftodo"></ul>
+      <div id="shown" hidden>
+        <p class="cfhint">On the site:</p>
+        <span class="shuttag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="closed" class="shutis"></span></span>
+        <p id="opened" class="opens"></p>
+      </div>
+    </div>
+    <div class="cfact">
+      <a id="issue" class="btn main" target="_blank" rel="noopener">Open GitHub issue</a>
+      <button id="copy" class="btn" type="button">Copy line</button>
+      <span id="said" role="status"></span>
+    </div>
+    <p class="cfhint">On GitHub, only create the issue. A pull request with this line follows by itself, its address comes as a comment. Once you merge it, the site shows the closure.</p>
+  </section>
+</main>
+</body>
+</html>
