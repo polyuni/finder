@@ -1,3 +1,9 @@
+# Night of 23 to 24 December 2026
+
+Work in progress, the plan is in [NIGHT-PLAN-2.md](NIGHT-PLAN-2.md).
+
+**Missing attachment:** `dashboard_layout.png` did not arrive. The dashboard (task 4) is made from the text in the plan. The other three files were there.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.
