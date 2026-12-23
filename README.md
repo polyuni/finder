@@ -17,6 +17,7 @@ Small changes only. Everything else is the original code.
 - **Map popups:** name and status on the first line, seats and type on the second; long names are cut with "…".
 - **Home-screen app:** pull down to refresh, and the data refreshes by itself when the app is reopened.
 - **Add to phone** (`site/addapp.js`, phone only): a banner on Home and a strip on Classrooms and the Map show how to add the app to the home screen. Once closed, the how-to comes back after an hour, never in the installed app or after "I've added it". It is always in Settings (Phone app), with a switch that turns the reminders off.
+- **Guided tour** (`site/tour.js`): a little green figure walks over the real pages and shows how to find a free seat, lunch and the way there, in 3 or 7 steps. See [Guided tour](#guided-tour).
 - **Saved (♥):** save libraries, lounges and rooms with the heart; they come first when they have space, show as ♥ pins on the map and are listed under Saved with your ♥ dishes. Saved places, ♥ dishes and dish ratings sync across devices. Optional sync across devices with a sync code (see [Favourites sync](#favourites-sync)).
 - **Robustness:** UZH's library sensors are skipped quickly when UZH's server doesn't answer, and publishing is retried once when GitHub is slow.
 
@@ -62,6 +63,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
+                      tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
@@ -71,7 +73,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, draft_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, draft_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_testmode.mjs, test_tour.mjs, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -98,6 +100,22 @@ A third job, once a day, looks for [new holidays](#closures): `POST https://api.
 The token is a fine-grained GitHub token for this repository only, with "Actions: Read and write". When it expires, cron-job.org's jobs start failing: create a new token and paste it into all of them.
 
 Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://polyuni.github.io/finder/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
+
+## Guided tour
+
+A welcome card offers a quick tour (3 steps) or the full one (7). A green figure walks to each spot, jumps on the real button and
+high-fives the figure on the map, while a text box says what the button is for.
+
+- **It comes by itself** once, for a new visitor on the start page. After "Skip" it comes back one more time, on the third visit; once started,
+  never again. Never on a link to a place or the map, and never while something else is open. People who already use the app don't get it.
+- **Start it yourself:** ⋮ menu, "Take the tour"; Settings, About; or add `#tour` to the address.
+- **Skip** or Escape ends it at any time; arrow keys, the bars at the top and a swipe on the text box change the step.
+- **It changes nothing:** it shows the pages without your filters and for now, and afterwards your page, filters, campus and picked day are as they were
+  (`tourBegin` in `app.js`; what it taps is never stored). What it remembers about you (visits, turned down, started) stays on the device.
+- A step without anything to show is left out: the menu step on days without menus, the steps about study places if their data is missing.
+  Without 3D graphics the map step has no high five. With "reduce motion", or Animations off, everything jumps.
+- `site/tour.js`: the times and distances at the top (`V`) are tuned by hand; the steps with their texts are `desktopSteps` and `phoneSteps`.
+  Each step names the elements it frames, so if a class or a button there changes, change it here too: `node scripts/test_tour.mjs` finds it.
 
 ## Trends tab
 
