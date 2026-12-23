@@ -1,7 +1,7 @@
 """python3 scripts/test_menus.py: the mensa menu reader in scripts/fetch_menus.py, on an answer shaped like ETH's."""
 import datetime as dt
 
-from fetch_menus import (add_official, apply_detail, eth_origin, by_group, carried_over, dish_key, due, mensas, nice_name, parse_eth, parse_uzh_detail,
+from fetch_menus import (add_official, allergen_names, apply_detail, eth_origin, by_group, carried_over, dish_key, due, mensas, nice_name, parse_eth, parse_uzh_detail,
                          parse_uzh_week, prices, update_history, uzh_hours, uzh_off, words)
 import json
 import rsc
@@ -127,7 +127,10 @@ o = rsc.find(rsc.records(week_html), "outlet")
 w = parse_uzh_week(o, "uzh:mensa:lunch", "lunch")
 assert [(d["name"], d["line"], d["veg"], d["date"]) for d in w] == [
     ("Tofu Ragout", "garden", 2, "2026-12-07"), ("Poulet Meatballs", "garden", 0, "2026-12-07")], w
-assert w[0]["allerg"] == ["Sellerie"] and w[0]["climate"] == "low" and w[0]["bal"] is True  # unknown code left out
+assert w[0]["allerg"] == ["Sellerie", "somethingNew"] and w[0]["climate"] == "low" and w[0]["bal"] is True
+# an allergen without a name, or with a code nobody knows, is never left out: the site then isn't sure about the dish
+assert allergen_names([{"desc": "Ei"}, {"code": 24}, {"desc": " ", "code": 25}, {}], "desc", "code") == ["Ei", "24", "25", "?"]
+assert allergen_names([{"externalId": "oat"}, {"externalId": "hazel"}], "name", "externalId") == ["Hafer", "Haselnüsse"]
 assert w[0]["desc"] == "Marroni, Polenta" and w[0]["_detail"] == "https://x/items/a/2026-12-07" and w[0]["p"] == [None] * 3
 assert parse_uzh_week({}, "m", "lunch") == [] and rsc.find(rsc.records("<html></html>"), "outlet") is None
 

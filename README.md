@@ -28,7 +28,12 @@ Unofficial ETH Zurich room finder. It shows how full the student study spaces ar
 Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; Libraries: Open now), the campuses, and **Filters**, a panel with chips that cycle on each tap (only these → hide → off):
 - **Classrooms:** when (day and time), free, lecture hall / seminar room, movable tables (ETH's room list), free for 1–3 hours or all day, at least N seats, buildings.
 - **Libraries & lounges:** open now, live count, not noisy, many sockets, food nearby, group work, wheelchair, 24/7 with card, at least N seats, at most N % full, buildings.
-- **Profiles** (every tab, Mensa too; the section shows once you saved one): "+ Save as profile" next to the title (shown once a filter is set) stores the filters under a name; tap a profile to turn it on or off (off: no filters). With one of your own on, "Delete profile" is in the same spot. Clear filters is always at the bottom right.
+- **Mensa:** meal, food trucks, dish type, words to leave out, and **Allergens** (see below). They are kept on the device and count wherever dishes are shown: Mensa, start page, map, search, the three plates at the top. A dish opened directly still opens and says that it is left out.
+- **Profiles** (every tab, Mensa too; the section shows once you saved one): "+ Save as profile" next to the title (shown once a filter is set) stores the filters under a name; tap a profile to turn it on or off (off: no filters). With one of your own on, "Delete profile" is in the same spot. Clear filters is always at the bottom right. A profile without allergens leaves the ones that are set as they are.
+
+**Allergens** (`site/allergens.js`): a tap hides every dish that contains it, "Also hide traces" also those that may contain it.
+- All names in the menus ("Milch, Laktose", "Weizen", "Hartschalenobst (Nüsse)") are mapped to the 14 standard allergens in that one file. A name that isn't there is never ignored: the dish counts as not sure, and `scripts/test_allergens.mjs` fails (on every pull request it reads the current menus). Then add the name to the list.
+- While an allergen is chosen, a dish without allergen data, with an unknown name or from a predicted menu shows after the others with "Allergens not known"; with "Also hide traces" a dish without data on traces (all of ETH's) with "Traces not known". Pins and plates have no room for the label and leave these dishes out.
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
@@ -60,6 +65,7 @@ Visitors only ever load these copies, so ETH sees the same handful of requests w
 site/                 index.html, app.js (UI), logic.js (pure helpers + building coordinates), style.css
                       app.js renders the Map tab (3D model, map3d.js)
                       profiles.js: saved filter profiles, per page
+                      allergens.js: the 14 allergens, every name the menus have for them, and what the filter says about a dish
                       mensa-plan.js: what the mensas serve on a day and when, predicted menus, closed until when
                       clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events,
                       the only place with their dates
@@ -79,7 +85,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_photos.mjs, test_testmode.mjs, test_tour.mjs, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_photos.mjs, test_allergens.mjs, test_testmode.mjs, test_tour.mjs, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -254,6 +260,7 @@ python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
+node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known
 node scripts/test_photos.mjs             # smaller photos, and the photos kept on the device
 node scripts/check_paths.mjs             # 3D map: nothing drives or walks through walls, water, the ground or each other
 python3 scripts/test_stats.py            # visit counting
