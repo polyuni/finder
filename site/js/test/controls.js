@@ -112,7 +112,7 @@ export const CONTROLS = [
   { id: "buddy", label: "Study buddy", options: [["", "Real"], ["on", "On"], ["friend", "On, a friend is at a library"], ["paused", "On, the friend has paused"]], then: studyBuddy, hint: "Real: switched off for now. Settings, Study buddy; links made here only work here." },
   { id: "exam", label: "Exam mode", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: examMode, hint: "Real: as chosen in Settings. Automatic needs a day in an exam session, see Clock." },
   { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },
-  { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: (app) => app.showWhen(), hint: "For petals, leaves and the season’s snow." },
+  { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: "reload", hint: "Everything stands still, unless Animations is on in Settings." },
 
   { group: "Add to phone" },
   { id: "addapp", label: "State", options: [["", "Real"], ["first", "First visit"], ["hour", "Dismissed 1 hour ago"], ["day", "1 day away"], ["installed", "Installed"], ["off", "Reminders switched off"]], then: addToPhone, hint: "Sets the state once, the app goes on from there. Only shown up to 760 px wide." },
