@@ -15,7 +15,7 @@ import draft_closures as lists  # noqa: E402
 import health  # noqa: E402
 
 D, NOW = dt.date, dt.date(2026, 12, 23)
-KNOWN = closures.Names({"HG", "CAB", "ZB", "RAI"}, {"HGH30.1", "HILE2.1", "IFWB35.1", "CHNH43", "uzh:MathBib", "uzh:UB Law"})
+KNOWN = closures.Names({"HG", "CAB", "ZB", "RAI"}, {"HGH30.1", "HILE2.1", "IFWB35.1", "CHNH43", "uzh:MathBib", "uzh:Zentralbibliothek", "uzh:UB Law"})
 
 
 def feed(**days):
@@ -47,9 +47,13 @@ LIBRARY = plate(["Closure", "from", "to", "Closed"], ["Christmas/New Year", "Thu
 CLOSED, REDUCED = plate(["Public holiday", "Date"], ["Sechseläuten", "19 April 2027"]), plate(["Date", "Time"], ["25 March 2027", "8.00 a.m. – 4.30 p.m."])
 
 
-def pages(eth=ETH, uzh=UZH, library=LIBRARY, math=CLOSED, hours=REDUCED):
+ZB = ('<div class="specialhourlist"><div class="accordion-item"><span>Weihnachten 2026</span><h4>Do., 24.12.2026</h4><p>komplett geschlossen</p>'
+      '<h4>Sa., 26.12.2026</h4><p>Lesesäle P0 - P3</p><p>09:00 - 19:00</p></div></div>')
+
+
+def pages(eth=ETH, uzh=UZH, library=LIBRARY, math=CLOSED, hours=REDUCED, zb=ZB):
     def get(url):
-        answer = {lists.ETH_URL: eth, lists.UZH_URL: uzh, lists.ETH_LIBRARY_URL: library, lists.MATH_URLS[0]: math, lists.MATH_URLS[1]: hours}[url]
+        answer = {lists.ETH_URL: eth, lists.UZH_URL: uzh, lists.ETH_LIBRARY_URL: library, lists.MATH_URLS[0]: math, lists.MATH_URLS[1]: hours, lists.ZB_URL: zb}[url]
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -68,20 +72,20 @@ U_LINES = ["2026-12-24 2027-01-03 UZH uni=uzh reason=holiday src=auto Christmas"
            "2027-05-06 2027-05-06 UZH uni=uzh reason=holiday src=auto Ascension"]
 S = first["sources"]
 assert S["eth"]["lines"] == E_LINES and S["uzh"]["lines"] == U_LINES, S
-assert [s["problem"] for s in S.values()] == [None] * 5 and {s["read"] for s in S.values()} == {"2026-12-23"} and first["tried"] == "2026-12-23"
+assert [s["problem"] for s in S.values()] == [None] * 6 and {s["read"] for s in S.values()} == {"2026-12-23"} and first["tried"] == "2026-12-23"
 assert "2027-03-29 2027-03-29 ALL uni=all reason=holiday src=auto Easter" in S["public"]["lines"] and "2027-03-29 2027-03-29 ZB reason=holiday src=auto Easter" in S["public"]["lines"]
 text = auto.text_of(first)
 assert closures.read(text)[1] == [] and f"{E_LINES[1]}  # ETH's academic calendar\n" in text and all(c.src == "auto" for c in closures.read(text)[0])
 
 # A list that doesn't answer or looks different, or says something odd: its last good lines stay, and it is said why. The other lists
 # still count. Odd: nothing ahead, a closure over 21 days, a place nobody knows, many more lines, most of them gone
-many = feed(**{f"Day_{i}": [D(2027, 1, 4) + dt.timedelta(2 * i)] for i in range(30)}, Labour_day=["2027-05-01"], Ascension_day=["2027-05-06"], Swiss_national_day=["2027-08-01"],
+many = feed(**{f"Day_{i}": [D(2027, 1, 4) + dt.timedelta(2 * i)] for i in range(45)}, Labour_day=["2027-05-01"], Ascension_day=["2027-05-06"], Swiss_national_day=["2027-08-01"],
             Christmas_break=span("2026-12-25", "2027-01-03"))
 later = NOW + dt.timedelta(1)
 for eth, why, odd in [(TimeoutError("timed out"), "TimeoutError: timed out", False), (OSError("HTTP Error 404: Not Found"), "404", False), ("<html>\n::error::Sorry</html>", "JSONDecodeError", True),
                       (feed(Labour_day=["2026-05-01"]), "it only has days that are over", True), (feed(Labour_day=["2025-05-01", "2026-05-01"]), "over", True),
                       (feed(Christmas_break=span("2026-12-25", "2027-02-03"), Labour_day=["2027-05-01"], Ascension_day=["2027-05-06"], Swiss_national_day=["2027-08-01"]), "ETH would be closed for 41 days from 2026-12-25", True),
-                      (many, "34 lines, last time 4", True), (feed(Labour_day=["2027-05-01"]), "12 of 13 closed days are gone", True)]:
+                      (many, "49 lines, last time 4", True), (feed(Labour_day=["2027-05-01"]), "12 of 13 closed days are gone", True)]:
     state = after(first, now=later, eth=eth)
     e = state["sources"]["eth"]
     assert e["lines"] == E_LINES and why in e["problem"] and "\n" not in e["problem"] and e["odd"] is odd, (why, e)
@@ -102,7 +106,8 @@ assert odd == ["there is no place HGX", "there is no place uzh:UB Lore"] and [s.
 # A library's page closes only that library, never a building or a university, whatever it says. Its other hours are lines too
 assert S["ethlib"]["lines"] == [f"2026-12-24 2027-01-03 {who} reason=holiday src=auto Christmas" for who in ("CHNH43", "HGH30.1", "HILE2.1", "IFWB35.1")], S["ethlib"]
 assert S["mathlib"]["lines"] == ["2027-03-25 2027-03-25 uzh:MathBib open=08:00-16:30 src=auto", "2027-04-19 2027-04-19 uzh:MathBib reason=holiday src=auto Sechseläuten"], S["mathlib"]
-assert all(s.only for k, s in lists.SOURCES.items() if k.endswith("lib")) and not any(who in closures.GENERAL or who in closures.buildings() for s in lists.SOURCES.values() for who in s.only)
+assert S["zb"]["lines"] == ["2026-12-24 2026-12-24 uzh:Zentralbibliothek reason=holiday src=auto Christmas", "2026-12-26 2026-12-26 uzh:Zentralbibliothek reason=holiday open=09:00-19:00 src=auto Christmas"], S["zb"]
+assert all(s.only for k, s in lists.SOURCES.items() if k.endswith("lib") or k == "zb") and not any(who in closures.GENERAL or who in closures.buildings() for s in lists.SOURCES.values() for who in s.only)
 strict = lists.SOURCES["mathlib"]._replace(read=lambda now, *pages: ([lists.Shut(who, "Easter", D(2027, 3, 26)) for who in ("HG", "ETH", "uzh:MathBib")], []))
 e = auto.reading(strict, {}, NOW, KNOWN, pages())[0]
 assert e["lines"] == ["2027-03-26 2027-03-26 uzh:MathBib reason=holiday src=auto Easter"] and e["problem"] == "it can't close HG; it can't close ETH", e

@@ -24,7 +24,7 @@ import closures
 import draft_closures as lists
 
 VERSION = 1
-MANY = 25  # lines of one list for the days ahead (about 18 are usual); more are only possible if it had half as many before
+MANY = 40  # lines of one list for the days ahead (10 to 25 are usual); more are only possible if it had half as many before
 AHEAD = dt.timedelta(days=400)  # further away nothing is taken over
 UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)  # it answered, but in another form
 SILENT = (OSError, http.client.HTTPException)  # it didn't answer
