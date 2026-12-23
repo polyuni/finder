@@ -150,6 +150,19 @@ async function part(name, step) {
   }
   if (step !== "safety") { console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); return browser.close(); }
 
+  // Settings, Universities: with one of them its study places are shown, and only those
+  where = `${name}, universities`; const places = {};
+  for (const uni of ["eth", "uzh", ""]) {
+    await page.evaluate((v) => {
+      document.querySelector('[data-tfire="prefs"]').click();
+      const e = document.querySelector('#prefs [data-set="uni"]'); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector("#prefs").close();
+    }, uni);
+    await goTo("#study", 200); await page.evaluate(() => document.querySelector("[data-act=more]")?.click()); await page.waitForTimeout(200);
+    places[uni] = await page.$$eval("#res .card", (L) => L.length);
+  }
+  check(places.eth && places.uzh && places.eth + places.uzh === places[""], `${where}: ${places.eth} study places of ETH, ${places.uzh} of UZH, ${places[""]} of both`); count++;
+
   // a heart, a rating and a setting in test mode stay in test mode
   where = `${name}, safety`; await openPanel(); await page.evaluate(() => { document.querySelector("[data-treset]").click(); }); await settled();
   check(await page.$eval("#testpanel .tlist", (e) => /everything is real/.test(e.textContent)), "Reset leaves fakes on");
