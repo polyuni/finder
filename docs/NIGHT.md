@@ -26,8 +26,8 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 - Notes over 24 characters aren't shown, the reason is used instead.
 - The map shows no legend, so the label itself says "until 3 Jan" or "Closed".
 
-**Your to-dos**
-- UZH closes its buildings from 24 Dec to 3 Jan too (its official table says so), but there is no line for it yet: some UZH study centres stay open with a card then. If you want them shown as closed, add `2026-12-24 2027-01-03 UZH reason=holiday src=web Christmas` to `scripts/closures.txt`.
+**Added when you asked for it (23 Dec)**
+- UZH closed from 24 Dec to 3 Jan (from its official table). It closes all UZH places on the site except the Zentralbibliothek. Some UZH study centres stay open with a card in that time; the site shows them as closed too.
 
 **To check:** `?test=1`, Clock: Closure day, then Study places, Classrooms, Map and Trends. Or Study places: Closed, with reason and opening hours.
 
