@@ -3,6 +3,7 @@
 From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with `deploy/`. The old site stays online until the new one has passed every check, so the site is never down.
 
 - **[owner]** marks what only the owner can do (accounts, passwords, DNS, the server). The rest can be prepared in pull requests.
+- The two patches at the end fit the files as they were on 23 December 2026. If `git apply` says that one doesn't fit, nothing was changed: make that part by hand, or have the patch renewed.
 - `finder.example.ch` stands for the new address. The commands for the repository use `$NEW`: run `NEW=finder.example.ch` first, with the real one. They need Linux or the server (GNU `sed`).
 - It assumes an own machine with Ubuntu 24.04 and nothing on ports 80 and 443. If a Caddy container already holds them, skip step 7: the installer finds it.
 - Folder, user and units keep their old name, `eth-room-finder`: the scripts check that path.
@@ -131,9 +132,9 @@ Browsers keep what a site saved per address. On the new address everybody starts
 
 11. **Two weeks or more before**, a line on the old site only. In `site/app.js`, above `// TEST MODE: what its panel` (once test mode is out: above `loadRatings().then`), with the real address and day:
     ```js
-      if (location.hostname === "polyuni.github.io") $("#main").insertAdjacentHTML("beforebegin", `<p class="wrap fnote">This site moves to <a href="https://finder.example.ch/">finder.example.ch</a> on 1 February. Saved places, hearts and stars come along only with a sync code: make one in Settings before that day.</p>`);
+      if (location.hostname === "polyuni.github.io") $("#main").insertAdjacentHTML("beforebegin", `<div class="wrap" style="padding:16px 0 48px"><p class="fnote">This site moves to <a style="color:var(--link);text-decoration:underline" href="https://finder.example.ch/">finder.example.ch</a> on 1 February. Saved places, hearts and stars come along only with a sync code: make one in Settings before that day.</p></div>`);
     ```
-    After the switch nobody can make a code on the old address any more.
+    Worked: the line stands under the picture on every page except the map. After the switch nobody can make a code on the old address any more.
 
 12. **The switch, as a pull request.** [The second patch](#patch-2-the-switch) stops `update.yml` from publishing on every push, adds a page and a workflow for the old address, and corrects the privacy and Wi-Fi test pages.
     ```bash
