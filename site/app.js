@@ -1,7 +1,7 @@
 // PolyUni Room Finder: one page for study places, classrooms, the mensas, a 3D campus map and trends.
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
-import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openingStatus, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "./logic.js";
+import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "./logic.js";
 import { nowMs, nowDate } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
@@ -61,11 +61,7 @@ let D = { days: [], b: {}, spaces: [], rooms: [], mensas: [], dishes: [] }, RAW 
 const FEATKEY = { "aus.rollstuhl": "Wheelchair access", "aus.stromviel": "Plenty of sockets", "aus.stromwenig": "Few sockets", "um.laut": "Lively", "um.normal": "Some noise", "um.ruhig": "Quiet", "aus.fenster": "Daylight", "food.cafeteria": "Café", "food.mensa": "Mensa", "work.gruppe": "Group work", "work.coworking": "Group work", "aus.bildschirmap": "Monitors" };
 const bset = (b) => { if (!b || D.b[b] || !BUILDINGS[b]) return; const [y, x] = BUILDINGS[b]; D.b[b] = { n: BUILDING_NAMES[b] || (/^Y\d\d$/.test(b) ? "Irchel campus" : ""), y, x, c: campusOf(b), u: uniOf(b) }; };
 // Opening hours on a weekday as [open, close] minutes (null: closed, undefined: not known)
-const hoursOn = (hours, wd) => {
-  if (!hours?.length) return undefined; const d = new Date(NOWD); d.setDate(d.getDate() + ((wd - WD + 7) % 7)); let a = null, b = null;
-  for (let k = 0; k < 48; k++) { d.setHours(0, k * 30, 0, 0); if (openingStatus(hours, false, d).open === true) { if (a == null) a = k * 30; b = k * 30 + 30; } }
-  return a == null ? null : [a, b];
-};
+const hoursOn = (hours, wd) => (hours?.length ? openSpan(hours, (wd + 1) % 7) : undefined);
 // The rooms and dishes of one week (Mon to Fri). A day without data takes the same weekday nearest to it: a prediction.
 // A day on which a university was closed says nothing about a normal one: only if there is no other
 const wdOf = (d) => (new Date(`${d}T12:00`).getDay() + 6) % 7, ddays = (a, b) => Math.round((new Date(`${a}T12:00`) - new Date(`${b}T12:00`)) / 864e5);
@@ -99,7 +95,7 @@ const weekData = (days) => {
 };
 async function load() {
   followClock();
-  const opt = (p, d) => getJSON(p).catch(() => d), text = (p) => fetch(p, { cache: "no-store" }).then((x) => (x.ok ? x.text() : "")).catch(() => "");
+  const opt = (p, d) => getJSON(p).catch(() => d), text = (p) => fetch(p, { cache: "no-cache" }).then((x) => (x.ok ? x.text() : "")).catch(() => "");
   const [spaces, avail, uzh, fc, run, extra, rooms, menus, trucks, health, weather, closures, examHours] = await Promise.all([opt("data/spaces.json", { data: [] }), opt("data/availability.json", { data: [] }), opt("data/uzh_spaces.json", { spaces: [] }), opt("data/forecast.json", { spaces: {} }), opt("data/status.json", null), opt("data/eth_extra.json", null), opt("data/rooms.json", { rooms: [] }), opt("data/menus.json", null), opt("data/foodtrucks.json", null), opt("data/health.json", null), opt("data/weather.json", null), text("data/closures.txt"), text("data/exam_hours.txt")]);
   RAW = { menus, trucks, fc, health, weather, rooms, hist: null, closures: parseClosures(closures), examHours: parseExamHours(examHours) };
   const days = weekDates(S.auto ? "" : S.date), b = {}; D = { days, b, spaces: [], rooms: [], mensas: [], dishes: [], rpred: [], mpred: [] };
@@ -564,7 +560,10 @@ const ttone = (k) => k === "fish" ? "t-fish" : k === "pork" ? "t-pork" : ["beef"
 const dtag2 = (d) => { const k = d.tags[0]; if (!k) return ""; const [e] = MTAG[k] || [""]; return `<span class="dt2 ${ttone(k)}"><span class="emo">${e}</span>${esc(mensa.TAG_LABEL[k].replace(" (per 100 g)", ""))}</span>`; };
 // Ratings: the average of everyone's stars from the sync service (GET /ratings), else your own stars; "Rate" when none
 const RAT = {};
-const loadRatings = async () => { if (!sync.SYNC_URL) return; try { const r = await fetch(`${sync.SYNC_URL}/ratings`, { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); if (j?.ratings && typeof j.ratings === "object") { for (const k of Object.keys(RAT)) delete RAT[k]; Object.assign(RAT, j.ratings); } } catch { /* the service has no ratings: your own stars */ } };
+// Asked for on every visit, then every 10 minutes at most while the site is open
+let ratingsAt = 0;
+const ratingsOld = () => Math.abs(nowMs() - ratingsAt) >= 10 * 60e3;
+const loadRatings = async () => { if (!sync.SYNC_URL) return; ratingsAt = nowMs(); try { const r = await fetch(`${sync.SYNC_URL}/ratings`, { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); if (j?.ratings && typeof j.ratings === "object") { for (const k of Object.keys(RAT)) delete RAT[k]; Object.assign(RAT, j.ratings); } } catch { /* the service has no ratings: your own stars */ } };
 const devId = () => { let v = store.get("dev", ""); if (!/^[a-z0-9]{16,40}$/.test(v)) { v = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(36).padStart(2, "0")).join(""); store.set("dev", v); } return v; };
 const pushRating = (key, r) => { if (!sync.SYNC_URL || !key) return; fetch(`${sync.SYNC_URL}/ratings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device: devId(), key, r }) }).then((x) => x.ok ? x.json() : null).then((j) => { if (!j) return; if (j.rating) RAT[key] = j.rating; else delete RAT[key]; }).catch(() => {}); };
 const score = (d) => { const c = RAT[d.key], r = me(d).r; return Array.isArray(c) && c[1] > 0 ? { v: c[0], n: c[1], r } : r ? { v: r, n: 0, r } : null; };
@@ -1411,8 +1410,10 @@ const nsaved = () => favs.size + mensa.favDishes();
 const badge = () => { const b = $("#nsaved"), n = nsaved(); b.hidden = !n; b.textContent = n; $("#savedBtn").setAttribute("aria-label", n ? `Saved, ${n}` : "Saved"); $("#savedBtn").setAttribute("aria-pressed", S.tab === "saved"); };
 const focusOn = (k) => k && (document.querySelector(`#main [data-k="${CSS.escape(k)}"]`) || $("#main")).focus({ preventScroll: true });
 const head = () => { try { topChips(); } catch { /* not ready yet */ } const h = HEAD[S.tab]; $("#h1").textContent = typeof h === "function" ? h() : h; $("#sub").innerHTML = esc(sub()) ; };
-const render = (focus, note) => { const x = $$("#main [data-subs]").map((e) => [e.dataset.subs, e.scrollLeft]), again = !!focus; $("#main").innerHTML = V[S.tab](); for (const [k, l] of x) { const e = $(`[data-subs="${k}"]`); if (e) e.scrollLeft = l; } if (again) $("#main .view")?.style.setProperty("animation", "none"); watch($("#main"), again); if (S.tab === "map") startMap(); if (S.tab === "home") bandWatch(); focusOn(focus); if (note) $("#say").textContent = note; };
-const fill = (how) => { const el = $("#res"); if (!el || !R[S.tab]) return S.tab === "map" || !$("#main").firstChild ? null : render("-"); const go_ = () => { el.innerHTML = R[S.tab](); watch(el, true); }; how ? glide("#res [data-id]", go_) : go_(); };
+// What was drawn last, and for which page
+const drawn = new WeakMap(); let shownTab = "";
+const render = (focus, note) => { const x = $$("#main [data-subs]").map((e) => [e.dataset.subs, e.scrollLeft]), again = !!focus, html = V[S.tab](), put = () => { $("#main").innerHTML = html; }; if (focus || shownTab !== S.tab) put(); else keepFocus($("#main"), put); drawn.set($("#main"), html); shownTab = S.tab; for (const [k, l] of x) { const e = $(`[data-subs="${k}"]`); if (e) e.scrollLeft = l; } if (again) $("#main .view")?.style.setProperty("animation", "none"); watch($("#main"), again); if (S.tab === "map") startMap(); if (S.tab === "home") bandWatch(); focusOn(focus); if (note) $("#say").textContent = note; };
+const fill = (how) => { const el = $("#res"); if (!el || !R[S.tab]) return S.tab === "map" || !$("#main").firstChild ? null : render("-"); const html = R[S.tab](), go_ = () => { keepFocus(el, () => { el.innerHTML = html; }); drawn.set(el, html); watch(el, true); }; how ? glide("#res [data-id]", go_) : go_(); };
 const show = (tab) => {
   const first = !$("#main").firstChild, same = S.tab === tab; stopPlay(); if (S.tab === "map" && tab !== "map") { seq3++; S.mapb = null; S.opts = false; } if (tab !== "saved") S.prev = tab; S.tab = tab; leaveWeekend(); S.fopen = ""; unfloat();
   $$("#tabs a").forEach((a) => a.getAttribute("href") === `#${tab === "predict" ? "trends" : tab}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); pill(); badge();
@@ -1677,13 +1678,18 @@ addEventListener("resize", () => { pill(); if (S.tab === "map") { sizeMap(); for
 document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else if (t.closest(".dc .ph, .dp, .dd .xph")) t.outerHTML = noPic; else if (t.closest(".hits")) t.outerHTML = `<span class="ic">${ic("fork")}</span>`; else if (t.closest(".scp")) t.outerHTML = ic("fork"); else t.style.visibility = "hidden"; }, true);
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
-const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; if (S.tab === "map") return mapTime(); if (["home", "saved", "predict", "lab"].includes(S.tab)) render(); else if (S.tab === "study" && !!$(".pgn") !== examOn()) render("-"); /* a new day began or ended exam mode */ else fill(); };
+const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
+  if (S.tab === "map") return keepFocus(main, mapTime);
+  if (["home", "saved", "predict", "lab"].includes(S.tab)) { if (drawn.get(main) !== V[S.tab]()) render(); else if (S.tab === "home") bandPaint(false); }
+  else if (S.tab === "study" && !!$(".pgn") !== examOn()) render("-"); // a new day began or ended exam mode
+  else if (!$("#res") || drawn.get($("#res")) !== R[S.tab]()) fill();
+};
 const wknote = (t) => `<span class="wknote">${ic("cal")}<span>${t}</span></span>`;
 // Old data or offline (design: a bell with a badge next to Today, the note in its popover)
 // TODO(data): the design's "New version available" item needs a signal from the service worker
 const stale = () => { const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine; const show = (old || off) && !(old && !off && S.staleHid === t); bell.hidden = !show; if (!show && el.matches(":popover-open")) el.hidePopover(); document.body.classList.toggle("hasstale", show); el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`; };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
-const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), loadRatings()]); quiet(); };
+const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
 addEventListener("online", stale); addEventListener("offline", stale);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
 

@@ -165,7 +165,8 @@ const noise = (s) => { const i = NOISE.findIndex((k) => s.keys.has(k)); return i
 // The order of exam mode: quiet places first, then the emptier ones. level(place): how full it is, null (last) if nobody knows
 export const quietFirst = (level) => (a, b) => noise(a) - noise(b) || (level(a) ?? 200) - (level(b) ?? 200);
 
-export const getJSON = (p) => fetch(p, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
+// "no-cache" always asks the server too, but a file that is still the same isn't sent again
+export const getJSON = (p) => fetch(p, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 
 // UZH buildings with rooms or study spaces: UZH's own points (ziplaene-api.uzh.ch/v1/map/buildings); ZB from OSM.
 export const UZH_BUILDINGS = {
@@ -334,18 +335,30 @@ const SPAN_RE = /(\d{1,2})\.(\d{2})\s*-\s*(\d{1,2})\.(\d{2})/g;
 const fmtMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const fmtSpan = (s) => `${fmtMin(s[0])}–${fmtMin(s[1])}`;
 
+// One such line, taken apart once: {from, to: days, meal, spans}, or null when it says something else
+const readLines = new Map();
+function hoursLine(line) {
+  if (!readLines.has(line)) {
+    const x = line.trim().match(HOURS_RE);
+    readLines.set(line, x && {
+      from: DAYS.indexOf(x[2]), to: DAYS.indexOf(x[3] || x[2]), meal: !!x[1],
+      spans: [...x[4].matchAll(SPAN_RE)].map((m) => [m[1] * 60 + +m[2], m[3] * 60 + +m[4]]),
+    });
+  }
+  return readLines.get(line);
+}
+
 // Returns {open: true|false|null (unknown), today: "08:00–17:00"|"Closed"|null, mealNow, mealText: "11:15–14:00, 17:30–19:30"|null,
 // mealUntil: "14:00" while a meal time is on}.
 export function openingStatus(hours, has24h, at = nowDate()) {
   const day = at.getDay(), now = at.getHours() * 60 + at.getMinutes();
   let today, meals = [];
   for (const line of hours) {
-    const x = line.trim().match(HOURS_RE);
+    const x = hoursLine(line);
     if (!x) continue;
-    const a = DAYS.indexOf(x[2]), b = DAYS.indexOf(x[3] || x[2]);
+    const { from: a, to: b, spans } = x;
     if (a < 0 || b < 0 || !(a <= b ? day >= a && day <= b : day >= a || day <= b)) continue;
-    const spans = [...x[4].matchAll(SPAN_RE)].map((m) => [m[1] * 60 + +m[2], m[3] * 60 + +m[4]]);
-    if (x[1]) meals = spans; else today = spans[0] ?? "closed";
+    if (x.meal) meals = spans; else today = spans[0] ?? "closed";
   }
   const within = (s) => Array.isArray(s) && now >= s[0] && now < s[1];
   const meal = meals.find(within); // cafeteria spaces are only for studying outside meal times
@@ -356,6 +369,19 @@ export function openingStatus(hours, has24h, at = nowDate()) {
     mealText: meals.length ? meals.map(fmtSpan).join(", ") : null,
     mealUntil: meal ? fmtMin(meal[1]) : null,
   };
+}
+
+// From when to when a place is open on a weekday (0: Sunday) outside meal times, to the half hour: [480, 1200] minutes, or
+// null when it is closed all day. Worked out once: the pages ask for every place and day whenever the data is loaded
+const openDays = new Map();
+export function openSpan(hours, day) {
+  const key = `${day} ${hours.join("|")}`;
+  if (!openDays.has(key)) {
+    const at = (m) => new Date(2026, 0, 4 + day, 0, m); // 4 Jan 2026 was a Sunday
+    const open = Array.from({ length: 48 }, (_, i) => i * 30).filter((m) => openingStatus(hours, false, at(m)).open === true);
+    openDays.set(key, open.length ? [open[0], open.at(-1) + 30] : null);
+  }
+  return openDays.get(key);
 }
 
 // Study places in one building: occupancy-tracked first, then libraries, then the rest; bigger first within each.

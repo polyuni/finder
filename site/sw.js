@@ -50,8 +50,8 @@ self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
   const page = req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/");
-  // the data: always past the browser's own cache when online (GitHub Pages lets it keep files 10 minutes), saved
-  // under its plain address
-  if (url.pathname.includes("/data/")) return e.respondWith(networkFirst(new Request(url.href), new Request(url.href, { cache: "no-store" })));
+  // the data: always asked for when online (GitHub Pages lets the browser keep files 10 minutes), but sent only when it is
+  // new; saved under its plain address
+  if (url.pathname.includes("/data/")) return e.respondWith(networkFirst(new Request(url.href), new Request(url.href, { cache: "no-cache" })));
   e.respondWith(page ? networkFirst(req) : cacheFirst(req, e));
 });

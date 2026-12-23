@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
 import { tourDue, visited } from "../site/tour-due.js";
@@ -87,6 +87,12 @@ assert.equal(openingStatus(cafe, true, at(12)).open, false); // meal time
 assert.equal(openingStatus(cafe, true, at(12)).mealNow, true);
 assert.equal(openingStatus(cafe, false, new Date(2026, 10, 8, 12)).today, "Closed");
 assert.equal(openingStatus(["Sun: 10.00 - 16.00"], false, at(12)).open, null); // no line for Monday
+// The same over a day, to the half hour: from the first to the last one that is open outside meal times
+assert.deepEqual(openSpan(["Mon - Fri: 07.15 - 21.00", "Sat: Closed"], 1), [450, 1260]);
+assert.equal(openSpan(["Mon - Fri: 07.15 - 21.00", "Sat: Closed"], 6), null);
+assert.equal(openSpan(["Mon - Fri: 07.15 - 21.00"], 0), null); // nothing said about Sunday
+assert.deepEqual(openSpan(["Mon - Fri: 11.00 - 17.00", "Meal time: Mon - Fri: 11.00 - 14.00"], 1), [840, 1020]);
+assert.equal(openSpan(["Mon - Fri: 07.15 - 21.00"], 1), openSpan(["Mon - Fri: 07.15 - 21.00"], 2 - 1)); // worked out once
 // "Meal times" with lunch and dinner (Mensa Polyterrasse)
 const poly = ["Mon - Fri: 06.00 - 21.00", "Sat - Sun: Closed", "Meal times: Mon - Fri: 11.15 - 14.00 and 17.30 - 19.30"];
 assert.equal(openingStatus(poly, false, at(12)).open, false);
