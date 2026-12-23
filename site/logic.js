@@ -371,26 +371,26 @@ export function daySchedule(busy, day = nowDate()) {
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOURS_RE = /^(Meal times?:\s*)?([A-Z][a-z]{2})(?:\s*-\s*([A-Z][a-z]{2}))?:\s*(Closed|\d{1,2}\.\d{2}\s*-\s*\d{1,2}\.\d{2}(?:\s*(?:and|,)\s*\d{1,2}\.\d{2}\s*-\s*\d{1,2}\.\d{2})*)$/;
 const SPAN_RE = /(\d{1,2})\.(\d{2})\s*-\s*(\d{1,2})\.(\d{2})/g;
-const fmtMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const DAY = 1440; // minutes
+const fmtMin = (n) => { const m = n > DAY ? n - DAY : n; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 const fmtSpan = (s) => `${fmtMin(s[0])}–${fmtMin(s[1])}`;
 
-// One such line, taken apart once: {from, to: days, meal, spans}, or null when it says something else
+// One such line, taken apart once: {from, to: days, meal, spans}, or null when it says something else. What closes after
+// midnight ends above 1440: "18.00 - 02.00" is [1080, 1560]
 const readLines = new Map();
 function hoursLine(line) {
   if (!readLines.has(line)) {
     const x = line.trim().match(HOURS_RE);
     readLines.set(line, x && {
       from: DAYS.indexOf(x[2]), to: DAYS.indexOf(x[3] || x[2]), meal: !!x[1],
-      spans: [...x[4].matchAll(SPAN_RE)].map((m) => [m[1] * 60 + +m[2], m[3] * 60 + +m[4]]),
+      spans: [...x[4].matchAll(SPAN_RE)].map((m) => [m[1] * 60 + +m[2], m[3] * 60 + +m[4]]).map(([a, b]) => [a, b > a ? b : b + DAY]),
     });
   }
   return readLines.get(line);
 }
 
-// Returns {open: true|false|null (unknown), today: "08:00–17:00"|"Closed"|null, mealNow, mealText: "11:15–14:00, 17:30–19:30"|null,
-// mealUntil: "14:00" while a meal time is on}.
-export function openingStatus(hours, has24h, at = nowDate()) {
-  const day = at.getDay(), now = at.getHours() * 60 + at.getMinutes();
+// What the lines say about a weekday (0: Sunday): {today: its hours, "closed" or undefined (nothing), meals: [hours]}
+function linesOn(hours, day) {
   let today, meals = [];
   for (const line of hours) {
     const x = hoursLine(line);
@@ -399,9 +399,17 @@ export function openingStatus(hours, has24h, at = nowDate()) {
     if (a < 0 || b < 0 || !(a <= b ? day >= a && day <= b : day >= a || day <= b)) continue;
     if (x.meal) meals = spans; else today = spans[0] ?? "closed";
   }
-  const within = (s) => Array.isArray(s) && now >= s[0] && now < s[1];
-  const meal = meals.find(within); // cafeteria spaces are only for studying outside meal times
-  const open = meal ? false : has24h ? true : today === undefined ? null : within(today);
+  return { today, meals };
+}
+const inSpan = (s, m) => Array.isArray(s) && m >= s[0] && m < s[1];
+
+// Returns {open: true|false|null (unknown), today: "08:00–17:00"|"Closed"|null, mealNow, mealText: "11:15–14:00, 17:30–19:30"|null,
+// mealUntil: "14:00" while a meal time is on}.
+export function openingStatus(hours, has24h, at = nowDate()) {
+  const day = at.getDay(), now = at.getHours() * 60 + at.getMinutes(), { today, meals } = linesOn(hours, day);
+  const night = inSpan(linesOn(hours, (day + 6) % 7).today, now + DAY); // still open from the day before
+  const meal = meals.find((s) => inSpan(s, now)); // cafeteria spaces are only for studying outside meal times
+  const open = meal ? false : has24h || night ? true : today === undefined ? null : inSpan(today, now);
   return {
     open, mealNow: !!meal,
     today: Array.isArray(today) ? fmtSpan(today) : today === "closed" ? "Closed" : null,
@@ -410,18 +418,51 @@ export function openingStatus(hours, has24h, at = nowDate()) {
   };
 }
 
-// From when to when a place is open on a weekday (0: Sunday) outside meal times, to the half hour: [480, 1200] minutes, or
-// null when it is closed all day. Worked out once: the pages ask for every place and day whenever the data is loaded
+// From when to when a place is open on a weekday (0: Sunday) outside meal times, from a half hour to the minute it closes:
+// [480, 1200] minutes, above 1440 after midnight, or null when it is closed all day. Worked out once: the pages ask for every
+// place and day whenever the data is loaded
 const openDays = new Map();
 export function openSpan(hours, day) {
   const key = `${day} ${hours.join("|")}`;
   if (!openDays.has(key)) {
-    const at = (m) => new Date(2026, 0, 4 + day, 0, m); // 4 Jan 2026 was a Sunday
-    const open = Array.from({ length: 48 }, (_, i) => i * 30).filter((m) => openingStatus(hours, false, at(m)).open === true);
-    openDays.set(key, open.length ? [open[0], open.at(-1) + 30] : null);
+    const { today, meals } = linesOn(hours, day), open = [];
+    for (let m = 0; m < 2 * DAY; m += 30) if (inSpan(today, m) && !meals.some((s) => inSpan(s, m))) open.push(m);
+    const last = open.at(-1), ends = [last + 30, today?.[1], ...meals.map((s) => s[0]).filter((m) => m > last)];
+    openDays.set(key, open.length ? [open[0], Math.min(...ends)] : null);
   }
   return openDays.get(key);
 }
+
+/* ---- "Closes in 25 min": the one rule for study places, mensas and food trucks ---- */
+export const SOON = 60, LAST_CALL = 15; // minutes before closing: from when on it says so, and from when on in red
+// Minutes until it closes, or null: closed, not open yet, open day and night, or nobody knows the hours.
+// today, before: the hours of the day of "at" and of the day before, in minutes after midnight: [from, to], null (closed) or
+// undefined (not known). It closes after midnight when "to" is above 1440 or not after "from". Counted between two points in
+// time, so an hour more or less in the night the clock changes is right too
+export function minutesLeft(today, before, at) {
+  const left = (hours, day) => {
+    if (!hours) return null;
+    const [from, to] = hours, end = to > from ? to : to + DAY;
+    const [opens, closes] = [from, end].map((m) => new Date(at.getFullYear(), at.getMonth(), at.getDate() + day, 0, m));
+    return end - from < DAY && opens <= at && at < closes ? Math.ceil((closes - at) / 6e4) : null;
+  };
+  return left(today, 0) ?? left(before, -1);
+}
+// What the label says while no more than SOON minutes are left, else null. serves: a mensa, which stops serving; short: where
+// it is tight; more: the time, in a popup; say: the whole sentence, for screen readers; tone: the color of the label (.wtag)
+export function closingText(left, at, serves = false) {
+  if (left == null || left > SOON) return null;
+  const end = hhmm(new Date(+at + left * 6e4)), min = left === 1 ? "minute" : "minutes";
+  const more = serves ? `, until ${end}` : `, at ${end}`;
+  return {
+    tone: left <= LAST_CALL ? "no" : "guess", short: `${left} min left`, more,
+    text: serves ? `Serves for ${left} more min` : `Closes in ${left} min`,
+    say: (serves ? `Serves for ${left} more ${min}` : `Closes in ${left} ${min}`) + more,
+  };
+}
+// Is it worth going there? 0: yes, 1: less than half an hour is left after the walk, 2: it closes before you get there
+const STAY = 30;
+export const tooLate = (left, walk) => (left == null || left - walk >= STAY ? 0 : walk > left ? 2 : 1);
 
 // Study places in one building: occupancy-tracked first, then libraries, then the rest; bigger first within each.
 const rank = (s) => (s.pct != null ? 2 : /bibliothek|library|^UB /i.test(`${s.title} ${s.description ?? ""}`) ? 1 : 0);

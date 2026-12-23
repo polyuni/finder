@@ -19,6 +19,8 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Lunch or dinner, "Dinner nearby" | from 15:00 | Clock: Weekday evening |
 | Classrooms closed at night, "Buildings are closing" | before 7:00, from 22:00 | Clock: Outside opening hours |
 | Place closed by its opening hours | outside its hours | Clock: Outside opening hours |
+| "Closes in 25 min", for a mensa "Serves for 25 more min", in the last 15 minutes in red: cards, lists, popups with the time, map, search, Saved. Counts down by itself; not with another day or time picked, nor where an ETH card opens a place day and night | an hour before a study place, mensa or food truck closes, by the hours of that day | Clock: Weekday noon, then Closing: In 50 min, In 10 min, Just closed (and Food trucks: Here now) |
+| Suggestions ("Best place right now", "Go now", lunch nearby, "Study places with room" in the search on a phone, "Close to it"): places that close before you get there are left out, those with less than 30 minutes left then come last | the same, and the walk from where you are | the same, and Location: At a building further away |
 | A day on which both universities are closed: "Closed until 3 Jan · Christmas" on study places, libraries, classrooms, mensas and food trucks, grey labels with the date on the map; closed ones last in every list and in no suggestion | public holidays and calendars (`auto_closures.py`), `closures.txt`, `special_days.txt` | Clock: Closure day |
 | No predicted menu on a closed day, or where a mensa doesn't serve that meal: "Closed until …" under "Without a menu …" | a day whose menus aren't out yet | Clock: Closure day, then Another day: In 3 weeks; or pick 26 Mar 2027 (Good Friday) and 6 Apr 2027 (a normal day) by hand |
 | "No menu today": a mensa that is open, but has published no menu | `menus.json` | Mensas: Open, no menus; Meal: Dinner in the filters |
@@ -109,6 +111,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "Location not allowed", "can't share your location" | refused, or not supported | Location: Denied, Not supported |
 | Home base used instead | more than 700 m from any building | Location: Shared, far from campus |
 | Bell, "You're offline" | no connection | Connection: Offline |
+| "Needs internet" at ETH card (Legi) in the menu and in Settings, Appearance | no connection | Connection: Offline |
 | Only the photos in view are loaded: nothing further down, nothing ahead for the other pages (to see in the browser's network tools) | data saver, a very slow connection | Connection: Data saver, Very slow |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |

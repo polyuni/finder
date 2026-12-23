@@ -107,7 +107,7 @@ async function part(name, step) {
   for (const id of share(await page.$$eval("[data-tset]", (L) => L.map((e) => [e.dataset.tset, e.options.length])))) {
     const values = await page.$eval(`[data-tset="${id}"]`, (e) => [...e.options].map((o) => o.value).filter(Boolean));
     // its checks need a weekday at noon: "except" opens HG from 10:00 to 16:00, "holiday" is only today, and at the weekend the pages show Monday
-    if (["closures", "trucks", "trucklook"].includes(id)) { where = `${name}, clock for ${id}`; await setClock("noon"); }
+    if (["closures", "trucks", "trucklook", "closing"].includes(id)) { where = `${name}, clock for ${id}`; await setClock("noon"); }
     for (const v of [...(id === "location" ? values.slice(0, 5) : values), ""]) {
       where = `${name}, ${await page.$eval(`[data-tset="${id}"]`, (e) => e.closest("label").querySelector("span").textContent)} = ${v || "real"}`;
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
@@ -143,6 +143,15 @@ async function part(name, step) {
         check(links && menu === (v === "menu" || v === "oldmenu") && /Test bowl/.test(text) === (v === "menu") && /checked on/.test(text) === (v === "menu"), `${where}: the popup says "${text.slice(0, 200)}"`);
         await page.evaluate(() => document.querySelector("#sheet [data-act=close]").click()); await goTo("#study", 100);
       }
+      if (id === "closing" && v) {
+        // what each card or line says: how many of them count down, and which are closed
+        for (const [hash, thing, says] of [["#study", ".card.pc", "Closes in"], ["#mensa", ":is(.mh, .dgrid .dc:not(.trk))", "Serves for"]]) {
+          await goTo(hash, 250); await page.evaluate(() => document.querySelector("#res [data-act=more]")?.click()); await page.waitForTimeout(150);
+          const [on, tone, off] = await page.evaluate(([q, s]) => { const L = [...document.querySelectorAll(`#res ${q}`)], T = L.map((e) => e.querySelector(".soon.on .wtag")).filter((e) => e?.textContent.startsWith(s)); return [T.length, [...new Set(T.map((e) => e.className))].join(), L.filter((e) => e.classList.contains("off")).length]; }, [thing, says]);
+          check(v === "closed" ? !on && (hash === "#mensa" || off > 5) : on > 0 && tone === (v === "10" ? "wtag no" : "wtag guess"), `${where}, ${hash}: ${on} labels "${tone}", ${off} closed`);
+        }
+        await goTo("#study", 100);
+      }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
         check(text === (v === "on" ? "Exam session: quiet places first" : ""), `${where}: under the title "${text}"`);
@@ -166,7 +175,7 @@ async function part(name, step) {
       }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
     }
-    if (["closures", "trucks", "trucklook"].includes(id)) await setClock("now");
+    if (["closures", "trucks", "trucklook", "closing"].includes(id)) await setClock("now");
   }
   }
   if (step === "clock") {
@@ -244,18 +253,25 @@ async function part(name, step) {
   if (step !== "safety") { console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); return browser.close(); }
 
   // Settings, Universities: with one of them its study places are shown, and only those
-  where = `${name}, universities`; const places = {};
+  where = `${name}, universities`; const places = {}, legi = {};
   for (const uni of ["eth", "uzh", ""]) {
     await page.evaluate((v) => {
       document.querySelector('[data-tfire="prefs"]').click();
       const e = document.querySelector('#prefs [data-set="uni"]'); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true }));
-      document.querySelector("#prefs").close();
     }, uni);
+    // the link to ETH's card: in Settings right away, and in the menu; never in a window that can reach this one
+    legi[uni] = await page.evaluate(() => {
+      const row = document.querySelector('#prefs [data-legi="row"]'); document.querySelector("#prefs").close(); document.querySelector("#menuBtn").click();
+      const L = [row, document.querySelector('#dmenu [data-legi="menu"]')].filter(Boolean); document.querySelector("#menuBtn").click();
+      return L.map((a) => `${a.href} ${a.target} ${a.rel}`).join();
+    });
     await goTo("#study", 200); // all of them: both lists show only the first ones
     for (const more of ["live", "more"]) { await page.evaluate((x) => document.querySelector(`#res [data-act=${x}]`)?.click(), more); await page.waitForTimeout(200); }
     places[uni] = await page.$$eval("#res .card", (L) => L.length);
   }
   check(places.eth && places.uzh && places.eth + places.uzh === places[""], `${where}: ${places.eth} study places of ETH, ${places.uzh} of UZH, ${places[""]} of both`); count++;
+  const card = "https://eduapp.ethz.ch/eth-card _blank noopener noreferrer";
+  check(legi.uzh === "" && legi.eth === `${card},${card}` && legi[""] === legi.eth, `${where}: the ETH card is ${JSON.stringify(legi)}`); count++;
 
   // the heart of a dish also opens its popup on a day whose menu is only predicted
   where = `${name}, a heart in 3 weeks`; await page.evaluate(() => document.querySelector('[data-tfire="later"]').click()); await page.waitForTimeout(1200); await goTo("#mensa", 300);

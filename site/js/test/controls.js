@@ -100,6 +100,7 @@ export const CONTROLS = [
   { id: "forecast", label: "Forecast", options: [["", "Real"], ["none", "No usual levels"], ["fills", "Usually full 10:00–16:00"]], then: "data" },
   { id: "certainty", label: "Certainty", options: [["", "Real"], ["high", "High"], ["early", "Early"], ["mixed", "Mixed"], ["none", "Not known"]], then: "data", hint: "Of the forecast, on the Trends page." },
   { id: "examhours", label: "Exam hours", options: [["", "Real"], ["longer", "Some places open longer"], ["none", "None"]], then: "data", hint: "Shown unless exam mode is off." },
+  { id: "closing", label: "Closing", options: [["", "Real"], ["50", "In 50 min"], ["10", "In 10 min"], ["closed", "Just closed"]], then: "data", hint: "Study places, mensas and food trucks. For the mensas set the clock to Weekday noon." },
   { id: "ratings", label: "Everyone’s ratings", options: [["", "Real"], ["none", "None"], ["some", "Every dish rated"]], then: "reload" },
 
   { group: "3D map" },

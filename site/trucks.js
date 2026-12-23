@@ -6,8 +6,8 @@
 import { esc, ic, iso } from "./logic.js";
 import { DIET, KIND, TAG_LABEL, hideWords, tri } from "./mensa.js";
 
-// What belongs to the page, from app.js: data, on, filters, date, moment, meal, today, closure, closedUni, closedTag, holiday, heart,
-// isSaved, away, allergens, scrolling
+// What belongs to the page, from app.js: data, on, filters, date, moment, meal, today, closure, closedUni, closedTag, closing, holiday,
+// heart, isSaved, away, allergens, scrolling
 let app = null;
 export const startTrucks = (page) => { app = page; };
 
@@ -68,7 +68,10 @@ export function truckState(v, now, closed = null) {
   return state("soon", `Opens at ${v.from}`, "clock", "plain", { here: true, times: false });
 }
 const stateOf = (v) => truckState(v, app.moment(), app.closure(v));
-const chip = (s, v) => `<span class="wtag ${s.tone}">${ic(s.icon)}${esc(s.text)}</span>${s.times ? `<small class="tkh">${esc(hours(v))}</small>` : ""}`;
+export const isThere = (v) => stateOf(v).k === "open", span = (v) => [mins(v.from), mins(v.to)];
+// "Open until 14:00" becomes "Closes in 25 min" (closing in app.js); how: "both" in the popup
+const orClosing = (s, v, html, how) => (s.k === "open" ? app.closing(v, how, html) : html);
+const chip = (s, v, how) => orClosing(s, v, `<span class="wtag ${s.tone}">${ic(s.icon)}${esc(s.text)}</span>`, how) + (s.times ? `<small class="tkh">${esc(hours(v))}</small>` : "");
 
 // The hearts first among those that are there, then what is open, what opens next, what is near. Those that left or are closed last
 const ORDER = ["open", "soon", "later", "unsure", "gone", "sold", "cancelled", "closed"];
@@ -260,7 +263,7 @@ const reason = (v) => {
 function whenHtml(v) {
   const ft = app.data(), p = ft.places[v.place], c = app.closure(v), s = stateOf(v), why = reason(v), t = ft.trucks[v.t];
   const time = `${v.date === app.today() ? "Today" : dayAndDate(v.date)}, ${hours(v)}`;
-  return `<div class="dmeta">${dietTag(t, "chip tag")}${placeLink(v, p)}${c ? app.closedTag(c) : chip({ ...s, times: false }, v)}${app.allergens()}</div>
+  return `<div class="dmeta">${dietTag(t, "chip tag")}${placeLink(v, p)}${c ? app.closedTag(c) : chip({ ...s, times: false }, v, "both")}${app.allergens()}</div>
     <p class="xs">${esc(time)} · ${esc(v.where || p.addr)}${v.note ? ` (${esc(v.note)})` : ""}</p>${why ? `<p class="xs">${esc(why)}</p>` : ""}`;
 }
 // The buttons: to the truck on days it comes, else to its website
@@ -307,7 +310,7 @@ export function searchEntries(end) {
     const unis = new Set(ft.visits.filter((x) => x.t === id).map((x) => ft.places[x.place].uni));
     return {
       h: `#truck-${id}`, truck: id, n: t.name, s: `Food truck${t.what ? `, ${t.what}` : ""}`,
-      e: () => { const next = nextVisit(id), s = next && stateOf(next); return end(!s ? "" : next.date === app.today() ? s.text : dayAndDate(next.date), s && DOT[s.tone]); },
+      e: () => { const next = nextVisit(id), s = next && stateOf(next); if (s?.k === "open") return `<em class="g">${orClosing(s, next, esc(s.text))}</em>`; return end(!s ? "" : next.date === app.today() ? s.text : dayAndDate(next.date), s && DOT[s.tone]); },
       img: photosOf(t)[0] || logoOf(t), ic: "truck", b: p?.building || (p ? "ZB" : ""), u: unis.size === 1 ? [...unis][0] : "both", r: 2,
       w: `${t.name} ${t.what || ""} ${t.about || ""} ${(t.menu?.dishes || []).map((d) => d.name).join(" ")} ${saysVegan(t) ? "vegan" : ""} ${saysVegi(t) ? "vegetarian" : ""} food truck foodtruck`,
     };
