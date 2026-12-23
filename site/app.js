@@ -14,7 +14,7 @@ import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 import { startBuddy } from "./buddy.js";
 import { keepFocus, moveInMenu, stayInside, trace } from "./focus.js";
-import { asItWas, smaller } from "./photos.js";
+import { asItWas, smaller, startPhotos } from "./photos.js";
 
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
@@ -1880,7 +1880,7 @@ const mapFirst = () => {
   Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${LAND[campus]}.js`)]).catch(() => { /* the map says so itself */ });
 };
 (async () => {
-  mapFirst();
+  mapFirst(); startPhotos();
   await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); visitTour(); addApp.start(); useBuddy().catch((e) => console.warn(e));
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
