@@ -76,7 +76,7 @@ let clock = NOW;
 const app = { esc: (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), ic: () => "", now: () => clock, away: () => ({ text: "2 min", long: "2 min walk" }), from: () => "HG", route: () => "https://maps", phone: "android" };
 const words = (p) => popupHtml(1, p, app).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 assert.match(words(s), /Predigerplatz Velospot 9 bikes free Bike, E-bike Updated 2 minutes ago .* 2 min walk From HG Source: sharedmobility.ch Open Velospot Route/);
-assert.match(words(v), /E-scooter Dott, free to take Updated just now .* Open Dott/); assert.doesNotMatch(words(lime), /Open Lime/); // no https address in the data: no button
+assert.match(words(v), /E-scooter Dott, free to take Updated just now .* Open Dott/); assert.doesNotMatch(words(lime), /Open Lime/); assert.match(words(lime), /Lime station 9 bikes/); // no https address in the data: no button
 assert.match(words({ ...s, bikes: 1, types: ["E-scooter", "E-bike"] }), /1 vehicle free/); assert.match(words({ ...s, bikes: 2, types: ["E-scooter"] }), /2 e-scooters free/);
 clock = later; assert.match(words(s), /Not live Last data 18 minutes ago/); assert.doesNotMatch(words(s), /9 bikes/); assert.equal(shortOf(s, clock), "Not live");
 assert.match(words({ ...v, gone: true }), /Somebody may have taken it/); clock = NOW;

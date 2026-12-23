@@ -43,7 +43,8 @@ export function bodyHtml(p, app) {
   const { esc, ic } = app, far = app.away(p.pos), [url, source] = sourceOf(p);
   const row = ([icon, title, small]) => `<li><span class="sic gr">${ic(icon)}</span><div><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</div></li>`;
   const rows = [...facts(p, app.now()), ["walk", far.long, `From ${app.from()}`]].filter(Boolean).map(row).join("");
-  return `<div class="pdh"><h2 id="st" tabindex="-1">${esc(titleOf(p))}</h2></div>${p.kind === "share" ? `<p class="xs">${esc(p.station ? p.provider : `${p.provider}, free to take`)}</p>` : ""}
+  const under = p.kind !== "share" ? "" : !p.station ? `${p.provider}, free to take` : p.name ? p.provider : ""; // else the title has it
+  return `<div class="pdh"><h2 id="st" tabindex="-1">${esc(titleOf(p))}</h2></div>${under ? `<p class="xs">${esc(under)}</p>` : ""}
     <ul class="gk">${rows}</ul><p class="xs">Source: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(source)}</a></p>`;
 }
 export function popupHtml(id, p, app) {
