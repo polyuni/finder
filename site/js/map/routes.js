@@ -1,6 +1,6 @@
 // From the lines of lines.js to the exact way each vehicle takes: smooth curves, apart from the vehicles coming the
 // other way, at the right height, and where it can be seen (from the edge of the map, or from the wall of a building).
-import { clamp, dist, ease, heading, line, path, pointAt, RAIL, resample, toSegment } from "./geometry.js";
+import { average, clamp, dist, ease, heading, line, path, pointAt, RAIL, resample, toSegment } from "./geometry.js";
 import { LINES } from "./lines.js";
 import { Network, onlyOnPlate } from "./network.js";
 
@@ -16,7 +16,6 @@ export const WIDEST = 1.35; // seen from far away the cars are drawn this much w
 export const lengthOf = (kind) => { const k = KINDS[kind]; return k.cars * (k.l + k.gap) - k.gap; };
 export const clearance = (a, b) => (KINDS[a].w + KINDS[b].w) / 2 * WIDEST + .3; // closer than this, two of them touch
 
-const average = (a, r) => a.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - r); j <= Math.min(a.length - 1, i + r); j++) { s += a[j]; n++; } return s / n; });
 const lowest = (a, r) => a.map((_, i) => Math.min(...a.slice(Math.max(0, i - r), i + r + 1)));
 const highest = (a, r) => a.map((_, i) => Math.max(...a.slice(Math.max(0, i - r), i + r + 1)));
 

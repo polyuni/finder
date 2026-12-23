@@ -2,6 +2,10 @@
 import { nowMs, nowDate } from "./clock.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// An icon: a <symbol> of index.html by its name
+export const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
+// A day as "2026-12-23", in the time zone of the device
+export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 // Counts that ETH's live feed leaves out (scripts/fetch_eth_extra.py: the Infozentrum HCI G 5.1), merged into its
 // map id → attributes, in the same shape. ETH's own count wins; a reading older than 30 minutes is ignored.
 export function withExtra(live, extra, now = nowMs()) {

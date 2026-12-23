@@ -1,7 +1,7 @@
 // PolyUni Room Finder: one page for study places, classrooms, the mensas, a 3D campus map and trends.
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
-import { BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, openingOn, hoursMayDiffer, HOLIDAY_NOTE } from "./logic.js";
+import { esc, ic, iso, BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, openingOn, hoursMayDiffer, HOLIDAY_NOTE } from "./logic.js";
 import { nowMs, nowDate } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
@@ -28,15 +28,12 @@ const store = {
 };
 const $ = (q, el = document) => el.querySelector(q);
 const $$ = (q, el = document) => [...el.querySelectorAll(q)];
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.round(m) % 60).padStart(2, "0")}`;
 const dur = (m) => { const h = Math.floor(m / 60), r = Math.round(m % 60); return [h && `${h} h`, (r || !h) && `${r} min`].filter(Boolean).join(" "); };
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
 const OPEN = 420, CLOSE = 1320;
 const DAYNAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const CAMPUSES = ["Zentrum", "Hönggerberg", "Irchel", "Oerlikon"];
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const mins = (t) => { const m = String(t || "").match(/(\d{1,2})[:.](\d\d)/); return m ? +m[1] * 60 + +m[2] : null; };
 
 const motion = matchMedia("(prefers-reduced-motion: reduce)"), lessMotion = () => motion.matches; // "Reduce motion" on the device
@@ -1379,7 +1376,7 @@ const DETAIL = {
       ${d.p?.some((x) => x != null) ? `<h3 class="gkh">Price in CHF${d.w ? ` per ${esc(d.w)}` : ""}</h3><div class="prc">${["Students", "Staff", "Guests"].map((g, j) => d.p[j] == null ? "" : `<div${j === S.pg ? ' class="on"' : ""}><small>${g}${j === S.pg ? " (you)" : ""}</small><b>${d.p[j].toFixed(2)}</b></div>`).join("")}</div>` : ""}
       <div id="dwhen">${dishWhenHtml(d)}</div>
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", `${DAYNAMES[d.i]}, ${d.meal}`, h ? `${esc(m.n)} serves ${hm(h[0])} to ${hm(h[1])}` : "Closed that day")}${d.raw.orig ? gk("leaf", "Origin", esc(d.raw.orig)) : ""}${d.raw.allerg?.length ? gk("list", "Allergens", d.raw.allerg.map(esc).join(", ")) : ""}${m.link ? `<li><span class="sic gr">${ic("globe")}</span><div><b><a class="where" href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.n)}’s own page</a></b></div></li>` : ""}</ul>
-      ${rest.length ? `<h3 class="gkh">More at ${esc(m.n)}</h3><ul class="rlist">${rest.map((o) => `<li><i class="dot" style="background:${MTAG[o.tags[0]]?.[1] || "var(--mu)"}"></i><a href="#dish-${o.id}">${esc(o.n)}</a><small>${algTag(o) || (o.l ? esc(o.l) : "")}</small><em>${price(o) ? `CHF ${price(o)}` : ""}</em></li>`).join("")}</ul>` : ""}
+      ${rest.length ? `<h3 class="gkh">More at ${esc(m.n)}</h3><ul class="rlist">${rest.map((o) => `<li><i class="dot" style="background:${MTAG[o.tags[0]]?.[1] || "var(--text-muted)"}"></i><a href="#dish-${o.id}">${esc(o.n)}</a><small>${algTag(o) || (o.l ? esc(o.l) : "")}</small><em>${price(o) ? `CHF ${price(o)}` : ""}</em></li>`).join("")}</ul>` : ""}
       </div><div class="pfoot"><a class="btn main" href="#map-mensa-${m.b}" data-mfirst="${m.i}" data-act="showmap" data-k="mensa" data-b="${m.b}">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(m.b)}" target="_blank" rel="noopener">${ic("go")}Directions</a><button class="heart sq" type="button" data-dfav="${esc(id)}" aria-pressed="${mine.fav}" aria-label="Heart ${esc(d.n)}">${ic("heart")}</button></div>`;
   },
 };

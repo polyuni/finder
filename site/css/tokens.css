@@ -1,10 +1,9 @@
-/* Design tokens: the only place colors are defined (source: design/static.html).
+/* Design tokens: the only place colors are defined.
    Light is :root, dark is :root[data-mode=dark] (index.html sets data-mode).
    Every colored background has a paired text color:
    --accent/--on-accent, --selected/--on-selected, --tick/--on-tick, --link-bg/--link,
    --fav-bg/--fav, --fav/--on-fav, --here-bg/--here, --here/--on-here (a dish at one mensa only), --warn-bg/--warn, --danger-bg/--danger,
-   --h1..2/--on-h-lo, --h3..5/--on-h-hi. Each pair has a contrast of at least 4.5:1; for that --danger, --fav, --text-muted
-   and --h3 are a touch darker in light mode than in the design */
+   --h1..2/--on-h-lo, --h3..5/--on-h-hi. Each pair has a contrast of at least 4.5:1 */
 
 :root {
   --gap: 16px;
@@ -123,31 +122,7 @@
   color-scheme: dark;
 }
 
-/* Older names used across style.css, pointed at the tokens above */
+/* A surface that lets a little of the map through */
 :root {
-  --s1: var(--surface);
-  --s2: var(--surface-2);
-  --s3: var(--surface);
-  --ln: var(--border);
-  --tx: var(--text);
-  --mu: var(--text-muted);
-  --gr: var(--accent);
-  --grb: var(--selected);
-  --bl: var(--link);
-  --blb: var(--link-bg);
-  --rd: var(--danger);
-  --rdb: var(--danger-bg);
-  --or: var(--warn);
-  --orb: var(--warn-bg);
-  --vi: var(--link);
-  --vib: var(--link-bg);
-  --pk: var(--fav);
-  --pkb: var(--fav-bg);
-  --hp: var(--fav);
   --gl: color-mix(in srgb, var(--surface) 90%, transparent);
-  --g: var(--accent);
-  --a: var(--warn);
-  --r: var(--danger);
-  --onkey: var(--on-accent);
-  --lens: var(--logo-lens);
 }

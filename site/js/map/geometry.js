@@ -1,9 +1,13 @@
 // Plain geometry of the 3D campus: decoding the model data, points along a path, what is inside what.
 // No three.js here, so scripts/check_paths.mjs can use the same code to check every path without a browser.
+import { clamp } from "../../sun.js";
+export { clamp };
+
 export const K = .25; // the model stores quarter metres
 export const ease = (a, b, k) => a + (b - a) * k;
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// Every number becomes the average of itself and up to r neighbours on each side
+export const average = (a, r) => a.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - r); j <= Math.min(a.length - 1, i + r); j++) { s += a[j]; n++; } return s / n; });
 
 // Packed numbers: like Google's polyline format ("!" stands for the backslash)
 export function decode(s) {

@@ -17,7 +17,7 @@ import { nowMs } from "./clock.js";
 export const SYNC_URL = "https://polyuni-sync.lolhalolha131.workers.dev";
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+export const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 export const syncCode = () => read("syncCode", "");
 export const syncOn = () => !!(SYNC_URL && syncCode());

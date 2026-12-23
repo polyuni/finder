@@ -2,7 +2,7 @@
 // The formula is NOAA's (good to a few hundredths of a degree, without the bending of the light near the horizon).
 export const ZURICH = [47.37, 8.55];
 const RAD = Math.PI / 180, sin = (d) => Math.sin(d * RAD), cos = (d) => Math.cos(d * RAD);
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const smooth = (from, to, v) => { const k = clamp((v - from) / (to - from), 0, 1); return k * k * (3 - 2 * k); };
 
 // { azimuth: degrees from north over east, elevation: degrees above the horizon }
