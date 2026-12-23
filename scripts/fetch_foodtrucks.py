@@ -14,7 +14,7 @@ Two sources, both Craftplaces' data (the plans ETH and UZH sponsor):
    on Rämistrasse), cancellations, exact positions, payments, food tags.
 
 2. foodtrucks-schweiz.ch's public location pages, for each truck's description and photos (the API has neither),
-   and the schedule when the API has no key or doesn't answer:
+   and the schedule when the API has no key or doesn't answer (without the Zentralbibliothek and ETH Zentrum):
      GET https://www.foodtrucks-schweiz.ch/trucks/location/<zuerich-polyterrasse|zuerich-hoenggerberg|zuerich-uni-irchel>
      → <div class="tourData"> the next 7 days, one entry per visit:
          <div class="foodtruckLogo"><img src="logo"></div>
@@ -25,14 +25,20 @@ Two sources, both Craftplaces' data (the plans ETH and UZH sponsor):
          <div class="foodtruckImages"><img src="photo">…
    A truck is matched by its name (the pages use the API's vendor name.long).
 
-Neither publishes menus or prices: a truck is what it serves, its description and photos.
+Neither publishes menus or prices, and both go on through the holidays. So three more things, added to each run:
+- truck_season.py: ETH's season, holidays, the lecture-free time at Irchel. The plan's visit stays, marked "off" or "unsure".
+- truck_links.txt: each truck's own website and menu page, by hand.
+- truck_info.json: by hand from their Craftplaces profile (food tags and payments, for when the API doesn't answer; photos of
+  trucks whose location page has none) and from their website (the menu), always with the source.
 
-Writes {"v", "generated", "src": {point: "api"|"page"|"kept"}, "places": {id: {"name", "uni" (eth|uzh|both),
-"campus", "building", "addr", "link"}}, "trucks": {id: {"name", "what", "about", "logo", "photos": [url],
-"tags": ["vegan"|"vegetarian"], "pay": ["cash", "card", "twint", …], "seen"}}, "visits": [{"t": truck id, "place",
-"date", "from", "to", "where", "note"?, "pos": [lat, lon]?, "sold"?: true}]}. A visit goes to the place its address
-is at (the Polyterrasse point also lists a Hönggerberg one). A point that doesn't answer keeps its visits from the
-previous file; a truck keeps its description and photos once seen.
+Writes {"v", "generated", "src": {point: "api"|"page"|"kept"}, "season": truck_season.season(), "places": {id: {"name",
+"uni" (eth|uzh|both), "campus", "building", "addr", "link"}}, "trucks": {id: {"name", "what", "about", "logo", "photos": [url],
+"photosFrom"?: the page they are on, "tags": ["vegan"|"vegetarian"], "pay": ["cash", "card", "twint", …], "web"?, "menuPage"?,
+"menu"?: {"source", "checked", "dishes": [{"name", "price"?, "veg"?: "vegan"|"vegetarian"}]}, "seen"}},
+"visits": [{"t": truck id, "place", "date", "from", "to", "where", "pos": [lat, lon], "note"?, "sold"?: true, "cancelled"?: true,
+"off"?: "season"|"holiday", "unsure"?: "season"|"coffee"|"lectures"}]}. A visit goes to the place its address is at (the
+Polyterrasse point also lists a Hönggerberg one). A point that doesn't answer keeps its visits from the previous file; a truck
+keeps its description and photos once seen.
 """
 import datetime as dt
 import html
@@ -46,17 +52,21 @@ import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import closures
+import truck_season
+
 ZH = ZoneInfo("Europe/Zurich")
-DATA = Path(__file__).resolve().parent.parent / "site" / "data"
-FORMAT = 2  # foodtrucks.json's "v": raise when the output changes, and fetch_live.sh's check with it
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parent / "site" / "data"
+FORMAT = 3  # foodtrucks.json's "v": raise when the output changes, and fetch_live.sh's check with it
 UA = "Mozilla/5.0 (compatible; eth-room-finder; +https://polyuni.github.io/finder/)"
 PAGE = "https://www.foodtrucks-schweiz.ch/trucks/location/{slug}"
 API = "https://api.craftplaces.com/api/v1/dip/{key}/week"
 
 # the three points: page on foodtrucks-schweiz.ch, and the place a visit goes to when its address says nothing else
 POINTS = {"polyterrasse": "zuerich-polyterrasse", "hoenggerberg": "zuerich-hoenggerberg", "irchel": "zuerich-uni-irchel"}
-# place id → name, uni, campus, building for the site's campus filter, address, centre (a position farther than
-# 2 km from it is a typo in the data: left out), the page linked to
+# place id → name, uni, campus, building for the site's campus filter, address, centre (where a truck stands if its address isn't
+# in SPOTS; a position farther than 2 km from it is a typo in the data), the page linked to
 PLACES = {
     "polyterrasse": ("Polyterrasse", "eth", "Zentrum", "HG", "Leonhardstrasse 34, 8001 Zürich", (47.37627, 8.54670), "zuerich-polyterrasse"),
     "eth-zentrum": ("ETH Zentrum", "eth", "Zentrum", "HG", "Rämistrasse 101, 8092 Zürich", (47.37640, 8.54800), "zuerich-polyterrasse"),
@@ -64,6 +74,18 @@ PLACES = {
     "hoenggerberg": ("Hönggerberg", "eth", "Hönggerberg", "HPH", "Wolfgang-Pauli-Strasse 14, 8049 Zürich", (47.40850, 8.50800), "zuerich-hoenggerberg"),
     "irchel": ("Irchel Magistrale", "uzh", "Irchel", "Y14", "Winterthurerstrasse 190, 8057 Zürich", (47.39700, 8.54930), "zuerich-uni-irchel"),
 }
+# what an address says → where the trucks stand there (the squares as in ETH's own list of vendors, OpenStreetMap's positions).
+# A position in the plan that is farther than SPOT_KM from it is wrong: "Rämistrasse" without a number is halfway down that street
+SPOTS = [(re.compile(what, re.I), pos) for what, pos in (
+    (r"Leonhardstr", (47.37617, 8.54671)),
+    (r"Franscini", (47.40794, 8.50669)),
+    (r"Wolfgang-Pauli|Deschwanden", (47.40781, 8.50838)),
+    (r"Otto-Stern", (47.40967, 8.50955)),
+    (r"Rämistr\D*(,|$)", (47.37758, 8.54683)),  # the bakery, in front of CLA
+    (r"Magistrale|Winterthurerstr", (47.39751, 8.54932)),
+    (r"Zähringer|Chorgasse", (47.37411, 8.54520)),
+)]
+SPOT_KM = 0.25
 # postcode of a visit's address → the place it is really at
 POSTCODE = {"8049": "hoenggerberg", "8093": "hoenggerberg", "8057": "irchel", "8051": "irchel"}
 PAY = {"pay_cash": "cash", "pay_creditcard": "credit card", "pay_debitcard": "debit card", "pay_twint": "TWINT",
@@ -89,6 +111,14 @@ def km(a, b):
     return math.hypot(dx, dy)
 
 
+def position(addr, place, given=None):
+    """Where a truck stands: the plan's position, if it is where the address is, else the address's own"""
+    spot = next((pos for what, pos in SPOTS if what.search(addr or "")), None)
+    centre, far = (spot, SPOT_KM) if spot else (PLACES[place][5], 2)
+    pos = given if given and km(given, centre) <= far else centre
+    return [round(pos[0], 6), round(pos[1], 6)]
+
+
 VISIT = re.compile(r'<div class="foodtruckLogo"[^>]*>\s*(?:<img[^>]*src="([^"]*)"[^>]*>)?\s*</div>\s*'
                    r'<div class="foodtruckInfo">\s*<span class="date">(.*?)</span>\s*<span class="truck">(.*?)</span>\s*'
                    r'<span class="location">(.*?)</span>', re.S)
@@ -108,9 +138,10 @@ def truck_id(name):
 
 
 def https(u):
-    """Their logos and photos, over https (the http ones are mixed content on our https page)."""
+    """Their logos and photos, over https (the http ones are mixed content on our https page). Anything else: None"""
     u = html.unescape(u or "").strip()
-    return ("https://" + u[len("http://"):]) if u.startswith("http://") else u or None
+    u = "https://" + u[len("http://"):] if u.startswith("http://") else u
+    return u if re.fullmatch(r"https://[^\s\"'<>]+", u) else None
 
 
 def tidy_what(s):
@@ -140,10 +171,11 @@ def parse(page, point):
         d, mo, y, addr = w.groups()
         addr = re.sub(r"-\s+", "-", tidy_where(addr))  # "Stefano- Franscini-Platz"
         tid = truck_id(name)
-        visits.append({"t": tid, "place": place_of(addr, point),
+        place = place_of(addr, point)
+        visits.append({"t": tid, "place": place,
                        "date": f"{int(y):04d}-{int(mo):02d}-{int(d):02d}",
                        "from": f"{int(t.group(1)):02d}:{t.group(2)}", "to": f"{int(t.group(3)):02d}:{t.group(4)}",
-                       "where": addr})
+                       "where": addr, "pos": position(addr, place)})
         info = trucks.setdefault(tid, {"name": name})
         if what:
             info["what"] = what
@@ -176,7 +208,7 @@ def hm(iso):
 
 
 def parse_api(answer, point):
-    """One point's API answer → (visits, {truck id: info}). Cancelled visits are left out."""
+    """One point's API answer → (visits, {truck id: info})."""
     visits, trucks = [], {}
     for e in answer.get("result") or []:
         try:
@@ -186,7 +218,7 @@ def parse_api(answer, point):
             _, end = hm(e["date"]["end"]["date"])
         except (KeyError, TypeError, ValueError):
             continue
-        if not name or e.get("skip"):
+        if not name:
             continue
         addr = re.sub(r"-\s+", "-", tidy_where(text((loc.get("address") or {}).get("formated") or "")))
         place = place_of(addr, point)
@@ -198,13 +230,14 @@ def parse_api(answer, point):
         if note and not any(x and (norm(x) in norm(note) or norm(note) in norm(x)) for x in (addr, street, name, what)):
             v["note"] = note
         try:
-            pos = (float(loc["position"]["latitude"]), float(loc["position"]["longitude"]))
-            if km(pos, PLACES[place][5]) <= 2:  # else the position is a typo (a Hönggerberg address at the Polyterrasse)
-                v["pos"] = [round(pos[0], 6), round(pos[1], 6)]
+            given = (float(loc["position"]["latitude"]), float(loc["position"]["longitude"]))
         except (KeyError, TypeError, ValueError):
-            pass
+            given = None
+        v["pos"] = position(addr, place, given)
         if e.get("sold_out"):
             v["sold"] = True
+        if e.get("skip"):
+            v["cancelled"] = True
         visits.append(v)
         info = trucks.setdefault(v["t"], {"name": name})
         if what:
@@ -239,20 +272,60 @@ def keys(env=None):
     return out
 
 
-def build(pages, apis, previous, today, now):
-    """pages: {point: html or None (didn't answer)}; apis: {point: API answer or None (no key, or didn't answer)}
+def read_links(lines):
+    """truck_links.txt → {truck id: {"web", "menuPage"}}, https only"""
+    out = {}
+    for line in lines.splitlines():
+        fields = line.split("#")[0].split()
+        if len(fields) != 4:
+            continue
+        links = {k: https(u) for k, u in zip(("web", "menuPage"), fields[1:3])}
+        out[fields[0]] = {k: u for k, u in links.items() if u}
+    return out
+
+
+def read_menu(menu):
+    """A menu of truck_info.json, or None if its source, its date or all its dishes are missing"""
+    dishes = [{k: str(d[k])[:120] for k in ("name", "price", "veg") if d.get(k)} for d in (menu or {}).get("dishes") or [] if d.get("name")]
+    if not dishes or not https(menu.get("source")) or not re.fullmatch(r"\d{4}-\d\d-\d\d", menu.get("checked") or ""):
+        return None
+    return {"source": https(menu["source"]), "checked": menu["checked"], "dishes": dishes[:30]}
+
+
+def add_by_hand(truck, links, info):
+    """What truck_links.txt and truck_info.json know about a truck. The plan's own tags, payments and photos count first"""
+    for k in ("web", "menuPage", "menu"):
+        truck.pop(k, None)  # a line that was taken out
+    truck.update(links)
+    for k in ("tags", "pay"):
+        if not truck.get(k) and info.get(k):
+            truck[k] = info[k]
+    urls = [u for u in map(https, info.get("photos") or []) if u]
+    if urls and (not truck.get("photos") or truck.get("photosFrom")):
+        truck.update(photos=urls[:6], photosFrom=https(info.get("photosFrom")))
+    if read_menu(info.get("menu")):
+        truck["menu"] = read_menu(info["menu"])
+
+
+def build(pages, apis, previous, today, now, season=None, closed=(), links=None, info=None):
+    """pages: {point: html or None (didn't answer)}; apis: {point: API answer or None (no key, or didn't answer)}; season: of
+    truck_season.py; closed: [Closure]; links, info: by hand, per truck
     → the file's content. Per point: the API's schedule, else the page's, else the previous file's."""
+    season = season or truck_season.FIXED
     visits, trucks, src = [], {}, {}
-    for tid, info in (previous.get("trucks") or {}).items():  # keep what we know about a truck
-        trucks[tid] = dict(info)
+    for tid, known in (previous.get("trucks") or {}).items():  # keep what we know about a truck
+        trucks[tid] = dict(known)
     for point in POINTS:
         page, api = pages.get(point), apis.get(point)
         pv, pt = parse(page, point) if page is not None else ([], {})
-        for tid, info in pt.items():  # descriptions and photos: from the page
-            trucks.setdefault(tid, {}).update(info)
+        for tid, known in pt.items():  # descriptions and photos: from the page
+            truck = trucks.setdefault(tid, {})
+            if known.get("photos"):
+                truck.pop("photosFrom", None)
+            truck.update(known)
         av, at = parse_api(api, point) if api is not None else ([], {})
-        for tid, info in at.items():  # name, what it serves, logo, tags, payments: the API's, when it answered
-            trucks.setdefault(tid, {}).update(info)
+        for tid, known in at.items():  # name, what it serves, logo, tags, payments: the API's, when it answered
+            trucks.setdefault(tid, {}).update(known)
         if api is not None:
             visits += [{**v, "_src": point} for v in av]
             src[point] = "api"
@@ -277,7 +350,25 @@ def build(pages, apis, previous, today, now):
     trucks = {k: t for k, t in trucks.items() if k in used or t.get("seen", "") >= keep}
     places = {pid: {"name": n, "uni": u, "campus": c, "building": b, "addr": a, "link": PAGE.format(slug=slug)}
               for pid, (n, u, c, b, a, _pos, slug) in PLACES.items()}
-    return {"v": FORMAT, "generated": now.isoformat(), "src": src, "places": places, "trucks": trucks, "visits": out}
+    for tid, truck in trucks.items():
+        add_by_hand(truck, (links or {}).get(tid, {}), (info or {}).get(tid, {}))
+    out = [with_doubts(v, trucks[v["t"]], places[v["place"]], season, closed) for v in out]
+    return {"v": FORMAT, "generated": now.isoformat(), "src": src, "season": season, "places": places, "trucks": trucks, "visits": out}
+
+
+def with_doubts(visit, truck, place, season, closed):
+    """The visit with what truck_season.py says about it now, not what an earlier run said"""
+    plain = {k: v for k, v in visit.items() if k not in ("off", "unsure")}
+    plain.setdefault("pos", position(visit["where"], visit["place"]))  # kept from a file of an older version
+    return {**plain, **truck_season.doubts(plain, truck, place, season, closed)}
+
+
+def read_file(path, parse, default):
+    try:
+        return parse(path.read_text())
+    except (OSError, ValueError) as e:
+        print(f"food trucks: {path.name}: {e}", file=sys.stderr)
+        return default
 
 
 def main():
@@ -306,12 +397,17 @@ def main():
         previous = json.loads((DATA / "foodtrucks.json").read_text())
     except (OSError, ValueError):
         previous = {}
-    out = build(pages, apis, previous, now.date(), now)
+    season = truck_season.season(previous.get("season"), now.date(), fetch_html, fetch_json)
+    out = build(pages, apis, previous, now.date(), now, season,
+                closed=read_file(DATA / "closures.txt", lambda t: closures.read(t)[0], []),
+                links=read_file(HERE / "truck_links.txt", read_links, {}),
+                info=read_file(HERE / "truck_info.json", json.loads, {}))
     DATA.mkdir(parents=True, exist_ok=True)
     tmp = DATA / "foodtrucks.json.tmp"
     tmp.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     tmp.replace(DATA / "foodtrucks.json")
-    print(f"food trucks: {len(out['visits'])} visits of {len(out['trucks'])} trucks ({out['src']})")
+    marked = {k: sum(k in v for v in out["visits"]) for k in ("off", "unsure", "cancelled", "sold")}
+    print(f"food trucks: {len(out['visits'])} visits of {len(out['trucks'])} trucks ({out['src']}, season: {season['src']}, {marked})")
 
 
 if __name__ == "__main__":
