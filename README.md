@@ -32,7 +32,7 @@ Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; 
 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
-- **Map**: a 3D map of the campus with a pin per building (live occupancy or free rooms), ETH buildings in ETH blue, light/dark following the system. It follows the season of the day shown (`site/seasons.js`): snow in winter, blossom and falling petals in spring, dark green trees, warmer light and more life by the lake in summer, colored and falling leaves in autumn, bare trees at the end of November. Settings → Map → Season effects switches that off (a normal green map); with "reduce motion" on the device only the colors change. `?season=autumn` in the address shows one on any day (`winter`, `early-spring`, `spring`, `late-spring`, `summer`, `early-autumn`, `autumn`, `late-autumn`, `none`: [what they look like](docs/TESTING.md#seasons)). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows rain and snow as measured (Settings → Map → Weather effects); a small box says what the weather is like. Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
+- **Map**: a 3D map of the campus with a pin per building (live occupancy, free rooms or mensas), the buildings colored by how full they are; light, unless Dark is chosen in Settings. It follows the season of the day shown (`site/seasons.js`): snow in winter, blossom and falling petals in spring, dark green trees, warmer light and more life by the lake in summer, colored and falling leaves in autumn, bare trees at the end of November. Settings → Map → Season effects switches that off (a normal green map); with "reduce motion" on the device only the colors change. `?season=autumn` in the address shows one on any day (`winter`, `early-spring`, `spring`, `late-spring`, `summer`, `early-autumn`, `autumn`, `late-autumn`, `none`: [what they look like](docs/TESTING.md#seasons)). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows rain and snow as measured (Settings → Map → Weather effects); a small box says what the weather is like. Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
 - **Near me**: uses your browser's location. Distances are computed on your device, and your location never reaches the server.
 
 ## How it works
@@ -154,18 +154,19 @@ within four weeks. Exam days, weekends included, only ever count for an exam ses
 `forecast.json` also has the forecast of the periods that begin in the next six weeks (`ahead`): a day in the exam session shows its
 own level during the Lernphase already.
 
-In the Trends tab you'll also find:
-- **Best place if you arrive at** a time **for** a number of hours: for each weekday, the place whose fullest hour while you're there is the emptiest, with roughly how many seats that leaves; the best day is marked.
-- **Best building to study**: study places and empty classrooms together, 7:00–18:00, for the whole week or one day. "Places" = seats usually left in the libraries and lounges + free classrooms (each counts as up to 40 seats for the part of an hour it's free, so a room free most of the day counts most; from the bookings of the coming 7 days). Tap a building for its hours.
-
-More in the Trends tab:
-- **All / Libraries / Classrooms** at the top: show only the cards about libraries and lounges (usual occupancy) or about classrooms (bookings).
-- **This week** on top (the same as the Monday pop-up).
-- **Most free classrooms this week**: the 3 rooms free the biggest share of 7:00–18:00, Monday to Friday (☆ adds one to "Your rooms this week").
-- **Compare**: tap ⇄ on 2–4 libraries (on their cards, or in a place's week in Trends); the floating "Compare" button bottom right opens them side by side, hour by hour, for the week or one weekday, with which one is usually emptiest.
-- **Hide**: on any card, leaves a place out of the list, Trends and the map. Settings → Hidden places lists them, with "Show again".
-
-In the list: with **Near me** on, each library card says how full it will likely be **when you get there** (the live level, moved by how the usual level changes during your walk), and suggests a nearby place if it will likely be full. On wide screens (laptop, iPad) buildings also show their name or address ("HG · Main building"); phones keep the codes.
+What the page shows, from top to bottom:
+- **Study places or Classrooms**, the week with its arrows, and **Filters** (how long you stay, only places counted live). The day and time are those
+  of the date control at the top right.
+- **How full it is** at that time as a big number, next to the graph of the day: a full line for what was counted, the forecast after it.
+- **Go now** (another time picked: "Best picks on Friday, 14:00"): the three places that stay the emptiest while you're there, at most 15 minutes
+  on foot from your building, if there are any.
+- **This week**: morning, afternoon and evening of each day for the six nearest places, hatched for the days ahead; phones show one number
+  per day, without the weekend (⋮ menu, Weekend days). For classrooms: the six nearest buildings. A tap opens that day in the graph.
+- **The calmest day** of the week, its hours, and all days next to each other.
+- Classrooms only: how many are free for an hour at each hour of the day (a tap lists them), and the eight that are free the biggest share of
+  the week from 08:00 to 18:00, with 20 seats or more.
+- **Prediction**, the switch above the graph: where there is room now and for the next two hours, which places fill up later today, and until
+  when to arrive at your saved places (without any: at the main libraries).
 
 **Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data always comes fresh.
 
@@ -189,10 +190,15 @@ After `sync/worker.js` changes (as for undo and versions): open the Worker → *
 
 ## Settings
 
-The gear at the top right (or "⚙ Settings" at the bottom): favourites sync (code, undo, earlier versions), home campus, appearance (Auto follows the system; Light or Dark override it, on the map too), which tab to open on, the extras below, and bringing back closed hints. Everything is saved on the device (localStorage), nothing on a server.
+In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync and the stars you give a dish (for the average).
 
-- **This week**: a pop-up on the first visit of each week (from Monday): the go-to place for the week (emptiest on average, 7:00–18:00, with its calmest day), the busiest place, and the calmest weekday, for your home campus if one is set, plus a note when the semester or Lernphase starts within a week. It needs 5 days of the current period; `?preview` in the address shows it now with whatever data there is. The Trends tab has the calmest day too (Mon–Fri as bars). Off in Settings → Extras.
-- **Your rooms this week** (Trends tab, star a classroom first): for each favourite classroom, the next 7 days as a timeline with its free times (07–21, not booked).
+- **Sync**: the code that connects your devices, the last changes, undo.
+- **Appearance**: the look (Default: every page dark, only the map light, whatever the system says; Light or Dark: all of them), one or both
+  universities, exam mode, the price group for the mensas, food trucks, and your favorites.
+- **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
+- **Location**: live location, or a home base for the walking times.
+- **Map**: falling snow, animations, weather effects, season effects.
+- **Share** (a QR code) and **About** (the tour, credits, how old the data is, Update now).
 
 ## Health check
 
