@@ -1054,7 +1054,8 @@ const bandHtml = () => {
 // a building's color: green when empty, orange half full, red from 80% on (80% is "full" everywhere)
 const mixHex = (a, b, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
 const heat3 = (p, j) => p < 50 ? mixHex(C3.g[j], C3.a[j], p / 50) : mixHex(C3.a[j], C3.r[j], Math.min(1, (p - 50) / 30)); // j: 0 by day, 1 lit at night
-let bandRaf = 0, bandSeen = null;
+let bandRaf = 0, bandSeen = null, bandShown = true;
+const bandEye = "IntersectionObserver" in window && new IntersectionObserver((es) => { bandShown = es.at(-1).isIntersecting; }); // scrolled away: it stands still
 // how full a building is at a time: its emptiest open place. Now: the live count; later: the forecast from the counts of the past weeks
 const bandFull = (b, t, wd) => {
   const date = WEEKEND() ? plusDays(todayIso(), 7 - WD) : todayIso(); // at the weekend it shows Monday
@@ -1070,13 +1071,13 @@ const bandPaint = (fresh) => {
   }
   const day = D.days[wd] || todayIso(); E3.wear(look3(day)); // like the snow, petals and leaves don't fall here
   E3.tint(tint, fresh); E3.way(); E3.rings(null); light3(t === bandT0() && !WEEKEND(), day, t, null, fresh); };
-const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now(); const f = () => { const box = $("#band3"); if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return; bandRaf = requestAnimationFrame(f); const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000)); t0 = t; if (!document.hidden && E3) E3.step(dt); }; bandRaf = requestAnimationFrame(f); };
+const bandLoop = () => { cancelAnimationFrame(bandRaf); let t0 = performance.now(); const f = () => { const box = $("#band3"); if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return; bandRaf = requestAnimationFrame(f); const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000)); t0 = t; if (!document.hidden && E3 && bandShown) E3.step(dt); }; bandRaf = requestAnimationFrame(f); };
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
 const bandStart = async () => { const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
   try { await Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script("img/model/zentrum.js")]); if (S.tab !== "home" || !$("#band3")) return;
     if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3() }); }
     if (smallMap()) Object.keys(E3.S).forEach((k) => k !== "zentrum" && E3.free(k)); await E3.load("zentrum", window.MODEL.zentrum); const b2 = $("#band3"); if (S.tab !== "home" || !b2) return;
-    b2.append(cv3); b2.classList.add("live"); bandSize(); const h = E3.q.M.spots.HG || [0, 0], u = E3.q.M.spots.KOL || h; E3.up.value = 1; E3.snowy = 0; E3.snow.value = 0;
+    b2.append(cv3); cv3.tabIndex = -1; /* the picture is one link here */ b2.classList.add("live"); if (bandEye) { bandEye.disconnect(); bandEye.observe(b2); } bandSize(); const h = E3.q.M.spots.HG || [0, 0], u = E3.q.M.spots.KOL || h; E3.up.value = 1; E3.snowy = 0; E3.snow.value = 0;
     E3.fly({ x: (h[0] * 2 + u[0]) / 3, y: (h[1] * 2 + u[1]) / 3, d: smallMap() ? 1300 : 1050, az: 24, tilt: 50 }, true); bandPaint(true); E3.N.value = E3.night; E3.L.value = E3.lights; bandLoop();
   } catch (e) { console.warn(e); } };
 const bandWatch = () => { const box = $("#band3"); if (!box) return; bandSeen?.disconnect(); if (!("IntersectionObserver" in window)) { bandStart(); return; } bandSeen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { bandSeen.disconnect(); bandStart(); } }, { rootMargin: "300px" }); bandSeen.observe(box); };
@@ -1088,7 +1089,7 @@ const startMap = async () => {
   try {
     await Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${key}.js`), document.fonts.load("800 20px Nunito")]); if (me !== seq3) return;
     if (!E3) { cv3 = document.createElement("canvas"); cv3.setAttribute("tabindex", "0"); cv3.setAttribute("role", "img"); cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it."); E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3() }); }
-    const first = !E3.S[key]; $("#gl").append(cv3); if (smallMap()) Object.keys(E3.S).forEach((k) => k !== key && E3.free(k)); await E3.load(key, window.MODEL[key]); if (me !== seq3 || !$("#gl")) return;
+    const first = !E3.S[key]; $("#gl").append(cv3); cv3.tabIndex = 0; if (smallMap()) Object.keys(E3.S).forEach((k) => k !== key && E3.free(k)); await E3.load(key, window.MODEL[key]); if (me !== seq3 || !$("#gl")) return;
     E3.o.calm = calm.matches; sizeMap(); door3 = S.geo ? geoDoor() : homeDoor(); const b = S.mapb, v = fit(spots()); E3.fly(v, true); if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: v.d * 1.5, az: v.az - 34, tilt: 32 }); } else E3.up.value = 1;
     E3.way(); E3.rings(D.b[S.at]?.c === S.mapc || geoDoor() ? door3 : null, [307, 615]); E3.snowy = snowOn() ? 1 : 0; if (S.still || calm.matches) E3.snow.value = E3.snowy; paintMap(true); E3.N.value = E3.night; E3.L.value = E3.lights; drawPins(); mv.classList.add("ready"); loop3(); force3 = 1; if (b) { const so = S.showOnly && smallMap(); pick(b, so ? "show" : "open"); } S.showOnly = false;
   } catch (e) { if (me === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; console.warn(e); }
@@ -1796,12 +1797,18 @@ const visitTour = () => {
 document.addEventListener("visibilitychange", () => { if (document.hidden) lookAway(); else visitTour(); });
 
 /* ---- Start ---- */
+// The page opens on the map: its files come together with the data, not after it
+const mapFirst = () => {
+  const at = location.hash.match(/^#map(?:-\w+-(\w+))?$/); if (!at) return;
+  const campus = campusOf(at[1] || S.at);
+  Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${LAND[campus]}.js`)]).catch(() => { /* the map says so itself */ });
+};
 (async () => {
+  mapFirst();
   await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); visitTour(); addApp.start(); useBuddy().catch((e) => console.warn(e));
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
-  addEventListener("load", () => setTimeout(() => Object.keys(PICS).forEach(loadPic), 800));
   if (await pullFavs()) quiet();
   if (store.get("geoOk", false) && navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(true); }).catch(() => {});
   setInterval(() => { if (!document.hidden && !store.trial) refresh(); }, 60e3); // the tour isn't disturbed

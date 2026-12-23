@@ -63,6 +63,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
+                      focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       privacy.html (privacy.js, privacy.css): the privacy page
@@ -170,7 +171,7 @@ What the page shows, from top to bottom:
 - **Prediction**, the switch above the graph: where there is room now and for the next two hours, which places fill up later today, and until
   when to arrive at your saved places (without any: at the main libraries).
 
-**Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data always comes fresh.
+**Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data is always asked for, and only sent again when it has changed.
 
 ## Privacy page
 

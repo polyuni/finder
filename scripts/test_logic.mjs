@@ -495,4 +495,11 @@ assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(force
   const [, copy] = textOf("sw.js").match(/const CACHE = "([^"]+)"/);
   assert.ok(copy.startsWith("rf-") && page.includes(`<code>${copy}</code>`), `${copy}: not on site/privacy.html`);
 }
+{ // index.html asks ahead of time for exactly what app.js imports, and the deploy step stamps these addresses too
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const imported = [...read("site/app.js").matchAll(/^import .* from "\.\/([^"]+)";$/gm)].map((m) => m[1]).sort();
+  const asked = [...read("site/index.html").matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort();
+  assert.ok(imported.length > 5); assert.deepEqual(asked, imported, "site/index.html: modulepreload");
+  assert.match(read(".github/workflows/update.yml"), /rel=\\"modulepreload\\"/);
+}
 console.log("logic ok");
