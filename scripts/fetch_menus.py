@@ -134,7 +134,7 @@ def uzh_off(outlet, meal, today, days=365):
 
 UZH_CACHE = DATA / "uzh_dishes.json"
 MAX_DETAILS = 240  # dish pages one run loads at most (two weeks are ~170); the rest follow in the next runs
-# Names of the 14 declared allergens, for a dish whose own page didn't load (its week only gives the codes)
+# Names of the declared allergens, for a dish whose own page didn't load (its week only gives the codes)
 ALLERGENS = {
     "cerealsContainingGluten": "Glutenhaltiges Getreide", "crustaceans": "Krebstiere", "eggs": "Eier",
     "fish": "Fisch", "peanuts": "Erdnüsse", "soybeans": "Soja", "milk": "Milch", "nuts": "Schalenfrüchte",
@@ -143,6 +143,7 @@ ALLERGENS = {
     "wheat": "Weizen", "rye": "Roggen", "barley": "Gerste", "oats": "Hafer", "spelt": "Dinkel", "kamut": "Kamut",
     "almonds": "Mandeln", "hazelnuts": "Haselnüsse", "walnuts": "Baumnüsse", "cashews": "Cashewnüsse",
     "pecanNuts": "Pekannüsse", "brazilNuts": "Paranüsse", "pistachioNuts": "Pistazien", "macadamiaNuts": "Macadamianüsse",
+    "oat": "Hafer", "almond": "Mandeln", "hazel": "Haselnüsse", "walnut": "Baumnüsse",
 }
 CLOSED = re.compile(r"geschlossen|closed|kein angebot|ausverkauft|sold out", re.I)
 
@@ -158,6 +159,13 @@ SMALL = {"mit", "und", "an", "auf", "im", "in", "vom", "von", "der", "die", "das
 
 def norm(s):
     return re.sub(r"\s+", " ", s or "").strip()
+
+
+def allergen_names(found, *fields):
+    """The allergens of a dish by the first of these fields that they have. None is left out: one without a name, or
+    with a code nobody knows, stays in the list, and the site then isn't sure about the dish (site/allergens.js)."""
+    names = [next(filter(None, (norm(str(a.get(f) or "")) for f in fields)), "?") for a in found or [] if isinstance(a, dict)]
+    return [ALLERGENS.get(n, n) for n in names]
 
 
 def nice_name(name):
@@ -307,7 +315,7 @@ def parse_eth(root, monday, hours=None, official=None):
                             "per": per_weight(m, line.get("name")),
                             "key": dish_key(name, v),
                         }
-                        allerg = [norm(a.get("desc")) for a in m.get("allergen-array") or [] if norm(a.get("desc"))]
+                        allerg = allergen_names(m.get("allergen-array"), "desc", "code")
                         if allerg:
                             dish["allerg"] = allerg
                         if eth_origin(m):
@@ -351,8 +359,7 @@ def parse_uzh_week(outlet, mid, meal):
             dish = {"m": mid, "date": date, "meal": meal, "line": line.strip(), "name": name,
                     "desc": norm(s.get("description")), "p": [None, None, None], "veg": v, "img": None, "per": None,
                     "key": dish_key(name, v), "_detail": it.get("detailUrl")}
-            allerg = [ALLERGENS[a["externalId"]] for a in s.get("allergens") or []  # unknown codes: left out
-                      if isinstance(a, dict) and a.get("externalId") in ALLERGENS]
+            allerg = allergen_names(s.get("allergens"), "externalId")
             if allerg:
                 dish["allerg"] = allerg
             if climate in ("low", "medium", "high"):
@@ -383,7 +390,7 @@ def parse_uzh_detail(item):
             continue
     out["p"] = by_group(pairs)
     for key, src in (("allerg", "allergens"), ("trace", "traceAllergens")):
-        names = [norm(a.get("name")) for a in s.get(src) or [] if isinstance(a, dict) and norm(a.get("name"))]
+        names = allergen_names(s.get(src), "name", "externalId")
         if names:
             out[key] = names
     if norm(s.get("ingredientList")):
