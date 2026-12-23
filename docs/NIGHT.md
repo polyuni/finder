@@ -265,6 +265,23 @@ The first visit is not smaller (2 KB more code), and the map's frame rate while 
 
 **To check:** `#study`, Tab to Filters, Enter, Tab around, Escape: you are back on Filters.
 
+## 11/11: docs/MOVE.md
+
+**Done**
+- `docs/MOVE.md`: 19 steps to move to your own server, the way back, and what to remove afterwards (test mode, `noindex`, robots block). Only documents changed, `deploy/` is as it was.
+- Two ready patches at the end of the document, one for the server files and one for the day of the switch.
+
+**What the guide found**
+- `deploy/` as it is now would not run this site: it clones another repository, and its security header breaks Home and Mensa. The first patch fixes both.
+- On your own address everybody starts empty. Saved places come along only with a sync code, so the guide has a line to show on the old site two weeks before.
+- The two data jobs at cron-job.org must go off on the day of the switch, or the next run puts the old site back.
+
+**Tested here:** both patches, the build script (same files as GitHub makes), the security header on 13 pages, the page for the old address.
+
+**Not tested:** a real server, Caddy, certificates, the timers running, the messages to your phone. Step 10 of the guide checks these.
+
+**Seen, not changed:** README says the "out of date" notice comes after 40 minutes, the site uses 60. README says the installer installs jq and goaccess, it doesn't.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
