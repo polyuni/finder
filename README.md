@@ -66,7 +66,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
-                      photos.js: the photos: smaller ones where the server has them
+                      photos.js: the photos: smaller ones, what is in view first, at hand on the next page, loaded ahead
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       privacy.html (privacy.js, privacy.css): the privacy page
@@ -179,6 +179,8 @@ What the page shows, from top to bottom:
 **Photos** (`site/photos.js`, `site/sw.js`): the photos of study places and dishes come from ETH's and the mensas' servers.
 
 - **Small:** UZH's kitchens upload photos of up to 8 MB. The site asks FOOD2050's own image service (`app.food2050.ch/_next/image`) for them 750 px wide on a phone and 1080 px elsewhere, about 10 to 50 KB. If that service doesn't answer, the full photo is loaded. ETH's two servers have one size only.
+- **Order:** what is in view first, then what is just below, three at a time. When nothing else is loading, the first photos of Study places and Mensa and the pictures at the top of the pages come ahead: not with data saver, not on a very slow connection, and not after a photo that took more than 4 seconds.
+- **At hand:** the last 60 pictures stay in memory, so switching between the pages loads nothing again.
 - **Kept on the device:** `sw.js` keeps them in a copy of their own (`rf-photos-` and the month), which a new version of the site doesn't touch: at most 90 study places, 40 dishes of ETH, 40 of UZH and 10 in full size, the oldest go first. A photo from last month is shown once more while it is fetched again; older ones are deleted.
 - **Storage:** ETH's study places and FOOD2050 don't allow the site to read their answers (no CORS). Chrome counts 7 to 9 MB for each such photo against the site's limit (up to 60 % of the disk), WebKit, Safari's engine, only about 0.1 MB more than it has. If there is no room, the photos go first.
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { asItWas, smaller } from "../site/photos.js";
+import { asItWas, smaller, thrifty } from "../site/photos.js";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const SW = read("site/sw.js"), SITE = "https://polyuni.github.io";
@@ -16,6 +16,9 @@ assert.equal(small, `https://app.food2050.ch/_next/image?url=${encodeURIComponen
 assert.equal(asItWas(small), UZHDISH); // and back, when it doesn't load
 for (const url of [STUDY(1), ETHDISH(1), "img/bd/HG.webp"]) { assert.equal(smaller(url, 750), url); assert.equal(asItWas(url), ""); }
 assert.equal(smaller(null, 750), ""); assert.equal(smaller(undefined, 750), ""); // a dish without a photo
+// Nothing is loaded ahead with data saver or a very slow connection; Safari doesn't say what it has
+assert.ok(thrifty({ saveData: true, effectiveType: "4g" })); assert.ok(thrifty({ effectiveType: "2g" })); assert.ok(thrifty({ effectiveType: "slow-2g" }));
+assert.ok(!thrifty({ saveData: false, effectiveType: "4g" })); assert.ok(!thrifty({ effectiveType: "3g" })); assert.ok(!thrifty(null));
 
 /* ---- Photos on the device: sw.js with a made-up clock, network and storage ---- */
 const answer = (type, status = 200) => ({ type, status: type === "opaque" ? 0 : status, ok: type !== "opaque" && status === 200, clone() { return this; } });

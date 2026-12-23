@@ -38,8 +38,12 @@ function graphics() {
   HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return fake("map3d") && /webgl/.test(kind) ? null : real.call(this, kind, ...more); };
 }
 
+// Data saver and a very slow connection: photos.js then loads nothing ahead
+const CONNECTION = { saver: { saveData: true, effectiveType: "4g" }, slow: { saveData: false, effectiveType: "2g" } };
+
 export function fakeDevice() {
-  const online = proto("onLine");
-  over(navigator, "onLine", () => fake("offline") ? false : online());
+  const online = proto("onLine"), connection = proto("connection");
+  over(navigator, "onLine", () => fake("offline") === "1" ? false : online());
+  over(navigator, "connection", () => CONNECTION[fake("offline")] || connection());
   geolocation(); phone(); graphics();
 }
