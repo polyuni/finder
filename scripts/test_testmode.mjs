@@ -96,6 +96,11 @@ async function part(name, step) {
         const L = await page.$$eval("#res .off", (E) => E.map((e) => `${e.querySelector(".shutwhy")?.textContent} | ${e.querySelector(".opens")?.textContent}`));
         check(L.length && L.every((x) => /^· \w+ \| Opens \d+ \w+, \d\d:\d\d to \d\d:\d\d$/.test(x)), `${where}: closed places without a reason and opening hours: ${L[0]}`);
       }
+      if (id === "exam" && v) {
+        await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
+        check(text === (v === "on" ? "Exam session: quiet places first" : ""), `${where}: under the title "${text}"`);
+        check((await page.$eval(".pgh .sortpill", (e) => e.textContent) === "SortQuiet first") === (v === "on"), `${where}: the order is not the right one`);
+      }
       if (id === "certainty") {
         await goTo("#trends", 200); const text = await page.$eval(".nowbox .ce", (e) => e.textContent);
         check(({ high: /^Certainty 88%From 12 past days$/, early: /^Certainty 21%From 3 past days, early$/, none: /^Certainty –From 1 past day, including normal-period days, early$/,
@@ -116,6 +121,14 @@ async function part(name, step) {
     for (const h of ["#rooms", "#mensa", "#trends", ...(k === "closure" ? ["#map"] : []), "#study"]) await goTo(h, h === "#map" ? 700 : 150);
     const [t, u] = await page.evaluate(async () => { const a = testMode.now(); await new Promise((ok) => setTimeout(ok, 300)); return [a, testMode.now()]; });
     check(u - t >= 250, `${where}: the clock stands still`); count++;
+    if (k === "exam") {
+      const text = await page.evaluate(() => document.querySelector("#main .pgn")?.textContent); check(text === "Exam session: quiet places first", `${where}: under the title "${text}"`);
+      await goTo("#trends", 200); check(await page.$eval(".wt", (e) => /exam session/i.test(e.textContent)), `${where}: the week doesn't say so`); await goTo("#study", 150);
+      const longer = async (v) => { await page.evaluate((x) => { const e = document.querySelector('[data-tset="examhours"]'); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, v); await settled(); };
+      await longer("longer"); await page.evaluate(() => document.querySelector("[data-act=more]")?.click()); await page.waitForTimeout(200);
+      const L = await page.$$eval("#res .card", (E) => E.map((e) => e.textContent).filter((t) => t.includes("Exam hours 06:00 to 23:30")));
+      check(L.length > 5 && !L.some((t) => /Closed/.test(t)), `${where}: ${L.length} places with exam hours, ${L.filter((t) => /Closed/.test(t)).length} of them closed`); await longer("");
+    }
     if (k === "sunday") check(await page.evaluate(() => { location.hash = "#rooms"; return new Promise((ok) => setTimeout(() => ok(/Weekend/.test(document.querySelector("#main").textContent)), 400)); }), "Sunday: no weekend message");
     if (k === "closure") {
       const off = await page.evaluate(() => { document.querySelector("[data-act=more]")?.click(); return [...document.querySelectorAll("#res .card")].map((e) => e.classList.contains("off")); });

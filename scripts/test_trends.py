@@ -10,9 +10,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from trends import build, kind_of, periods, special, trim  # noqa: E402
 
 D = dt.date
-spans = periods("# x\n2026-09-14 2026-12-18 semester  lectures\n2027-01-04 2027-02-19 lernphase\nbad line\n")
-assert spans == [(D(2026, 9, 14), D(2026, 12, 18), "semester"), (D(2027, 1, 4), D(2027, 2, 19), "lernphase")]
+spans = periods("# x\n2026-09-14 2026-12-18 semester  lectures\n2027-01-04 2027-01-22 lernphase\n2027-01-25 2027-02-19 exam\nbad line\n")
+assert spans == [(D(2026, 9, 14), D(2026, 12, 18), "semester"), (D(2027, 1, 4), D(2027, 1, 22), "lernphase"), (D(2027, 1, 25), D(2027, 2, 19), "exam")]
 assert kind_of(D(2026, 12, 21), spans) is None and kind_of(D(2027, 1, 4), spans) == "lernphase"
+# a weekend in the exam session belongs to it, the one before it to nothing
+assert [kind_of(D(2027, 1, d), spans) for d in (22, 23, 24, 25, 30, 31)] == ["lernphase", None, None, "exam", "exam", "exam"]
+# periods.txt as it is: in order, nothing twice, and the exam sessions of 2027
+real = periods((Path(__file__).resolve().parent / "periods.txt").read_text())
+assert all(a[1] < b[0] for a, b in zip(real, real[1:])) and all(a <= b for a, b, _ in real), real
+assert [s for s in real if s[2] == "exam"] == [(D(2027, 1, 25), D(2027, 2, 19), "exam"), (D(2027, 8, 9), D(2027, 9, 3), "exam")]
 sp = special("2026-12-24 2026-12-26 Xmas\n2027-04-19 pm Sechselaeuten\n2027-05-17 Whit Monday\n")
 assert sp[D(2026, 12, 25)] == "day" and sp[D(2027, 4, 19)] == "pm" and sp[D(2027, 5, 17)] == "day"
 
@@ -26,6 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
     day(D(2026, 12, 12), [("10:00", {"A": 99})])  # Saturday: left out
     day(D(2026, 12, 21), [("10:00", {"A": 99})])  # between periods: left out
     day(D(2027, 1, 11), [("10:00", {"A": 80}), ("11:00", {"B": 20})])  # Lernphase Monday
+    day(D(2027, 1, 25), [("10:00", {"A": 95})])  # the exam session: on its own
     day(D(2027, 4, 19), [("10:00", {"A": 10}), ("14:00", {"A": 99})])  # outside spans here anyway
     (h / "2027-01-12.jsonl").write_text('{"t": "10:00", "p": {"A": 70}}\n{"t": "10:')  # cut-off line ignored
     out = build(h, D(2027, 1, 15), spans, {})
@@ -36,13 +43,16 @@ with tempfile.TemporaryDirectory() as tmp:
     assert a["semester"]["c"] == [5, None, None, None, None] and a["lernphase"]["c"] == [13, 13, None, None, None], a
     assert a["lernphase"]["v"][0][3] == 80 and a["lernphase"]["v"][1][3] == 70
     assert out["spaces"]["B"]["lernphase"]["v"][0][4] == 20
-    assert out["days"] == {"semester": 2, "lernphase": 2} and out["since"] == "2026-12-07"
+    assert out["days"] == {"semester": 2, "lernphase": 2, "exam": 0} and out["since"] == "2026-12-07"
+    later = build(h, D(2027, 1, 29), spans, {})
+    assert later["days"]["exam"] == 1 and later["spaces"]["A"]["exam"]["v"][0][3] == 95, later["days"]
+    assert later["spaces"]["A"]["lernphase"] == a["lernphase"] and later["spaces"]["A"]["semester"] == a["semester"]
     # "pm": the morning counts, the afternoon doesn't
     spans2 = [(D(2027, 4, 1), D(2027, 4, 30), "semester")]
     out = build(h, D(2027, 4, 20), spans2, {D(2027, 4, 19): "pm"})
     v = out["spaces"]["A"]["semester"]["v"][0]
     assert v[3] == 10 and v[7] is None, v
-# trim: recent days all stay; older ones only as period weekdays; nothing past DAYS
+# trim: recent days all stay; older ones only as period weekdays and all of an exam session; nothing past DAYS
 with tempfile.TemporaryDirectory() as tmp:
     h = Path(tmp)
     names = ["2025-09-01", "2026-09-14", "2026-09-19", "2026-12-21", "2026-12-25", "2027-01-04", "2027-03-01", "2027-03-06", "x.jsonl"]
@@ -54,4 +64,11 @@ with tempfile.TemporaryDirectory() as tmp:
     # 2025-09-01: too old; 2026-09-19 (Sat), 2026-12-21 (between periods), 2026-12-25 (special): older than 60 days
     assert left == ["2026-09-14", "2027-01-04", "2027-03-01", "2027-03-06", "x"], left
     assert gone == 4
+    # every day of an exam session, weekends too, for 13 months (and two days more), the days around it not that long
+    first, n = D(2027, 1, 22), 32  # Friday before it to Monday after it
+    for i in range(n):
+        (h / f"{first + dt.timedelta(i)}.jsonl").write_text("")
+    trim(h, D(2028, 2, 25), spans, {D(2027, 1, 27): "day"})
+    left = sorted(f.stem for f in h.glob("2027-0[12]*.jsonl"))
+    assert left == ["2027-01-22"] + [str(D(2027, 1, 25) + dt.timedelta(i)) for i in range(26)], left
 print("trends ok")

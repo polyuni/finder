@@ -62,10 +62,11 @@ const EDIT = {
   "eth_extra.json"(data) { if (fake("places")) data.places = {}; },
   "forecast.json"(data) {
     const f = fake("forecast");
-    if (f === "none") Object.assign(data, { spaces: {}, today: {}, past: {} });
-    if (f === "fills") for (const s of Object.values(data.spaces)) s.full = Array.from({ length: 7 }, () => ({ by: "10:00", until: "16:00", days: 5, of: 5 }));
+    if (f === "none") Object.assign(data, { spaces: {}, ahead: [], today: {}, past: {} });
+    const all = [data, ...(data.ahead || [])].flatMap((x) => Object.values(x.spaces)); // the levels of the next period too
+    if (f === "fills") for (const s of all) s.full = Array.from({ length: 7 }, () => ({ by: "10:00", until: "16:00", days: 5, of: 5 }));
     const sure = Object.entries(SURE[fake("certainty")] || {});
-    for (const s of Object.values(data.spaces)) { const has = s.n.map(Boolean); for (const [k, v] of sure) s[k] = has.map((x) => (x ? v : null)); }
+    for (const s of all) { const has = s.n.map(Boolean); for (const [k, v] of sure) s[k] = has.map((x) => (x ? v : null)); }
   },
 
   /* ---- Classrooms: one booking late at night keeps a day known, else the site predicts it ---- */
@@ -123,6 +124,17 @@ async function closures(text, fetchReal) {
   return [...lines, text].join("\n"); // of two alike the first one counts
 }
 
+/* ---- Exams: the sessions on the list, and faked exam hours (data/exam_hours.txt may not exist yet) ---- */
+export async function examSessions() {
+  try { return (await (await fetch("data/forecast.json", { cache: "no-store" })).json()).periods.filter((p) => p.kind === "exam"); } catch { return []; }
+}
+async function examHours(fetchReal) {
+  if (fake("examhours") === "none") return "";
+  const eth = ((await real(fetchReal, "spaces.json")).data || []).map((x) => x.attributes).filter((a) => !a.has24HourAccess);
+  return [...eth.filter((_, i) => i % 5 === 0).map((a) => a.roomGlobalIdentifier), "uzh:MathBib"]
+    .map((who) => `${dayFrom(-1)} ${dayFrom(27)} ${who} 06:00-23:30 test`).join("\n");
+}
+
 // Is anything about this file faked? If not, the app gets the real answer as it is.
 const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
   "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty"),
@@ -132,6 +144,7 @@ const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
 
 export async function fakeFile(file, res, fetchReal) {
   if (file === "weather.json" && fake("weather")) return fakeWeather();
+  if (file === "exam_hours.txt") return fake("examhours") ? new Response(await examHours(fetchReal)) : res;
   if (!res.ok || !touched(file)) return res;
   if (file === "closures.txt") return new Response(await closures(await res.text(), fetchReal));
   const data = await res.json();

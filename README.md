@@ -70,7 +70,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -109,25 +109,29 @@ The numbers come from the occupancy the site already saves every 10 minutes (`si
 100 * min(1, days / 8) * (1 - min(1, error / 25))
 ```
 
-- *days*: the past days it is made of. A day from an earlier semester or Lernphase, or borrowed from another period or weekday, is half a day.
+- *days*: the past days it is made of. A day from an earlier semester, Lernphase or exam session, or borrowed from another period or weekday, is half a day.
 - *error*: guess each of those days from the others; this is how many points that is off, on average from 08:00 to 20:00.
   Under 3 days it is the difference between the days, and the certainty is at most 40%.
 - Next to it stands what the forecast is made of: "From 12 past days", "including normal-period days" (semester days, because
-  this period has fewer than 4 of its own), "including other weekdays" and "early" (less than 4 full days in all). For many places
+  this period has fewer than 4 of its own) or, in the exam session, "including non-exam days", "including other weekdays" and "early" (less than 4 full days in all). For many places
   together, each of these shows when it is true for more than half of them. The best picks say it too, but only if there is something to say.
 
 `scripts/trends.py` also writes the averages per hour to `site/data/trends.json`, Monday to Friday, separately for lecture weeks
-("semester") and study and exam weeks ("lernphase"), with their certainty (`c`). No page reads that file at the moment.
+("semester"), study weeks ("lernphase") and the exam session ("exam"), with their certainty (`c`). No page reads that file at the moment.
 
 What decides which days count:
-- `scripts/periods.txt`: when the semester and the Lernphase run. The days between two periods are a period of their own for the
-  forecast; `trends.json` leaves them out. Update it once a year (ETH changes its calendar from autumn 2028).
+- `scripts/periods.txt`: when the semester, the Lernphase and the exam session run. The days between two periods are a period of
+  their own for the forecast; `trends.json` leaves them out. Update it once a year (ETH changes its calendar from autumn 2028).
 - `scripts/special_days.txt`: holidays and breaks; `pm` means only the afternoon is left out (Sechseläuten,
   Knabenschiessen). The days ETH is closed are here too.
 - `scripts/closures.txt`: places, buildings or a university that are closed for some days (see [Closures](#closures)); those
   days are left out for them only.
 
-A new period starts with the numbers of semester days. Its own days take over within four weeks.
+A new period starts with the numbers of semester days (the exam session with those of the Lernphase first). Its own days take over
+within four weeks. Exam days, weekends included, only ever count for an exam session.
+
+`forecast.json` also has the forecast of the periods that begin in the next six weeks (`ahead`): a day in the exam session shows its
+own level during the Lernphase already.
 
 In the Trends tab you'll also find:
 - **Best place if you arrive at** a time **for** a number of hours: for each weekday, the place whose fullest hour while you're there is the emptiest, with roughly how many seats that leaves; the best day is marked.
@@ -175,7 +179,7 @@ Every update run checks that each part of the data is fresh (`scripts/health.py`
 
 When a new problem shows up (or is still there a day later), the run's last step fails on purpose, so **GitHub emails you** (Settings → Notifications → Actions, "failed workflows", on by default). If the timer at cron-job.org stops, nothing runs and nothing can email: turn on cron-job.org's own notifications for the job ("on failure" and "when disabled").
 
-The occupancy history (`.history` in the `data` branch) trims itself: every day is kept for 60 days, after that only the weekdays inside a semester or Lernphase, and nothing older than ~13 months. The forecast uses all of it.
+The occupancy history (`.history` in the `data` branch) trims itself: every day is kept for 60 days, after that only the weekdays inside a semester or Lernphase and every day of an exam session, and nothing older than ~13 months. The forecast uses all of it.
 
 ## Run locally
 
@@ -274,7 +278,7 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 
 - **A room is missing** (e.g. a department room like `CAB H 56`): add it to `scripts/extra_rooms.txt` as `BUILDING FLOOR ROOM`.
 - **A building has no distance:** add its coordinates to `BUILDINGS` in `site/logic.js`. Take them from the Google Maps link on `https://ethz.ch/en/utils/location.html?building=XYZ&floor=..&room=..`.
-- **Forecast:** each weekday and half hour is a weighted average of the same weekday in the same period (`scripts/periods.txt`), last week counting double the week before. An earlier semester or Lernphase counts half, faded from its own last week, so that it doesn't vanish next to the new one. With fewer than 4 such days, semester days of the same weekday join for half each, newest first, until it is 4; if that isn't enough, other weekdays do. Holidays and breaks in `scripts/special_days.txt` are left out: add next semester's dates from ETH's academic calendar.
+- **Forecast:** each weekday and half hour is a weighted average of the same weekday in the same period (`scripts/periods.txt`), last week counting double the week before. An earlier semester, Lernphase or exam session counts half, faded from its own last week, so that it doesn't vanish next to the new one. With fewer than 4 such days, semester days of the same weekday join for half each, newest first, until it is 4 (in the exam session Lernphase days before them); if that isn't enough, other weekdays do. Days of an exam session never join a normal day. Holidays and breaks in `scripts/special_days.txt` are left out: add next semester's dates from ETH's academic calendar.
 - **Something is closed for a while:** add a line, see [Closures](#closures).
 - **Opening hours look wrong:** they're parsed from ETH's text (`openingStatus` in `site/logic.js`), because ETH's own `isOpen` flag is unreliable. Add a case to `scripts/test_logic.mjs` when you fix one.
 
@@ -290,6 +294,24 @@ One line in `scripts/closures.txt` closes a place, a building or a university fo
 - If several lines cover a day, the one that names the place most closely counts: place, building, UZH or ALL, ETH. If another closure follows right after, its end is shown.
 - Closed days are left out of the forecast and the Trends tab, for that place only (days in `special_days.txt`: for all).
 - `scripts/fetch_live.sh` puts the lines of both files into `site/data/closures.txt` for the site. `site/logic.js` and `scripts/closures.py` read them by the same rules; `scripts/closure_cases.json` has the cases both are tested with.
+
+## Exam mode
+
+**Settings → Appearance → Exam mode**: Automatic, On or Off. *Automatic* is on while the day you look at is in an exam session of `scripts/periods.txt` (the next ones: 25 Jan to 19 Feb and 9 Aug to 3 Sep 2027).
+
+- Study places come sorted by "Quiet first": the ones ETH calls quiet, then those with some noise, the lively ones and those it says nothing about (all of UZH's), each group from empty to full. The list on the map does the same. Another order can still be picked, and the one you use for the rest of the year is kept.
+- "Exam session" stands under the title of Study places.
+- *Off*: no other order, no label, no exam hours. The forecast for exam days and "Exam session" next to the week on the Trends page don't depend on it.
+
+**Exam hours**: one line in `scripts/exam_hours.txt` gives a place other opening hours for some weeks. The top of that file explains every field:
+
+```
+2027-01-09 2027-02-14 uzh:MathBib 09:00-17:00 days=sat-sun  math.ethz.ch/library/opening-hours.html, 11 Dec 2026
+```
+
+- They replace the normal hours on those days, also before the exam session begins, and the place says "Exam hours 09:00 to 17:00". A closure beats them.
+- Only add hours you have seen at the source.
+- `scripts/fetch_live.sh` copies the lines to `site/data/exam_hours.txt`; `site/logic.js` reads them.
 
 ## Credits
 

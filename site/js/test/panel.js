@@ -1,6 +1,7 @@
 // The TEST button and its panel: a bottom sheet on the phone, a floating window on wider screens.
 import { CONTROLS, BUTTONS, seasonSnow } from "./controls.js";
 import { fake, setFake, setClock, now, iso, hhmm, raw, wipe, appChanged } from "./state.js";
+import { examSessions } from "./data.js";
 
 const $ = (q) => document.querySelector(q);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -13,9 +14,10 @@ async function closures() {
   try { return [...(await (await fetch("data/closures.txt", { cache: "no-store" })).text()).matchAll(/^(\S+)\s+(?:(\S+)\s+)?(?:ETH|ALL)\b/gm)].map(([, from, to = from]) => ({ from, to })); } catch { return []; }
 }
 async function nextDay(fits) {
-  const shut = await closures(), d = new Date(); d.setHours(12, 0, 0, 0);
-  for (let i = 0; i < 400; i++, d.setDate(d.getDate() + 1)) if (fits(d.getDay(), shut.some((c) => c.from <= iso(d) && iso(d) <= c.to))) return d;
-  return new Date(new Date().getFullYear(), 11, 25, 12); // no closure on the list
+  const [shut, exams] = await Promise.all([closures(), examSessions()]), d = new Date(); d.setHours(12, 0, 0, 0);
+  const on = (list) => list.some((c) => c.from <= iso(d) && iso(d) <= c.to);
+  for (let i = 0; i < 400; i++, d.setDate(d.getDate() + 1)) if (fits(d.getDay(), on(shut), on(exams))) return d;
+  return new Date(new Date().getFullYear(), 11, 25, 12); // nothing like that on the list
 }
 const work = (wd, shut) => wd > 0 && wd < 6 && !shut;
 const PRESETS = {
@@ -25,6 +27,8 @@ const PRESETS = {
   sunday: ["Sunday", [(wd) => wd === 0, 14]],
   night: ["Outside opening hours", [work, 23]],
   closure: ["Closure day", [(wd, shut) => shut && wd > 0 && wd < 6, 12]],
+  exam: ["Exam session day", [(wd, shut, exam) => exam && work(wd, shut), 12]],
+  examwe: ["Exam session, Saturday", [(wd, shut, exam) => exam && wd === 6 && !shut, 12]],
 };
 
 /* ---- The page of the panel ---- */

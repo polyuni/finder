@@ -1766,6 +1766,7 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 /* the second line: "Opens 4 Jan, 08:00 to 20:00" */
 .opens, .nolive .opens { display: block; flex: 1 0 100%; font-size: 13px; font-weight: 700; color: var(--text); white-space: normal; }
 .nolive .opens { flex: 0 1 auto; } /* a card: the seats next to it, if they fit */
+.nolive .xh { white-space: normal; } /* "Exam hours 09:00 to 17:00": two lines on a narrow phone */
 .bshut { display: flex; flex-direction: column; align-items: flex-start; flex: none; gap: 4px; }
 .bld.off .bhd { margin-bottom: 0; }
 /* a closed day in a classroom's week */

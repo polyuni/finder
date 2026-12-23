@@ -1,10 +1,14 @@
-# Periods for the forecast (scripts/forecast.py) and the averages in trends.json (scripts/trends.py): lecture weeks
-# ("semester") and study + exam weeks ("lernphase"). One per line: "YYYY-MM-DD YYYY-MM-DD kind  note". The days between two
-# periods (Christmas week, early September) are a period of their own for the forecast, trends.json leaves them out.
-# Sources: UZH/ETH lecture periods (Swiss academic calendar) and ETH's exam sessions (winter: weeks 4-7, summer: weeks 32-35).
+# Periods for the forecast (scripts/forecast.py), the averages in trends.json (scripts/trends.py) and the site's exam mode:
+# lecture weeks ("semester"), study weeks ("lernphase") and the exam session ("exam"). One per line:
+# "YYYY-MM-DD YYYY-MM-DD kind  note". A weekend inside a period belongs to it. The days between two periods (Christmas week,
+# early September, the weekend before the exams) are a period of their own for the forecast, trends.json leaves them out.
+# Sources: UZH/ETH lecture periods (Swiss academic calendar) and ETH's exam sessions (winter: weeks 4-7, summer: weeks 32-35;
+# ethz.ch/staffnet/en/news-and-events/academic-calendar.html).
 # Check each year: ETH changes its calendar from autumn 2028 (PAKETH: spring exams end of June to mid-July).
 2026-09-14 2026-12-18 semester   Autumn semester 2026, lectures
-2027-01-04 2027-02-19 lernphase  Winter Lernphase and exam session (25 Jan - 19 Feb)
+2027-01-04 2027-01-22 lernphase  Winter Lernphase
+2027-01-25 2027-02-19 exam       Winter exam session
 2027-02-22 2027-06-04 semester   Spring semester 2027, lectures
-2027-06-07 2027-09-03 lernphase  Summer Lernphase and exam session (9 Aug - 3 Sep)
+2027-06-07 2027-08-06 lernphase  Summer Lernphase
+2027-08-09 2027-09-03 exam       Summer exam session
 2027-09-20 2027-12-23 semester   Autumn semester 2027, lectures (check ETH's calendar)

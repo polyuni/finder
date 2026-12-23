@@ -4,6 +4,7 @@
 //   then      what the app must do after a change: "data" load again, "reload" the page, or a function (app, value)
 import { fake, now, iso, raw, appSet, appGet, appGone, appReal } from "./state.js";
 import { SAMPLE_CODE } from "./network.js";
+import { examSessions } from "./data.js";
 import { effects, leaveOut, seasonEffects } from "./map.js";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -37,6 +38,10 @@ function saved(app, v) {
     if (code) raw.set(`test:sync:${code}`, JSON.stringify({ favs: appGet("favs", []), updated: now(), likes: { d: appGet("dishes", {}), at: {} } }));
   }
   location.reload();
+}
+function examMode(app, v) {
+  if (v) appSet("examMode", v); else appReal("examMode");
+  app.S.exam = appGet("examMode", "auto"); app.showWhen();
 }
 const SYNC = ["syncCode", "syncedAt", "syncLog", "favsRev", "favsOps", "dishOps", "likesSeeded"];
 function syncState(app, v) {
@@ -72,6 +77,7 @@ export const CONTROLS = [
   { id: "trucks", label: "Food trucks", options: [["", "Real"], ["open", "Here now"], ["later", "Coming in an hour"], ["left", "Already left"], ["sold", "Sold out"], ["none", "None"]], then: trucks },
   { id: "forecast", label: "Forecast", options: [["", "Real"], ["none", "No usual levels"], ["fills", "Usually full 10:00–16:00"]], then: "data" },
   { id: "certainty", label: "Certainty", options: [["", "Real"], ["high", "High"], ["early", "Early"], ["mixed", "Mixed"], ["none", "Not known"]], then: "data", hint: "Of the forecast, on the Trends page." },
+  { id: "examhours", label: "Exam hours", options: [["", "Real"], ["longer", "Some places open longer"], ["none", "None"]], then: "data", hint: "Shown unless exam mode is off." },
   { id: "ratings", label: "Everyone’s ratings", options: [["", "Real"], ["none", "None"], ["some", "Every dish rated"]], then: "reload" },
 
   { group: "3D map" },
@@ -87,6 +93,7 @@ export const CONTROLS = [
   { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"]], then: connection },
   { id: "saved", label: "Saved (♥)", options: [["", "Real"], ["none", "Nothing saved"], ["some", "Some places and dishes"]], then: saved },
   { id: "sync", label: "Sync", options: [["", "Real"], ["off", "Not connected"], ["on", "Connected, with changes"], ["down", "Service can’t be reached"]], then: syncState },
+  { id: "exam", label: "Exam mode", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: examMode, hint: "Real: as chosen in Settings. Automatic needs a day in an exam session, see Clock." },
   { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },
   { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: (app) => app.showWhen(), hint: "For petals, leaves and the season’s snow." },
 
@@ -111,6 +118,12 @@ async function pickDay(app, hash, days, time = 720) {
   app.ACT.today($("#todayBtn")); app.ACT.tdday({ dataset: { v: iso(d) } });
   app.ACT.tdstep({ dataset: { v: -1440 } }); app.ACT.tdstep({ dataset: { v: time - 420 } }); // from the earliest time, 7:00
   app.ACT.tdgo();
+}
+// How many days until the next weekday in an exam session; 1 if none is on the list
+async function daysToExam() {
+  const exams = await examSessions(), d = new Date(now());
+  for (let i = 1; i < 400; i++) { d.setDate(d.getDate() + 1); if (d.getDay() % 6 && exams.some((p) => p.from <= iso(d) && iso(d) <= p.to)) return i; }
+  return 1;
 }
 const FILTERS = { "#study": ["spaceF", { seats: 99999 }], "#rooms": ["roomF", { lecture: 1, seminar: 1 }], "#mensa": ["mensaHide", { min: 999 }] };
 async function noResults(app, hash) { appSet(...FILTERS[hash]); app.go(hash); await wait(200); app.render("-"); }
@@ -144,6 +157,7 @@ export const BUTTONS = [
   ["Another day", [
     ["tomorrow", "Next weekday (“Back to now”)", (app) => pickDay(app, "#study", (wd) => wd === 5 ? 3 : wd === 6 ? 2 : 1)],
     ["past", "A past day (“Measured”)", (app) => pickDay(app, "#trends", (wd) => wd === 1 ? -3 : wd === 0 ? -2 : -1)],
+    ["examday", "An exam day (planning ahead)", async (app) => { const n = await daysToExam(); return pickDay(app, "#study", () => n); }],
     ["later", "In 3 weeks (predicted)", (app) => pickDay(app, "#rooms", (wd) => 22 - (wd || 7))],
     ["back", "Back to now", (app) => app.ACT.whennow()],
   ]],
