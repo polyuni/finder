@@ -50,6 +50,36 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** Trends page, or `?test=1`, Certainty: High, Early, Mixed, Not known. For the first day of the Lernphase: Clock 4 January 2027, 11:00.
 
+## 3/11: Exam mode
+
+**Done**
+- `periods.txt` has the exam sessions (25 Jan to 19 Feb and 9 Aug to 3 Sep 2027), checked against ETH's calendar page. Exam days, weekends included, stay about 13 months and never count for normal days.
+- The forecast knows periods that begin within six weeks, so a day in the exam session has its own level while you are still in the Lernphase.
+- Settings, Appearance, "Exam mode": Automatic, On, Off. When it is on: "Quiet first" order for study places and the map list, "Exam session" under the title, exam hours on cards.
+- `scripts/exam_hours.txt`: hours that replace the normal ones on some days; a closure beats them.
+- With Off, and on normal days, the pages are letter for letter the same as before.
+
+**Differs from the plan**
+- The Trends page has no period dropdown any more. "Exam session" or "Lernphase" stands next to the week instead.
+
+**Skipped on purpose**
+- Hours nobody could check from here. Only the Mathematics Library is active (weekends 9 Jan to 14 Feb, 09:00 to 17:00). The ZB, the Infozentrum and the Informatics library are comment lines with their source.
+
+**Decisions**
+- Home's best place and Go now don't prefer quiet places: that would send people across town.
+- UZH's places have no noise information, so they come last in "Quiet first".
+- Another order picked in exam mode lasts until the page is loaded again.
+
+**Also fixed:** a popup that closes could remove the address of the next one (own commit, easy to drop).
+
+**Your to-dos**
+- Merge before 25 January 2027.
+- Open the three pages named in `scripts/exam_hours.txt` and add the hours that are confirmed.
+- The ZB's normal hours in `scripts/fetch_uzh_live.py` are its longer ones, valid until 17 January 2027. Check what applies after that.
+- Add the 2028 periods to `scripts/periods.txt` before December 2027.
+
+**To check:** `?test=1`, Clock: Exam session day, then Study places, Trends and Map. Clock: Exam session, Saturday, then the Mathematics Library.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
