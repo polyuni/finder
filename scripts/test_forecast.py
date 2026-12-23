@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from forecast import build, fade, full_times, load, load_full, past_days, pool, read_day, run_of, special_days, usually_full  # noqa: E402
+from forecast import build, build_ahead, fade, full_times, load, load_full, past_days, phases_from, pool, read_day, run_of, special_days, usually_full  # noqa: E402
 from trends import periods  # noqa: E402
 
 D = dt.date
@@ -37,10 +37,15 @@ f = build(days, today)["A"]
 assert f["basis"][0] == "days" and f["days"][0][slot] < 50 and (f["n"][0], f["neff"][0]) == (4, 3.5), f
 
 # The phases of periods.txt: one line is one run, and so is a gap between two lines
-spans = periods("2026-09-14 2026-12-18 semester\n2027-01-04 2027-02-19 lernphase\n2027-02-22 2027-06-04 semester\n2027-06-07 2027-09-03 lernphase\n")
+spans = periods("""2026-09-14 2026-12-18 semester
+2027-01-04 2027-01-22 lernphase
+2027-01-25 2027-02-19 exam
+2027-02-22 2027-06-04 semester
+2027-06-07 2027-08-06 lernphase
+2027-08-09 2027-09-03 exam""")
 runs = {D(2026, 9, 1) + dt.timedelta(i): run_of(D(2026, 9, 1) + dt.timedelta(i), spans) for i in range(400)}
-assert [runs[D(*d)] for d in [(2026, 9, 1), (2026, 12, 18), (2026, 12, 19), (2027, 1, 3), (2027, 1, 9), (2027, 2, 20), (2027, 3, 1), (2027, 9, 20)]] == \
-    [("break", 0), ("semester", 0), ("break", 1), ("break", 1), ("lernphase", 1), ("break", 2), ("semester", 2), ("break", 4)]
+assert [runs[D(*d)] for d in [(2026, 9, 1), (2026, 12, 18), (2026, 12, 19), (2027, 1, 3), (2027, 1, 9), (2027, 1, 23), (2027, 1, 30), (2027, 2, 20), (2027, 3, 1), (2027, 9, 20)]] == \
+    [("break", 0), ("semester", 0), ("break", 1), ("break", 1), ("lernphase", 1), ("break", 2), ("exam", 2), ("break", 3), ("semester", 3), ("break", 6)]
 assert run_of(D(2026, 9, 1), []) == run_of(D(2027, 9, 1), []) == ("break", 0)  # no periods at all: every day is like the others
 
 
@@ -61,13 +66,22 @@ assert used("2027-01-04", "2026-12-11 2026-12-12 2026-12-14 2026-12-15 2026-12-1
 assert used("2027-01-04", mondays("2026-09-14", 14) + " 2026-12-18") == dict.fromkeys(["12-14", "12-07", "11-30", "11-23", "11-16", "11-09", "11-02", "10-26"], 0.5)
 # With each Monday of the Lernphase two of them go; from four on it stands on its own
 assert used("2027-01-18", mondays("2026-09-14", 14) + " 2027-01-04 2027-01-11 2027-01-12") == {"01-11": 1, "01-04": 1, "12-14": 0.5, "12-07": 0.5, "11-30": 0.5, "11-23": 0.5}
-assert used("2027-02-01", mondays("2026-09-14", 14) + " " + mondays("2027-01-04", 4)) == dict.fromkeys(["01-25", "01-18", "01-11", "01-04"], 1)
-# The summer Lernphase: last winter's Mondays count half, one semester Monday makes it 4
-assert used("2027-06-07", mondays("2027-01-04", 7) + " " + mondays("2027-02-22", 15)) == {**dict.fromkeys(["02-15", "02-08", "02-01", "01-25", "01-18", "01-11", "01-04"], 0.5), "05-31": 0.5}
-# The semester: this one's days, last semester's for half, then other weekdays. The Lernphase stays out
+assert used("2027-07-05", mondays("2027-02-22", 15) + " " + mondays("2027-06-07", 4)) == dict.fromkeys(["06-28", "06-21", "06-14", "06-07"], 1)
+# The summer Lernphase: last winter's Mondays count half, semester Mondays make it 4. The exam days of last winter stay out
+assert used("2027-06-07", mondays("2027-01-04", 7) + " " + mondays("2027-02-22", 15)) == dict.fromkeys(["01-18", "01-11", "01-04", "05-31", "05-24", "05-17", "05-10", "05-03"], 0.5)
+# The exam session: its own days, then the Lernphase's, then the semester's, half each; then the other weekdays of all three
+assert used("2027-02-01", mondays("2026-09-14", 14) + " " + mondays("2027-01-04", 4)) == {"01-25": 1, **dict.fromkeys(["01-18", "01-11", "01-04", "12-14", "12-07", "11-30"], 0.5)}
+assert used("2027-01-26", "2026-12-14 2026-12-15 2026-12-22 2027-01-12 2027-01-19 2027-01-21 2027-01-22 2027-01-25") == \
+    {"01-19": 0.5, "01-12": 0.5, "12-15": 0.5, "01-25": 0.5, "01-22": 0.5, "01-21": 0.5, "12-14": 0.5}
+# Its weekends too, and last winter's for half in the next one
+assert used("2027-02-06", "2026-12-12 2027-01-09 2027-01-16 2027-01-23 2027-01-30 2027-01-31") == {"01-30": 1, "01-16": 0.5, "01-09": 0.5, "12-12": 0.5, "01-31": 0.5}
+assert used("2027-08-14", "2027-01-30 2027-02-06 2027-02-13 2027-07-31 2027-08-07") == {**dict.fromkeys(["02-13", "02-06", "01-30", "07-31"], 0.5)}
+# The semester: this one's days, last semester's for half, then other weekdays. The Lernphase and the exam session stay out
 assert used("2027-03-01", "2026-12-07 2026-12-14 2027-01-04 2027-02-19 2027-02-22 2027-02-23 2027-02-27") == {"02-22": 1, "12-14": 0.5, "12-07": 0.5, "02-23": 0.5}
-# Nothing but days of another phase, as on the first weekend of a semester (trim() deletes older weekends): better than no curve
-assert used("2027-02-27", "2027-02-13 2027-02-14 2027-02-19 2027-02-20") == {"02-20": 0.5, "02-13": 0.5, "02-14": 0.5}
+# Nothing but days of another phase, as on the first weekend of a semester (trim() deletes older weekends): better than no curve,
+# but exam days never count for a normal one
+assert used("2027-02-27", "2027-01-16 2027-02-13 2027-02-14 2027-02-19 2027-02-20") == {"02-20": 0.5, "01-16": 0.5}
+assert used("2027-02-27", "2027-02-13 2027-02-14") == used("2027-02-20", "2027-02-13 2027-02-14") == used("2027-06-12", "2027-02-13") == {}
 assert used("2027-02-27", "2027-02-26") == {}  # a Friday says nothing about a Saturday
 
 # Last week counts double the week before, within each run: last semester starts at its own newest day
@@ -81,10 +95,27 @@ assert f["basis_phase"] == ["break", "break", "semester", "semester", "semester"
 assert f["mixed"] == [True, True, False, False, False, False, False] and f["n"] == [7, 7, 7, 7, 7, 0, 0], f
 assert f["neff"][:3] == [3.5, 3.5, 4] and f["basis"] == ["days"] * 5 + [None] * 2, f  # Wednesday: the 9th counts in full
 assert f["certainty"] == [44, 44, 50, 50, 50, None, None], f["certainty"]  # every day the same: only their number counts
-f = build({("A", d): {slot: 40} for d in [D(2027, 2, 13), D(2027, 2, 14)]}, D(2027, 2, 24), None, spans)["A"]
+f = build({("A", d): {slot: 40} for d in [D(2027, 1, 16), D(2027, 1, 17)]}, D(2027, 2, 24), None, spans)["A"]
 assert f["basis"][5:] == ["any", "any"] and f["basis_phase"][5] == "semester" and f["mixed"][5] is False and f["n"][5] == 2, f
 f = build({("A", D(2026, 12, 14)): {slot: 40}}, D(2027, 1, 4), None, spans)["A"]
 assert (f["days"][0][slot], f["neff"][0], f["certainty"][0]) == (40, 0.5, None), f  # half a day: a curve, but no number
+f = build({("A", d): {slot: 40} for d in [D(2027, 1, 18), D(2027, 1, 19), D(2027, 1, 25)]}, D(2027, 1, 26), None, spans)["A"]
+assert f["mixed"][:2] == [True, True] and f["basis"][:2] == ["days", "days"] and f["basis_phase"][:2] == ["exam", "exam"], f  # Lernphase days help out
+
+# The phases that begin in the next six weeks have their curves already: a day in the exam session, seen from Christmas week
+assert [(k, str(a), str(b)) for k, a, b in phases_from(D(2026, 12, 22), spans)] == \
+    [("lernphase", "2027-01-04", "2027-01-22"), ("break", "2027-01-23", "2027-01-24"), ("exam", "2027-01-25", "2027-02-19")]
+assert [k for k, _, _ in phases_from(D(2027, 1, 25), spans)] == ["break", "semester"]  # not the one we are in
+assert [phases_from(D(2027, 1, d), spans)[-1][0] for d in (10, 11)] == ["break", "semester"]  # six weeks to the day: 22 Feb
+assert phases_from(D(2027, 9, 1), spans) == phases_from(D(2026, 12, 22), []) == []
+level = {D(2026, 12, 14): 20, D(2026, 12, 21): 80, D(2027, 1, 4): 50, D(2027, 1, 9): 10}
+ahead = build_ahead({("A", d): {slot: v} for d, v in level.items()}, D(2027, 1, 11), None, spans)
+assert [(p["phase"], p["from"], p["to"]) for p in ahead] == \
+    [("break", "2027-01-23", "2027-01-24"), ("exam", "2027-01-25", "2027-02-19"), ("break", "2027-02-20", "2027-02-21"), ("semester", "2027-02-22", "2027-06-04")]
+weekend, exam, _, semester = (p["spaces"]["A"] for p in ahead)
+assert exam["days"][0][slot] == 35 and exam["mixed"][0] and exam["basis_phase"][0] == "exam", exam  # the Lernphase and the semester Monday
+assert semester["days"][0][slot] == 20 and not semester["mixed"][0], semester
+assert weekend["days"][:5] == [None] * 5 and weekend["days"][5][slot] == 10 and weekend["basis"][5] == "any", weekend
 
 # load: slots are averaged, special days and broken lines skipped.
 with tempfile.TemporaryDirectory() as tmp:

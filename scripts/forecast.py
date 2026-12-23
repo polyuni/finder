@@ -4,11 +4,13 @@ record: one line per run in site/data/.history/YYYY-MM-DD.jsonl, {"t": "HH:MM", 
         fetch_live.sh just wrote (no extra request to ETH/UZH). The leading dot keeps it off the website (Caddyfile).
 build:  for every space, weekday and half hour, a weighted average of past days (pool() says which, fade() how much they count):
         - a weekday's curve is for the next such day, today included, and for the phase that day is in (periods.txt:
-          "semester", "lernphase"; the days between two periods are a phase too, "break");
+          "semester", "lernphase", "exam"; the days between two periods are a phase too, "break");
         - it is made of the same weekday in the same phase, from all history: 1 for a day of this run of the phase (this
           semester), 0.5 for one of an earlier run;
         - with fewer than 4 of them (added up like that), semester days of the same weekday join, newest first, 0.5 each,
-          until it is 4; if there still aren't enough, other weekdays of the phase or the semester (for Sat/Sun: weekend days);
+          until it is 4 (in the exam session Lernphase days first); if there still aren't enough, other weekdays of all
+          these (for Sat/Sun: weekend days);
+        - days of an exam session, its weekends too, only count for an exam session, never for a normal day;
         - last week counts double the week before, within each run: an earlier one doesn't fade away next to the new one;
         - days in special_days.txt (holidays, breaks) are left out, and for a closed place its days in closures.txt.
 full:   when a place usually gets full (FULL % or more, as the site calls it) on each weekday, from the same days: the
@@ -16,9 +18,13 @@ full:   when a place usually gets full (FULL % or more, as the site calls it) on
 Writes {"generated", "slot": 30, "spaces": {id: each of these a list, Mon..Sun; null, 0 or false for a weekday without a curve:
   "days": [48 pct|null], the curve
   "basis": "weekday" (only this weekday), "days" (other weekdays too) or "any" (only days of other phases)
-  "basis_phase": the phase it is for, "mixed": true with semester days in the curve of another phase
+  "basis_phase": the phase it is for, "mixed": true if days of a more normal phase help out (semester days, or
+  Lernphase and semester days in the exam session)
   "n": past days used, "neff": the same with the half days counted as halves, "certainty": 0 to 100 or null (certainty.py)
   "full": {"by": "HH:MM"|null, "until": "HH:MM"|null, "days": n full, "of": n} or null}},
+"ahead": [{"phase", "from", "to", "spaces": the same for the days of that phase}] (the phases that begin in the next AHEAD
+days, so that a day in the exam session has its own curve during the Lernphase already),
+"periods": [{"from", "to", "kind"}] (periods.txt, for the site's exam mode),
 "today": {id: [48 pct|null]} (today's measurements so far),
 "past": {"YYYY-MM-DD": {id: [48 pct|null]}}} (what was measured on the last PAST_DAYS days, holidays too). Ids: ETH roomGlobalIdentifier, "uzh:" + title for UZH.
 "by"/"until" are null when it got full on fewer than half the days; "until" also when it usually stays full until closing.
@@ -32,7 +38,7 @@ from zoneinfo import ZoneInfo
 
 import closures
 from certainty import certainty
-from trends import periods
+from trends import EXAM, periods
 
 ZH = ZoneInfo("Europe/Zurich")
 DATA = Path(__file__).resolve().parent.parent / "site" / "data"
@@ -41,6 +47,8 @@ PERIODS = Path(__file__).resolve().parent / "periods.txt"
 SLOT = 30  # minutes
 HALF_LIFE = 7  # days
 SEMESTER, BREAK = "semester", "break"  # normal days, and the days between two periods
+HELPERS = {EXAM: ("lernphase", SEMESTER)}  # whose days help out where a phase has too few, the best first; else SEMESTER
+AHEAD = dt.timedelta(weeks=6)
 NEED = 4  # full days: a curve made of less gets other days too
 HALF = 0.5  # what such a day counts, or one of an earlier semester
 STALE = dt.timedelta(minutes=15)
@@ -204,6 +212,10 @@ def run_of(day, spans):
     return BREAK, sum(last < day for _, last, _ in spans)
 
 
+def helpers(phase):
+    return HELPERS.get(phase, (SEMESTER,))
+
+
 def pool(past, target, runs):
     """The days a curve for the day `target` is made of, {day: 1 or 0.5}; runs: {day: run_of()} for all of them."""
     phase = runs[target][0]
@@ -218,16 +230,18 @@ def pool(past, target, runs):
             if runs[d][0] in phases:
                 out.setdefault(d, HALF)
 
-    fill(same, {SEMESTER})
-    fill(alike, {phase, SEMESTER})
-    if not out:  # a new place, or the first weekend of a semester: better days of another phase than no curve
-        fill(same + alike, {run[0] for run in runs.values()})
+    for kind in helpers(phase):
+        fill(same, {kind})
+    fill(alike, {phase, *helpers(phase)})
+    if not out:  # a new place, or the first weekend of a semester: better days of another phase than no curve, but no exam days
+        fill(same + alike, {run[0] for run in runs.values()} - {EXAM})
     return out
 
 
 def basis_of(days, target, runs):
     """What the days of a pool have in common with the day the curve is for: "weekday", "days" or "any"."""
-    if all(runs[d][0] not in (runs[target][0], SEMESTER) for d in days):
+    phase = runs[target][0]
+    if all(runs[d][0] not in (phase, *helpers(phase)) for d in days):
         return "any"
     return "weekday" if all(d.weekday() == target.weekday() for d in days) else "days"
 
@@ -251,26 +265,50 @@ def one_weekday(past, target, runs, full):
     """What forecast.json says about one place on the weekday of `target`. past: {date: {slot: pct}}, full: {date: entry}."""
     days = pool(past, target, runs)
     weights, n_eff, phase = fade(days, runs), sum(days.values()), runs[target][0]
+    helped = any(runs[d][0] != phase and runs[d][0] in helpers(phase) for d in days)
     return {"days": curve(past, weights), "basis": basis_of(days, target, runs) if days else None,
-            "basis_phase": phase if days else None, "mixed": phase != SEMESTER and any(runs[d][0] == SEMESTER for d in days),
+            "basis_phase": phase if days else None, "mixed": helped,
             "n": len(days), "neff": n_eff, "certainty": certainty([past[d] for d in days], list(weights.values()), n_eff),
             "full": usually_full([full[d] for d in days if d in full])}
 
 
-def build(days, today, full=None, spans=()):
-    """days: {(id, date): {slot: pct}}, full: {(id, date): full_times entry}, spans: periods() of trends.py → the "spaces"
-    part of forecast.json."""
+def for_days(days, targets, full, spans):
+    """{id: {field: [Mon..Sun]}} for the days `targets`, at most one for each weekday; null for a weekday without one."""
     by_space, fulls = defaultdict(dict), defaultdict(dict)
     for (k, day), slots in days.items():
         by_space[k][day] = slots
     for (k, day), entry in (full or {}).items():
         fulls[k][day] = entry
-    week = sorted((today + dt.timedelta(i) for i in range(7)), key=dt.date.weekday)  # the days the curves are for
-    runs = {d: run_of(d, spans) for d in {*week, *(day for _, day in days)}}
+    runs = {d: run_of(d, spans) for d in {*targets, *(day for _, day in days)}}
     out = {}
     for k, past in by_space.items():
-        weekdays = [one_weekday(past, target, runs, fulls[k]) for target in week]
-        out[k] = {field: [w[field] for w in weekdays] for field in weekdays[0]}
+        of = {target.weekday(): one_weekday(past, target, runs, fulls[k]) for target in targets}
+        fields = next(iter(of.values()))
+        out[k] = {field: [of[wd][field] if wd in of else None for wd in range(7)] for field in fields}
+    return out
+
+
+def build(days, today, full=None, spans=()):
+    """days: {(id, date): {slot: pct}}, full: {(id, date): full_times entry}, spans: periods() of trends.py → the "spaces"
+    part of forecast.json."""
+    return for_days(days, [today + dt.timedelta(i) for i in range(7)], full, spans)
+
+
+def phases_from(today, spans):
+    """[(phase, first day, last day)] of the periods that begin in the next AHEAD days, and of the days between two of them."""
+    spans = sorted(spans)
+    day = dt.timedelta(1)
+    gaps = [(BREAK, last + day, first - day) for (_, last, _), (first, _, _) in zip(spans, spans[1:]) if last + day < first]
+    phases = [(kind, first, last) for first, last, kind in spans] + gaps
+    return sorted((p for p in phases if today < p[1] <= today + AHEAD), key=lambda p: p[1])
+
+
+def build_ahead(days, today, full=None, spans=()):
+    """The "ahead" part: as build(), but for the first Monday, Tuesday ... of each phase that begins soon."""
+    out = []
+    for phase, first, last in phases_from(today, spans):
+        targets = [first + dt.timedelta(i) for i in range(min(7, (last - first).days + 1))]
+        out.append({"phase": phase, "from": str(first), "to": str(last), "spaces": for_days(days, targets, full, spans)})
     return out
 
 
@@ -293,12 +331,12 @@ def main():
     spans = periods(PERIODS.read_text()) if PERIODS.exists() else []
     closed = closures.load()
     days, full = load(history, now.date(), skip, closed), load_full(history, now.date(), skip, closed)
-    spaces = build(days, now.date(), full, spans)
-    today = measured(history / f"{now.date()}.jsonl")
+    out = {"generated": now.isoformat(), "slot": SLOT, "spaces": build(days, now.date(), full, spans),
+           "ahead": build_ahead(days, now.date(), full, spans),
+           "periods": [{"from": str(first), "to": str(last), "kind": kind} for first, last, kind in spans],
+           "today": measured(history / f"{now.date()}.jsonl"), "past": past_days(history, now.date())}
     tmp = DATA / "forecast.json.tmp"
-    tmp.write_text(json.dumps({"generated": now.isoformat(), "slot": SLOT, "spaces": spaces, "today": today,
-                               "past": past_days(history, now.date())},
-                              separators=(",", ":")))
+    tmp.write_text(json.dumps(out, separators=(",", ":")))
     tmp.replace(DATA / "forecast.json")
 
 

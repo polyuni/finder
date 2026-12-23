@@ -1,5 +1,6 @@
 """Build site/data/trends.json for the Trends tab: how full each study space usually is, per weekday and hour,
-separately for lecture weeks ("semester") and study/exam weeks ("lernphase"). Run by fetch_live.sh after forecast.py.
+separately for lecture weeks ("semester"), study weeks ("lernphase") and the exam session ("exam"). Run by fetch_live.sh
+after forecast.py.
 
 Reads the history forecast.py records (site/data/.history/YYYY-MM-DD.jsonl, one sample every 10 minutes) for up to
 DAYS days back, and keeps a day only if
@@ -29,8 +30,9 @@ ZH = ZoneInfo("Europe/Zurich")
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "site" / "data"
 HOURS = list(range(7, 22))  # 7:00 … 21:00
-DAYS = 400  # a little over a year: last year's Lernphase still counts until this year's has data
-KINDS = ("semester", "lernphase")
+DAYS = 400  # over 13 months: last year's Lernphase and exam session still count until this year's have data
+EXAM = "exam"
+KINDS = ("semester", "lernphase", EXAM)
 RECENT = 60  # days every history file is kept: weekends and the days between periods are for forecast.py only
 
 
@@ -133,7 +135,8 @@ def build(history, today, spans, skip, closed=lambda k, day: False):
 
 def trim(history, today, spans, skip):
     """Delete history files that say little by now, so the data branch stays small: after RECENT days only the weekdays
-    inside a period (not special) are kept, and after DAYS days none. forecast.py reads what is left. Returns the count."""
+    inside a period (not special) and all days of an exam session, weekends too, are kept, and after DAYS days none.
+    forecast.py reads what is left. Returns the count."""
     gone = 0
     for f in sorted(history.glob("*.jsonl")) if history.exists() else []:
         try:
@@ -141,7 +144,8 @@ def trim(history, today, spans, skip):
         except ValueError:
             continue
         age = (today - day).days
-        useful = day.weekday() < 5 and kind_of(day, spans) and skip.get(day) != "day"
+        kind = kind_of(day, spans)
+        useful = kind == EXAM or (kind and day.weekday() < 5 and skip.get(day) != "day")
         if age > DAYS or (age > RECENT and not useful):
             f.unlink()
             gone += 1
