@@ -1668,36 +1668,64 @@ Object.assign(ACT, addApp.actions);
 // What the tour changes to show the pages as a new visitor sees them: no filters, every campus, now
 const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from"];
 const tourBegin = () => {
-  const was = Object.fromEntries(TRIED.map((k) => [k, S[k]])), tab = S.tab, hash = location.hash, top = scrollY, side = !!$("#mv.sidehid");
-  store.trial = new Map([["spaceF", {}], ["mensaHide", {}]]); pickWhen();
-  Object.assign(S, { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false, mapk: "study", mapc: D.b[S.at]?.c || "Zentrum", mapb: null });
-  const meal = S.meal; if (!menu(S.md).length) S.meal = meal === "lunch" ? "dinner" : "lunch"; if (!menu(S.md).length) S.meal = meal; // late on a Friday there is only lunch
+  const was = Object.fromEntries(TRIED.map((k) => [k, S[k]]));
+  const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid") };
+  store.trial = new Map([["spaceF", {}], ["mensaHide", {}]]);
+  pickWhen();
+  Object.assign(S, { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false });
+  Object.assign(S, { mapk: "study", mapc: D.b[S.at]?.c || "Zentrum", mapb: null });
+  // no dishes for this meal, e.g. late on a Friday: the other one
+  const [meal, other] = S.meal === "lunch" ? ["lunch", "dinner"] : ["dinner", "lunch"];
+  if (!menu(S.md).length) { S.meal = other; if (!menu(S.md).length) S.meal = meal; }
   index();
-  // Everything as it was. drawn: the tour showed pages; to: another page than the old one; left: the browser's Back was used
-  return ({ to, drawn, left }) => {
-    store.trial = null; if (was.auto) pickWhen(); else putWhen(was.date, was.t);
-    Object.assign(S, was, was.auto ? { date: S.date, t: S.t, day: S.day, md: S.md, tday: S.tday } : {}); index();
-    if (left) return showWhen(); if (!drawn) return null;
-    history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);
-    show(to || tab); S.prev = was.prev; scrollTo({ top: to ? 0 : top, behavior: "instant" }); if (side && !to) tourUi.panel(false);
-    return null;
-  };
+  return (how) => tourEnd(was, page, how);
+};
+// Everything as it was. drawn: the tour showed pages; to: another page than the old one; left: the browser's Back was used
+const tourEnd = (was, { tab, hash, top, side }, { to, drawn, left }) => {
+  store.trial = null;
+  if (was.auto) pickWhen(); else putWhen(was.date, was.t);
+  const { date, t, day, md, tday } = S; // following the clock: now, not the time the tour began
+  Object.assign(S, was, was.auto ? { date, t, day, md, tday } : {});
+  index();
+  if (left) return showWhen();
+  if (!drawn) return null;
+  history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);
+  show(to || tab);
+  S.prev = was.prev;
+  scrollTo({ top: to ? 0 : top, behavior: "instant" });
+  if (side && !to) tourUi.panel(false);
+  return null;
 };
 // Shows a page or a popup without a new entry in the browser's history
 const visit = (hash) => { history.replaceState(null, "", hash); read(); };
 const tourUi = {
-  S, home: () => S.at, begin: tourBegin, started: tourStarted, still: () => S.still || lessMotion(),
+  S,
+  home: () => S.at,
+  begin: tourBegin,
+  started: tourStarted,
+  still: () => S.still || lessMotion(),
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
-  redraw: () => showWhen(), show(page) { store.set("mensaHide", {}); visit(`#${page}`); }, open: (a) => visit(a.getAttribute("href")),
+  redraw: () => showWhen(),
+  show(page) { store.set("mensaHide", {}); visit(`#${page}`); },
+  open(link) { visit(link.getAttribute("href")); },
   shut() { sheetClose(); closeMenu(); if (sheet.open) sheet.close(); },
   panel(up) { const b = $(".mhide"); if (b && $("#mv").classList.contains("sidehid") === up) ACT.mhide(b); },
   unpick() { if (S.mapb) pick(null); },
-  clean() { if (!Object.keys(mh()).length) return; store.set("mensaHide", {}); if (S.tab === "mensa") render("-"); },
-  warm() { Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${LAND[S.mapc]}.js`)]).catch(() => { /* the map says so itself */ }); },
+  clean() {
+    if (!Object.keys(mh()).length) return;
+    store.set("mensaHide", {});
+    if (S.tab === "mensa") render("-");
+  },
+  warm() {
+    Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${LAND[S.mapc]}.js`)]).catch(() => { /* the map says so itself */ });
+  },
 };
-const openTour = () => {
-  if (prefs.open) prefs.close(); tourUi.shut(); addApp.later(); tourShown();
-  return import("./tour.js").then((m) => m.startTour(tourUi)).catch((e) => { store.trial = null; console.warn(e); toast("The tour couldn’t be loaded"); });
+const openTour = async () => {
+  if (prefs.open) prefs.close();
+  tourUi.shut(); addApp.later(); tourShown();
+  try { await (await import("./tour.js")).startTour(tourUi); } catch (e) {
+    store.trial = null; console.warn(e); toast("The tour couldn’t be loaded");
+  }
 };
 ACT.tour = () => { openTour(); };
 // By itself only on the start page, once its data is there and nothing else is open. "Add to phone" lets it go first
@@ -1706,7 +1734,10 @@ const offerTour = (tries = 20) => {
   if (!tourComes()) return;
   if (!inTheWay()) openTour(); else if (tries) setTimeout(offerTour, 1000, tries - 1);
 };
-const visitTour = () => { lookIn(); if (tourComes()) { addApp.later(); setTimeout(offerTour, 600); } };
+const visitTour = () => {
+  lookIn(); if (!tourComes()) return;
+  addApp.later(); setTimeout(offerTour, 600);
+};
 document.addEventListener("visibilitychange", () => { if (document.hidden) lookAway(); else visitTour(); });
 
 /* ---- Start ---- */
