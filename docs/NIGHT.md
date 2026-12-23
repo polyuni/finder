@@ -1,5 +1,46 @@
 # Night log
 
+## Summary (23 December 2026)
+
+All 11 tasks are done, each with its own pull request. Merge them in this order with "Create a merge commit".
+
+| Pull request | State | To check |
+|---|---|---|
+| [41](https://github.com/polyuni/finder/pull/41) Closures | merged | `?test=1`, Clock: Closure day |
+| [42](https://github.com/polyuni/finder/pull/42) Certainty number | merged | Trends, the pill under the big number |
+| [43](https://github.com/polyuni/finder/pull/43) Exam mode | merged | `?test=1`, Clock: Exam session day |
+| [44](https://github.com/polyuni/finder/pull/44) Closure tools | merged | `/admin/closure.html` |
+| [45](https://github.com/polyuni/finder/pull/45) Snowmen | merged | `?season=winter#map`, zoom in |
+| [46](https://github.com/polyuni/finder/pull/46) Guided tour | merged | `#tour` |
+| [47](https://github.com/polyuni/finder/pull/47) Bug hunt | merged | Settings, Universities: Only UZH, then Study places |
+| [48](https://github.com/polyuni/finder/pull/48) Study buddy, switched off | merged | `?test=1`, You and your device, Study buddy: On |
+| [49](https://github.com/polyuni/finder/pull/49) Privacy page | open | footer, Privacy |
+| [50](https://github.com/polyuni/finder/pull/50) Speed and accessibility | open | `#study`, Tab to Filters, Enter, Escape: you are back on Filters |
+| [51](https://github.com/polyuni/finder/pull/51) Move guide | open | read [MOVE.md](MOVE.md) |
+
+**Not finished, or not tested**
+- Nothing was tried on a real phone, in Safari, on the real Cloudflare Worker or on a real server.
+- Exam hours: only the Mathematics Library's are confirmed. The others are comment lines in `scripts/exam_hours.txt`.
+- The closure workflows on GitHub were tested in parts, but have not opened a real pull request yet.
+- Certainty numbers are low for now, because the history only starts on 11 December.
+
+**Your to-dos, soon**
+1. Settings > Actions > General > Workflow permissions: tick "Allow GitHub Actions to create and approve pull requests". Otherwise the closure tools only give you a link.
+2. cron-job.org: a daily job for the closure drafts, see 4/11.
+3. GitHub > Settings > Emails: turn on "Keep my email addresses private". Merges made on the website carry your private address.
+4. Try the full tour once on an iPhone and an Android phone.
+5. If the map stands still for you, "Reduce motion" is on in that device: Settings, Map, Animations turns it back on.
+
+**By a date**
+- 17 January 2027: the ZB's longer hours seem to end that day. Look at its page, then at `scripts/fetch_uzh_live.py`.
+- 25 January 2027: the exam session starts. Add the exam hours that are confirmed by then.
+- December 2027: add the 2028 periods to `scripts/periods.txt`.
+
+**Before release**
+- The contact address in `site/privacy.html`.
+- Test mode, `noindex` and the robots block out: steps 14 to 16 in [MOVE.md](MOVE.md).
+- Only if you want the study buddy: the steps in 8/11.
+
 What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN.md).
 
 ## Before the tasks
@@ -264,6 +305,23 @@ The first visit is not smaller (2 KB more code), and the map's frame rate while 
 - If the map stands still on your phone or computer, "Reduce motion" is on there: Settings, Map, Animations turns it back on.
 
 **To check:** `#study`, Tab to Filters, Enter, Tab around, Escape: you are back on Filters.
+
+## 11/11: docs/MOVE.md
+
+**Done**
+- `docs/MOVE.md`: 19 steps to move to your own server, the way back, and what to remove afterwards (test mode, `noindex`, robots block). Only documents changed, `deploy/` is as it was.
+- Two ready patches at the end of the document, one for the server files and one for the day of the switch.
+
+**What the guide found**
+- `deploy/` as it is now would not run this site: it clones another repository, and its security header breaks Home and Mensa. The first patch fixes both.
+- On your own address everybody starts empty. Saved places come along only with a sync code, so the guide has a line to show on the old site two weeks before.
+- The two data jobs at cron-job.org must go off on the day of the switch, or the next run puts the old site back.
+
+**Tested here:** both patches, the build script (same files as GitHub makes), the security header on 13 pages, the page for the old address.
+
+**Not tested:** a real server, Caddy, certificates, the timers running, the messages to your phone. Step 10 of the guide checks these.
+
+**Seen, not changed:** README says the "out of date" notice comes after 40 minutes, the site uses 60. README says the installer installs jq and goaccess, it doesn't.
 
 ## Where the code differs from the plan
 

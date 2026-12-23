@@ -264,6 +264,8 @@ Open the site with `?test=1` to fake the time, season, data, location and more: 
 
 ## Deploy (the original server setup)
 
+**Moving this site to an own server:** [docs/MOVE.md](docs/MOVE.md) has the exact steps, also for removing test mode and `noindex` afterwards.
+
 This is how the original site ran on its creator's server. It isn't used here, but it's kept for reference. Same layout as Poly+Uni Agenda on the same VPS:
 
 - The site is its own small Caddy container, `eth-room-finder-web`, on the network of the Caddy container that owns ports 80/443 (solidtime's). That front Caddy forwards the subdomain to it.
