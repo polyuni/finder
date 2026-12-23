@@ -1,0 +1,136 @@
+/* The guided tour (tour.js), loaded with it. A transparent dialog over the whole window: .t-world has the frame, the figure and
+   the effects, .t-hud the text box and the cards. The page below stays the real one. */
+
+.tour {
+  /* the colors of the tour that have no token */
+  --t-dim: #040706;        /* over everything that isn't framed */
+  --t-green: #12a066;      /* the figure, as on the map */
+  --t-go: #237a4b;         /* Next, in both modes */
+  --t-on-go: #fff;
+  --t-white: #fff;
+  --t-ink: #14201a;
+  --t-c1: #63b583; --t-c2: #ffd166; --t-c3: #ff5c93; --t-c4: #7db2ff; --t-c5: #eef3f0; /* confetti */
+  --t-spark: #ffb020;
+  /* on the text box */
+  --t-soft: color-mix(in srgb, var(--text) 73%, var(--surface));
+  --t-body: color-mix(in srgb, var(--text) 88%, var(--surface));
+  --t-seg: var(--border);
+  --t-btn: var(--surface-2);
+  --t-wait: color-mix(in srgb, var(--t-go) 38%, var(--surface));
+  --t-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden;
+  border: 0; outline: 0; background: none; color: var(--text); font: 600 16px/1.4 var(--font);
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; view-transition-name: tour;
+}
+:root[data-mode=dark] .tour {
+  --t-seg: color-mix(in srgb, var(--border) 88%, var(--text));
+  --t-btn: var(--track);
+  --t-wait: #2f6448;
+}
+.tour::backdrop { background: none; animation: none; }
+.tour button { font: inherit; font-weight: 800; color: inherit; text-align: center; border: 0; cursor: pointer; }
+.tour:not(.t-keys) :focus-visible { outline: none; }
+.t-keys :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+/* ---- the frame, the figure and the effects ---- */
+.t-world, .t-world > * { position: absolute; left: 0; top: 0; }
+.t-world { inset: 0; isolation: isolate; }
+.t-dim, .t-flash, .t-dot, .t-rip, .t-ptr, .t-mate, .t-fx { pointer-events: none; }
+.t-world > .t-mate { z-index: 1; visibility: hidden; width: 100%; height: 100%; }
+.t-world > .t-dim { z-index: 4; overflow: visible; }
+.t-shade { fill: var(--t-dim); }
+.t-ring { fill: none; stroke: var(--accent); stroke-width: 3; }
+.t-way { fill: var(--text); }
+.t-world > .t-flash { z-index: 5; background: var(--accent); opacity: 0; }
+.t-hit { position: absolute; padding: 0; border-radius: 20px; background: none; }
+.t-world > .t-dot { z-index: 6; width: 48px; height: 48px; margin: -24px 0 0 -24px; opacity: 0; }
+.t-dot i { position: absolute; inset: 0; border: 3px solid var(--t-white); border-radius: 50%; background: color-mix(in srgb, var(--accent) 28%, transparent); box-shadow: 0 0 0 2px rgba(4, 7, 6, .5), 0 4px 18px rgba(0, 0, 0, .5); }
+.t-dot.idle i { animation: t-idle 1.1s ease-in-out infinite; }
+@keyframes t-idle { 50% { transform: scale(1.18); } }
+.t-world > .t-rip { z-index: 6; width: 170px; height: 170px; margin: -85px 0 0 -85px; border: 6px solid var(--t-white); border-radius: 50%; box-shadow: 0 0 0 5px var(--accent), inset 0 0 0 5px var(--accent); opacity: 0; }
+.t-phone .t-world > .t-rip { width: 120px; height: 120px; margin: -60px 0 0 -60px; border-width: 5px; }
+.t-ptr { position: absolute; left: 0; top: 0; opacity: 0; transform-origin: 0 0; will-change: transform; }
+.t-world > .t-ptr { z-index: 8; }
+.t-fig { --fo: var(--text); width: 50px; height: 74px; margin: -67px 0 0 -25px; }
+.t-phone .t-fig { width: 38px; height: 56px; margin: -51px 0 0 -19px; }
+.t-fig svg { display: block; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); }
+.t-mate .t-fig { animation: t-bob 2.4s ease-in-out infinite; }
+.t-mate.busy .t-fig { animation: none; }
+@keyframes t-bob { 50% { transform: translateY(-4px); } }
+.t-world > .t-fx { z-index: 10; overflow: visible; }
+.t-over { position: absolute; inset: 0; background: var(--t-dim); opacity: 0; pointer-events: none; }
+.t-party { position: absolute; inset: 0; pointer-events: none; }
+.t-party .t-fig { --fo: var(--t-white); }
+.t-party .t-con { position: absolute; inset: 0; overflow: visible; }
+
+/* ---- the text box ---- */
+.t-card { position: absolute; overflow: hidden; border: 1px solid var(--border); background: var(--surface); color: var(--text); box-shadow: var(--t-shadow); touch-action: pan-y; cursor: grab; }
+.t-in { display: flex; flex-direction: column; gap: 12px; padding: 22px; }
+.t-phone .t-in { gap: 9px; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); }
+.t-phone .t-card.fl .t-in { padding: 14px 16px 12px; }
+.t-bars { display: flex; gap: 4px; }
+.t-bars .t-bb { flex: 1; display: flex; align-items: center; height: 32px; margin: -14px 0 -13px; padding: 0; border-radius: 8px; background: none; }
+.t-bars s { flex: 1; height: 5px; overflow: hidden; border-radius: 3px; background: var(--t-seg); text-decoration: none; }
+.t-bars .t-bb:hover s { background: var(--t-soft); }
+.t-bars u { display: block; height: 100%; border-radius: 3px; background: var(--accent); transform-origin: 0 0; }
+.t-card p, .t-card h2 { margin: 0; }
+.t-card .t-k { color: var(--t-soft); font-size: 14px; font-weight: 700; }
+.t-card h2 { font-size: 22px; font-weight: 900; line-height: 1.25; letter-spacing: 0; text-wrap: wrap; }
+.t-phone .t-card h2 { font-size: 19px; }
+.t-card .t-t { color: var(--t-body); font-size: 16px; font-weight: 700; }
+.t-phone .t-card .t-t { font-size: 15px; }
+.t-row { display: flex; align-items: center; gap: 8px; }
+.t-row span { flex: 1; }
+.t-row button, .t-modal button { height: 44px; padding: 0 18px; border-radius: 14px; background: var(--t-btn); font-size: 15px; }
+.tour .t-row .t-no { padding: 0 8px; background: none; color: var(--t-soft); }
+/* done: green with white text. Still moving: grey, and it fills up with green */
+.tour .t-go { background: var(--t-go); color: var(--t-on-go); }
+.t-row .t-go { position: relative; overflow: hidden; transition: background .25s, color .25s; }
+.t-row .t-go b { position: relative; font-weight: inherit; }
+.t-row .t-go::before { content: ""; position: absolute; inset: 0; background: var(--t-wait); opacity: 0; transform: scaleX(var(--pr, 0)); transform-origin: 0 0; }
+.tour.busy .t-row .t-go { background: var(--t-btn); color: var(--t-body); }
+.tour.busy .t-row .t-go::before { opacity: 1; }
+.t-wig { animation: t-wig .5s ease-in-out 2; }
+@keyframes t-wig { 25% { transform: rotate(-4deg) scale(1.07); } 75% { transform: rotate(4deg) scale(1.07); } }
+
+/* step 4: one tap, two taps */
+.t-taps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.t-tp { --k: var(--accent); --kb: var(--selected); --kt: var(--on-selected); position: relative; display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; overflow: hidden; border: 2px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--surface-2) 50%, var(--surface)); transition: background .25s, border-color .25s; }
+.t-tp.no2 { --k: var(--danger); --kb: var(--danger-bg); --kt: var(--danger); }
+.t-tp svg { grid-row: 1 / 3; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--track); color: var(--text-muted); transition: background .25s, color .25s; }
+.t-tp small { color: var(--t-soft); font-size: 13px; font-weight: 700; line-height: 1.25; }
+.t-tp b { color: var(--t-body); font-size: 16px; font-weight: 900; line-height: 1.25; }
+.t-phone .t-tp { column-gap: 8px; padding: 6px 9px; }
+.t-phone .t-tp b { font-size: 15px; }
+.t-tp u { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: var(--k); transform: scaleX(0); transform-origin: 0 0; }
+.t-tp.on { border-color: var(--k); background: var(--kb); }
+.t-tp.on svg { background: var(--k); color: var(--surface); }
+.t-tp.on b { color: var(--kt); }
+
+/* ---- the welcome and the end card ---- */
+.t-modal { position: absolute; display: flex; flex-direction: column; align-items: center; width: min(500px, 100% - 24px); max-height: calc(100% - 24px); overflow: hidden auto; padding: 38px 36px 24px; border: 1px solid var(--border); border-radius: 30px; background: var(--surface); color: var(--text); box-shadow: var(--t-shadow); text-align: center; }
+.t-modal > * { flex: none; }
+.t-phone .t-modal { left: 0; bottom: 0; width: 100%; padding: 30px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; }
+.t-modal h2 { margin: 16px 0 6px; font-size: 30px; font-weight: 900; line-height: 1.2; letter-spacing: 0; }
+.t-phone .t-modal h2 { font-size: 24px; }
+.t-modal p { max-width: 390px; margin: 0 0 20px; color: var(--t-soft); font-size: 17px; }
+.t-modal ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin: 0 0 22px; padding: 0; list-style: none; }
+.t-modal li { display: grid; justify-items: center; gap: 8px; padding: 16px 6px; border-radius: 18px; background: var(--surface-2); font-size: 15px; font-weight: 800; }
+.t-modal li svg { stroke: var(--accent); }
+.tour .t-modal :is(.t-go, .t-full) { width: 100%; height: 52px; font-size: 17px; }
+.tour .t-modal .t-full { margin-top: 10px; background: var(--t-btn); }
+.tour .t-modal .t-no { margin-top: 6px; background: none; color: var(--t-soft); }
+.t-lens { fill: none; stroke: var(--logo-lens); stroke-linecap: round; }
+
+/* ---- the page below while the tour is on: nothing of its own moves or dims, the tour does that ---- */
+html.tour-on :is(.view, .swap h1, .swap > p, .mside, #bsheet, #dmenu, #sheet) { animation: none !important; }
+html.tour-on #bsback { background: none !important; }
+html.tour-on #sheet::backdrop { background: none !important; }
+html.tour-on .toast { display: none; }
+html.tour-mate #pins .me { visibility: hidden; }
+/* from one page to the next: the new one comes in over the old one, the tour itself goes on on top */
+html.tour-slide::view-transition { pointer-events: none; }
+html.tour-slide::view-transition-old(root), html.tour-slide::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.tour-slide::view-transition-old(tour) { display: none; }
+html.tour-slide::view-transition-new(tour), html.tour-slide::view-transition-group(tour), html.tour-slide::view-transition-old(tour-pop) { animation: none; mix-blend-mode: normal; }

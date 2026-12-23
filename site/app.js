@@ -10,9 +10,16 @@ import * as mensa from "./mensa.js";
 import * as sync from "./sync.js";
 import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
+import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 
 const ETH = "https://ethz.ch";
-const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } } };
+firstLook(); // for the guided tour, before anything is kept
+// store.trial: what is set while the tour shows how things work. It is never kept, and gone when the tour ends
+const store = {
+  trial: null,
+  get(k, d) { if (store.trial?.has(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { if (store.trial) { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
+};
 const $ = (q, el = document) => el.querySelector(q);
 const $$ = (q, el = document) => [...el.querySelectorAll(q)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -1381,6 +1388,7 @@ const show = (tab) => {
 const go = (h) => { if (location.hash === h) read(); else location.hash = h; };
 const read = () => {
   if (!META.loaded) return;
+  if (location.hash === "#tour") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); ACT.tour(); return; }
   const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish|bld)-(\w+)$|^map-(study|rooms|mensa)-(\w+)$/);
   if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms" }[m[2]]); if (openSheet(m[2], m[3])) return; }
   if (sheet.open) sheet.close();
@@ -1456,7 +1464,7 @@ const prefsHtml = () => { const B = BLIST().filter((b) => D.b[b].n || D.spaces.s
   ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="seasons" aria-checked="${!!S.seasons}"><span class="sic gr">${ic("leaf")}</span><span class="st"><b>Season effects</b><small>Blossom, autumn leaves and winter on the map</small></span><i class="sw2"></i></button></div>`)}</form>
   ${syncHtml()}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
-  ${sec("about", "About", `${aboutHtml()}${dataHtml()}`)}</div></div>`; };
+  ${sec("about", "About", `<div class="scard">${srow("nav", "gr", "Take the tour", ic("go"), "tour", "A one-minute look around")}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`; };
 const openPrefs = (to) => { if (to === "syncsec") S.ppage = "sync"; prefs.innerHTML = prefsHtml(); if (!prefs.open) { prefs.showModal(); $(".pset", prefs).focus({ preventScroll: true }); /* not the X: iPhones draw a ring around it */ } if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" }); if (sync.syncOn()) sync.versions().then((v) => { vers = v || []; if (prefs.open && vers.length && !$("[data-act=undo]", prefs)) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; } }).catch(() => {}); };
 const reprefs = () => { if (prefs.open) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; } };
 prefs.addEventListener("submit", async (e) => {
@@ -1540,7 +1548,7 @@ const ACT = {
   pkb(b) { const k = b.dataset.for, v = b.dataset.v; if (k === "at") { store.set("homeMode", true); sheetClose(); moveTo(v); topChips(); return; } else { S[CAMPK[k]] = areaOf(v) || ""; S[BFK[k]] = S[BFK[k]] === v ? "" : v; } sheetClose(); if (S.tab === "map" && E3) { door3 = null; startMap(); } else render(); },
   mhide(b) { const h = $("#mv").classList.toggle("sidehid"); b.setAttribute("aria-expanded", !h); b.setAttribute("aria-label", h ? "Show panel" : "Hide panel"); setTimeout(() => { listHeight(); if (E3) { sizeMap(); E3.dirty = true; force3 = 1; } }, 380); },
   menu(b) { if ($("#dmenu")) return closeMenu(); const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark", row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`, tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("wx", "rain", "Weather effects", S.wx)}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${row("prefs", "gear", "Settings")}${row("about", "spark", "About")}</div>`); b.setAttribute("aria-expanded", "true"); },
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("wx", "rain", "Weather effects", S.wx)}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${row("prefs", "gear", "Settings")}${row("tour", "nav", "Take the tour")}${row("about", "spark", "About")}</div>`); b.setAttribute("aria-expanded", "true"); },
   prefs() { openPrefs(); },
   about() { S.ppage = "about"; openPrefs("pabout"); },
   ppage(b) { S.ppage = b.dataset.v; const p = $(".pset", prefs); if (p) { p.dataset.on = S.ppage; $$(".pnav button", prefs).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.ppage)); } }, pclose() { prefs.close(); }, syncnow() { openPrefs("syncsec"); },
@@ -1641,29 +1649,74 @@ const stale = () => { const el = $("#stale"), bell = $("#bellBtn"), t = META.run
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
 const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), loadRatings()]); quiet(); };
 addEventListener("online", stale); addEventListener("offline", stale);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded) refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
 
 /* ---- Add the app to your phone (addapp.js) ---- */
 const typing = () => document.activeElement?.matches("input:not([type=range],[type=checkbox],[type=radio]), textarea, select");
+// Something is open or being used: nothing may come up by itself then
+const inTheWay = () => !!$("dialog[open], #bsheet, #dmenu, :popover-open, .ask:is(.full, .float), input:active") || typing() || fingers.size > 0;
 const addApp = initAddApp({
   open(html) { if (prefs.open) prefs.close(); sheetOpen(html, "addhow"); const el = $("#bsheet"); el.setAttribute("aria-label", "Add the app to your phone"); el.tabIndex = -1; el.focus({ preventScroll: true }); },
   refill: sheetFill,
   close() { if ($("#bsheet.addhow")) sheetClose(); },
-  busy: () => !!$("dialog[open], #bsheet, #dmenu, :popover-open, .ask:is(.full, .float), input:active") || typing() || fingers.size > 0,
+  busy: inTheWay,
   changed: listHeight,
 });
 Object.assign(ACT, addApp.actions);
 
+/* ---- Guided tour: tour.js, loaded when it is needed. When it comes by itself: tour-due.js ---- */
+// What the tour changes to show the pages as a new visitor sees them: no filters, every campus, now
+const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from"];
+const tourBegin = () => {
+  const was = Object.fromEntries(TRIED.map((k) => [k, S[k]])), tab = S.tab, hash = location.hash, top = scrollY, side = !!$("#mv.sidehid");
+  store.trial = new Map([["spaceF", {}], ["mensaHide", {}]]); pickWhen();
+  Object.assign(S, { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false, mapk: "study", mapc: D.b[S.at]?.c || "Zentrum", mapb: null });
+  const meal = S.meal; if (!menu(S.md).length) S.meal = meal === "lunch" ? "dinner" : "lunch"; if (!menu(S.md).length) S.meal = meal; // late on a Friday there is only lunch
+  index();
+  // Everything as it was. drawn: the tour showed pages; to: another page than the old one; left: the browser's Back was used
+  return ({ to, drawn, left }) => {
+    store.trial = null; if (was.auto) pickWhen(); else putWhen(was.date, was.t);
+    Object.assign(S, was, was.auto ? { date: S.date, t: S.t, day: S.day, md: S.md, tday: S.tday } : {}); index();
+    if (left) return showWhen(); if (!drawn) return null;
+    history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);
+    show(to || tab); S.prev = was.prev; scrollTo({ top: to ? 0 : top, behavior: "instant" }); if (side && !to) tourUi.panel(false);
+    return null;
+  };
+};
+// Shows a page or a popup without a new entry in the browser's history
+const visit = (hash) => { history.replaceState(null, "", hash); read(); };
+const tourUi = {
+  S, home: () => S.at, begin: tourBegin, started: tourStarted, still: () => S.still || lessMotion(),
+  has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
+  redraw: () => showWhen(), show(page) { store.set("mensaHide", {}); visit(`#${page}`); }, open: (a) => visit(a.getAttribute("href")),
+  shut() { sheetClose(); closeMenu(); if (sheet.open) sheet.close(); },
+  panel(up) { const b = $(".mhide"); if (b && $("#mv").classList.contains("sidehid") === up) ACT.mhide(b); },
+  unpick() { if (S.mapb) pick(null); },
+  clean() { if (!Object.keys(mh()).length) return; store.set("mensaHide", {}); if (S.tab === "mensa") render("-"); },
+  warm() { Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${LAND[S.mapc]}.js`)]).catch(() => { /* the map says so itself */ }); },
+};
+const openTour = () => {
+  if (prefs.open) prefs.close(); tourUi.shut(); tourShown();
+  return import("./tour.js").then((m) => m.startTour(tourUi)).catch((e) => { console.warn(e); toast("The tour couldn’t be loaded"); });
+};
+ACT.tour = () => { openTour(); };
+// By itself only on the start page, once its data is there and nothing else is open
+const offerTour = (tries = 20) => {
+  if (!isTourDue() || document.hidden || S.tab !== "home" || !D.spaces.length || innerHeight < 480) return;
+  if (!inTheWay()) openTour(); else if (tries) setTimeout(offerTour, 1000, tries - 1);
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) return lookAway(); lookIn(); return offerTour(); });
+
 /* ---- Start ---- */
 (async () => {
-  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); addApp.start();
+  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); addApp.start(); lookIn(); setTimeout(offerTour, 600);
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
   addEventListener("load", () => setTimeout(() => Object.keys(PICS).forEach(loadPic), 800));
   if (await pullFavs()) quiet();
   if (store.get("geoOk", false) && navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(true); }).catch(() => {});
-  setInterval(() => { if (!document.hidden) refresh(); }, 60e3);
+  setInterval(() => { if (!document.hidden && !store.trial) refresh(); }, 60e3); // the tour isn't disturbed
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 
