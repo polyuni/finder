@@ -1,7 +1,8 @@
 """Health check, run by the GitHub workflow after the data is fetched: is every part of the data still fresh?
 
 Writes site/data/health.json {"checked", "ok", "problems": ["…"], "since": first check with these problems or null,
-"notified": last time an alert went out or null}; the site shows it in the footer (and a warning when something is off).
+"notified": last time an alert went out or null, "reminded": the last uzh_reminder that was sent, or null}; the site shows the problems
+in the footer (and a warning when something is off), but not the reminder.
 Exits 1 when an alert should go out: a problem that is new, or still there 24 hours after the last alert. The workflow
 then fails its last step, and GitHub emails the account that started the run. One email, not one every 10 minutes.
 
@@ -20,6 +21,7 @@ DAYTIME = range(8, 21)  # ETH and UZH counts are only checked between 8:00 and 2
 REMIND = dt.timedelta(hours=24)
 WEATHER_STALE = dt.timedelta(minutes=30)  # from then on the site doesn't show the weather any more
 CLOSURES_UNREAD = dt.timedelta(days=3)  # holidays change rarely: a list that doesn't answer for a day or two is no problem
+UZH_AHEAD = dt.timedelta(days=60)  # UZH's list doesn't answer, and its known days end this soon: time to read it on a PC
 
 
 def age(when, now):
@@ -33,13 +35,29 @@ def ago(d):
 
 def closure_problems(now, state):
     """What is wrong with the lists of holidays (scripts/auto_closures.py). One that says something odd counts at once, one that
-    doesn't answer after some days. The site goes on with the last good lines."""
+    doesn't answer after some days. The site goes on with the last good lines. UZH's silence is no problem, see uzh_reminder."""
     late = lambda day: now.date() - dt.date.fromisoformat(day) >= CLOSURES_UNREAD  # noqa: E731
     out = [f"The daily look for closures is stuck since {state['tried']}"] if late(state["tried"]) else []
-    for s in state["sources"].values():
-        if s["problem"] and (s["odd"] or late(s["since"])):
+    for key, s in state["sources"].items():
+        if s["problem"] and (s["odd"] or (key != "uzh" and late(s["since"]))):
             out.append(f"{s['name']} (closures) is {'odd' if s['odd'] else 'not answering'} since {s['since']}, the last good lines stay: {s['problem']}")
     return out
+
+
+def uzh_reminder(now, data=DATA):
+    """What to run on a PC when GitHub can't read UZH's list for days and its known days end soon, or None. The same words until there
+    are later days: main() sends them once"""
+    try:
+        uzh = json.loads((data / "closures_auto.json").read_text())["sources"]["uzh"]
+    except (OSError, ValueError, KeyError):
+        return None
+    if not uzh["problem"] or uzh["odd"] or now.date() - dt.date.fromisoformat(uzh["since"]) < CLOSURES_UNREAD:
+        return None
+    last = max((line.split()[1] for line in uzh["lines"]), default=None)
+    if last and dt.date.fromisoformat(last) - now.date() > UZH_AHEAD:
+        return None
+    return (f"UZH's holidays are {f'only known until {last}' if last else 'not known'}, and GitHub can't read UZH's page. "
+            "On your PC, in the repository: git pull, then python3 scripts/auto_closures.py --uzh (it says what to do next)")
 
 
 def problems(now, data=DATA):
@@ -86,13 +104,13 @@ def problems(now, data=DATA):
     return out
 
 
-def main():
-    now = dt.datetime.now(ZH)
+def main(now=None, data=DATA):
+    now = now or dt.datetime.now(ZH)
     try:
-        old = json.loads((DATA / "health.json").read_text())
+        old = json.loads((data / "health.json").read_text())
     except (OSError, ValueError):
         old = {}
-    found = problems(now)
+    found = problems(now, data)
     since = notified = None
     alert = False
     if found:
@@ -104,9 +122,12 @@ def main():
         if new or not notified or now - dt.datetime.fromisoformat(notified) > REMIND:
             alert, notified = True, now.isoformat()
         since = since or now.isoformat()
-    out = {"checked": now.isoformat(), "ok": not found, "problems": found, "since": since, "notified": notified}
-    (DATA / "health.json").write_text(json.dumps(out, ensure_ascii=False))
-    for p in found:
+    reminder = uzh_reminder(now, data)
+    alert = alert or bool(reminder and reminder != old.get("reminded"))
+    out = {"checked": now.isoformat(), "ok": not found, "problems": found, "since": since, "notified": notified,
+           "reminded": reminder or old.get("reminded")}
+    (data / "health.json").write_text(json.dumps(out, ensure_ascii=False))
+    for p in found + ([reminder] if reminder else []):
         print(f"::warning::{p}")
     print("all data fresh" if not found else f"{len(found)} problem(s), alert: {alert}")
     return 1 if alert else 0
