@@ -221,7 +221,8 @@ async function part(name, step) {
       const e = document.querySelector('#prefs [data-set="uni"]'); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true }));
       document.querySelector("#prefs").close();
     }, uni);
-    await goTo("#study", 200); await page.evaluate(() => document.querySelector("[data-act=more]")?.click()); await page.waitForTimeout(200);
+    await goTo("#study", 200); // all of them: both lists show only the first ones
+    for (const more of ["live", "more"]) { await page.evaluate((x) => document.querySelector(`#res [data-act=${x}]`)?.click(), more); await page.waitForTimeout(200); }
     places[uni] = await page.$$eval("#res .card", (L) => L.length);
   }
   check(places.eth && places.uzh && places.eth + places.uzh === places[""], `${where}: ${places.eth} study places of ETH, ${places.uzh} of UZH, ${places[""]} of both`); count++;
