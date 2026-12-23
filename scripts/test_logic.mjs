@@ -1,6 +1,6 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
@@ -472,4 +472,21 @@ assert.equal(wxText({ temp: -3.6, rain: 0, sky: null }), "−4 °C|Dry"); assert
 assert.equal(wxText({ temp: 9, rain: 1.2, sky: "rain" }), "9 °C|Rain");
 assert.equal(wx(null, "Zentrum", { forced: "fog" }).sky, "fog");
 assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(forcedSky("?weather=hail"), null); assert.equal(forcedSky(""), null);
+{ // the privacy page names everything the site keeps in the browser (test mode's "test:…" keys are temporary and not on it)
+  const site = new URL("../site/", import.meta.url), textOf = (file) => readFileSync(new URL(file, site), "utf8");
+  const files = readdirSync(site, { recursive: true }).filter((f) => /\.(js|html)$/.test(f) && !/^(data|vendor|js\/test)\//.test(f));
+  const page = textOf("privacy.html"), named = new Set([...page.matchAll(/class="stored">(\w+)</g)].map((m) => m[1])), kept = new Map();
+  for (const file of files) {
+    const code = textOf(file), keep = (list) => { for (const [, key] of list) kept.set(key, file); };
+    keep(code.matchAll(/\b(?:store\.(?:get|set)|read|write|localStorage\.\w+Item)\("([^"]+)"/g));
+    if (/Storage\./.test(code)) keep((code.match(/const KEY = (\{[^}]*\}|"[^"]*")/)?.[1] ?? "").matchAll(/"(\w+)"/g));
+    // reached in another way: then the lines above don't see the key
+    for (const [all, how] of code.matchAll(/(?:local|session)Storage([.[].{0,24})/g)) assert.match(how, /^\.(length\b|(get|set|remove)Item\(("|k\b|key\b|KEY\b))/, `${file}: ${all}`);
+  }
+  assert.ok(kept.size > 40 && ["favs", "mprof", "tour", "syncCode", "buddyMe", "wifiTestSamples"].every((key) => kept.has(key)), [...kept.keys()].join(" "));
+  assert.deepEqual([...kept].filter(([key]) => !named.has(key)).map((x) => x.join(" in ")), [], "kept, but not on site/privacy.html");
+  // the offline copy: its name, and that "Delete everything" finds it
+  const [, copy] = textOf("sw.js").match(/const CACHE = "([^"]+)"/);
+  assert.ok(copy.startsWith("rf-") && page.includes(`<code>${copy}</code>`), `${copy}: not on site/privacy.html`);
+}
 console.log("logic ok");
