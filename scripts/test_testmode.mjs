@@ -244,18 +244,25 @@ async function part(name, step) {
   if (step !== "safety") { console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); return browser.close(); }
 
   // Settings, Universities: with one of them its study places are shown, and only those
-  where = `${name}, universities`; const places = {};
+  where = `${name}, universities`; const places = {}, legi = {};
   for (const uni of ["eth", "uzh", ""]) {
     await page.evaluate((v) => {
       document.querySelector('[data-tfire="prefs"]').click();
       const e = document.querySelector('#prefs [data-set="uni"]'); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true }));
-      document.querySelector("#prefs").close();
     }, uni);
+    // the link to ETH's card: in Settings right away, and in the menu; never in a window that can reach this one
+    legi[uni] = await page.evaluate(() => {
+      const row = document.querySelector('#prefs [data-legi="row"]'); document.querySelector("#prefs").close(); document.querySelector("#menuBtn").click();
+      const L = [row, document.querySelector('#dmenu [data-legi="menu"]')].filter(Boolean); document.querySelector("#menuBtn").click();
+      return L.map((a) => `${a.href} ${a.target} ${a.rel}`).join();
+    });
     await goTo("#study", 200); // all of them: both lists show only the first ones
     for (const more of ["live", "more"]) { await page.evaluate((x) => document.querySelector(`#res [data-act=${x}]`)?.click(), more); await page.waitForTimeout(200); }
     places[uni] = await page.$$eval("#res .card", (L) => L.length);
   }
   check(places.eth && places.uzh && places.eth + places.uzh === places[""], `${where}: ${places.eth} study places of ETH, ${places.uzh} of UZH, ${places[""]} of both`); count++;
+  const card = "https://eduapp.ethz.ch/eth-card _blank noopener noreferrer";
+  check(legi.uzh === "" && legi.eth === `${card},${card}` && legi[""] === legi.eth, `${where}: the ETH card is ${JSON.stringify(legi)}`); count++;
 
   // the heart of a dish also opens its popup on a day whose menu is only predicted
   where = `${name}, a heart in 3 weeks`; await page.evaluate(() => document.querySelector('[data-tfire="later"]').click()); await page.waitForTimeout(1200); await goTo("#mensa", 300);

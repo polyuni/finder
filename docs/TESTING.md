@@ -109,6 +109,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "Location not allowed", "can't share your location" | refused, or not supported | Location: Denied, Not supported |
 | Home base used instead | more than 700 m from any building | Location: Shared, far from campus |
 | Bell, "You're offline" | no connection | Connection: Offline |
+| "Needs internet" at ETH card (Legi) in the menu and in Settings, Appearance | no connection | Connection: Offline |
 | Only the photos in view are loaded: nothing further down, nothing ahead for the other pages (to see in the browser's network tools) | data saver, a very slow connection | Connection: Data saver, Very slow |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |

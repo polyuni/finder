@@ -2671,6 +2671,17 @@ const dataProblems = () => {
 };
 const dataHtml = () => `<small class="cap">DATA</small><div class="kvl">${kv("Live counts", stamp(META.updated))}${kv("Classrooms", stamp(META.roomsAt))}${kv("Menus", stamp(META.menusAt))}${META.run ? kv("Last update run", stamp(META.run)) : ""}</div>${dataProblems()}<p class="fnote">New data comes about every 10 minutes; the page checks every minute.</p><div class="pbtns"><button class="btn blt" type="button" data-act="update">${ic("refresh")}Update now</button></div>`;
 const privacyRow = () => `<a class="srow" href="privacy.html"><span class="sic bl">${ic("lock")}</span><span class="st"><b>Privacy</b><small>What is kept, and how to delete it</small></span>${ic("go")}</a>`;
+/* ---- ETH card (Legi): only a link to ETH's own page, where people log in. Nothing of the card or the login is shown or kept here ---- */
+const LEGI = "https://eduapp.ethz.ch/eth-card";
+// Without a connection it leads nowhere and says so. In: "row" (Settings) or "menu"
+const legi = (where) => {
+  if (S.uni === "uzh") return "";
+  const on = navigator.onLine, lines = on ? ["Opens ETH’s EduApp. You log in there, not here.", "For mensas, library and the eLink bus. Not for exams or doors."] : ["Needs internet"];
+  const way = on ? ` href="${LEGI}" target="_blank" rel="noopener noreferrer"` : ' aria-disabled="true" tabindex="0"';
+  return where === "menu" ? `<a role="menuitem" data-legi="menu" data-k="legi"${way}>${ic("card")}<span>ETH card (Legi)</span>${on ? ic("go") : `<em>${lines[0]}</em>`}</a>`
+    : `<a class="srow"${on ? "" : ' role="link"'} data-legi="row" data-k="legi"${way}><span class="sic gr">${ic("card")}</span><span class="st"><b>ETH card (Legi)</b>${lines.map((t) => `<small>${t}</small>`).join("")}</span>${on ? ic("go") : ""}</a>`;
+};
+const legiAgain = () => $$("[data-legi]").forEach((e) => keepFocus(e.parentElement, () => { e.outerHTML = legi(e.dataset.legi); }));
 const aboutHtml = () => `<div class="about">${[...$$("#foot p")].filter((p) => /credit|Data:|roominfo/i.test(p.textContent)).map((p) => `<p>${p.innerHTML}</p>`).join("")}</div>`;
 const PPAGES = [
   ["sync", "Sync", "refresh"], ["buddy", "Study buddy", "group"], ["look", "Appearance", "sun"], ["loc", "Location", "pin"],
@@ -2690,7 +2701,7 @@ const prefsHtml = () => {
   return `<div class="in pset" data-on="${pg}" tabindex="-1">${X0}<nav class="pnav"><h2 id="pt">Settings</h2>${PPAGES.filter(([k]) => (k !== "sync" || sync.SYNC_URL) && (k !== "buddy" || buddy)).map(([k, t, i]) => `<button type="button" data-act="ppage" data-v="${k}" aria-pressed="${pg === k}">${ic(i)}${t}</button>`).join("")}</nav><div class="pbody"><h2 class="pt2">Settings</h2><form method="dialog" onsubmit="return false">
   ${sec("look", "Appearance", `<small class="cap">LOOK</small><div class="scard">${srow("moon", "vi", "Theme", `<span class="seg" role="group" aria-label="Theme">${[["auto", "refresh", "Default"], ["light", "sun", "Light"], ["dark", "moon", "Dark"]].map(([v, i, t]) => `<button type="button" data-act="theme" data-v="${v}" aria-label="${t}" aria-pressed="${th === v}">${ic(i)}</button>`).join("")}</span>`)}</div>
     <small class="cap">SHOW</small><div class="scard"><label class="srow"><span class="sic gr">${ic("book")}</span><span class="st"><b>Universities</b></span>${psel("uni", opt([["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni))}</label><label class="srow"><span class="sic vi">${ic("quiet")}</span><span class="st"><b>Exam mode</b><small>Quiet places first in the exam session</small></span>${psel("exam", opt([["auto", "Automatic"], ["on", "On"], ["off", "Off"]], S.exam))}</label><label class="srow"><span class="sic or">${ic("coin")}</span><span class="st"><b>Mensa prices for</b></span>${psel("pg", opt([[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg))}</label><label class="srow"><span class="sic or">${ic("fork")}</span><span class="st"><b>Food trucks with the mensas</b></span><input type="checkbox" class="switch" data-trucks${trucksOn() ? " checked" : ""}></label></div>
-    <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>`)}
+    <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>${S.uni === "uzh" ? "" : `<small class="cap">ETH CARD</small><div class="scard">${legi("row")}</div>`}`)}
   ${smallMap() ? sec("app", "Phone app", appRows()) : ""}
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
   ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="seasons" aria-checked="${!!S.seasons}"><span class="sic gr">${ic("leaf")}</span><span class="st"><b>Season effects</b><small>Blossom, autumn leaves and winter on the map</small></span><i class="sw2"></i></button></div>`)}</form>
@@ -2887,7 +2898,7 @@ const ACT = {
     const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark",
       row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`,
       tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="Menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("wx", "rain", "Weather effects", S.wx)}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${row("prefs", "gear", "Settings")}${row("tour", "nav", "Take the tour")}${row("about", "spark", "About")}</div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="Menu" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", "Search")}${row("saved", "heart", "Favorites", n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", "Theme")}${S.tab === "map" ? `<div class="sep"></div><small>Map</small>${tog("snow", "flake", "Snow", snowOn())}${tog("wx", "rain", "Weather effects", S.wx)}${tog("still", "still", "Animations", !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>Trends</small>${tog("trendwe", "cal", "Weekend days", weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", "Settings")}${row("tour", "nav", "Take the tour")}${row("about", "spark", "About")}</div>`);
     b.setAttribute("aria-expanded", "true");
     $("#dmenu button").focus({ preventScroll: true });
   },
@@ -3115,7 +3126,7 @@ document.addEventListener("change", (e) => {
   
   if (k === "sseats") { const f = sf(); f.seats = +e.target.value; setF("spaceF", f); fill(1); fcnt(); return; }
   if (k === "pmin") { const f = mh(); f.min = e.target.value === "" ? null : +e.target.value; setF("mensaHide", f); fill(1); return; }
-  set(k, e.target.value); if (k === "at") moveTo(S.at); else if (prefs.open) { render("-"); head(); } else fill(1);
+  set(k, e.target.value); if (k === "at") moveTo(S.at); else if (prefs.open) { render("-"); head(); if (k === "uni") reprefs(); } else fill(1);
 });
 const atLabel = () => { $("#at b").textContent = bname(S.at); };
 const moveTo = (b, geo) => {
@@ -3161,7 +3172,7 @@ const stale = () => {
 };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
 const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
-addEventListener("online", stale); addEventListener("offline", stale);
+for (const net of ["online", "offline"]) addEventListener(net, () => { stale(); legiAgain(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
 
 /* ---- Add the app to your phone (addapp.js) ---- */
