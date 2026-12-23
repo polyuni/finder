@@ -26,7 +26,7 @@ All 11 tasks are done, each with its own pull request. Merge them in this order 
 
 **Your to-dos, soon**
 1. Settings > Actions > General > Workflow permissions: tick "Allow GitHub Actions to create and approve pull requests". Otherwise the closure tools only give you a link.
-2. cron-job.org: a daily job for the closure drafts, see 4/11.
+2. ~~cron-job.org: a daily job for the closure drafts~~ Not needed any more: holidays come by themselves with the data update (README, Closures). If you made that job, delete it.
 3. GitHub > Settings > Emails: turn on "Keep my email addresses private". Merges made on the website carry your private address.
 4. Try the full tour once on an iPhone and an Android phone.
 5. If the map stands still for you, "Reduce motion" is on in that device: Settings, Map, Animations turns it back on.
@@ -138,8 +138,7 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **Your to-dos**
 - Settings > Actions > General > Workflow permissions: tick "Allow GitHub Actions to create and approve pull requests". Without it the workflows give you a link to open the pull request by hand.
-- cron-job.org, once a day: `POST https://api.github.com/repos/polyuni/finder/actions/workflows/closure-drafts.yml/dispatches`, same headers as your other jobs, body `{"ref":"main"}`.
-- The first run will suggest 12 lines (Easter, Labour Day, Ascension, Whitsun, National Day, ETH Day, and UZH's Christmas). You can also start it by hand: Actions > Closure drafts > Run workflow.
+- The daily closure drafts (`closure-drafts.yml`) are gone: `scripts/auto_closures.py` does it without pull requests.
 
 **To check:** open `/admin/closure.html`, search "lesesaal", pick the place and fill in the dates.
 

@@ -21,7 +21,7 @@ From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with 
 | a push to `main` publishes, with the `?v=` stamps | `eth-room-finder-pull`, every 5 minutes: `git pull`, then `deploy/build.sh` into `_site/` |
 | hiding `.history` and `.mtimes` | the Caddyfile answers 404 for hidden files |
 | restore and save the `data` branch | not needed, the files stay on the disk; make a copy now and then (step 9) |
-| `check.yml`, `closure-issue.yml`, `closure-drafts.yml` | stay on GitHub; `closure-issue.yml` reads the list of places from the `data` branch, so keep that branch |
+| `check.yml`, `closure-issue.yml` | stay on GitHub; `closure-issue.yml` reads the list of places from the `data` branch, so keep that branch |
 
 ## Prepare
 
@@ -184,7 +184,7 @@ Only once the new address has run well for a week or two. Steps 14 to 16 are one
 
 16. **README.** Delete "and keep the site out of search engines" ("What I changed") and the line "The site is hidden from search engines …"; make "Deploy" the way the site runs, and "Hosting on GitHub Pages" the old one.
 
-17. **[owner] The GitHub token.** The third cron-job.org job, "Closure drafts", uses it too. Look at Actions → Closure drafts: if there are runs started by "schedule", GitHub does it alone; delete the job. If not, start that workflow by hand now and then, or make a new token for this one job. Then revoke the old token (GitHub → Settings → Developer settings → Fine-grained tokens), and delete the two switched-off jobs and the secret `CRAFTPLACES_DIPS` (repository → Settings → Secrets and variables → Actions). Keep the job from step 9.
+17. **[owner] The GitHub token.** Nothing else uses it (holidays come with the data update; if there still is a job "Closure drafts" at cron-job.org, delete it). Revoke the old token (GitHub → Settings → Developer settings → Fine-grained tokens), and delete the two switched-off jobs and the secret `CRAFTPLACES_DIPS` (repository → Settings → Secrets and variables → Actions). Keep the job from step 9.
 
 18. **[owner] GitHub Pages off**, much later: with it the page that leads to the new address goes too. A semester is a good time. Repository → Settings → Pages → Unpublish site.
 
