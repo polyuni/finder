@@ -282,7 +282,7 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.ok(page().includes('src="https://x.ch/2.jpg" data-logo="https://x.ch/l.jpg"') && !page().includes("http://") && page().includes("#truck\"/>")); // photo, logo, tile
   const [a, b, c] = ["a", "b", "c"].map(popupHtml);
   assert.ok(!a.includes("javascript:") && !a.includes("Their website") && !a.includes(">Menu<"));
-  assert.ok(b.includes("CHF 12.50") && b.includes("ab 15.-") && b.includes("vegetarian") && b.includes('href="https://b.ch/menu" target="_blank" rel="noopener"') && b.includes("checked on 1 Dec 2026, can differ"));
+  assert.ok(b.includes("CHF 12.50") && b.includes("ab 15.-") && b.includes("vegetarian") && b.includes('href="https://b.ch/menu" target="_blank" rel="noopener"') && b.includes('>their website</a>, checked on 1 Dec 2026, can differ'));
   assert.ok(c.includes("Their website") && c.includes("cash") && c.includes("Not confirmed") && c.includes("destination=47.4,8.5"));
   today = "2027-04-01"; assert.ok(!popupHtml("b").includes("Momo") && popupHtml("b").includes("The menu on their website")); today = DAY; // over 3 months old
   assert.equal(popupHtml("unknown"), "");

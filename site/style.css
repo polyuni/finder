@@ -1942,6 +1942,7 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 .xph:has(.swipe>:only-child) .swb { display: none; }
 .trk .rlist small { font-variant-numeric: tabular-nums; }
 .trk .rlist .g { color: var(--accent); }
+.trk .xs a { color: var(--link); font-weight: 700; }
 .pin.tk.far .b::after { display: none; } /* two trucks at one spot: no line through the lower one */
 /* the pin: a blue sign with a truck, where a mensa has a round label with a price */
 #pins .pin.tk { --c: var(--link); color: var(--link); }

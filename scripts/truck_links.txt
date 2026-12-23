@@ -1,27 +1,28 @@
 # The food trucks' own websites, by hand: "truck id  website  menu page  checked on". "-" where there is none, https only.
 # The id is the one in site/data/foodtrucks.json. Only if it is clearly the same truck: where the link was found is behind the #
 # ("ETH" is ETH's list of vendors on its street food page, "imprint" the truck's own link on its Craftplaces profile).
-# Checked: the day the link was seen there. A menu itself is in truck_info.json, with its own date.
+# Checked: the day it was looked at. "opened": the site was read then, and it is the same truck. What it says about dishes is in
+# truck_info.json, with its own date.
 # None found, or not clearly the same truck: topden, lucky-s-thai-food, snappy-panda.
-a-coffee-brazil             https://www.acoffeebrazil.ch/                       -  2026-12-23  # ETH
-ada-lokma                   https://www.ada-lokma.ch/                           -  2026-12-23  # ETH
-ass-bar                     https://aess-bar.ch/                                -  2026-12-23  # ETH
-barcaffetteria-otter        https://www.facebook.com/barcaffetteria.otter/      -  2026-12-23  # ETH
-bra-bro-gourmet-streetfood  https://www.bra-bro.ch/                             -  2026-12-23  # ETH
-caribbean-flair             https://www.caribbeanflair.ch/                      -  2026-12-23  # ETH
-chegrill                    https://www.chegrill.ch/                            -  2026-12-23  # imprint
-eltacondeoro                https://www.facebook.com/eltacondeorozh/            -  2026-12-23  # imprint
-hungry-pita                 https://www.hungrypita.ch/                          -  2026-12-23  # imprint
-il-macchinista              https://ilmacchinista.ch/                           -  2026-12-23  # ETH, imprint
-kumar-indian-food           https://www.kumarindianfood.ch/                     -  2026-12-23  # ETH
-loving-lanka                https://www.facebook.com/lovinglanka.ch/            -  2026-12-23  # imprint
-matescoffee                 https://www.matescoffee.ch/                         -  2026-12-23  # ETH, imprint
-miro-coffee-truck           https://mirocoffee.co/                              -  2026-12-23  # ETH
-mundo-del-gusto             https://mundodelgusto.ch/                           -  2026-12-23  # ETH
-nash-minofood               https://nashminofood.ch/                            -  2026-12-23  # imprint
-pita-s                      https://pitas.ch/                                   -  2026-12-23  # imprint
-rhystorante-food-truck      https://www.facebook.com/rhystorantefoodtruck/      -  2026-12-23  # imprint
-soharry                     https://www.soharryfoodtruck.ch/                    -  2026-12-23  # imprint
-tenz                        https://www.tenz.ch/                                -  2026-12-23  # imprint
-wesley-s-kitchen            https://wesleys-kitchen.ch/                         -  2026-12-23  # ETH, imprint
-willis-lieblingsessen       https://www.willis-lieblingsessen.ch/               -  2026-12-23  # ETH
+a-coffee-brazil             https://www.acoffeebrazil.ch/                     -                                                               2026-12-23  # ETH
+ada-lokma                   https://www.ada-lokma.ch/                         -                                                               2026-12-23  # ETH, not opened: it moves to an address that was blocked
+ass-bar                     https://aess-bar.ch/                              -                                                               2026-12-23  # ETH, opened, no menu
+barcaffetteria-otter        https://www.facebook.com/barcaffetteria.otter/    -                                                               2026-12-23  # ETH
+bra-bro-gourmet-streetfood  https://www.bra-bro.ch/                           https://www.bra-bro.ch/spezialit%C3%A4ten/                      2026-12-23  # ETH, opened
+caribbean-flair             https://www.caribbeanflair.ch/                    https://www.caribbeanflair.ch/menu                              2026-12-23  # ETH, opened
+chegrill                    https://www.chegrill.ch/                          -                                                               2026-12-23  # imprint, not opened: a check for robots
+eltacondeoro                https://www.facebook.com/eltacondeorozh/          -                                                               2026-12-23  # imprint
+hungry-pita                 https://www.hungrypita.ch/                        https://www.hungrypita.ch/produkte                              2026-12-23  # imprint, opened
+il-macchinista              https://ilmacchinista.ch/                         -                                                               2026-12-23  # ETH, imprint
+kumar-indian-food           https://www.kumarindianfood.ch/                   https://www.kumarindianfood.ch/angebot.html                     2026-12-23  # ETH, opened
+loving-lanka                https://www.facebook.com/lovinglanka.ch/          -                                                               2026-12-23  # imprint
+matescoffee                 https://www.matescoffee.ch/                       -                                                               2026-12-23  # ETH, imprint
+miro-coffee-truck           https://mirocoffee.co/                            -                                                               2026-12-23  # ETH
+mundo-del-gusto             https://mundodelgusto.ch/                         https://mundodelgusto.ch/menu                                   2026-12-23  # ETH, opened
+nash-minofood               https://nashminofood.ch/                          https://nashminofood.ch/menu                                    2026-12-23  # imprint, opened
+pita-s                      https://pitas.ch/                                 https://pitas.ch/menu                                           2026-12-23  # imprint, opened, the menu depends on the place and none is for Irchel: only linked
+rhystorante-food-truck      https://www.facebook.com/rhystorantefoodtruck/    -                                                               2026-12-23  # imprint
+soharry                     https://www.soharryfoodtruck.ch/                  -                                                               2026-12-23  # imprint, opened, no menu
+tenz                        https://www.tenz.ch/                              https://www.tenz.ch/products/food/momo/                         2026-12-23  # imprint, opened
+wesley-s-kitchen            https://wesleys-kitchen.ch/                       -                                                               2026-12-23  # ETH, imprint, opened, menus only of the restaurant
+willis-lieblingsessen       https://www.willis-lieblingsessen.ch/             https://www.willis-lieblingsessen.ch/foodtruck-konzepte         2026-12-23  # ETH, opened

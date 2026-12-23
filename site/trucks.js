@@ -18,7 +18,7 @@ const noon = (date) => new Date(`${date}T12:00`);
 const day = (date, how = { day: "numeric", month: "short" }) => noon(date).toLocaleDateString("en-GB", how);
 const dayAndDate = (date) => day(date, { weekday: "short", day: "numeric", month: "short" });
 const safe = (url) => (/^https:\/\//.test(url || "") ? url : "");
-const outLink = (url, text) => `<a class="where" href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
+const outLink = (url, text, cls = ' class="where"') => `<a${cls} href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "their website"; } };
 
 /* ---- Which ones ---- */
@@ -210,11 +210,11 @@ const OLD = 92; // days: a menu that was read longer ago is only linked
 const isOld = (checked) => (noon(app.today()) - noon(checked)) / 864e5 > OLD;
 function menuHtml(t) {
   const m = t.menu, page = safe(t.menuPage) || safe(m?.source); if (!page) return "";
-  if (!m || isOld(m.checked)) return `<h3 class="gkh">Menu</h3><p class="xs">${outLink(page, "The menu on their website")}</p>`;
+  if (!m || isOld(m.checked)) return `<h3 class="gkh">Menu</h3><p class="xs">${outLink(page, "The menu on their website", "")}</p>`;
   const price = (p) => (/^\d+([.,]\d\d)?$/.test(p || "") ? `CHF ${p}` : p || "");
   const dishes = m.dishes.map((d) => `<li><i class="dot${d.veg ? " g" : ""}"></i><span>${esc(d.name)}</span><small>${d.veg ? esc(d.veg) : ""}</small><em>${esc(price(d.price))}</em></li>`).join("");
   return `<h3 class="gkh">Menu</h3><ul class="rlist">${dishes}</ul>
-    <p class="xs">Menu from ${outLink(safe(m.source), "their website")}, checked on ${esc(day(m.checked, { day: "numeric", month: "short", year: "numeric" }))}, can differ.</p>`;
+    <p class="xs">Menu from ${outLink(safe(m.source), "their website", "")}, checked on ${esc(day(m.checked, { day: "numeric", month: "short", year: "numeric" }))}, can differ.</p>`;
 }
 function photosHtml(t, v) {
   const L = photosOf(t), logo = logoOf(t), n = L.length;
