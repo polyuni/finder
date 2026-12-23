@@ -1558,7 +1558,16 @@ footer p a { color: var(--link); text-decoration: underline; text-underline-offs
   .nav { display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
   .brand span { display: none; }
   .brand .logo { width: 44px; height: 44px; }
-  .tools { margin-left: auto; }
+  .tools { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+  .tools > * { flex: none; }
+  /* another day picked: its name and "Back to now" need room, and the menu has to stay on the screen */
+  .tools:has(.when.set) .tchip { padding: 0 9px; }
+  .tools:has(.when.set) :is(.tdiv, .when>.i:first-child) { display: none; }
+  .tools .tchip.when.set { flex: 0 1 auto; min-width: 0; }
+  .tools .tchip.when.set span { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 374px) {
+  .tools .tchip.when.set .cv { display: none; }
 }
 
 /* --- notification bell popover --- */
