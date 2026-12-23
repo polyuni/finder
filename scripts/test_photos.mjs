@@ -75,6 +75,13 @@ const DEC = "rf-photos-2026-12", JAN = "rf-photos-2027-01";
   // other sites and other addresses there: not touched
   for (const url of ["https://ethz.ch/en.html", "https://tiles.example.org/1.png", "https://storage.googleapis.com/other/1.jpg"]) assert.equal(await d.get(url), null);
 }
+{ // the photos of the food trucks, from both of Craftplaces' servers: also there offline
+  const TRUCKS = ["https://www.food-trucks-deutschland.de/media/entry/impression/a.jpg", "https://s3.eu-central-1.amazonaws.com/food-truck-data-eu-central-1/media/operator/entry/b.jpg"];
+  const d = device(); for (const url of TRUCKS) await d.get(url);
+  d.net = () => { throw error("TypeError"); };
+  for (const url of TRUCKS) assert.ok(await d.get(url));
+  assert.deepEqual(d.kept(DEC), TRUCKS); assert.equal(await d.get("https://s3.eu-central-1.amazonaws.com/other/b.jpg"), null);
+}
 { // a new version of the site keeps the photos and its own files, and deletes anything else
   const d = device(); await d.get(STUDY(1)); await d.get(small);
   for (const name of ["rf-v0", "rf-v1"]) d.copies.set(name, new Copy(d.disk));
@@ -120,7 +127,7 @@ const DEC = "rf-photos-2026-12", JAN = "rf-photos-2027-01";
 {
   const page = read("site/privacy.html"), app = read("site/app.js"), hosts = [...SW.matchAll(/from: "https:\/\/([^/"]+)/g)].map((m) => m[1]);
   const [, name] = SW.match(/const PHOTOS = "([^"]+)"/), most = [...SW.matchAll(/most: (\d+)/g)].reduce((sum, m) => sum + +m[1], 0);
-  assert.equal(hosts.length, 4);
+  assert.equal(hosts.length, 6);
   for (const host of hosts) assert.match(page, new RegExp(`<span>[^<]*\\b${host.replaceAll(".", "\\.")}\\b`), `${host}: not on site/privacy.html`);
   assert.ok(name.startsWith("rf-") && page.includes(`<code>${name}</code>`), `${name}: not on site/privacy.html`); // "rf-": what privacy.js deletes
   assert.ok(page.includes(`at most ${most}`), `at most ${most} photos: not on site/privacy.html`);

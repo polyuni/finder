@@ -108,13 +108,32 @@ const EDIT = {
   },
 
   "foodtrucks.json"(data) {
-    const t = fake("trucks"); if (!t) return;
-    const keys = Object.keys(data.trucks).slice(0, 4), places = Object.keys(data.places);
+    const t = fake("trucks"), look = fake("trucklook"); if (look) truckLook(data, look);
+    if (!t) return;
+    const keys = Object.keys(data.trucks).slice(0, 5), places = Object.keys(data.places);
     const at = (h) => hhmm(new Date(Math.min(+new Date(now()).setHours(23, 59, 0, 0), Math.max(+new Date(now()).setHours(0, 0, 0, 0), now() + h * HOUR))));
-    const [from, to] = t === "left" ? [at(-3), at(-1)] : t === "later" ? [at(1), at(3)] : [at(-1), at(2)];
-    data.visits = t === "none" ? [] : window3().flatMap((date) => keys.map((k, i) => ({ t: k, place: places[i % places.length], date, from, to, where: "", sold: t === "sold" })));
+    const [from, to] = t === "left" ? [at(-3), at(-0.5)] : t === "later" ? [at(1), at(3)] : [at(-1), at(2)];
+    const mark = { sold: { sold: true }, cancelled: { cancelled: true }, unsure: { unsure: "lectures" }, season: { off: "season" } }[t];
+    const visit = (date, k, i) => ({ t: k, place: places[i % places.length], pos: SPOTS[places[i % places.length]] || SPOTS.irchel, date, from, to, where: "", ...mark });
+    data.visits = t === "none" ? [] : window3().filter((d) => new Date(`${d}T12:00`).getDay() % 6).flatMap((date) => keys.map((k, i) => visit(date, k, i)));
+    data.season = { ...data.season, spans: truckSeason(t) };
   },
 };
+// Where the pretend trucks stand
+const SPOTS = { polyterrasse: [47.37617, 8.54671], "eth-zentrum": [47.37758, 8.54683], zb: [47.37411, 8.5452], hoenggerberg: [47.40781, 8.50838], irchel: [47.39751, 8.54932] };
+// ETH's season: all these days are in it, or it ended last week and begins again in three
+const truckSeason = (t) => {
+  const spans = t === "season" ? [[dayFrom(-100), dayFrom(-7)], [dayFrom(21), dayFrom(120)]] : [[dayFrom(-100), dayFrom(100)]];
+  return { Zentrum: spans, "Hönggerberg": spans };
+};
+// What is known about each truck: with a menu (made up), with one from long ago, or bare: no photo, logo, website or menu
+function truckLook(data, look) {
+  const dishes = [{ name: "Test bowl with tofu", price: "14.50", veg: "vegan" }, { name: "Test momo, spinach", price: "12", veg: "vegetarian" }, { name: "Test curry", price: "16.50" }, { name: "Dish of the week" }];
+  for (const t of Object.values(data.trucks)) {
+    for (const k of ["menu", "menuPage", ...(look === "bare" ? ["photos", "photosFrom", "logo", "web", "about", "pay", "tags"] : [])]) delete t[k];
+    if (look === "menu" || look === "oldmenu") Object.assign(t, { web: "https://example.com/", menu: { source: "https://example.com/menu", checked: dayFrom(look === "menu" ? -5 : -120), dishes } });
+  }
+}
 
 /* ---- Closures with an end date go into data/closures.txt, as real ones do ---- */
 // "Many places closed": four of ten study places, classrooms (whole buildings) and mensas, without a holiday. Not the food trucks: only
@@ -177,7 +196,7 @@ const brokenSource = () => {
 // Is anything about this file faked? If not, the app gets the real answer as it is.
 const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
   "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty"),
-  "rooms.json": fake("rooms"), "menus.json": fake("mensas") || fake("dishwhen"), "menu_history.json": fake("mensas") || fake("dishwhen"), "foodtrucks.json": fake("trucks"),
+  "rooms.json": fake("rooms"), "menus.json": fake("mensas") || fake("dishwhen"), "menu_history.json": fake("mensas") || fake("dishwhen"), "foodtrucks.json": fake("trucks") || fake("trucklook"),
   "closures.txt": dated("places") || dated("rooms") || dated("mensas") || (fake("closures") && fake("closures") !== "broken"),
 }[file];
 

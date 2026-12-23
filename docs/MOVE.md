@@ -110,7 +110,7 @@ All of this is **[owner]**, over SSH as a normal user with `sudo`.
 
 10. Both sites run now, and only you know the new address. Leave it for a few days.
     - **Every job:** `for j in live rooms health pull; do sudo systemctl start eth-room-finder-$j.service && echo "$j ok"; done` (the rooms take about 4 minutes), then `systemctl --failed` lists none of them. The health job fails on purpose once when something is old: `journalctl -u eth-room-finder-health -n 20` says what.
-    - **Pages:** Home, Study places, Classrooms, Mensa, Trends, Prediction, Settings, `/privacy.html`, `/wifi-test.html` (shows your IP address) and `/admin/closure.html`, on a phone and a computer, light and dark. The map at Zentrum, Hönggerberg and Irchel. Dish photos and food truck logos show.
+    - **Pages:** Home, Study places, Classrooms, Mensa, Trends, Prediction, Settings, `/privacy.html`, `/wifi-test.html` (shows your IP address) and `/admin/closure.html`, on a phone and a computer, light and dark. The map at Zentrum, Hönggerberg and Irchel. Dish photos and the photos and logos of the food trucks show.
     - **No blocked parts:** in the browser's console (F12) nothing about "Content Security Policy".
     - **Sync and ratings:** make a sync code on the old site, type it in on the new one, save a place, see it on the old one. Rate a dish and take the rating back.
     - **Data age:** Settings, About: "Last update run" is a minute or two old. After a night, Trends has the new day.
@@ -291,10 +291,10 @@ index a9e00bb..2229d8d 100644
  		# everything is small: re-check on every visit so a deploy or new data shows immediately
  		header Cache-Control "no-cache"
 -		# connect-src: (the old 2D map that loaded OpenFreeMap tiles is gone)
-+		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json, spaces.json, site/photos.js; connect-src: SYNC_URL in site/sync.js, PHOTO_SITES in site/sw.js
++		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json (and scripts/truck_info.json), spaces.json, site/photos.js; connect-src: SYNC_URL in site/sync.js, PHOTO_SITES in site/sw.js
  		header {
 -			Content-Security-Policy "default-src 'self'; img-src 'self' https://ethz.ch data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org"
-+			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com"
++			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com"
  			X-Content-Type-Options nosniff
  			Referrer-Policy strict-origin-when-cross-origin
  			X-Frame-Options SAMEORIGIN

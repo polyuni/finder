@@ -45,7 +45,7 @@ setLook();
     <h2>On your device</h2>
     <p>In the storage of this browser. It stays until you delete it. Some browsers also delete it by themselves when you haven’t been here for a while.</p>
     <ul class="prvlist">
-      <li><b>Favorites</b> Saved study places and classrooms, and your hearts and stars for dishes.</li>
+      <li><b>Favorites</b> Saved study places, classrooms and food trucks, and your hearts and stars for dishes.</li>
       <li><b>Settings</b> For example the theme, your home base, the price group, the map’s effects, and that you allowed your location (not where you were).</li>
       <li><b>Filters and searches</b> What you picked on each page, your filter profiles, and the last 6 things you opened from the search.</li>
       <li><b>Reminders</b> When the tour and “Add the app to your phone” were shown, and when you were last here, so that they don’t keep coming back.</li>
@@ -53,19 +53,19 @@ setLook();
       <li><b>Sync</b> Only with a sync code: the code, your last 20 changes, and those still waiting to be sent. “Stop syncing on this device” in Settings deletes this part.</li>
       <li data-buddy hidden><b>Study buddy</b> Your own link with its secret part, your name in it, and the links and names of the friends you added.</li>
       <li><b>Offline copy</b> The pages, pictures and numbers of this site that you opened, so that it also works without a connection. Newer ones replace them.</li>
-      <li><b>Photos</b> Photos of study places and dishes that you saw, and a few loaded ahead, so that they are there at once and aren’t sent again: at most 180. Those from the month before last are deleted.</li>
+      <li><b>Photos</b> Photos of study places, dishes and food trucks that you saw, and a few loaded ahead, so that they are there at once and aren’t sent again: at most 210. Those from the month before last are deleted.</li>
     </ul>
     <details>
       <summary>Names in the browser’s storage</summary>
       <p><b>Favorites</b> <code class="stored">favs</code> <code class="stored">dishes</code> <code class="stored">dishesAt</code> <code class="stored">dishSplit</code></p>
-      <p><b>Settings</b> <code class="stored">theme</code> <code class="stored">uni</code> <code class="stored">examMode</code> <code class="stored">priceGroup</code> <code class="stored">showTrucks</code> <code class="stored">truckOpen</code> <code class="stored">homeMode</code> <code class="stored">at</code> <code class="stored">geoOk</code> <code class="stored">snow</code> <code class="stored">weather</code> <code class="stored">seasons</code> <code class="stored">still</code> <code class="stored">trendWeekend</code></p>
+      <p><b>Settings</b> <code class="stored">theme</code> <code class="stored">uni</code> <code class="stored">examMode</code> <code class="stored">priceGroup</code> <code class="stored">showTrucks</code> <code class="stored">homeMode</code> <code class="stored">at</code> <code class="stored">geoOk</code> <code class="stored">snow</code> <code class="stored">weather</code> <code class="stored">seasons</code> <code class="stored">still</code> <code class="stored">trendWeekend</code></p>
       <p><b>Filters and searches</b> <code class="stored">spaceF</code> <code class="stored">roomF</code> <code class="stored">mensaHide</code> <code class="stored">sprof</code> <code class="stored">rprof</code> <code class="stored">mprof</code> <code class="stored">tprof</code> <code class="stored">ssort</code> <code class="stored">rsort</code> <code class="stored">msort</code> <code class="stored">mmv</code> <code class="stored">savedTab</code> <code class="stored">recent</code></p>
       <p><b>Reminders</b> <code class="stored">tour</code> <code class="stored">addApp</code></p>
       <p><b>Random number</b> <code class="stored">dev</code></p>
       <p><b>Sync</b> <code class="stored">syncCode</code> <code class="stored">syncedAt</code> <code class="stored">syncLog</code> <code class="stored">favsRev</code> <code class="stored">favsOps</code> <code class="stored">dishOps</code> <code class="stored">likesSeeded</code></p>
       <p data-buddy hidden><b>Study buddy</b> <code class="stored">buddyMe</code> <code class="stored">buddies</code></p>
       <p><b>Wi-Fi test page</b> <code class="stored">wifiTestSamples</code></p>
-      <p><b>From older versions of the site, not used any more</b> <code class="stored">compare</code> <code class="stored">digest</code> <code class="stored">emptiest</code> <code class="stored">favFirst</code> <code class="stored">filters</code> <code class="stored">geoAsked</code> <code class="stored">hidden</code> <code class="stored">home</code> <code class="stored">locate</code> <code class="stored">mLoose</code> <code class="stored">mProfile</code> <code class="stored">mProfiles</code> <code class="stored">mview</code> <code class="stored">rProfile</code> <code class="stored">sProfile</code> <code class="stored">startTab</code> <code class="stored">syncHint</code> <code class="stored">tab</code> <code class="stored">timetable</code> <code class="stored">trKind</code> <code class="stored">trPeriod</code> <code class="stored">weekSeen</code></p>
+      <p><b>From older versions of the site, not used any more</b> <code class="stored">compare</code> <code class="stored">digest</code> <code class="stored">emptiest</code> <code class="stored">favFirst</code> <code class="stored">filters</code> <code class="stored">geoAsked</code> <code class="stored">hidden</code> <code class="stored">home</code> <code class="stored">locate</code> <code class="stored">mLoose</code> <code class="stored">mProfile</code> <code class="stored">mProfiles</code> <code class="stored">mview</code> <code class="stored">rProfile</code> <code class="stored">sProfile</code> <code class="stored">truckOpen</code> <code class="stored">startTab</code> <code class="stored">syncHint</code> <code class="stored">tab</code> <code class="stored">timetable</code> <code class="stored">trKind</code> <code class="stored">trPeriod</code> <code class="stored">weekSeen</code></p>
       <p><b>Offline copy</b> <code>rf-v1</code></p>
       <p><b>Photos</b> <code>rf-photos-</code> and the month</p>
     </details>
@@ -86,7 +86,7 @@ setLook();
     <p>A small service of this site that runs at Cloudflare. It doesn’t keep your IP address or anything about your browser. Whoever runs this site can look at what it keeps.</p>
     <h3>Favorites with a sync code</h3>
     <dl>
-      <dt>What</dt><dd>Under your code: your saved places, your hearts and stars for dishes, and up to 30 earlier versions of your saved places.</dd>
+      <dt>What</dt><dd>Under your code: your saved places and food trucks, your hearts and stars for dishes, and up to 30 earlier versions of your saved places and food trucks.</dd>
       <dt>Who sees it</dt><dd>Anyone who knows the code can see and change it. So share it only with your own devices.</dd>
       <dt>How long</dt><dd>About 13 months after the last change.</dd>
       <dt>Delete</dt><dd>There is no button for it yet: “Stop syncing” only makes this device forget the code. To have it deleted earlier, write to the <a href="#contact">contact address</a> with your code.</dd>
@@ -123,7 +123,7 @@ setLook();
       <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
       <dt>Google</dt><dd>The same photos in full size, only if the small ones don’t load <span>storage.googleapis.com</span></dd>
-      <dt>Food trucks</dt><dd>Their logos, only if you switched on food trucks <span>www.food-trucks-deutschland.de, s3.eu-central-1.amazonaws.com</span></dd>
+      <dt>Food trucks</dt><dd>Their photos and logos, from Craftplaces, unless you switched the food trucks off <span>www.food-trucks-deutschland.de, s3.eu-central-1.amazonaws.com</span></dd>
     </dl>
     <p>Links to other sites are opened only when you tap them. “Directions” opens Google Maps with the place of the building, not with your location.</p>
   </section>

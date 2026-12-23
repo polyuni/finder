@@ -7,6 +7,7 @@ import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
 import * as mensa from "./mensa.js";
+import * as trucks from "./trucks.js";
 import { ALLERGENS, TRACES, allergenNote, isAllergenKey, keyOf, leftOut } from "./allergens.js";
 import { mensaPlan } from "./mensa-plan.js";
 import { dishWhen } from "./dish-when.js";
@@ -317,11 +318,12 @@ const closedShort = (c) => closedText({ ...c, why: "" }); // for the lists
 const opensLine = (c) => (c.reopen ? `<span class="opens">${esc(opensText(c))}</span>` : "");
 
 /* ---- Where things are: walking times from the building you're at (80 m a minute, paths 1.3× the straight line) ---- */
-const metres = (a, b) => {
-  const k = Math.PI / 180, p = D.b[a], q = D.b[b];
+const straight = (p, q) => {
+  const k = Math.PI / 180;
   if (!p || !q) return 9e9;
   return Math.hypot((q.y - p.y) * k, (q.x - p.x) * k * Math.cos(p.y * k)) * 6371000;
 };
+const metres = (a, b) => straight(D.b[a], D.b[b]);
 const walkMemo = {};
 const walk = (a, b) => (walkMemo[a + b] ??= a === b ? 1 : Math.max(1, Math.round((metres(a, b) * 1.3) / 80)));
 const freeTo = (r, t, day = 0) => { const x = r.x[day] || []; for (let i = 0; i < x.length; i += 2) { if (x[i + 1] <= t) continue; return x[i] <= t ? 0 : x[i]; } return CLOSE; };
@@ -388,6 +390,11 @@ const only = () => S.uni
 const bname = (b) => b === "HG" ? "ETH main building" : D.b[b]?.n || `Building ${b}`, btitle = (b) => b === "HG" || D.b[b]?.n ? `${b}, ${bname(b)}` : bname(b);
 const near = (b) => { const w = walk(S.at, b); return S.at === b ? "Same building" : w <= 30 ? `${w} min walk` : `${(metres(S.at, b) * 1.3 / 1000).toFixed(1)} km away`; };
 const dist = (b) => metres(S.at, b);
+// The same for a spot that isn't a building: { m: metres, text: "8 min", long: "8 min walk" }
+const awayTo = ([y, x]) => {
+  const m = straight(D.b[S.at], { y, x }), w = Math.max(1, Math.round((m * 1.3) / 80)), text = w <= 30 ? `${w} min` : `${(m * 1.3 / 1000).toFixed(1)} km`;
+  return { m, text, long: `${text} ${w <= 30 ? "walk" : "away"}` };
+};
 const level = (p) => p == null ? ["", ""] : p >= 97 ? ["full", "Full"] : p >= 80 ? ["full", "Almost full"] : p >= 50 ? ["busy", "Filling up"] : ["free", "Plenty of room"];
 const AREAS = [["ez", "ETH Zentrum"], ["hb", "Hönggerberg"], ["uz", "UZH Zentrum"], ["ir", "Irchel"], ["oe", "Oerlikon"]], AREA = Object.fromEntries(AREAS);
 const areaOf = (b) => ({ Zentrum: D.b[b]?.u === "eth" ? "ez" : "uz", "Hönggerberg": "hb", Irchel: "ir", Oerlikon: "oe" })[D.b[b]?.c];
@@ -913,12 +920,22 @@ const plates = (day, meal = S.meal) => {
 };
 // The mensas of this meal that fit the filters for places: all of them, also those that have nothing to show
 const mealMensas = () => D.mensas.filter((m) => m.meal === S.meal && ofUni(m) && !mxOut(m) && (!S.mra || areaOf(m.b) === S.mra) && (!S.mbf || m.b === S.mbf));
-const trucksOn = () => store.get("showTrucks", false);
-const truckList = () => {
-  if (!trucksOn() || !RAW.trucks) return [];
-  const day = D.days[S.md];
-  return mensa.truckVisits(RAW.trucks, { favOnly: false }, { uni: S.uni || "both", campuses: [], hide: mh(), q: "" }).filter((v) => v.date === day && (!S.mra || areaOf(RAW.trucks.places[v.place]?.building) === S.mra));
-};
+// The food trucks (trucks.js): on, unless somebody switched them off
+const trucksOn = () => store.get("showTrucks", true);
+// The campus and building its place counts as in the filters
+const truckArea = (p) => ({ Zentrum: p.uni === "eth" ? "ez" : "uz", "Hönggerberg": "hb", Irchel: "ir" })[p.campus], truckAt = (p) => p.building || "ZB";
+const noAllergens = () => algTag({ raw: {} }); // nobody publishes the allergens of the trucks
+trucks.startTrucks({
+  data: () => RAW.trucks, on: trucksOn, date: () => D.days[S.md], today: todayIso, meal: () => S.meal,
+  moment: () => ({ date: S.auto ? todayIso() : S.date, t: nowT() }),
+  filters: () => ({
+    uni: S.uni, hide: mh(), area: S.mra || (S.mbf ? areaOf(S.mbf) : ""),
+    inPlace: (p) => (!S.mra || truckArea(p) === S.mra) && (!S.mbf || truckAt(p) === S.mbf),
+  }),
+  closure: (v) => truckShut(v), closedUni: (uni, date) => closureOf(date, { b: "", uni }), closedTag: (c) => shutTag(c),
+  holiday: (uni, date) => holidayLine("trucks", uni, date),
+  heart: (...a) => heart(...a), isSaved: (key) => favs.has(key), away: awayTo, allergens: noAllergens, scrolling: () => scrolling(),
+});
 // Mensa: "Dishes only" (cards) or "Mensas" (one box per mensa that opens to its dishes)
 // Diet tag tone: fish blue, pork pink, other meat orange, everything else green
 const ttone = (k) => k === "fish" ? "t-fish" : k === "pork" ? "t-pork" : ["beef", "poultry", "game"].includes(k) ? "t-meat" : "";
@@ -1028,11 +1045,6 @@ const mensasRest = () => {
   L.sort(([a, c], [b, d]) => !!d.none - !!c.none || dist(a.b) - dist(b.b));
   return `<div class="head sec0"><h2>Without a menu ${dayWord(S.md)}</h2></div><section class="mbox on"><ul class="drows">${L.map(li).join("")}</ul></section>`;
 };
-const truckRow = (v) => {
-  const t = RAW.trucks.trucks[v.t], p = RAW.trucks.places[v.place], c = truckShut(v);
-  return `<li class="drow trk${c ? " off" : ""}"><span class="dp">${t.logo ? `<img src="${esc(t.logo)}" width="64" height="64" alt="" loading="lazy">` : `<span class="nopic">🚚</span>`}</span><div class="dn"><b>${esc(t.name)}</b>
-    <p>${esc(t.what || "")}${t.what ? ", " : ""}${esc(p?.name || v.where || "")}</p>${algTag({ raw: {} })}${c ? shutTag(c) : holidayLine("trucks", p?.uni, v.date)}</div>${c ? "" : `<div class="dr"><small>${esc(mensa.truckStatus(v, NOWD).text)}</small></div>`}</li>`;
-};
 R.mensa = () => {
   if (!RAW.menus) return `<div class="none-yet"><h2>The menus couldn’t be loaded</h2><p>Check your connection and try again.</p></div>`;
   const list = menu(S.md),
@@ -1042,13 +1054,12 @@ R.mensa = () => {
     ]).filter((x) => x[2].length), (x) => x[2].every(unsure), (a, b) => (S.msort === "rating" ? topRated(b[2]) - topRated(a[2]) : 0) || (S.msort === "fav"
       ? b[2].some((d) => me(d).fav) - a[2].some((d) => me(d).fav)
       : 0) || (S.msort === "cheap" ? Math.min(...a[2].map(cost)) - Math.min(...b[2].map(cost)) : 0) || dist(a[0].b) - dist(b[0].b)),
-    show = S.mmore ? M : M.slice(0, 8), T = closedLast(truckList(), truckShut, () => 0);
+    show = S.mmore ? M : M.slice(0, 8);
   S.mopen ??= new Set(M[0] ? [M[0][1]] : []);
   const body = mview() === "dishes" ? `<div class="grid dgrid">${closedLast(list.filter((d) => !d.w || d.pic), unsure, MSORT[S.msort] || MSORT.near).map(dcard).join("")}</div>`
     : `<div class="mv">${show.map(mensaBlock).join("")}${M.length > show.length ? `<p class="more"><button class="btn ghost" type="button" data-act="mmore" data-k="mmore">Show ${M.length - show.length} more mensas</button></p>` : ""}</div>`;
-  return `${M.length ? body : ""}
-    ${T.length ? `<div class="head sec0"><h2>Food trucks ${dayWord(S.md)}</h2><p>No menus or prices are published, only what they sell</p></div><section class="mbox on"><ul class="drows">${T.map(truckRow).join("")}</ul></section>` : ""}
-    ${M.length || T.length ? "" : noDishes()}
+  return `${M.length ? body : trucks.anyThere() ? "" : noDishes()}
+    ${trucks.sectionHtml(mview() === "dishes" ? "cards" : "rows", dayWord(S.md))}
     ${mensasRest()}`;
 };
 V.mensa = () => `<div class="wrap view">${ctlHead("mensa", WEEKEND() && S.auto ? wknote("Weekend: next week’s menus") : "", RAW.menus ? mensaTabs() : "")}${only()}<div id="res">${R.mensa()}</div></div>`;
@@ -1354,10 +1365,11 @@ V.saved = () => {
     E = RAW.menus ? D.dishes.filter((d) => D.days[d.i] >= todayIso() && me(d).fav).filter((d, i, A) => A.findIndex((x) => x.n === d.n && x.m === d.m) === i) : [];
   const names = [...Object.values(mensa.mine()), ...Object.values(store.get("dishesAt", {}))].filter((v) => v.fav).map((v) => v.name),
     off = [...new Set(names)].filter((n) => !E.some((d) => d.n === n));
-  const T = [["study", "Study places", P.length], ["rooms", "Classrooms", Q.length], ["dishes", "Dishes", E.length + off.length]].filter((x) => x[2]);
-  if (!T.length) return `<div class="wrap view"><div class="none-yet"><h2>Nothing saved yet</h2><p>Tap the heart on a study place, a classroom or a dish and it waits for you here, on all your synced devices.</p><a class="btn main" href="#study">Look at study places</a></div></div>`;
+  const T = [["study", "Study places", P.length], ["rooms", "Classrooms", Q.length], ["dishes", "Dishes", E.length + off.length], ["trucks", "Food trucks", trucks.savedTrucks().length]].filter((x) => x[2]);
+  if (!T.length) return `<div class="wrap view"><div class="none-yet"><h2>Nothing saved yet</h2><p>Tap the heart on a study place, a classroom, a dish or a food truck and it waits for you here, on all your synced devices.</p><a class="btn main" href="#study">Look at study places</a></div></div>`;
   if (!T.some((x) => x[0] === S.saved)) S.saved = T[0][0];
   const body = S.saved === "study" ? `<div class="grid">${P.map((s) => card(s, 1)).join("")}</div>` : S.saved === "rooms" ? `<section class="bld" style="margin:0"><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${Q.map((r) => row(r, Math.min(CLOSE - 30, roomT()), S.day)).join("")}</ul></section>`
+    : S.saved === "trucks" ? trucks.savedHtml()
     : `${E.length ? `<section class="bld" style="margin:0"><ul class="plain">${E.map((d) => plain(d, E.some((x) => x.pic)).replace("<p>", `<p>${D.days[d.i] === todayIso() ? "Today" : DAYNAMES[d.i]}, ${esc(D.mensas[d.m].n)}. `)).join("")}</ul></section>` : ""}${off.length ? `<div class="head sec0"><h2>Not on the menu this week</h2></div><section class="bld" style="margin:0"><ul class="mini2 pl">${off.map((n) => `<li><span>${esc(n)}</span><span class="r">♥</span></li>`).join("")}</ul></section>` : ""}`;
   return `<div class="wrap view"><div class="tune" style="margin:0 0 18px">${subs("Saved", "saved", T)}</div>${body}</div>`;
 };
@@ -1578,6 +1590,8 @@ const fit = (L) => {
     }
     : { x: 0, y: 0, d: 1800, az: 20, tilt: 46 };
 };
+// The view on one spot, for a food truck
+const closeTo = (pos) => { const [x, y] = edgeAt(...pos); return { x, y, d: 800, az: 20, tilt: 46 }; };
 let cardH = 92;
 const sizeMap = () => {
   const el = $("#gl");
@@ -1599,10 +1613,12 @@ const paintMap = (fresh) => {
   if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240);
   if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }
 };
+let truckPins = ""; // as they were drawn last
 const drawPins = () => {
   const el = $("#pins");
   if (!el) return;
-  el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotName(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + (door3
+  truckPins = S.mapk === "mensa" ? trucks.pinsHtml(S.mapc) : "";
+  el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotName(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + truckPins + (door3
     ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>`
     : "") + (buddy ? buddy.pins(S.mapc) : "");
   $$(".meter", el).forEach((m) => m.classList.add("in"));
@@ -1638,7 +1654,8 @@ const placePins = () => {
     if (x > -40 && y > -60 && x < innerWidth + 40 && y < innerHeight + 60) used.push([x - 22, y - (me.classList.contains("go") ? 96 : 62), x + 22, y + 4]);
   }
   if (buddy) buddy.placePins(el, spotAt, used);
-  const placed = pins.map((p) => [p, E3.at(p.dataset.pin)]).sort((a, b) => b[0].classList.contains("on") - a[0].classList.contains("on") || a[0].classList.contains("off") - b[0].classList.contains("off") || a[0].classList.contains("n") - b[0].classList.contains("n"));
+  const spotOn = (p) => (p.dataset.spot ? spotAt(...p.dataset.spot.split(",").map(Number)) : E3.at(p.dataset.pin));
+  const placed = pins.map((p) => [p, spotOn(p)]).sort((a, b) => b[0].classList.contains("on") - a[0].classList.contains("on") || a[0].classList.contains("off") - b[0].classList.contains("off") || a[0].classList.contains("n") - b[0].classList.contains("n"));
   const over = (B, q) => B.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]), lines = [];
   for (const [p, at] of placed) {
     if (!at) { p.hidden = true; continue; }
@@ -1657,6 +1674,7 @@ const placePins = () => {
     if (on && !pick) pick = [0, 0, [x - half, y - 51, x + half, y - 7]];
     p.classList.toggle("mini", !pick);
     p.classList.toggle("sh", !!pick && pick[0] !== 0);
+    p.classList.toggle("far", !!pick && pick[1] < -32); // above another label
     p.style.setProperty("--dx", `${pick ? pick[0].toFixed(0) : 0}px`);
     p.style.setProperty("--dy", `${pick ? pick[1] : 0}px`);
     if (pick) { used.push(pick[2]); lines.push(lead(...pick)); } else used.push([x - 9, y - 18, x + 9, y]);
@@ -1801,7 +1819,7 @@ const startMap = async () => {
     E3.o.calm = calm.matches;
     sizeMap();
     door3 = S.geo ? geoDoor() : homeDoor();
-    const b = S.mapb, view = fit(spots());
+    const b = S.mapb, spot = S.mapspot, view = spot ? closeTo(spot) : fit(spots()); S.mapspot = null;
     E3.fly(view, true);
     if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: view.d * 1.5, az: view.az - 34, tilt: 32 }); } else E3.up.value = 1;
     E3.way();
@@ -1816,6 +1834,7 @@ const startMap = async () => {
     loop3();
     force3 = 1;
     if (b) { const only = S.showOnly && smallMap(); pick(b, only ? "show" : "open"); }
+    if (spot && smallMap() && !mv.classList.contains("sidehid")) ACT.mhide($(".mhide")); // the panel would cover it
     S.showOnly = false;
   } catch (e) { if (run === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; console.warn(e); }
 };
@@ -1909,6 +1928,7 @@ const mapTime = () => {
     if (n) { n.className = pinClass(b); n.innerHTML = pinIn(b); $$(".meter", n).forEach((x) => x.classList.add("in")); }
   }
   if (S.mapb) { const u = $(`[data-li="${S.mapb}"] .mini2`); if (u) u.innerHTML = inside(S.mapb); }
+  if (E3?.q && S.mapk === "mensa" && trucks.pinsHtml(S.mapc) !== truckPins) drawPins();
   if (E3?.q) { paintMap(); wide3 = null; force3 = 1; E3.dirty = true; }
 };
 const hitAt = (x, y) => {
@@ -2215,7 +2235,9 @@ const DETAIL = {
   },
 };
 
-/* ---- Search: places, classrooms, dishes, mensas and buildings in one field ---- */
+DETAIL.truck = trucks.popupHtml;
+
+/* ---- Search: places, classrooms, dishes, mensas, food trucks and buildings in one field ---- */
 const plainText = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), tight = (s) => plainText(s).replace(/[^a-z0-9]/g, "");
 let INDEX = [];
 // The right side of a result: its value in the colour of its level, under a Closed badge when the place is closed
@@ -2248,6 +2270,7 @@ const index = () => {
     w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`,
     r: 2
   })),
+  ...trucks.searchEntries(hitEnd),
   ...D.rooms.map((r) => ({ h: `#room-${r.i}`, n: rname(r), s: `Classroom${r.s ? `, ${r.s} seats` : ""}`, e: () => roomEnd(r), ic: "board", b: r.b, u: r.uni, w: rname(r), r: 1 })),
   ...[...new Set([...D.spaces, ...D.rooms].map((x) => x.b))].map((b) => ({
     h: `#map-study-${b}`, n: btitle(b), s: `Building, ${D.b[b].c}`, e: () => hitEnd(near(b)), img: render3(b), ic: "pin", b, u: D.b[b].u,
@@ -2262,7 +2285,7 @@ const shows = (x) => !x.dish || fits(x.dish), later = (x) => !!x.dish && unsure(
 const lookUp = (q) => {
   const t = tight(q), W = plainText(q).split(/[^a-z0-9]+/).filter(Boolean); if (!t) return [];
   const all = (text) => W.every((w) => new RegExp(`(^|[^a-z0-9])${w}`).test(text));
-  const found = INDEX.filter((x) => !S.uni || x.u === S.uni).map((x) => {
+  const found = INDEX.filter((x) => !S.uni || x.u === S.uni || x.u === "both").map((x) => {
     const v = x.a === t || x.k === t ? 100 : x.a.startsWith(t) ? 70 : all(x.p) ? 55 : all(x.t) ? 35 : t.length > 2 && x.c.includes(t) ? 15 : 0;
     return [x, v && v + x.r];
   })
@@ -2297,7 +2320,7 @@ const fitHits = () => {
   const up = ask.classList.contains("float") || room >= want ? 0 : Math.max(0, Math.min(want - room, r.top - 84));
   if (up) scrollBy(0, up); hits.style.maxHeight = `${Math.round(Math.max(180, Math.min(430, room + up)))}px`;
 };
-const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? img(x.img, x.fb, "", true, 48, 48) : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small>${x.dish ? algTag(x.dish) : ""}</span>${x.e()}</li>`;
+const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? img(x.img, x.fb, "", true, 48, 48) : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small>${x.dish ? algTag(x.dish) : x.truck ? noAllergens() : ""}</span>${x.e()}</li>`;
 const showHits = () => {
   const typed = !!tight(q.value), groups = typed ? [["", lookUp(q.value)]] : ask.classList.contains("full") ? ideas() : [], was = !hits.hidden;
   found = groups.flatMap(([, L]) => L); on = typed && found.length ? 0 : -1; let i = 0;
@@ -2328,7 +2351,7 @@ $("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.curren
 /* ---- Details open out of the picture that was tapped (a slower, softer landing than before) ---- */
 const sheet = $("#sheet"), prefs = $("#prefs"), scope = $("#scope"), X0 = `<button class="close" type="button" data-act="close" aria-label="Close">${ic("x")}</button>`; let tapped = null;
 const openSheet = (kind, id) => {
-  const html = DETAIL[kind](kind === "bld" ? id : +id); if (!html) return false; const from = tapped?.isConnected ? tapped : null; tapped = null;
+  const html = DETAIL[kind](kind === "bld" || kind === "truck" ? id : +id); if (!html) return false; const from = tapped?.isConnected ? tapped : null; tapped = null;
   const put = () => {
     if (from) from.style.viewTransitionName = "";
     sheet.innerHTML = X0 + html;
@@ -2548,8 +2571,8 @@ const go = (h) => { if (location.hash === h) read(); else location.hash = h; };
 const read = () => {
   if (!META.loaded) return;
   if (location.hash === "#tour") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); ACT.tour(); return; }
-  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish|bld)-(\w+)$|^map-(study|rooms|mensa)-(\w+)$/);
-  if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms" }[m[2]]); if (openSheet(m[2], m[3])) return; }
+  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$/);
+  if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms", truck: "mensa" }[m[2]]); if (openSheet(m[2], m[3])) return; }
   if (sheet.open) sheet.close();
   
   if (m?.[4] && D.b[m[5]]) { S.mapk = m[4]; S.mapc = D.b[m[5]].c; S.mapb = m[5]; show("map"); return; }
@@ -2660,7 +2683,7 @@ const prefsHtml = () => {
   const sec = (id, h, body) => `<section class="pg" id="p${id}" data-pg="${id}"><div class="psh"><h3>${h}</h3></div>${body}</section>`;
   return `<div class="in pset" data-on="${pg}" tabindex="-1">${X0}<nav class="pnav"><h2 id="pt">Settings</h2>${PPAGES.filter(([k]) => (k !== "sync" || sync.SYNC_URL) && (k !== "buddy" || buddy)).map(([k, t, i]) => `<button type="button" data-act="ppage" data-v="${k}" aria-pressed="${pg === k}">${ic(i)}${t}</button>`).join("")}</nav><div class="pbody"><h2 class="pt2">Settings</h2><form method="dialog" onsubmit="return false">
   ${sec("look", "Appearance", `<small class="cap">LOOK</small><div class="scard">${srow("moon", "vi", "Theme", `<span class="seg" role="group" aria-label="Theme">${[["auto", "refresh", "Default"], ["light", "sun", "Light"], ["dark", "moon", "Dark"]].map(([v, i, t]) => `<button type="button" data-act="theme" data-v="${v}" aria-label="${t}" aria-pressed="${th === v}">${ic(i)}</button>`).join("")}</span>`)}</div>
-    <small class="cap">SHOW</small><div class="scard"><label class="srow"><span class="sic gr">${ic("book")}</span><span class="st"><b>Universities</b></span>${psel("uni", opt([["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni))}</label><label class="srow"><span class="sic vi">${ic("quiet")}</span><span class="st"><b>Exam mode</b><small>Quiet places first in the exam session</small></span>${psel("exam", opt([["auto", "Automatic"], ["on", "On"], ["off", "Off"]], S.exam))}</label><label class="srow"><span class="sic or">${ic("coin")}</span><span class="st"><b>Mensa prices for</b></span>${psel("pg", opt([[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg))}</label><label class="srow"><span class="sic or">${ic("fork")}</span><span class="st"><b>Food trucks with the mensas</b></span><input type="checkbox" class="switch" data-trucks${store.get("showTrucks", false) ? " checked" : ""}></label></div>
+    <small class="cap">SHOW</small><div class="scard"><label class="srow"><span class="sic gr">${ic("book")}</span><span class="st"><b>Universities</b></span>${psel("uni", opt([["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni))}</label><label class="srow"><span class="sic vi">${ic("quiet")}</span><span class="st"><b>Exam mode</b><small>Quiet places first in the exam session</small></span>${psel("exam", opt([["auto", "Automatic"], ["on", "On"], ["off", "Off"]], S.exam))}</label><label class="srow"><span class="sic or">${ic("coin")}</span><span class="st"><b>Mensa prices for</b></span>${psel("pg", opt([[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg))}</label><label class="srow"><span class="sic or">${ic("fork")}</span><span class="st"><b>Food trucks with the mensas</b></span><input type="checkbox" class="switch" data-trucks${trucksOn() ? " checked" : ""}></label></div>
     <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>`)}
   ${smallMap() ? sec("app", "Phone app", appRows()) : ""}
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
@@ -2776,6 +2799,14 @@ const ACT = {
   look(b) { look(document.documentElement.dataset.mode === "dark" ? "light" : "dark", b); },
   stroll, unpick() { pick(null); },
   stalehide() { S.staleHid = META.run || META.updated; stale(); },
+  truckmap(b) {
+    const spot = trucks.spotOf(b.dataset.v, b.dataset.date); if (!spot) return;
+    Object.assign(S, { mapk: "mensa", mapc: spot.campus, mapb: null, mapspot: spot.pos });
+    if (spot.date !== D.days[S.md]) putWhen(spot.date, spot.t); // so that its pin is there
+    if (sheet.open) sheet.close();
+    if (S.tab === "map") show("map"); else go("#map");
+  },
+  truckphoto: trucks.turnPhoto,
   showmap() { S.showOnly = smallMap(); if (sheet.open && !smallMap()) closeSheet(); },
   snow() {
     S.snow = !snowOn();
@@ -2983,9 +3014,9 @@ const play = (k) => {
   playT = setInterval(() => { if (!e.isConnected || +e.value >= +e.max) return stopPlay(); e.value = +e.value + +e.step; slide(e); }, 620);
 };
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("a[href^='#place-'],a[href^='#room-'],a[href^='#dish-']"); if (a) tapped = $("img", a.closest(".card,li,.li") || a);
+  const a = e.target.closest("a[href^='#place-'],a[href^='#room-'],a[href^='#dish-'],a[href^='#truck-']"); if (a) tapped = $("img", a.closest(".card,li,.li") || a);
   const mf = e.target.closest("[data-mfirst]"); if (mf) S.mfirst = +mf.dataset.mfirst;
-  const b = e.target.closest("[data-act],[data-sub],[data-tchip],[data-save],[data-dfav],[data-drate],[data-rate],[data-pin],[data-zoom],[data-hit],[data-hour],[data-wk],[data-lab],[data-msel]");
+  const b = e.target.closest("[data-act],[data-sub],[data-tchip],[data-save],[data-dfav],[data-drate],[data-rate],[data-pin],[data-zoom],[data-hit],[data-hour],[data-wk],[data-lab],[data-msel],[data-truck]");
   if (!b) return;
   const d = b.dataset;
   if (d.msel != null && !d.rate && !d.dfav) {
@@ -2997,6 +3028,10 @@ document.addEventListener("click", (e) => {
       $$(".drow.sel").forEach((r) => r.classList.remove("sel"));
       b.classList.add("sel");
     } else go(`#dish-${d.msel}`);
+    return;
+  }
+  if (d.truck) { // a row, or a pin that wasn't dragged
+    if (!e.target.closest("a") && !(e.detail && moved > 7 && b.matches(".pin"))) go(`#truck-${d.truck}`);
     return;
   }
   if (d.rate != null) { e.preventDefault(); if (d.rate) openScope(d.rate, "r", null); }
@@ -3060,7 +3095,11 @@ const fillCols = () => {
 document.addEventListener("change", (e) => {
   const k = e.target.dataset?.set, r = e.target.dataset?.range;
   if (r === "max" || (r === "t" && S.tab === "study")) { fill(1); numbers(); }
-  if (e.target.matches("[data-trucks]")) { store.set("showTrucks", e.target.checked); if (S.tab === "mensa") fill(); return; }
+  if (e.target.matches("[data-trucks]")) {
+    store.set("showTrucks", e.target.checked); index();
+    if (S.tab === "mensa") fill(); else if (S.tab === "map") mapTime();
+    return;
+  }
   if (e.target.matches("[data-traces]")) { setF("mensaHide", { ...mh(), [TRACES]: e.target.checked ? -1 : 0 }); if (S.tab === "mensa") fill(1); fsheetEdge("mensa"); return; }
   if (e.target.matches("[data-still]")) { if (e.target.checked !== S.still) ACT.still(); return; }
   if (!k) return;
@@ -3086,12 +3125,12 @@ addEventListener("resize", () => { pill(); if (S.tab === "map") { sizeMap(); for
 // a photo that doesn't load: a dish's as it was before it was made smaller, else its fallback (the model of the building), else nothing
 document.addEventListener("error", (e) => {
   const t = e.target;
-  if (t.tagName !== "IMG") return;
+  if (t.tagName !== "IMG" || trucks.picGone(t)) return;
   if (asItWas(t.src)) t.src = asItWas(t.src);
   else if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; }
   else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off");
   else if (t.closest(".dc .ph, .dp, .dd .xph")) t.outerHTML = noPic;
-  else if (t.closest(".hits")) t.outerHTML = `<span class="ic">${ic("fork")}</span>`; else if (t.closest(".scp")) t.outerHTML = ic("fork"); else t.style.visibility = "hidden";
+  else if (t.closest(".hits")) t.outerHTML = `<span class="ic">${ic(found[t.closest("[data-hit]")?.dataset.hit]?.ic || "fork")}</span>`; else if (t.closest(".scp")) t.outerHTML = ic("fork"); else t.style.visibility = "hidden";
 }, true);
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
@@ -3240,7 +3279,7 @@ const photosAhead = () => [
 // The servers of the photos the page starts with
 const photoServers = () => {
   const page = location.hash.slice(1);
-  if (/^(mensa|dish)/.test(page)) return ["https://idapps.ethz.ch", "https://app.food2050.ch"];
+  if (/^(mensa|dish|truck)/.test(page)) return ["https://idapps.ethz.ch", "https://app.food2050.ch"];
   return /^(home|study|place|$)/.test(page) ? [ETH] : [];
 };
 
