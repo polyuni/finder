@@ -67,7 +67,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |
 | No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |
 | Weather only for now | another time picked on the map | 3D map, Weather: Light rain, then Another day: Next weekday |
-| Photo missing: the building's model instead | photo doesn't load | Pictures: Photos on this page fail |
+| Photo missing: the building's model instead (also on the map), for a dish a plain tile | photo doesn't load | Pictures: Photos on this page fail |
 
 ### Empty lists
 
@@ -93,7 +93,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Exam mode switched on or off by hand | Settings, Appearance | Exam mode: On, Off |
 | Season effects switched off: the normal green map | Settings, Map | 3D map, Season effects |
 | Season in colors only, nothing falling | "reduce motion" on the device | You and your device, Reduce motion |
-| The map without street lights, platforms and shelters, vehicles, people, boats, petals and leaves, or snowmen and Christmas trees | | 3D map, Leave out |
+| The map without street lights, platforms and shelters, vehicles, people, boats, petals and leaves, or snowmen and Christmas trees, on every campus | | 3D map, Leave out |
 | Banner on Home, strip on Classrooms and Map | first visits, phone | Add to phone: First visit |
 | Pop-up an hour after closing it, after a day away | last visit, last closed | Add to phone: Dismissed 1 hour ago, 1 day away |
 | Nothing shown in the installed app | installed | Add to phone: Installed |
