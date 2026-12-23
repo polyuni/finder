@@ -20,6 +20,10 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Classrooms closed at night, "Buildings are closing" | before 7:00, from 22:00 | Clock: Outside opening hours |
 | Place closed by its opening hours | outside its hours | Clock: Outside opening hours |
 | "Closed until 3 Jan · Christmas" on ETH's places and classrooms, grey labels with the date on the map; closed ones last in every list and in no suggestion | `closures.txt` (with the ETH lines of `special_days.txt`) | Clock: Closure day |
+| Exam mode: "Exam session: quiet places first" under the title of Study places, sorted by "Quiet first" (on the map too), "Exam session" at the week on the Trends page | the day shown is in an exam session of `periods.txt`, with "Automatic" in Settings | Clock: Exam session day; or You and your device, Exam mode: On |
+| The same while planning: an exam day picked, seen from today | an exam day picked | Another day: An exam day (planning ahead) |
+| "Exam hours 09:00 to 17:00" on a card, more hours in the popup of a place | `exam_hours.txt` | Clock: Exam session, Saturday (ETH Mathematics Library); or Data, Exam hours: Some places open longer |
+| "Lernphase" at the week on the Trends page | a Lernphase week shown | Clock: 13 Jan 2027 |
 | The same on another day, while today is open | a closure day picked | Clock: 23 Dec 2026, then Another day: Next weekday |
 | "Go now", "Full now", "usually room again from …" | time of day and forecast | Clock; Forecast: Usually full |
 | Measured, forecast and "Now" in the charts | time of day | Clock |
@@ -55,6 +59,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Food trucks: open until, times, "was here", "sold out", none | plan and time | Food trucks (also turns their switch on) |
 | "Usually full", "Fills up today", no usual level | forecast | Forecast |
 | "Certainty 88%" and "From 12 past days" on the Trends page (big number, calmest day) | how many past days the forecast has and how alike they are (`scripts/certainty.py`) | Certainty: High |
+| "including non-exam days" | an exam day shown whose level still needs Lernphase and semester days | Clock: Exam session day |
 | "including normal-period days", "other weekdays" and "early", under the best picks too | fewer than 4 days of that weekday in the current period, e.g. at the start of the Lernphase | Certainty: Mixed, Early |
 | "Certainty –" | less than one full day | Certainty: Not known |
 | Everyone's stars, "Rate" | ratings of the sync service | Everyone's ratings |
@@ -85,6 +90,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
 | "The 3D model can't be shown" | no WebGL | You and your device, 3D map: Can't be shown |
 | Weather effects switched off | Settings, Map; off by itself with "reduce motion" | 3D map, Weather effects |
+| Exam mode switched on or off by hand | Settings, Appearance | Exam mode: On, Off |
 | Season effects switched off: the normal green map | Settings, Map | 3D map, Season effects |
 | Season in colors only, nothing falling | "reduce motion" on the device | You and your device, Reduce motion |
 | The map without street lights, platforms and shelters, vehicles, people, boats, or petals and leaves | | 3D map, Leave out |
