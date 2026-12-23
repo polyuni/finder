@@ -53,6 +53,11 @@ async function part(name, step) {
     await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); document.querySelector("#bsheet .mpx, #bsheet [data-act=sheetx]")?.click(); document.querySelector("#bsback")?.click(); });
     if (await page.locator("#testbtn").isVisible()) await page.evaluate(() => document.querySelector("#testbtn").click());
   };
+  // one of the panel's clock buttons: "noon" is noon on the next normal weekday, "now" the real time again
+  const setClock = async (k) => {
+    await openPanel(); await page.evaluate((x) => document.querySelector(`[data-tclock="${x}"]`).click(), k); await page.waitForTimeout(900);
+    await page.waitForFunction((on) => !!document.querySelector('#testpanel [data-toff="clock"]') === on, k !== "now");
+  };
   const shot = async (id) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}-${id}.png`) }); };
 
   const half = (L) => L.filter((_, i) => i % 2 === (step.endsWith("2") ? 1 : 0)); // the two halves run side by side
@@ -97,6 +102,8 @@ async function part(name, step) {
   await page.goto(`${URL0}#study`); await openPanel();
   for (const id of share(await page.$$eval("[data-tset]", (L) => L.map((e) => [e.dataset.tset, e.options.length])))) {
     const values = await page.$eval(`[data-tset="${id}"]`, (e) => [...e.options].map((o) => o.value).filter(Boolean));
+    // its checks need a weekday at noon: "except" opens HG from 10:00 to 16:00, "holiday" is only today, and at the weekend the pages show Monday
+    if (id === "closures") { where = `${name}, clock for Closures`; await setClock("noon"); }
     for (const v of [...(id === "location" ? values.slice(0, 5) : values), ""]) {
       where = `${name}, ${await page.$eval(`[data-tset="${id}"]`, (e) => e.closest("label").querySelector("span").textContent)} = ${v || "real"}`;
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
@@ -137,11 +144,12 @@ async function part(name, step) {
       }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
     }
+    if (id === "closures") await setClock("now");
   }
   }
   if (step === "clock") {
   for (const k of await page.$$eval("[data-tclock]", (L) => L.map((e) => e.dataset.tclock))) {
-    where = `${name}, clock = ${k}`; await openPanel(); await page.evaluate((x) => document.querySelector(`[data-tclock="${x}"]`).click(), k); await page.waitForTimeout(900);
+    where = `${name}, clock = ${k}`; await setClock(k);
     for (const h of ["#rooms", "#mensa", "#trends", ...(k === "closure" ? ["#map"] : []), "#study"]) await goTo(h, h === "#map" ? 700 : 150);
     const [t, u] = await page.evaluate(async () => { const a = testMode.now(); await new Promise((ok) => setTimeout(ok, 300)); return [a, testMode.now()]; });
     check(u - t >= 250, `${where}: the clock stands still`); count++;
@@ -171,7 +179,7 @@ async function part(name, step) {
   }
   }
   if (step.startsWith("buttons")) {
-  await openPanel(); await page.evaluate(() => document.querySelector('[data-tclock="noon"]').click()); await page.waitForTimeout(800);
+  await setClock("noon");
   for (const id of half(await page.$$eval("[data-tfire]", (L) => L.map((e) => e.dataset.tfire)))) {
     where = `${name}, button ${id}`; await openPanel(); await page.evaluate((x) => document.querySelector(`[data-tfire="${x}"]`).click(), id); await page.waitForTimeout(500);
     const look = () => page.evaluate(() => [document.querySelector("dialog[open]")?.id, document.querySelector("#bsheet")?.className, document.querySelector("#dmenu") && "menu", document.querySelector("#stale:popover-open") && "bell", document.querySelector("#toast.on")?.textContent, document.querySelector("#main .none-yet h2, #hits .none, #mlist .li.on b")?.textContent, document.querySelector("#nowBtn:not([hidden])") && "back to now"].filter(Boolean).join(" + "));
