@@ -291,10 +291,10 @@ index a9e00bb..2229d8d 100644
  		# everything is small: re-check on every visit so a deploy or new data shows immediately
  		header Cache-Control "no-cache"
 -		# connect-src: (the old 2D map that loaded OpenFreeMap tiles is gone)
-+		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json, spaces.json; connect-src: SYNC_URL in site/sync.js
++		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json, spaces.json, site/photos.js; connect-src: SYNC_URL in site/sync.js
  		header {
 -			Content-Security-Policy "default-src 'self'; img-src 'self' https://ethz.ch data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org"
-+			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL"
++			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL"
  			X-Content-Type-Options nosniff
  			Referrer-Policy strict-origin-when-cross-origin
  			X-Frame-Options SAMEORIGIN
@@ -637,7 +637,7 @@ index d195185..dddf76a 100644
 +      <dt>This site’s own server</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. It runs on a rented machine at HOSTER, COUNTRY. It keeps no list of visits. Only when something fails, the error can stay in its log for a while, with the IP address.</dd>
        <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings, on every visit and every 10 minutes while it is open, and what you sync or rate. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
        <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
-       <dt>Google</dt><dd>Photos of dishes at other mensas <span>storage.googleapis.com</span></dd>
+       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
 @@ -127,7 +127,7 @@ setLook();
  
    <section class="panel">

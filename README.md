@@ -66,6 +66,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
+                      photos.js: the photos: smaller ones where the server has them
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       privacy.html (privacy.js, privacy.css): the privacy page
@@ -78,7 +79,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_testmode.mjs, test_tour.mjs, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_photos.mjs, test_testmode.mjs, test_tour.mjs, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -175,6 +176,10 @@ What the page shows, from top to bottom:
 
 **Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data is always asked for, and only sent again when it has changed.
 
+**Photos** (`site/photos.js`): the photos of study places and dishes come from ETH's and the mensas' servers.
+
+- **Small:** UZH's kitchens upload photos of up to 8 MB. The site asks FOOD2050's own image service (`app.food2050.ch/_next/image`) for them 750 px wide on a phone and 1080 px elsewhere, about 10 to 50 KB. If that service doesn't answer, the full photo is loaded. ETH's two servers have one size only.
+
 ## Privacy page
 
 `site/privacy.html` (footer, and Settings, About) says what is kept, where, for how long and how to delete it: on the device, on the sync service, and which other servers a browser asks. Change it, and its date, together with the code:
@@ -245,6 +250,7 @@ python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
+node scripts/test_photos.mjs             # smaller photos
 node scripts/check_paths.mjs             # 3D map: nothing drives or walks through walls, water, the ground or each other
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
