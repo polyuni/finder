@@ -41,10 +41,11 @@ const PARTS = {
   people: ({ life }) => [life.people, ...life.extra.map((x) => x.people)].flatMap((p) => [p?.folk, p?.hats]),
   boats: ({ life }) => life.boats,
   falling: ({ life }) => life.extra.map((x) => x.points),
+  snowmen: ({ life }) => life.extra.flatMap((x) => x.meshes),
 };
 export function leaveOut(app) {
   const q = app.map3d()?.q; if (!q?.life) return;
   for (const [k, list] of Object.entries(PARTS)) for (const m of list(q)) m?.layers.set(k === fake("parts") ? 1 : 0);
   q.lamps.lit.value = fake("parts") === "lamps" ? 0 : 1; // the light on the ground is part of the ground
-  app.map3d().dirty = true;
+  app.map3d().R.shadowMap.needsUpdate = app.map3d().dirty = true;
 }

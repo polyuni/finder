@@ -86,7 +86,7 @@ export const CONTROLS = [
   { id: "seasonfx", label: "Season effects", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: seasonEffects, hint: "Off only shows with the season on Auto." },
   { id: "sun", label: "Sun", options: [["", "Real (by the clock)"], ["midday", "Midday"], ["low", "Low, before sunset"], ["dusk", "Dusk"], ["night", "Night"]], then: (app) => app.showWhen() },
   { id: "lights", label: "Street lights and lit windows", options: [["", "Real (from sunset)"], ["on", "On"], ["off", "Off"]], then: (app) => app.showWhen() },
-  { id: "parts", label: "Leave out", options: [["", "Nothing"], ["lamps", "Street lights"], ["stops", "Platforms and shelters"], ["vehicles", "Trams, trains, buses"], ["people", "People"], ["boats", "Boats"], ["falling", "Petals and leaves"]], then: leaveOut },
+  { id: "parts", label: "Leave out", options: [["", "Nothing"], ["lamps", "Street lights"], ["stops", "Platforms and shelters"], ["vehicles", "Trams, trains, buses"], ["people", "People"], ["boats", "Boats"], ["falling", "Petals and leaves"], ["snowmen", "Snowmen and Christmas trees"]], then: leaveOut },
 
   { group: "You and your device" },
   { id: "location", label: "Location", options: placesToBe, then: located },

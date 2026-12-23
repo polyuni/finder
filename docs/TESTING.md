@@ -93,7 +93,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Exam mode switched on or off by hand | Settings, Appearance | Exam mode: On, Off |
 | Season effects switched off: the normal green map | Settings, Map | 3D map, Season effects |
 | Season in colors only, nothing falling | "reduce motion" on the device | You and your device, Reduce motion |
-| The map without street lights, platforms and shelters, vehicles, people, boats, or petals and leaves | | 3D map, Leave out |
+| The map without street lights, platforms and shelters, vehicles, people, boats, petals and leaves, or snowmen and Christmas trees | | 3D map, Leave out |
 | Banner on Home, strip on Classrooms and Map | first visits, phone | Add to phone: First visit |
 | Pop-up an hour after closing it, after a day away | last visit, last closed | Add to phone: Dismissed 1 hour ago, 1 day away |
 | Nothing shown in the installed app | installed | Add to phone: Installed |
@@ -117,7 +117,7 @@ All seasons and events are one list, `SEASONS` in `site/seasons.js`. The map sho
 
 | `?season=` | Days | On the map |
 |---|---|---|
-| `winter` | 1 Dec to 28/29 Feb | snow, Christmas trees, snowmen; snow falls when nothing is measured |
+| `winter` | 1 Dec to 28/29 Feb | snow, and near the buildings snowmen and half as many Christmas trees, fewer on a phone; snow falls when nothing is measured |
 | `early-spring` | 1 to 14 Mar | light green trees |
 | `spring` | 15 Mar to 30 Apr | pink and white blossom between green trees, a few petals falling |
 | `late-spring` | May | fresh light green |
