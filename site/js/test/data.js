@@ -46,6 +46,11 @@ const SURE = {
   mixed: { certainty: 37, n: 8, neff: 4, basis: "days", mixed: true },
   none: { certainty: null, n: 1, neff: .5, basis: "weekday", mixed: true },
 };
+// Each dish of a mensa only on its first day, so no published menu has it again
+const onlyOnce = (dishes) => {
+  const seen = new Set(), key = (d) => `${d.m}|${d.key}`;
+  return dishes.filter((d) => !seen.has(key(d)) && seen.add(key(d)));
+};
 const EDIT = {
   "availability.json"(data) {
     const p = fake("places"), pct = LEVEL[p]; if (!p || dated("places")) return;
@@ -79,6 +84,7 @@ const EDIT = {
   /* ---- Mensas ---- */
   "menus.json"(data) {
     const a = fake("allergens"), m = fake("mensas");
+    if (["due", "first"].includes(fake("dishwhen"))) data.dishes = onlyOnce(data.dishes);
     if (a === "none") for (const d of data.dishes) { delete d.allerg; delete d.trace; }
     if (a === "new") for (const d of data.dishes) d.allerg = [...(d.allerg || []), "New name"];
     if (!m) return;
@@ -93,7 +99,13 @@ const EDIT = {
     const best = Object.values(on).sort((a, b) => b.length - a.length)[0] || [];
     data.dishes = days.flatMap((date) => best.map((d) => ({ ...d, date })));
   },
-  "menu_history.json"(data) { if (fake("mensas") && fake("mensas") !== "open") for (const k of Object.keys(data)) delete data[k]; },
+  "menu_history.json"(data) {
+    if (fake("mensas") && fake("mensas") !== "open") for (const k of Object.keys(data)) delete data[k];
+    const w = fake("dishwhen"); if (!w) return;
+    const ago = { due: [42, 21], first: [] }[w], old = { 42: dayFrom(-42), 21: dayFrom(-21) };
+    for (const [k, seen] of Object.entries(data)) if (Array.isArray(seen)) data[k] = ago.flatMap((n) => seen.slice(0, 1).map(([, m, name]) => [old[n], m, name]));
+    data["a dish long ago"] = [[old[42], "", ""]]; // the history has a first day
+  },
 
   "foodtrucks.json"(data) {
     const t = fake("trucks"); if (!t) return;
@@ -165,7 +177,7 @@ const brokenSource = () => {
 // Is anything about this file faked? If not, the app gets the real answer as it is.
 const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
   "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty"),
-  "rooms.json": fake("rooms"), "menus.json": fake("mensas"), "menu_history.json": fake("mensas"), "foodtrucks.json": fake("trucks"),
+  "rooms.json": fake("rooms"), "menus.json": fake("mensas") || fake("dishwhen"), "menu_history.json": fake("mensas") || fake("dishwhen"), "foodtrucks.json": fake("trucks"),
   "closures.txt": dated("places") || dated("rooms") || dated("mensas") || (fake("closures") && fake("closures") !== "broken"),
 }[file];
 

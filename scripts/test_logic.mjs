@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, openingOn, hoursMayDiffer, MANY_CLOSED, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { mensaPlan } from "../site/mensa-plan.js";
+import { dishWhen } from "../site/dish-when.js";
 import { popupDue } from "../site/addapp.js";
 import { tourDue, visited } from "../site/tour-due.js";
 import { closureLine, issueUrl, missing } from "../site/admin/closure-line.js";
@@ -387,6 +388,13 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.equal(said(plan("", serves("2026-12-07")), "eth:1:lunch", day), "Closed"); // nobody knows yet
   assert.equal(said(plan("2026-12-12 2026-12-20 ETH reason=holiday", serves("2026-12-07")), "eth:1:lunch", day), "Closed until 20 Dec");
   // nothing loaded, or an older file without "official" and "days": the days with dishes count
+  // the days a mensa has a dish: from the history and the published menus, not on a closed day, not at another mensa
+  const past = { goose: [["2026-12-01", "eth:1:lunch", "Goose"], ["2026-12-02", "eth:2:lunch", "Goose"]] }, goose = (k) => k === "goose";
+  assert.deepEqual(plan("", { history: past }).dates("eth:1:lunch", goose), ["2026-12-01"]);
+  assert.deepEqual(plan("2026-12-01 ETH reason=holiday", { history: past }).dates("eth:1:lunch", goose), []);
+  assert.deepEqual(plan().dates("eth:1:lunch", (k) => k === "eth:1:lunch"), week);
+  assert.equal(plan("", { history: past }).since, "2026-12-01"); assert.equal(plan().since, null);
+
   const empty = mensaPlan({ menus: null, history: null, today: day, closed: () => null, opening: () => null, normal: () => true });
   assert.deepEqual(empty.menu(day), { list: [], predicted: false });
   const old = menus(); for (const m of Object.values(old.mensas)) { delete m.official; delete m.days; }
@@ -625,5 +633,26 @@ assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(force
   const asked = [...read("site/index.html").matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort();
   assert.ok(imported.length > 5); assert.deepEqual(asked, imported, "site/index.html: modulepreload");
   assert.match(read(".github/workflows/update.yml"), /rel=\\"modulepreload\\"/);
+}
+{ // When a dish is on (site/dish-when.js). Today is Wednesday 9 Dec 2026, the menus are out until 20 Dec
+  const ask = (days, more = {}) => dishWhen({ days, date: "2026-12-09", today: "2026-12-09", open: () => true, isOut: (w) => w <= "2026-12-14", ...more });
+  // published: a fact, never a prediction
+  let w = ask(["2026-11-25", "2026-12-09", "2026-12-17"]); assert.deepEqual([w.next, w.due, w.last], ["2026-12-17", null, "2026-11-25"]);
+  // not published: the week it is due in, never one whose menu is out
+  w = ask(["2026-10-28", "2026-11-18", "2026-12-09"]); assert.deepEqual([w.next, w.due, w.last, w.every], [null, "2026-12-28", "2026-11-18", 3]);
+  assert.equal(ask(["2026-12-02", "2026-12-09"]).due, "2026-12-21");
+  // served once: the first time, nothing to predict from. All days of one week are still one time
+  for (const days of [["2026-12-09"], ["2026-12-07", "2026-12-08", "2026-12-09"]]) { w = ask(days); assert.deepEqual([w.next, w.due, w.every], [null, null, null]); }
+  assert.equal(ask(["2026-12-09"]).last, null);
+  // a dish that didn't come back when it was due isn't predicted any more
+  assert.equal(ask(["2026-11-16", "2026-11-23"], { date: null }).due, null);
+  // closed weeks don't count, and nothing is predicted in one
+  const open = (week) => !["2026-12-21", "2026-12-28"].includes(week);
+  assert.equal(ask(["2026-12-02", "2026-12-09"], { open }).due, "2027-01-04");
+  assert.equal(ask(["2026-12-16", "2027-01-06"], { open }).every, 1);
+  // the popup of a past or a predicted day looks from today; the one of a coming day looks from that day
+  w = ask(["2026-12-07", "2026-12-09"], { date: "2026-12-07" }); assert.deepEqual([w.next, w.last], ["2026-12-09", "2026-12-07"]);
+  w = ask(["2026-12-09", "2026-12-15", "2026-12-16"], { date: "2026-12-15" }); assert.deepEqual([w.next, w.last], ["2026-12-16", "2026-12-09"]);
+  assert.ok(ask(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"]).daily);
 }
 console.log("logic ok");

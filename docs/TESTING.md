@@ -83,6 +83,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 
 | Feature | Trigger | Test control |
 |---|---|---|
+| "When it's on" in a dish's popup: "On the menu" (published) or "Prediction", the last time, how often | `menus.json`, `menu_history.json` | Dish: when it's on. Prediction; First time |
 | "Allergens not known" on a dish, after the others (Mensa, map, search, start page) | an allergen left out in the filters; no allergens in `menus.json`, or a name that `site/allergens.js` doesn't have | Allergens: Not given, A name nobody knows |
 | "No study place fits", "No classroom fits", "Nothing like that today" | filters | Empty lists (My filters again: undo) |
 | "Nothing was counted that long" (Trends) | filters | Empty lists: Trends |
