@@ -38,6 +38,7 @@ Every tab has the same filter row: ★, one quick toggle (Classrooms: Free now; 
 - **Study spaces**: live occupancy, a forecast of how busy each one usually is (tap a space, pick any weekday), opening hours (including 24/7 access with an ETH card), sockets, noise level, food nearby.
 - **Free rooms**: "free until 14:15" or "busy, free from 13:00", with a bar of the day's bookings (tap a room for the full schedule) and a warning when a room gets booked soon after you'd arrive. Pick any day and time in the next week. Free means unbooked, not necessarily empty.
 - **Map**: a 3D map of the campus with a pin per building (live occupancy, free rooms or mensas), the buildings colored by how full they are; light, unless Dark is chosen in Settings. It follows the season of the day shown (`site/seasons.js`): snow in winter, blossom and falling petals in spring, dark green trees, warmer light and more life by the lake in summer, colored and falling leaves in autumn, bare trees at the end of November. Settings → Map → Season effects switches that off (a normal green map); with "reduce motion" on the device only the colors change. `?season=autumn` in the address shows one on any day (`winter`, `early-spring`, `spring`, `late-spring`, `summer`, `early-autumn`, `autumn`, `late-autumn`, `none`: [what they look like](docs/TESTING.md#seasons)). The sun stands where it really is at the shown time, street lights come on at dusk, and for the current half hour the map shows rain and snow as measured (Settings → Map → Weather effects); a small box says what the weather is like. Map data © OpenStreetMap contributors, tiles from [OpenFreeMap](https://openfreemap.org).
+- **Outside** (the button at the top right of the map): switches for velo parking, fountains, and shared bikes and scooters, all off at first. Small pins, close ones joined into one with a number, always under the labels of the buildings; a tap opens the popup with the details, the walk and "Route". With velo parking on, a building's popup has a line like "Velo parking: 2 min, 40 places". Bikes and scooters are live and say how old the data is; after 15 minutes they are "Not live", without numbers. Nothing of this is loaded while every switch is off (`site/js/outdoor/`).
 - **Near me**: uses your browser's location. Distances are computed on your device, and your location never reaches the server.
 
 ## How it works
@@ -55,7 +56,8 @@ There's no backend. The site is plain static files, and two systemd timers on th
 | Mensa menus with photos (ETH) | ETH's menu service (`idapps.ethz.ch/cookpit-pub-services/v1/weeklyrotas`, the one ethz.ch's mensa pages use), this week and next, with each day's official lunch and dinner hours (a day it doesn't list: closed). The buildings follow its `facilities` list; `scripts/fetch_menus.py` → `menus.json`, plus `menu_history.json` for how often a dish comes back | every 3 hours |
 | Mensa menus with photos (UZH: Obere and Untere Mensa, Platte 14, Mensa Irchel) | FOOD2050's public menu pages (`app.food2050.ch/de/zfv/…/menu/week/…`, the plans embedded on zfv.ch's mensa pages), read from the page's React server component data (`scripts/rsc.py`). Their hours are zfv.ch's, by period (`UZH_LECTURES` / `UZH_BREAKS` in `fetch_menus.py`, from uzh.ch's semester dates; update once a year): Untere Mensa dinner and Obere Mensa only in the lecture period, all closed at weekends and over Christmas; each dish's own page adds the photo, prices, allergens and nutrition, kept in `uzh_dishes.json` so a run only loads new ones | every 3 hours |
 | Food trucks on campus (ETH Polyterrasse, ETH Zentrum, Zentralbibliothek, ETH Hönggerberg, UZH Irchel), the next 7 days | Craftplaces' API (`api.craftplaces.com/api/v1/dip/<key>/week`, one key per point, in the `CRAFTPLACES_DIPS` secret: "polyterrasse=…,hoenggerberg=…,irchel=…"): visits with exact positions, cancellations, payments, food tags. foodtrucks-schweiz.ch's public location pages (`/trucks/location/zuerich-polyterrasse`, `…/zuerich-hoenggerberg`, `…/zuerich-uni-irchel`) add each truck's description and photos, and give the schedule when the secret is missing or the API doesn't answer (without the trucks at the Zentralbibliothek and in front of CLA). ETH's season (first and last day, vendors) comes from its [street food page](https://ethz.ch/en/campus/getting-to-know/cafes-restaurants-shops/gastronomy/street-food.html), else the last known dates count (`scripts/truck_season.py`); at Irchel the trucks are "not confirmed" in the lecture-free time. By hand: websites in `scripts/truck_links.txt`; menus, photos and food tags with their source in `scripts/truck_info.json`. `scripts/fetch_foodtrucks.py` → `foodtrucks.json` | every 3 hours |
-
+| Velo parking and fountains, up to 400 m from a building of the site | the City of Zurich's open data, [Zweiradparkierung](https://www.stadt-zuerich.ch/geodaten/download/Zweiradparkierung) (without the spaces only for motorbikes) and [Brunnen](https://www.stadt-zuerich.ch/geodaten/download/Brunnen), as a download or else as WFS; velo parking on university ground that the city doesn't list from OpenStreetMap (`overpass-api.de`). `scripts/fetch_outdoor.py` → `outdoor.json`; what doesn't answer keeps its last list | once a week at most |
+| Shared bikes and scooters | [sharedmobility.ch](https://github.com/SFOE/sharedmobility), open data of the Swiss Federal Office of Energy, asked by the visitor's browser itself, always with the fixed centre of the campus shown (`CENTRES` in `site/js/outdoor/sharing.js`), never with a position. Its list of providers says how old each one's data is: some are hours behind. It has no free places, battery or range | at most every minute, while the switch is on and the map in view |
 | Closures: public holidays, the holidays of ETH and UZH | worked out from the date of Easter; ETH's academic calendar (`idapps.ethz.ch/pcm-pub-services/v2/entries`); UZH's list of opening hours on holidays (`uzh.ch/de/explore/info/hours/holidays.html`); the tables of the ETH Library (`library.ethz.ch`, Special opening hours), the Mathematics Library (`math.ethz.ch/library/opening-hours.html`) and the Zentralbibliothek (`zb.uzh.ch/de/ueber-uns/kontakt`). `scripts/auto_closures.py` → `closures_auto.txt`, `closures_auto.json`, see [Closures](#closures) | once a day |
 | Weather right now, for the 3D map: temperature, rain, sunshine, radiation, humidity, wind | MeteoSwiss' open data (`data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv`), station Zürich / Fluntern (SMA), for the Hönggerberg Zürich / Affoltern (REH) if it is listed. `scripts/fetch_weather.py` → `weather.json`; clear, cloudy, rain, snow and (a guess) fog are derived from the measurements there | every 10 minutes |
 
@@ -97,6 +99,9 @@ site/                 index.html: the page with the header, the search, the icon
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
                       trees.js (tree colors, bare trees), falling.js (petals, leaves), lakeside.js (summer by the lake),
                       snowmen.js (snowmen and Christmas trees), geometry.js and mesh.js (helpers)
+                      js/outdoor/: "Outside" on the map, loaded only when a switch is on. main.js (the switches, what is loaded when), data.js (velo
+                      parking, fountains), sharing.js (sharedmobility.ch), pins.js (all pins on one canvas, close ones joined), popup.js, icons.js.
+                      It knows the map only through view(), so it works with another one too (outsideUi in app.js)
                       js/test/: test mode, see docs/TESTING.md
 site/img/             b, bd: a picture of each building (day, night); c, cd: of each campus; h: the photos at the top of the pages;
                       model/: the 3D models. The night pictures are made with scripts/render_night.html
@@ -105,7 +110,7 @@ site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
 sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings and the study buddy
 scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fetch_uzh_live.py, fetch_eth_extra.py, fetch_menus.py (with
-                      rsc.py), fetch_foodtrucks.py (with truck_season.py), fetch_weather.py, auto_closures.py (with draft_closures.py), forecast.py and
+                      rsc.py), fetch_foodtrucks.py (with truck_season.py), fetch_weather.py, fetch_outdoor.py, auto_closures.py (with draft_closures.py), forecast.py and
                       trends.py (with certainty.py). scrape_rooms.py: the bookings. health.py: is everything fresh?
                       by hand: closures.txt, special_days.txt, periods.txt, exam_hours.txt, extra_rooms.txt, uzh_holidays.txt,
                       truck_links.txt (websites), truck_info.json (menus, photos)
@@ -113,7 +118,7 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
                       test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally
 .github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
-                      read-lists.yml: closures
+                      read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -304,6 +309,8 @@ python3 scripts/closures.py --check      # the lines written by hand: closures, 
 python3 scripts/test_weather.py          # MeteoSwiss' measurements
 python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
 python3 scripts/test_foodtrucks.py       # food trucks: the plan, ETH's season, holidays, what is kept by hand
+python3 scripts/test_outdoor.py          # velo parking and fountains: the city's data, OpenStreetMap, doubles
+node scripts/test_outdoor.mjs            # "Outside" on the map: shared bikes, old data, joined pins, popups
 ```
 
 `.github/workflows/check.yml` runs all of these but `check_paths.mjs` on every pull request and every push to `main`.

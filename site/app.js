@@ -340,7 +340,8 @@ const pieces = (r, day = 0) => {
   return out;
 };
 const roomNo = (r) => (r.uni === "uzh" ? `${r.f}-${r.r}` : `${r.f} ${r.r}`);
-const mapsTo = (b) => `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${D.b[b].y},${D.b[b].x}`;
+const mapsAt = (pos) => `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${pos.join(",")}`;
+const mapsTo = (b) => mapsAt([D.b[b].y, D.b[b].x]);
 
 /* ---- What you chose: kept on this device (the names must stay, so nothing is lost) ---- */
 // S.exam: the setting of exam mode; S.examsort, S.examsortm (map): the order while it is on, "exam" until another one is picked.
@@ -391,8 +392,8 @@ const bname = (b) => b === "HG" ? "ETH main building" : D.b[b]?.n || `Building $
 const near = (b) => { const w = walk(S.at, b); return S.at === b ? "Same building" : w <= 30 ? `${w} min walk` : `${(metres(S.at, b) * 1.3 / 1000).toFixed(1)} km away`; };
 const dist = (b) => metres(S.at, b);
 // The same for a spot that isn't a building: { m: metres, text: "8 min", long: "8 min walk" }
-const awayTo = ([y, x]) => {
-  const m = straight(D.b[S.at], { y, x }), w = Math.max(1, Math.round((m * 1.3) / 80)), text = w <= 30 ? `${w} min` : `${(m * 1.3 / 1000).toFixed(1)} km`;
+const awayTo = ([y, x], from = S.at) => {
+  const m = straight(D.b[from], { y, x }), w = Math.max(1, Math.round((m * 1.3) / 80)), text = w <= 30 ? `${w} min` : `${(m * 1.3 / 1000).toFixed(1)} km`;
   return { m, text, long: `${text} ${w <= 30 ? "walk" : "away"}` };
 };
 const level = (p) => p == null ? ["", ""] : p >= 97 ? ["full", "Full"] : p >= 80 ? ["full", "Almost full"] : p >= 50 ? ["busy", "Filling up"] : ["free", "Plenty of room"];
@@ -1509,7 +1510,7 @@ const cardBtns = (b, key, name) => `<div class="act">${E3 ? `<button class="btn 
 const xcard = (b) => {
   const photo = spotPic(b), places = S.mapk === "study" ? inB("study", b) : [], c = spotShut(b),
     hours = c?.to ? "" : S.mapk === "study" ? openTxt(places) : S.mapk === "rooms" ? "" : "";
-  let top = `<div class="xph">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span></div><div class="bd"><div class="xh"><b>${esc(spotName(b))}</b>${hours ? `<small>${ic("clock")}${hours}</small>` : ""}</div><p class="xs">${esc(b)} · ${esc(bname(b))}</p>`;
+  let top = `<div class="xph">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span></div><div class="bd"><div class="xh"><b>${esc(spotName(b))}</b>${hours ? `<small>${ic("clock")}${hours}</small>` : ""}</div><p class="xs">${esc(b)} · ${esc(bname(b))}</p>${outsideLine(b)}`;
   if (!c && S.mapk !== "mensa") top += holidayText(S.mapk, D.b[b].u, S.mapk === "study" ? viewDate() : D.days[S.day], places.length === 1 ? places[0].u : "");
   if (c && S.mapk !== "mensa") return `${top}<div class="xshut">${shutTag(c)}${places.length === 1 && places[0].s ? `<span>${places[0].s} seats</span>` : ""}${opensLine(c)}</div>${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
   if (S.mapk === "study") {
@@ -1548,7 +1549,7 @@ const LEG = {
   mensa: [["g", "Open"], ["n", "Closed"]]
 };
 const FIG = `<svg viewBox="0 0 38 56" aria-hidden="true"><ellipse cx="19" cy="51" rx="13" ry="4" fill="rgba(16,19,27,.3)"/><path d="M19 22c-7 0-9 12-10 27 5 3 15 3 20 0-1-15-3-27-10-27z" fill="#12a066" class="fo" stroke-width="2.500"/><circle cx="19" cy="13" r="9.500" fill="#12a066" class="fo" stroke-width="2.500"/></svg>`;
-V.map = () => `<div class="mapv" id="mv"><h1 class="vh">Campus map</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>Building the campus</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><div class="wxbox" id="wxbox" role="group" aria-label="Weather now" hidden></div>
+V.map = () => `<div class="mapv" id="mv"><h1 class="vh">Campus map</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>Building the campus</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><div class="wxbox" id="wxbox" role="group" aria-label="Weather now" hidden></div>${outsideBtn()}
   <div class="mside"><button class="mhide" type="button" data-act="mhide" aria-label="Hide panel" aria-expanded="true">${ic("left")}<span class="mhl"><span class="t1">${ic("map")}Full map</span><span class="t2">${ic("list")}Show list</span></span></button><div class="msin"><div class="mtop"><div class="seg3" role="group" aria-label="Show on the map">${[["study", "Study places", "book"], ["rooms", "Classrooms", "board"], ["mensa", "Mensa", "fork"]].map(([v, t, i]) => `<button type="button" data-sub="mapk:${v}" data-k="mapk:${v}" aria-pressed="${S.mapk === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div><div class="camp" role="group" aria-label="Campus">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${img(campPic(c), "", "", true, 400, 300)}<span>${c}</span></button>`).join("")}</div></div><div class="mlow"><div class="mnear${S.mapk === "mensa" ? " mm" : ""}">${S.mapk === "mensa" ? `<div class="seg2" role="group" aria-label="Show">${[["dishes", "Dishes", "fork"], ["mensas", "Mensas", "house"]].map(([v, t, i]) => `<button type="button" data-act="mmv" data-v="${v}" aria-pressed="${S.mmv === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div>` : `<span class="sic gr">${ic("nav")}</span><div class="st"><b>Nearest to you</b><small>${S.geo ? "Live location" : "Home base"}</small></div>`}<span class="sp2"></span><div class="spill"><button type="button" class="fh" data-act="mfav" aria-pressed="${!!S.mfav}" aria-label="Favorites first">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="map">${ic("nav")}${sortOf("map")[1]}${ic("down")}</button></div></div>${only()}<div class="mlist" id="mlist">${S.mapk === "mensa" && S.mmv === "dishes" ? mapDishes() : spots().map(li).join("") || `<p class="none-yet-s">Nothing of this kind on this campus.</p>`}</div></div></div>${mdock()}</div>
   <div class="mzoom"><button type="button" data-zoom="1.5" aria-label="Zoom in">${ic("plus")}</button><button type="button" data-zoom="0.667" aria-label="Zoom out">${ic("minus")}</button><button type="button" data-zoom="turn" aria-label="Turn the map">${ic("turn")}</button><button type="button" data-zoom="me" aria-label="Go to where I am">${ic("me")}</button></div></div>`;
 let E3 = null, cv3 = null, raf3 = 0, seq3 = 0; const smallMap = () => innerWidth <= 760, jsFile = {};
@@ -1636,6 +1637,8 @@ const placePins = () => {
   const used = [];
   const wx = $("#wxbox");
   if (wx?.offsetWidth) used.push([wx.offsetLeft - 4, -99, wx.offsetLeft + wx.offsetWidth + 24, wx.offsetTop + wx.offsetHeight]); // labels keep clear of the weather box, and don't move up behind the header
+  const ob = $(".outbtn");
+  if (ob?.offsetWidth) used.push([ob.offsetLeft - 4, ob.offsetTop - 4, ob.offsetLeft + ob.offsetWidth + 24, ob.offsetTop + ob.offsetHeight + 4]);
   const me = $(".me", el);
   if (me && door3) {
     const walker = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(walker ? walker.at : door3));
@@ -1679,6 +1682,7 @@ const placePins = () => {
     p.style.setProperty("--dy", `${pick ? pick[1] : 0}px`);
     if (pick) { used.push(pick[2]); lines.push(lead(...pick)); } else used.push([x - 9, y - 18, x + 9, y]);
   }
+  outLayer?.draw($("#gl"), used);
 };
 const loop3 = () => {
   cancelAnimationFrame(raf3);
@@ -1829,14 +1833,14 @@ const startMap = async () => {
     paintMap(true);
     E3.N.value = E3.night;
     E3.L.value = E3.lights;
-    drawPins();
+    drawPins(); showOutside();
     mv.classList.add("ready");
     loop3();
     force3 = 1;
     if (b) { const only = S.showOnly && smallMap(); pick(b, only ? "show" : "open"); }
     if (spot && smallMap() && !mv.classList.contains("sidehid")) ACT.mhide($(".mhide")); // the panel would cover it
     S.showOnly = false;
-  } catch (e) { if (run === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; console.warn(e); }
+  } catch (e) { if (run === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; showOutside(); console.warn(e); }
 };
 // The panel has moved in or out: the map takes the room
 const panelMoved = () => { listHeight(); if (E3) { sizeMap(); E3.dirty = true; force3 = 1; } };
@@ -1964,7 +1968,7 @@ document.addEventListener("pointermove", (e) => {
   const was = fingers.get(e.pointerId), el = $("#gl"); if (!el || !E3?.q) return; const r = el.getBoundingClientRect(), now = [e.clientX, e.clientY];
   if (!was) {
     if (e.pointerType === "mouse" && e.target.closest?.("#gl")) {
-      const h = hitAt(now[0] - r.left, now[1] - r.top) || "";
+      const h = outLayer?.over(now[0] - r.left, now[1] - r.top) ? "outside" : hitAt(now[0] - r.left, now[1] - r.top) || "";
       if (h !== hov) { hov = h; el.classList.toggle("over", !!h); }
     }
     return;
@@ -1986,7 +1990,8 @@ for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, (e)
   fingers.delete(e.pointerId);
   if (!fingers.size) $("#gl")?.classList.remove("drag");
   if (was && t === "pointerup" && moved < 7 && !spin && !onPin && $("#gl")) {
-    const r = $("#gl").getBoundingClientRect(), b = hitAt(e.clientX - r.left, e.clientY - r.top);
+    const r = $("#gl").getBoundingClientRect(); if (outLayer?.tap(e.clientX - r.left, e.clientY - r.top)) return;
+    const b = hitAt(e.clientX - r.left, e.clientY - r.top);
     if (b) pick(b, "pin"); else if (S.mapb && S.mapk !== "mensa") pick(null);
   }
 });
@@ -2207,7 +2212,7 @@ const DETAIL = {
     const free = rooms.filter(([, e]) => e - t >= 30).length, share = rooms.length ? free / rooms.length * 100 : 0,
       tone = free === 0 ? "r" : share < 25 ? "a" : "g", when = `${roomsToday() ? "Today" : DAYNAMES[d]}, ${hm(t)}`;
     return `<div class="pd"><div class="xph">${bpic(b)}<span class="wpill">${ic("walk")}${esc(near(b))}</span></div>
-      <div class="pdh"><h2 id="st" tabindex="-1">${esc(bname(b))}</h2></div><p class="xs">${esc(b)} · ${esc(D.b[b].c)} · ${D.b[b].u === "uzh" ? "UZH" : "ETH"}</p>
+      <div class="pdh"><h2 id="st" tabindex="-1">${esc(bname(b))}</h2></div><p class="xs">${esc(b)} · ${esc(D.b[b].c)} · ${D.b[b].u === "uzh" ? "UZH" : "ETH"}</p>${outsideLine(b)}
       ${c ? "" : holidayText("rooms", D.b[b].u, D.days[d])}
       ${c ? `<div class="xshut">${shutTag(c)}${opensLine(c)}</div>` : `<div class="big3 ${tone}"><b>${free} of ${rooms.length} free</b><small>${esc(when)}</small></div><div class="xbar ${tone}">${meter(share, 1).replace("meter g", `meter ${tone}`)}</div><p class="xs">Free means no booking for at least 30 minutes from ${hm(t)}.</p>`}
       <h3 class="gkh">Classrooms</h3><ul class="rlist rl2">${rooms.map(([r, e]) => roomTile(r, e, t, d, c)).join("") || `<li class="none">No classrooms listed</li>`}</ul>
@@ -2236,6 +2241,7 @@ const DETAIL = {
 };
 
 DETAIL.truck = trucks.popupHtml;
+DETAIL.out = (n) => outLayer?.popup(n) || "";
 
 /* ---- Search: places, classrooms, dishes, mensas, food trucks and buildings in one field ---- */
 const plainText = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""), tight = (s) => plainText(s).replace(/[^a-z0-9]/g, "");
@@ -2571,14 +2577,14 @@ const go = (h) => { if (location.hash === h) read(); else location.hash = h; };
 const read = () => {
   if (!META.loaded) return;
   if (location.hash === "#tour") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); ACT.tour(); return; }
-  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$/);
+  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$|^map-out-(\d+)$/);
   if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms", truck: "mensa" }[m[2]]); if (openSheet(m[2], m[3])) return; }
+  if (m?.[6]) { sheetClose(); if (S.tab === "map" && openSheet("out", m[6])) return; }
   if (sheet.open) sheet.close();
-  
   if (m?.[4] && D.b[m[5]]) { S.mapk = m[4]; S.mapc = D.b[m[5]].c; S.mapb = m[5]; show("map"); return; }
-  const t = m?.[1] === "lab" ? "trends" : m?.[1] || "home"; if (t !== S.tab || !$("#main").firstChild) show(t);
+  const t = m?.[6] ? "map" : m?.[1] === "lab" ? "trends" : m?.[1] || "home"; if (t !== S.tab || !$("#main").firstChild) show(t);
 };
-sheet.addEventListener("close", tidy);
+sheet.addEventListener("close", () => { tidy(); outLayer?.closed(); });
 for (const d of [sheet, prefs]) d.addEventListener("click", (e) => { if (e.target === d) d === sheet ? closeSheet() : d.close(); });
 sheet.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
 addEventListener("hashchange", read);
@@ -2807,6 +2813,8 @@ const ACT = {
     if (S.tab === "map") show("map"); else go("#map");
   },
   truckphoto: trucks.turnPhoto,
+  async outside(b) { const layer = await wantOutside(); if (layer && b.isConnected) sheetOpen(layer.switches(), "outsheet", b); else if (!layer) toast("Not available right now"); },
+  outswitch(b) { outLayer.turn(b.dataset.v); $(".outbtn").outerHTML = outsideBtn(); },
   showmap() { S.showOnly = smallMap(); if (sheet.open && !smallMap()) closeSheet(); },
   snow() {
     S.snow = !snowOn();
@@ -3189,13 +3197,46 @@ const useBuddy = async () => {
   Object.assign(ACT, buddy.actions); buddyUi.pinsChanged();
 };
 
+/* ---- "Outside" on the map: velo parking, fountains, shared bikes (js/outdoor/). Loaded only once somebody taps the button or has left
+   a switch on: until then this is all there is of it. What it gets here is all it knows of the map ---- */
+let outLayer = null, outsideWait = null;
+const outsideOn = () => store.get("outside", []) || [];
+const outsideBtn = () => {
+  const n = outsideOn().length;
+  return `<button type="button" class="outbtn${n ? " set" : ""}" data-act="outside" data-for="map" data-k="outside" aria-haspopup="dialog"${n ? ` aria-label="Outside: ${n} on"` : ""}>${ic("leaf")}<span>Outside</span>${n ? `<em>${n}</em>` : ""}</button>`;
+};
+const outsideLine = (b) => { const text = outLayer?.line(b) || ""; return `<p class="xs oline" data-oline="${b}"${text ? "" : " hidden"}>${text}</p>`; };
+const VIEW_ANGLE = 28 * Math.PI / 180; // of the camera in map3d.js
+const outsideUi = {
+  esc, ic, go, keepFocus, away: awayTo, route: mapsAt, from: () => bname(S.at), list: (html) => sheetOpen(html, "outsheet"),
+  phone: /android/i.test(navigator.userAgent) ? "android" : /iPhone|iPad/.test(navigator.userAgent) ? "ios" : "",
+  saved: outsideOn, keep: (on) => store.set("outside", on), campus: () => S.mapc,
+  visible: () => S.tab === "map" && !document.hidden && !store.trial, // the tour isn't disturbed
+  redraw() { if (S.tab === "map" && $("#gl")) outLayer?.draw($("#gl")); },
+  // metres east and north
+  flat([lat, lon]) { const [x, y] = lv95(lat, lon); return { x, y }; },
+  onMap([lat, lon]) {
+    const M = window.MODEL?.[LAND[S.mapc]], [e, n] = lv95(lat, lon);
+    return !!M && Math.abs(e - M.e) < M.w / 2 - 30 && Math.abs(n - M.n) < M.d / 2 - 30;
+  },
+  view: () => E3?.q && E3.key === LAND[S.mapc] ? { w: E3.w, h: E3.h, scale: E3.h / (2 * Math.tan(VIEW_ANGLE / 2) * E3.c.d), project: ([lat, lon]) => spotAt(lat, lon) } : null,
+  // Goes there, near enough to tell things apart that are some metres away from each other. False if it can't
+  closer(pos, metres) {
+    if (metres < 8 || E3.g.d < 270) return false;
+    const [x, y] = edgeAt(...pos); E3.fly({ x, y, d: Math.min(E3.g.d / 1.6, metres * E3.h / 30) }); return true;
+  },
+};
+const wantOutside = () => outsideWait ??= import("./js/outdoor/main.js").then((m) => (outLayer = m.start(outsideUi)))
+  .catch((e) => { outsideWait = null; console.warn(e); return null; });
+const showOutside = () => { if (outLayer || outsideOn().length) wantOutside().then((layer) => layer?.shown()); };
+
 /* ---- Guided tour: tour.js, loaded when it is needed. When it comes by itself: tour-due.js ---- */
 // What the tour changes to show the pages as a new visitor sees them: no filters, every campus, now
 const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from"];
 const tourBegin = () => {
   const was = Object.fromEntries(TRIED.map((k) => [k, S[k]]));
   const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid") };
-  store.trial = new Map([["spaceF", {}], ["mensaHide", {}]]);
+  store.trial = new Map([["spaceF", {}], ["mensaHide", {}], ["outside", []]]);
   pickWhen();
   Object.assign(S, { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false });
   Object.assign(S, { mapk: "study", mapc: D.b[S.at]?.c || "Zentrum", mapb: null });
@@ -3286,7 +3327,7 @@ const photoServers = () => {
 /* ---- Start ---- */
 // The page opens on the map: its files come together with the data, not after it
 const mapFirst = () => {
-  const at = location.hash.match(/^#map(?:-\w+-(\w+))?$/); if (!at) return;
+  const at = location.hash.match(/^#map(?:-(?:study|rooms|mensa)-(\w+))?$/); if (!at) return;
   const campus = campusOf(at[1] || S.at);
   loadMap3(LAND[campus]).catch(() => { /* the map says so itself */ });
 };
