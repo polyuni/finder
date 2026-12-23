@@ -238,7 +238,7 @@ def names(data=DATA):
     """Whom a line can be for. Without the lists of places, or with only one of them, ids can only be checked for their shape."""
     known = places(data) if all((data / f).exists() for f in ("spaces.json", "uzh_spaces.json")) else {}
     both = {k.startswith("uzh:") for k in known} == {True, False}
-    return Names(buildings() | {p.building for p in known.values()}, set(known) if both else set())
+    return Names(buildings(), set(known) if both else set())
 
 
 def who_wrong(who, known, general=True):

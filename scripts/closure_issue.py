@@ -32,20 +32,20 @@ def quoted(line):
 
 
 def problems(lines, texts, known):
-    """[(line, what is wrong with it)], with the lines added to what is in closures.txt already"""
+    """[(line, what is wrong with it)] of new lines at the end of closures.txt. What is wrong in the old ones doesn't count."""
     out = [(line, "only letters, digits and simple punctuation, at most 160 characters") for line in lines if not LINE.fullmatch(line)]
     if out:
         return out
     before = texts["closures.txt"].splitlines()
     now = {**texts, "closures.txt": "\n".join(before + lines)}
+    new = {f"closures.txt:{n}": line for n, line in enumerate(lines, len(before) + 1)}
     for problem in closures.check(now, known, closures.today())[0]:
         where, _, what = problem.partition(": ")
-        name, _, n = where.partition(":")
-        new = int(n) - len(before) - 1
-        if name == "closures.txt" and new >= 0:
-            out.append((lines[new], what))
-        elif "the same as closures.txt" in what:  # one of the new lines, seen from the other file
-            out.append((lines[int(what.rpartition(":")[2]) - len(before) - 1], f"it is in {name} already"))
+        twin = what.removeprefix("the same as ")
+        if where in new:
+            out.append((new[where], what))
+        elif twin in new:  # the other file has it, and is read after closures.txt
+            out.append((new[twin], f"it is in {where.partition(':')[0]} already"))
     return out
 
 

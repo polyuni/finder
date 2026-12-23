@@ -24,6 +24,17 @@ assert issue.lines_in(f"Hello,\n{LINE}\n  2027-05-17 UZH Whit Monday  \nBye") ==
 assert issue.lines_in("```\none\n\ntwo\n```\n2027 text\n```\nthree\n```") == ["one", "two", "three"]
 assert issue.lines_in("") == issue.lines_in("no line\n```") == []
 
+# Every line the form makes gets through, for every study place there may be
+for fields, line in json.loads((HERE / "closure_cases.json").read_text())["form"]:
+    known = issue.closures.Names(issue.closures.buildings(), {fields["who"], "HGH30.1"})
+    assert issue.problems(issue.lines_in(f"```\n{line}\n```"), {"closures.txt": ""}, known) == [], line
+
+# what is wrong in the old lines doesn't stop a new one
+old = {"closures.txt": "2027-05-17 UZH\n2027-03-01 HGG", "special_days.txt": "2027-05-17 UZH closed\n2027-05-18 UZH closed"}
+known = issue.closures.Names({"HG"}, set())
+assert issue.problems(["2027-02-01 HG"], old, known) == []
+assert issue.problems(["2027-02-01 HG", "2027-05-18 UZH"], old, known) == [("2027-05-18 UZH", "it is in special_days.txt already")]
+
 GH = """#!/usr/bin/env python3
 # Stands in for gh: remembers what it was asked to do, and answers like GitHub after --jq
 import json, os, sys
@@ -85,7 +96,7 @@ class Repo:
         self.box.mkdir()
         (self.box / "pulls").write_text("{}")
         (self.box / "eth").write_text(json.dumps({"entry-array": [
-            {"content": {"title-en": title, "description-en": "Buildings closed"}, "date-time-indication": {"date-with-times-array": [{"date": day}]}}
+            {"content": {"title-en": title, "description-en": "Buildings closed"}, "date-time-indication": {"date-with-times-array": [{"date": day, "all-day": True}]}}
             for title, day in (("Labour day", "2027-05-01"), ("Ascension day", "2027-05-06"))]}))
         self.uzh()
         (tmp / "bin").mkdir()

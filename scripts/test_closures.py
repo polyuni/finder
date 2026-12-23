@@ -78,6 +78,8 @@ with tempfile.TemporaryDirectory() as tmp:
 site = subprocess.run(["node", "--input-type=module", "-e", 'import { BUILDINGS } from "./site/logic.js"; console.log(Object.keys(BUILDINGS).join(" "))'],
                       cwd=HERE.parent, capture_output=True, text=True, check=True).stdout.split()
 assert closures.buildings() == set(site) and len(site) > 50, closures.buildings() ^ set(site)
+# the lines of special_days.txt that close something are the ones that fetch_live.sh copies
+assert f"^{closures.CLOSED_DAY.pattern}" in (HERE / "fetch_live.sh").read_text()
 # the command: 1 if something is wrong
 sys.argv, real = ["closures.py", "--check"], closures.read_files
 for text, want in (("2027-03-01 HG", None), ("2027-03-01 HGG", "1 thing to put right")):

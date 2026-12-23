@@ -1,5 +1,5 @@
 {
-  "about": "How closure lines are read. Both test_logic.mjs (the site) and test_closures.py (forecast and trends) must pass these. exam: can a line of exam_hours.txt be used?",
+  "about": "How closure lines are read. Both test_logic.mjs (the site) and test_closures.py (forecast and trends) must pass these. exam: can a line of exam_hours.txt be used? form: fields of site/admin/closure.html and their line, which closure_issue.py takes.",
   "read": [
     ["# a comment", null],
     ["", null],
@@ -17,6 +17,15 @@
     ["2027-02-30 2027-03-02 HG no such day", null],
     ["2027-02-01 2027-13-01 HG no such month", null],
     ["from Monday HG", null]
+  ],
+  "form": [
+    [{"who": "HG", "from": "2026-12-24", "to": "2027-01-03", "opens": "08:00", "closes": "20:00", "note": "Christmas"}, "2026-12-24 2027-01-03 HG reason=holiday reopen=08:00-20:00 src=poster Christmas"],
+    [{"who": "UZH", "from": "2027-05-17", "src": "web", "note": "  Whit   Monday "}, "2027-05-17 2027-05-17 UZH reason=holiday src=web Whit Monday"],
+    [{"who": "ALL", "from": "2027-05-01", "to": "2027-05-01", "reason": "other", "src": "manual"}, "2027-05-01 2027-05-01 ALL reason=other src=manual"],
+    [{"who": "uzh:UB German & Scandinavian Studies", "from": "2027-02-01", "reason": "renovation", "note": "Neue Böden, 2. Stock"}, "2027-02-01 2027-02-01 uzh:UB_German_&_Scandinavian_Studies reason=renovation src=poster Neue Böden, 2. Stock"],
+    [{"who": "uzh:UB Business Studies, study room", "from": "2027-02-01", "reason": "exam", "note": "Student’s day (all)"}, "2027-02-01 2027-02-01 uzh:UB_Business_Studies,_study_room reason=exam src=poster Student’s day (all)"],
+    [{"who": "uzh:UB Study Center Irchel East/South", "from": "2027-02-01"}, "2027-02-01 2027-02-01 uzh:UB_Study_Center_Irchel_East/South reason=holiday src=poster"],
+    [{"who": "uzh:UB Educational Science (FRE)", "from": "2027-02-01"}, "2027-02-01 2027-02-01 uzh:UB_Educational_Science_(FRE) reason=holiday src=poster"]
   ],
   "exam": [
     ["2027-01-09 2027-02-14 uzh:MathBib 09:00-17:00 days=sat-sun math.ethz.ch, 11 Dec 2026", true],

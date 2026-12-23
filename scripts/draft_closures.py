@@ -116,11 +116,12 @@ def eth(feed):
         raise ValueError("the calendar is empty")
     for e in feed["entry-array"]:
         title, words = (tidy(e["content"].get(k)) for k in ("title-en", "description-en"))
-        days = [dt.date.fromisoformat(d["date"]) for d in e["date-time-indication"]["date-with-times-array"]]
+        dates = e["date-time-indication"]["date-with-times-array"]
+        days, whole = [dt.date.fromisoformat(d["date"]) for d in dates], all(d["all-day"] is True for d in dates)
         if not re.search(r"\bclos", f"{title} {words}", re.I):
             continue
         for run in runs(set(days)):
-            who, closed = eth_closed(words, run) or ("ETH", [])
+            who, closed = whole and eth_closed(words, run) or ("ETH", [])
             shut += [Shut(who, name_of(title, ETH_NAMES), d) for d in closed]
             if not closed or closed[0] != run[0]:  # not understood, or the first day is only half closed
                 hints.append(Hint(run[0], "ETH", f"{title}: {words}"))

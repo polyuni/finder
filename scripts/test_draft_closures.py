@@ -96,9 +96,12 @@ new = {"entry-array": [entry("Labour day", "Buildings partly closed", "2027-05-0
 got, said, _ = drafts.read_sources(sources(eth=new, uzh=page(("2.8.2027", "Putztag", *shut), ("3.8.2027", "Fest", "geschlossen", "offen", "geschlossen"))))
 assert drafts.new_lines(got, [], D(2026, 12, 23), D(2028, 12, 31)) == ["2027-07-05 2027-07-05 ETH reason=other src=web", "2027-08-02 2027-08-02 UZH reason=other src=web"], got
 assert len(said) == 5 and "Irchel offen" in said[-1].words, said
+part = json.loads(json.dumps({"entry-array": [entry("Labour day", "Buildings closed", "2027-05-01")]}).replace("true", "false"))
+got, said, _ = drafts.read_sources(sources(eth=part, uzh=page()))
+assert not got and said == [drafts.Hint(D(2027, 5, 1), "ETH", "Labour day: Buildings closed")], (got, said)  # not the whole day
 
 # A list that looks different is skipped as a whole, the other one still counts
-broken_eth = ["<html>Sorry</html>", "[]", "{}", '{"entry-array": []}', '{"entry-array": {"a": 1}}', '{"entry-array": [{"content": {}}]}',
+broken_eth = ["<html>Sorry</html>", json.dumps(ETH).replace("all-day", "whole-day"), "[]", "{}", '{"entry-array": []}', '{"entry-array": {"a": 1}}', '{"entry-array": [{"content": {}}]}',
               json.dumps({"entry-array": [entry("Labour day", "Buildings closed", "2027-05-01")]}).replace("2027-05-01", "1 May 2027")]
 for text in broken_eth:
     got, _, skipped = drafts.read_sources(lambda url: text if url == drafts.ETH_URL else UZH)
