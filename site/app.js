@@ -660,14 +660,14 @@ const mensasRest = () => {
   const L = mealMensas().filter((m) => !hasMenu(m, S.md)).map((m) => [m, mensaShut(m)]).filter(([m, c]) => !c.none || m.out[S.md]);
   if (!L.length) return "";
   const li = ([m, c]) => `<li class="drow${c.none ? "" : " off"}"><span class="dp">${bpic(m.b)}</span><div class="dn"><a href="#map-mensa-${m.b}" data-mfirst="${m.i}">${esc(m.n)}</a>
-      <p>${esc(near(m.b))}${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}</p>${c.none ? holidayLine("mensa", m.u, D.days[S.md]) : ""}</div><div class="dr">${shutTag(c)}</div></li>`;
+      <p>${esc(near(m.b))}${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}</p>${shutTag(c)}${c.none ? holidayLine("mensa", m.u, D.days[S.md]) : ""}</div></li>`;
   L.sort(([a, c], [b, d]) => !!d.none - !!c.none || dist(a.b) - dist(b.b));
   return `<div class="head sec0"><h2>Without a menu ${dayWord(S.md)}</h2></div><section class="mbox on"><ul class="drows">${L.map(li).join("")}</ul></section>`;
 };
 const truckRow = (v) => {
   const t = RAW.trucks.trucks[v.t], p = RAW.trucks.places[v.place], c = truckShut(v);
   return `<li class="drow trk${c ? " off" : ""}"><span class="dp">${t.logo ? `<img src="${esc(t.logo)}" width="64" height="64" alt="" loading="lazy">` : `<span class="nopic">🚚</span>`}</span><div class="dn"><b>${esc(t.name)}</b>
-    <p>${esc(t.what || "")}${t.what ? ", " : ""}${esc(p?.name || v.where || "")}</p>${c ? "" : holidayLine("trucks", p?.uni, v.date)}</div><div class="dr">${c ? shutTag(c) : `<small>${esc(mensa.truckStatus(v, NOWD).text)}</small>`}</div></li>`;
+    <p>${esc(t.what || "")}${t.what ? ", " : ""}${esc(p?.name || v.where || "")}</p>${c ? shutTag(c) : holidayLine("trucks", p?.uni, v.date)}</div>${c ? "" : `<div class="dr"><small>${esc(mensa.truckStatus(v, NOWD).text)}</small></div>`}</li>`;
 };
 R.mensa = () => {
   if (!RAW.menus) return `<div class="none-yet"><h2>The menus couldn’t be loaded</h2><p>Check your connection and try again.</p></div>`;
@@ -1022,7 +1022,7 @@ const hasFav = (b) => S.mapk === "mensa" ? favAt(b).length > 0 : S.mapk === "stu
 const examFirst = (b) => inB("study", b).filter((s) => !closedAt(s)).sort(byQuiet)[0];
 const mOrder = (a, b) => { const o = sortOf("map")[0], st = (x) => state(x)[1]; if (o === "exam") { const [x, y] = [a, b].map(examFirst); return x && y ? byQuiet(x, y) : 0; } if (o === "free" || o === "quiet") return (S.mapk === "rooms" ? (st(b) ?? -1) - (st(a) ?? -1) : (st(a) ?? 200) - (st(b) ?? 200)); if (o === "cheap") return (cheap(a) ?? 99) - (cheap(b) ?? 99); if (o === "long" && S.mapk === "study") { const c = (x) => Math.max(0, ...inB("study", x).map((s) => (s.n ? 1440 : dayHours(s)?.[1] || 0))); return c(b) - c(a); } return 0; };
 const campusShut = () => allShut(mensasShut(D.mensas.filter((m) => m.meal === S.meal && ofUni(m) && D.b[m.b].c === S.mapc)));
-const mapDishes = () => { const B = new Set(spots()), L = menu(S.md).filter((d) => d.meal === S.meal && B.has(D.mensas[d.m].b)).sort((a, b) => (S.mfav ? me(b).fav - me(a).fav : 0) || (S.msortm === "cheap" ? cost(a) - cost(b) : S.msortm === "rating" ? MSORT.rating(a, b) : dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b))); return L.length ? `<div class="mdl">${L.map(dmini).join("")}</div>` : `<p class="none-yet-s">${campusShut() ? `The mensas on this campus: ${campusShut()}` : `No ${S.meal} menus on this campus ${dayWord(S.md)}`}.</p>`; };
+const mapDishes = () => { const B = new Set(spots()), L = menu(S.md).filter((d) => d.meal === S.meal && B.has(D.mensas[d.m].b)).sort((a, b) => (S.mfav ? me(b).fav - me(a).fav : 0) || (S.msortm === "cheap" ? cost(a) - cost(b) : S.msortm === "rating" ? MSORT.rating(a, b) : dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b))); return L.length ? `<div class="mdl">${L.map(dmini).join("")}</div>` : `<p class="none-yet-s">${campusShut() ? `The mensas on this campus: ${campusShut()}` : `No ${S.meal} menus on this campus ${dayWord(S.md)}`}.</p>${spots().map(li).join("")}`; };
 const reMapList = () => { const tmp = document.createElement("div"); tmp.innerHTML = V.map(); for (const s of [".mnear", "#mlist", ".camp", ".mdock"]) { const o = $(s), n = $(s, tmp); if (o && n) o.replaceWith(n); } if (E3) { drawPins(); } };
 const spotName = (b) => S.mapk === "mensa" ? inB("mensa", b).map((m) => m.n).join(", ") : S.mapk === "study" && inB("study", b).length === 1 ? inB("study", b)[0].name : /campus$/.test(bname(b)) ? btitle(b) : bname(b);
 const mdish = (d) => `<li class="md">${d.pic ? `<img src="${esc(d.pic)}" width="48" height="48" alt="" loading="lazy">` : `<span class="ic">${ic("fork")}</span>`}<a href="#dish-${d.id}">${esc(d.n)}</a><span class="num">${price(d) || "–"}</span>${dtag(d, 1)}</li>`;
