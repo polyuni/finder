@@ -1,8 +1,9 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, openingOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, openingOn, hoursMayDiffer, MANY_CLOSED, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
+import { mensaPlan } from "../site/mensa-plan.js";
 import { popupDue } from "../site/addapp.js";
 import { tourDue, visited } from "../site/tour-due.js";
 import { closureLine, issueUrl, missing } from "../site/admin/closure-line.js";
@@ -276,6 +277,119 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.deepEqual(said(allClosed([a, { ...a, why: "Paint", reopen: null }])), ["Closed until 3 Jan", "", "until 3 Jan"]);
   assert.equal(closedText(allClosed([a, { to: null }])), "Closed"); // one of them only for the night
   assert.equal(closedText(allClosed([{ word: "No menu", to: null }, { word: "No menu", to: null }])), "No menu");
+}
+
+{ // "Holiday: opening hours may differ": for the closed university, or for everybody when many places of a kind are closed by lines
+  const places = [...Array(6).fill("eth"), ...Array(4).fill("uzh")].map((uni, i) => ({ id: `P${i}`, b: `B${i}`, uni }));
+  const differs = (text, uni, date = "2027-05-06", L = places) => hoursMayDiffer(parseClosures(text), date, uni, L);
+  const both = (text, ...more) => [differs(text, "eth", ...more), differs(text, "uzh", ...more)];
+  assert.equal(MANY_CLOSED, 0.3);
+  assert.deepEqual(both(""), [false, false]); // a normal day
+  assert.deepEqual(both("2027-05-06 ALL uni=all reason=holiday src=auto Ascension"), [true, true]); // a public holiday
+  assert.deepEqual(both("2027-05-06 ALL uni=all reason=holiday", "2027-05-07"), [false, false]); // the day after
+  assert.deepEqual(both("2027-05-06 UZH uni=uzh reason=holiday"), [true, true]); // UZH is closed: 4 of 10, so ETH's hours may differ too
+  // ETH only has 4 of 20 places: not many. For ETH itself it counts anyway
+  const few = [...places.slice(0, 4), ...Array.from({ length: 16 }, (_, i) => ({ id: `U${i}`, b: "KOL", uni: "uzh" }))];
+  assert.deepEqual(both("2027-05-06 ETH uni=eth reason=holiday", "2027-05-06", few), [true, false]);
+  // single places: from 30 % on, with the ones the usual closing times close not counted
+  const lines = (n) => Array.from({ length: n }, (_, i) => `2027-05-06 P${i} reason=renovation`).join("\n");
+  assert.deepEqual([both(lines(2)), both(lines(3)), both(lines(3), "2027-05-06", [])], [[false, false], [true, true], [false, false]]);
+  // a line by hand says that the university is open: no holiday any more. Places that a card opens aren't closed
+  assert.deepEqual(both("2027-05-06 ALL uni=all reason=holiday src=auto\n2027-05-06 ALL open=yes"), [false, false]);
+  assert.equal(differs("2027-05-06 ETH reason=holiday", "uzh", "2027-05-06", places.map((p) => ({ ...p, own: true }))), false);
+}
+
+{ // Mensas: hours and menus of a day (site/mensa-plan.js). A predicted menu shows only where it would be served, and opens nothing
+  const M = { // today is Monday 7 Dec 2026; the menus of this week are out, for both universities
+    "eth:1:lunch": { name: "A", uni: "eth", building: "MM", hours: "11:15–13:30" },
+    "eth:1:dinner": { name: "A", uni: "eth", building: "MM", hours: "17:30–19:30" },
+    "eth:2:lunch": { name: "B", uni: "eth", building: "HG", hours: "11:00–14:00" }, // a standing plan: never "official"
+    "uzh:c:lunch": { name: "C", uni: "uzh", building: "MEN", hours: "11:00–14:30" },
+    "uzh:c:dinner": { name: "C", uni: "uzh", building: "MEN", hours: "17:00–19:00", off: [["2026-12-21", "2027-02-19"]] }, // no dinner between the semesters
+  };
+  const week = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"], ids = Object.keys(M);
+  const days = (id, L = week) => Object.fromEntries(L.map((d) => [d, M[id].hours]));
+  const dish = (m, date, name = m) => ({ m, date, name, key: name, meal: m.split(":")[2], line: "", p: [6], veg: 0 });
+  const menus = ({ on = {}, hours = {}, official = {} } = {}) => ({
+    mensas: Object.fromEntries(ids.map((id) => [id, { ...M[id], days: days(id, hours[id]), official: official[id] ?? on[id] ?? (id.startsWith("eth:2") ? [] : week) }])),
+    dishes: ids.flatMap((id) => (on[id] ?? week).map((d) => dish(id, d))),
+  });
+  const plan = (text = "", { history = {}, today = "2026-12-07", ...more } = {}) => {
+    const lines = parseClosures(text);
+    return mensaPlan({
+      menus: menus(more), history, today, closed: (place, date) => closureOn(lines, date, place), opening: (place, date) => openingOn(lines, date, place),
+      normal: (date) => !["eth", "uzh"].some((uni) => closureOn(lines, date, { uni })),
+    });
+  };
+  const on = (p, date) => { const { list, predicted } = p.menu(date); return `${predicted ? "predicted" : "published"}: ${list.map((d) => d.m).join(" ")}`.trim(); };
+  const time = (x) => x && x.map((m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`).join("-");
+  const all = ids.join(" ");
+
+  // a published menu shows, with that day's hours; a normal day whose menus aren't out yet gets the last week's, on the usual hours
+  const normal = plan();
+  assert.equal(on(normal, "2026-12-08"), `published: ${all}`); assert.equal(time(normal.hours("eth:1:lunch", "2026-12-08")), "11:15-13:30");
+  assert.equal(on(normal, "2026-12-15"), `predicted: ${all}`); assert.equal(time(normal.hours("eth:1:lunch", "2026-12-15")), "11:15-13:30");
+  assert.ok(normal.menu("2026-12-15").list.every((d) => d.date === "2026-12-15"));
+
+  // closed that day: a holiday for both, for one of them, a line for the building only, an automatic line. Then no predicted menu, and no hours
+  const eth = "eth:1:lunch eth:1:dinner eth:2:lunch", uzh = "uzh:c:lunch uzh:c:dinner";
+  for (const [text, left] of [["2026-12-15 ALL uni=all reason=holiday", ""], ["2026-12-15 ETH reason=holiday Christmas", uzh], ["2026-12-15 UZH uni=uzh reason=holiday src=auto", eth],
+    ["2026-12-14 2026-12-16 MM reason=renovation", `eth:2:lunch ${uzh}`]]) {
+    const p = plan(text); assert.equal(on(p, "2026-12-15"), `predicted: ${left}`.trim(), text);
+    for (const id of ids) assert.equal(!!p.hours(id, "2026-12-15"), left.includes(id), `${text}: ${id}`);
+  }
+  // the day before and after are normal ones; and a closed day is never the model for another one
+  const xmas = "2026-12-15 2026-12-16 ALL uni=all reason=holiday Christmas";
+  assert.equal(on(plan(xmas), "2026-12-17"), `predicted: ${all}`);
+  const once = { history: { goose: [["2026-12-08", "eth:1:lunch", "Goose"]], soup: [["2026-12-01", "eth:1:lunch", "Soup"]] }, on: Object.fromEntries(ids.map((id) => [id, []])), hours: {} };
+  assert.deepEqual(plan("", { ...once, today: "2026-12-14" }).menu("2026-12-15").list.map((d) => d.name), ["Goose"]);
+  assert.deepEqual(plan("2026-12-08 ETH reason=holiday", { ...once, today: "2026-12-14" }).menu("2026-12-15").list.map((d) => d.name), ["Soup"]);
+
+  // it doesn't serve that meal: no dinner between the semesters, none on a weekday it never does, nothing at the weekend
+  assert.equal(on(plan("", { today: "2026-12-18" }), "2026-12-22"), "predicted: eth:1:lunch eth:1:dinner eth:2:lunch uzh:c:lunch");
+  const noFriday = { on: { "eth:1:dinner": week.slice(0, 4) }, hours: { "eth:1:dinner": week.slice(0, 4) } };
+  assert.equal(on(plan("", noFriday), "2026-12-18"), "predicted: eth:1:lunch eth:2:lunch uzh:c:lunch uzh:c:dinner"); assert.equal(plan("", noFriday).hours("eth:1:dinner", "2026-12-18"), null);
+  assert.equal(on(plan(), "2026-12-19"), "published:"); assert.equal(plan().hours("eth:1:lunch", "2026-12-19"), null);
+  const saturday = { history: { x: [["2026-12-05", "eth:1:lunch", "X"]] } };
+  assert.equal(on(plan("", saturday), "2026-12-19"), "predicted:");
+
+  // the menus of its week are out and say nothing for that day: nothing served, whatever was on last week. Open or closed by its hours
+  const gap = week.filter((d) => d !== "2026-12-09"), last = { history: Object.fromEntries(ids.map((id) => [`old ${id}`, [["2026-12-02", id, "Old"]]])) };
+  const none = { on: Object.fromEntries(ids.map((id) => [id, gap])), official: Object.fromEntries(ids.map((id) => [id, week])), ...last };
+  assert.equal(on(plan("", none), "2026-12-09"), "predicted:"); assert.equal(time(plan("", none).hours("eth:1:lunch", "2026-12-09")), "11:15-13:30");
+  assert.equal(plan("", { ...none, hours: { "eth:1:lunch": gap } }).hours("eth:1:lunch", "2026-12-09"), null);
+  // only one university's menus are out: the other's may be predicted
+  const half = { on: { ...Object.fromEntries(ids.map((id) => [id, []])), "uzh:c:lunch": ["2026-12-10"] }, official: Object.fromEntries(ids.map((id) => [id, id.startsWith("uzh") ? ["2026-12-10"] : []])), hours: Object.fromEntries(ids.map((id) => [id, []])), ...last };
+  assert.equal(on(plan("", half), "2026-12-09"), "predicted: eth:1:lunch eth:1:dinner eth:2:lunch");
+
+  // an official menu or official hours for that very day keep a mensa open while its university is closed. A standing plan doesn't, and
+  // no menu helps against a line for its building
+  const day = "2026-12-08", holiday = `${day} ALL uni=all reason=holiday Holiday`;
+  assert.equal(on(plan(holiday), day), "published: eth:1:lunch eth:1:dinner uzh:c:lunch uzh:c:dinner"); assert.equal(plan(holiday).hours("eth:2:lunch", day), null);
+  assert.equal(time(plan(holiday, none).hours("eth:1:lunch", day)), "11:15-13:30");
+  const quiet = { on: { "eth:1:lunch": [] }, official: { "eth:1:lunch": [day], "eth:1:dinner": [] } };
+  assert.equal(on(plan(holiday, quiet), day), "published: uzh:c:lunch uzh:c:dinner"); assert.equal(time(plan(holiday, quiet).hours("eth:1:lunch", day)), "11:15-13:30"); // hours, no menu
+  assert.equal(on(plan(`${holiday}\n${day} MM reason=renovation`), day), "published: uzh:c:lunch uzh:c:dinner");
+
+  // a line that opens its building, with hours
+  assert.equal(time(plan(`2026-12-15 ALL reason=holiday\n2026-12-15 MM open=12:00-20:00`).hours("eth:1:lunch", "2026-12-15")), "12:00-13:30");
+  assert.equal(plan(`2026-12-15 ALL reason=holiday\n2026-12-15 MM open=10:00-16:00`).hours("eth:1:dinner", "2026-12-15"), null);
+
+  // closed until: the end of the closure, or of the time it doesn't serve this meal, or the day before it serves again
+  const said = (p, id, date) => { const c = p.shut(id, date); return c && closedText(c); };
+  assert.equal(said(plan(), "eth:1:lunch", day), null);
+  assert.equal(said(plan("2026-12-14 2026-12-16 ETH reason=holiday Christmas"), "eth:1:lunch", "2026-12-15"), "Closed until 16 Dec · Christmas");
+  assert.equal(said(plan(), "uzh:c:dinner", "2026-12-22"), "Closed until 19 Feb"); assert.equal(said(plan("2026-12-24 2027-01-03 UZH Christmas"), "uzh:c:dinner", "2026-12-28"), "Closed until 19 Feb");
+  const serves = (...L) => ({ hours: { "eth:1:lunch": L }, on: { "eth:1:lunch": L } });
+  assert.equal(said(plan("", serves("2026-12-07", "2026-12-10")), "eth:1:lunch", day), "Closed until 9 Dec");
+  assert.equal(said(plan("", serves("2026-12-07")), "eth:1:lunch", day), "Closed"); // nobody knows yet
+  assert.equal(said(plan("2026-12-12 2026-12-20 ETH reason=holiday", serves("2026-12-07")), "eth:1:lunch", day), "Closed until 20 Dec");
+  // nothing loaded, or an older file without "official" and "days": the days with dishes count
+  const empty = mensaPlan({ menus: null, history: null, today: day, closed: () => null, opening: () => null, normal: () => true });
+  assert.deepEqual(empty.menu(day), { list: [], predicted: false });
+  const old = menus(); for (const m of Object.values(old.mensas)) { delete m.official; delete m.days; }
+  const lines = parseClosures(holiday), older = mensaPlan({ menus: old, history: null, today: day, closed: (p, d) => closureOn(lines, d, p), opening: () => null, normal: () => true });
+  assert.equal(on(older, day), `published: ${all}`); assert.equal(on(older, "2026-12-15"), `predicted: ${all}`);
 }
 
 { // the form for a closure (site/admin): its line, what is missing, the address of the issue

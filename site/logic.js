@@ -120,6 +120,17 @@ export function allClosed(list) {
   return { word, to, opens: one.opens, reopen: same("reopen") ? one.reopen : null, why: same("why") ? one.why : "" };
 }
 
+/* ---- "Holiday: opening hours may differ", on places that are shown as open ---- */
+export const MANY_CLOSED = 0.3; // from this share of all places of a kind on, the hours of the others may be wrong too
+export const HOLIDAY_NOTE = "Holiday: opening hours may differ";
+// Is it a public holiday or a closure of the whole university for a place of uni ("eth", "uzh"), or do the lines close many places of
+// this kind? places: all of them { id, b, uni, own }, not only the ones that fit the filters
+export function hoursMayDiffer(list, date, uni, places) {
+  if (closureOn(list, date, { uni })) return true;
+  const shut = places.filter((p) => closureOn(list, date, p)).length;
+  return shut > 0 && shut >= places.length * MANY_CLOSED;
+}
+
 // What the site says: "until 3 Jan", "Closed until 3 Jan · Christmas", "Opens 4 Jan, 08:00 to 20:00"
 export const dayMonth = (date) => new Date(`${date}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 export const untilText = (c) => (c.to ? `until ${dayMonth(c.to)}` : "");
