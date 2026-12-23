@@ -1982,3 +1982,49 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
   .outbtn { right: 16px; top: calc(80px + env(safe-area-inset-top)); }
   .wxbox:not([hidden])+.outbtn { top: calc(132px + env(safe-area-inset-top)); }
 }
+
+/* ---- "Closes in 25 min" (closing in app.js): a .wtag once there is something to say, until then what stands there otherwise (.was) ---- */
+.soon:empty, .soon.on>.was, .soon .s { display: none; }
+.soon .wtag { gap: 4px; margin: 0; min-height: 22px; padding: 2px 8px 2px 6px; font-size: 12px; letter-spacing: 0; line-height: 1.3; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.soon .wtag .i { flex: none; width: 13px; height: 13px; color: inherit; }
+/* on the photo of a card: nothing moves when it comes or goes */
+.soon.pic { position: absolute; z-index: 1; top: 10px; left: 10px; }
+.soon.pic .wtag { min-height: 26px; padding: 3px 10px 3px 8px; font-size: 12.5px; box-shadow: 0 0 0 1px var(--scrim); }
+.mv .dc .soon.pic { display: none; } /* the line of the mensa above them says it */
+.dc.b2 .soon.pic { top: 7px; left: 7px; } /* the small cards in the panel of the map */
+.dc.b2 .soon.pic .wtag { gap: 3px; min-height: 22px; padding: 2px 5px 2px 4px; font-size: 11px; }
+.dc.b2 .soon.pic .wtag .i { width: 12px; height: 12px; }
+.dc.b2 .soon.pic .l { display: none; }
+.dc.b2 .soon.pic .s { display: inline; }
+@media (min-width: 761px) and (max-width: 860px) { /* a tablet: that panel is narrow */
+  #mv .soon.pic { left: 4px; }
+  #mv .soon .l { display: none; }
+  #mv .soon .s { display: inline; }
+}
+/* in a popup, with the time */
+.soon.both .wtag { min-height: 28px; padding: 4px 12px 4px 9px; font-size: 13px; white-space: normal; }
+.pdh~.soon.both.on { display: block; margin: 10px 10px 0; }
+/* in the short lists of a popup or a card on the map: a line of its own, so the name and the number keep theirs */
+.rlist .soon { grid-column: 2 / -1; justify-self: start; margin-top: -6px; }
+.mini2 li:has(>.soon.on) { flex-wrap: wrap; row-gap: 4px; }
+.mini2 li:has(>.soon.on)>a { flex: 1 1 0; min-width: 0; }
+.mini2 li>.soon.on { flex: 1 0 100%; }
+/* next to a walking time */
+.li .lt .soon { margin-left: 6px; }
+.dn .soon, .plain .soon, .arrive .soon, .hits .ht .soon { display: inline-block; }
+@media (max-width: 760px) {
+  .soon.pic { top: 8px; left: 8px; }
+  .soon.pic .wtag { min-height: 24px; padding: 3px 8px 3px 6px; font-size: 11.5px; }
+  :is(.dc .soon.pic, .mh .soon) .l { display: none; } /* the heart and the button next to it need the rest of the line */
+  :is(.dc .soon.pic, .mh .soon) .s { display: inline; }
+}
+@media (max-width: 380px) {
+  .soon:not(.both) .l { display: none; }
+  .soon:not(.both) .s { display: inline; }
+}
+@media (max-width: 345px) {
+  .soon.pic { left: 5px; }
+  .soon.pic .wtag { gap: 3px; padding: 3px 5px 3px 4px; font-size: 11px; }
+  .soon.pic .wtag .i { width: 12px; height: 12px; }
+  .mh small { flex-wrap: wrap; row-gap: 2px; }
+}

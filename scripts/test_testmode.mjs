@@ -107,7 +107,7 @@ async function part(name, step) {
   for (const id of share(await page.$$eval("[data-tset]", (L) => L.map((e) => [e.dataset.tset, e.options.length])))) {
     const values = await page.$eval(`[data-tset="${id}"]`, (e) => [...e.options].map((o) => o.value).filter(Boolean));
     // its checks need a weekday at noon: "except" opens HG from 10:00 to 16:00, "holiday" is only today, and at the weekend the pages show Monday
-    if (["closures", "trucks", "trucklook"].includes(id)) { where = `${name}, clock for ${id}`; await setClock("noon"); }
+    if (["closures", "trucks", "trucklook", "closing"].includes(id)) { where = `${name}, clock for ${id}`; await setClock("noon"); }
     for (const v of [...(id === "location" ? values.slice(0, 5) : values), ""]) {
       where = `${name}, ${await page.$eval(`[data-tset="${id}"]`, (e) => e.closest("label").querySelector("span").textContent)} = ${v || "real"}`;
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
@@ -143,6 +143,15 @@ async function part(name, step) {
         check(links && menu === (v === "menu" || v === "oldmenu") && /Test bowl/.test(text) === (v === "menu") && /checked on/.test(text) === (v === "menu"), `${where}: the popup says "${text.slice(0, 200)}"`);
         await page.evaluate(() => document.querySelector("#sheet [data-act=close]").click()); await goTo("#study", 100);
       }
+      if (id === "closing" && v) {
+        // what each card or line says: how many of them count down, and which are closed
+        for (const [hash, thing, says] of [["#study", ".card.pc", "Closes in"], ["#mensa", ":is(.mh, .dgrid .dc:not(.trk))", "Serves for"]]) {
+          await goTo(hash, 250); await page.evaluate(() => document.querySelector("#res [data-act=more]")?.click()); await page.waitForTimeout(150);
+          const [on, tone, off] = await page.evaluate(([q, s]) => { const L = [...document.querySelectorAll(`#res ${q}`)], T = L.map((e) => e.querySelector(".soon.on .wtag")).filter((e) => e?.textContent.startsWith(s)); return [T.length, [...new Set(T.map((e) => e.className))].join(), L.filter((e) => e.classList.contains("off")).length]; }, [thing, says]);
+          check(v === "closed" ? !on && (hash === "#mensa" || off > 5) : on > 0 && tone === (v === "10" ? "wtag no" : "wtag guess"), `${where}, ${hash}: ${on} labels "${tone}", ${off} closed`);
+        }
+        await goTo("#study", 100);
+      }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
         check(text === (v === "on" ? "Exam session: quiet places first" : ""), `${where}: under the title "${text}"`);
@@ -166,7 +175,7 @@ async function part(name, step) {
       }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
     }
-    if (["closures", "trucks", "trucklook"].includes(id)) await setClock("now");
+    if (["closures", "trucks", "trucklook", "closing"].includes(id)) await setClock("now");
   }
   }
   if (step === "clock") {

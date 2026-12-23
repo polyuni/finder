@@ -1,5 +1,5 @@
 // Faked data: what data/*.json would say. The files themselves are never touched, only the answer the app gets.
-import { fake, now, iso, hhmm } from "./state.js";
+import { fake, setFake, now, iso, hhmm } from "./state.js";
 import { fakeWeather } from "./map.js";
 
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -119,6 +119,26 @@ const EDIT = {
     data.season = { ...data.season, spans: truckSeason(t) };
   },
 };
+/* ---- "Closing": every place, mensa and food truck closes at the same time, the ones an ETH card opens day and night stay as they are.
+   That time is kept, so the minutes really run down; when the clock is set to another time it moves along ---- */
+const CLOSES_IN = { 50: 50, 10: 10, closed: -1 }; // minutes
+function closingTime() {
+  const c = fake("closing"), name = c.name || c, full = (ms) => Math.floor(ms / MIN) * MIN;
+  if (Math.abs((c.name ? c.at : 0) - now()) > 2 * HOUR) setFake("closing", { name, at: full(now()) + CLOSES_IN[name] * MIN });
+  const { at } = fake("closing"), day = +new Date(at).setHours(0, 0, 0, 0);
+  return [hhmm(new Date(Math.max(day, at - 6 * HOUR))), hhmm(new Date(at))];
+}
+const CLOSING = {
+  "spaces.json"(data, from, to) {
+    for (const { attributes: a } of data.data) if (!a.has24HourAccess) a.hours = [`Mon - Sun: ${from} - ${to}`.replace(/:(\d\d)/g, ".$1")];
+  },
+  "availability.json"(data) { for (const { attributes: a } of data.data) if (a.status === "closed") a.status = "unknown"; },
+  "uzh_spaces.json"(data, from, to) { for (const s of data.spaces) Object.assign(s, { hours: [`Mon - Sun: ${from} - ${to}`.replace(/:(\d\d)/g, ".$1")], closed: false }); },
+  "menus.json"(data, from, to) {
+    for (const x of Object.values(data.mensas)) { x.hours = `${from}–${to}`; for (const d of Object.keys(x.days || {})) x.days[d] = x.hours; }
+  },
+  "foodtrucks.json"(data, from, to) { for (const v of data.visits) if (v.date === iso(new Date(now()))) Object.assign(v, { from, to }); },
+};
 // Where the pretend trucks stand
 const SPOTS = { polyterrasse: [47.37617, 8.54671], "eth-zentrum": [47.37758, 8.54683], zb: [47.37411, 8.5452], hoenggerberg: [47.40781, 8.50838], irchel: [47.39751, 8.54932] };
 // ETH's season: all these days are in it, or it ended last week and begins again in three
@@ -194,7 +214,7 @@ const brokenSource = () => {
 };
 
 // Is anything about this file faked? If not, the app gets the real answer as it is.
-const touched = (file) => fake("clock") || (fake("age") && covers(file)) || {
+const touched = (file) => fake("clock") || (fake("age") && covers(file)) || (fake("closing") && CLOSING[file]) || {
   "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty"),
   "rooms.json": fake("rooms"), "menus.json": fake("mensas") || fake("dishwhen"), "menu_history.json": fake("mensas") || fake("dishwhen"), "foodtrucks.json": fake("trucks") || fake("trucklook"),
   "closures.txt": dated("places") || dated("rooms") || dated("mensas") || (fake("closures") && fake("closures") !== "broken"),
@@ -207,6 +227,6 @@ export async function fakeFile(file, res, fetchReal) {
   if (!res.ok || !touched(file)) return res;
   if (file === "closures.txt") return new Response(await closures(await res.text(), fetchReal));
   const data = await res.json();
-  if (data && typeof data === "object") { restamp(file, data); EDIT[file]?.(data); }
+  if (data && typeof data === "object") { restamp(file, data); EDIT[file]?.(data); if (fake("closing")) CLOSING[file]?.(data, ...closingTime()); }
   return new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
 }

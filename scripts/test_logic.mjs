@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, openingOn, hoursMayDiffer, MANY_CLOSED, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, openingOn, hoursMayDiffer, MANY_CLOSED, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, minutesLeft, closingText, tooLate, SOON } from "../site/logic.js";
 import { dayNotes, searchEntries, sectionHtml, popupHtml, pinsHtml, sorted, startTrucks, thereAt, truckState, truckVisits } from "../site/trucks.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { mensaPlan } from "../site/mensa-plan.js";
@@ -104,6 +104,59 @@ assert.equal(openingStatus(poly, false, at(15)).open, true);
 assert.equal(openingStatus(poly, false, at(18)).mealUntil, "19:30");
 assert.equal(openingStatus(poly, false, at(15)).mealText, "11:15–14:00, 17:30–19:30");
 assert.equal(openingStatus(poly, false, at(20)).open, true);
+// It closes after midnight: open until then, also in the first hours of the next day. The end is exact, the start to the half hour
+const bar = ["Mon - Fri: 18.00 - 02.00", "Sat: 10.10 - 16.45", "Sun: Closed"];
+assert.deepEqual([1, 5, 6, 0].map((day) => openSpan(bar, day)), [[1080, 1560], [1080, 1560], [630, 1005], null]);
+assert.deepEqual([at(17), at(23, 30), new Date(2026, 10, 10, 1, 30), new Date(2026, 10, 10, 2), new Date(2026, 10, 14, 1, 59)].map((t) => openingStatus(bar, false, t).open), [false, true, true, false, true]);
+assert.equal(openingStatus(bar, false, at(23)).today, "18:00–02:00");
+assert.deepEqual(openSpan(["Mon: 00.00 - 24.00"], 1), [0, 1440]); assert.deepEqual(openSpan(["Mon: 00.00 - 00.00"], 1), [0, 1440]);
+assert.deepEqual(openSpan(["Mon: 07.00 - 14.00", "Meal time: Mon: 11.15 - 14.00"], 1), [420, 675]);
+{ // "Closes in 25 min": the one rule (minutesLeft), what it says and in which color. 18:00 is 1080, "at" is Monday 9 Nov 2026
+  const DAYTIME = [480, 1080], left = (time, today = DAYTIME, before = null) => minutesLeft(today, before, time);
+  const says = (...x) => { const t = closingText(left(...x), x[0]); return t && `${t.text} ${t.tone}`; };
+  // 61, 60, 16, 15, 1 and 0 minutes; closed already, not open yet
+  assert.deepEqual([at(16, 59), at(17), at(17, 44), at(17, 45), at(17, 59), at(18), at(18, 1), at(7, 59)].map((t) => left(t)), [61, 60, 16, 15, 1, null, null, null]);
+  assert.deepEqual([at(16, 59), at(17), at(17, 44), at(17, 45), at(17, 59), at(18), at(7, 59)].map((t) => says(t)),
+    [null, "Closes in 60 min guess", "Closes in 16 min guess", "Closes in 15 min no", "Closes in 1 min no", null, null]);
+  assert.equal(left(at(8)), 600); assert.equal(SOON, 60); // open from the first minute
+  // within a minute it says what the clock says: 17:35:59 is still 25 minutes
+  const seconds = (s) => new Date(2026, 10, 9, 17, 35, s); assert.deepEqual([0, 1, 59].map((s) => left(seconds(s))), [25, 25, 25]);
+  // the whole sentence, the time in a popup, the short one; a mensa serves
+  const x = closingText(25, at(17, 35)), y = closingText(25, at(13, 5), true), one = closingText(1, at(17, 59));
+  assert.deepEqual([x.text + x.more, x.short, x.say], ["Closes in 25 min, at 18:00", "25 min left", "Closes in 25 minutes, at 18:00"]);
+  assert.deepEqual([y.text + y.more, y.short, y.say], ["Serves for 25 more min, until 13:30", "25 min left", "Serves for 25 more minutes, until 13:30"]);
+  assert.equal(one.say, "Closes in 1 minute, at 18:00");
+  // past midnight: nothing at 23:30 when it closes at 02:00, but at 01:30. Written either way, "to" above 1440 or not after "from"
+  for (const night of [[1080, 1560], [1080, 120]]) {
+    assert.deepEqual([left(at(23, 30), night), says(at(23, 30), night)], [150, null]);
+    assert.deepEqual([at(0, 59), at(1, 30), at(1, 59), at(2)].map((t) => left(t, night, night)), [61, 30, 1, null]);
+    assert.equal(left(at(1, 30), night, null), null); // it was closed the day before
+  }
+  assert.equal(closingText(30, at(1, 30)).more, ", at 02:00"); assert.equal(says(at(23, 30), [600, 1440]), "Closes in 30 min guess");
+  // open day and night, hours nobody knows, closed all day
+  assert.deepEqual([[0, 1440], [0, 0], undefined, null].map((hours) => left(at(23, 30), hours, hours)), [null, null, null, null]);
+  // the day decides which hours count: a holiday, a closure, a line that opens it for some hours, exam hours, then the normal ones
+  const lines = parseClosures("2026-11-09 ETH reason=holiday\n2026-11-09 HG open=10:00-16:00\n2026-11-10 2026-11-12 CAB reason=renovation"), exam = parseExamHours("2026-11-10 2026-11-10 LEE 08:00-20:00");
+  const hoursOn = (date, place) => (closureOn(lines, date, place) ? null : openingOn(lines, date, place)?.hours ?? examHoursOn(exam, date, place)?.hours ?? DAYTIME);
+  const on = (day, h, m, b) => left(new Date(2026, 10, day, h, m), hoursOn(`2026-11-${String(day).padStart(2, "0")}`, { b, uni: "eth" }));
+  assert.equal(on(9, 17, 30, "LEE"), null); // the holiday: closed, whatever its normal hours say
+  assert.deepEqual([on(9, 15, 30, "HG"), on(9, 17, 30, "HG")], [30, null]); // open until 16:00 on the holiday
+  assert.deepEqual([on(10, 17, 30, "CAB"), on(13, 17, 30, "CAB")], [null, 30]); // the closure, and after it
+  assert.deepEqual([on(10, 17, 30, "LEE"), on(10, 19, 30, "LEE"), on(11, 17, 30, "LEE")], [150, 30, 30]); // exam hours on the 10th only
+  // a mensa with lunch and dinner: two entries, the break after lunch is its end
+  const lunch = [675, 810], dinner = [1050, 1170];
+  assert.deepEqual([at(13, 5), at(13, 30), at(15)].map((t) => left(t, lunch)), [25, null, null]); assert.deepEqual([at(15), at(19, 10)].map((t) => left(t, dinner)), [null, 20]);
+  // the night the clock changes, in Zurich: at 01:30 on 28 March there are 30 minutes until 03:00, on 25 October 150
+  const zone = process.env.TZ; process.env.TZ = "Europe/Zurich";
+  const until3 = [1200, 1620], spring = new Date(2027, 2, 28, 1, 30), autumn = new Date(2026, 9, 25, 1, 30);
+  assert.deepEqual([spring, autumn].map((t) => left(t, null, until3)), [30, 150]);
+  assert.deepEqual([30, 150].map((n, i) => hm(new Date(+[spring, autumn][i] + n * 6e4))), ["03:00", "03:00"]);
+  assert.equal(left(new Date(+autumn + 120 * 6e4), null, until3), 30); // 02:30 for the second time
+  for (const [m, d] of [[2, 28], [9, 31]]) assert.equal(left(new Date(2027, m, d, 17, 35)), 25); // and the day after it
+  if (zone == null) delete process.env.TZ; else process.env.TZ = zone;
+  // suggestions: 30 minutes left after the walk or more, fewer (lower), closed before you get there (not at all); unknown hours stay
+  assert.deepEqual([[40, 10], [39, 10], [10, 10], [9, 10], [null, 10], [90, 59]].map(([n, walk]) => tooLate(n, walk)), [0, 1, 1, 2, 0, 0]);
+}
 assert.equal(vsUsual(50, 40), "as busy as usual"); assert.equal(vsUsual(51, 40), "busier than usual");
 assert.equal(vsUsual(29, 40), "less busy than usual"); assert.equal(vsUsual(50, null), null); assert.equal(vsUsual(null, 40), null);
 // Infozentrum count fills in for ETH's feed (only when that has none, and only while fresh)
@@ -273,7 +326,7 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   let now = at(12), meal = "lunch", on = true, hide = {}, saved = "", today = DAY;
   startTrucks({
     data: () => ft, on: () => on, date: () => now.date, today: () => today, meal: () => meal, moment: () => now, filters: () => ({ uni: "", hide, area: "", inPlace: () => true }),
-    closure: never, closedUni: never, closedTag: () => "", holiday: () => "", heart: (key) => `<button data-save="${key}"></button>`, isSaved: (key) => key === saved,
+    closure: never, closedUni: never, closedTag: () => "", closing: (v, how, was) => was, holiday: () => "", heart: (key) => `<button data-save="${key}"></button>`, isSaved: (key) => key === saved,
     away: () => ({ m: 1, text: "8 min", long: "8 min walk" }), allergens: () => "[allergens]", scrolling: () => "auto",
   });
   const page = (as = "cards") => sectionHtml(as, "today"), names = (html) => [...html.matchAll(/href="#truck-(\w)"/g)].map((m) => m[1]).join("");
