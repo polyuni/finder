@@ -3,7 +3,8 @@
 // data/foodtrucks.json (scripts/fetch_foodtrucks.py). Ratings and ♥ live on this device, for the dish at every mensa
 // (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}) or only at one ("dishesAt": {"key@Mensa name":
 // {r, fav, name, at}}); "dishSplit": ["keyA|keyB"] for "Not the same". The tab's hide filters are app.js's
-// "mensaHide" (TAGS each 1 = only these, -1 = hide them; words, min, max), passed in as ctx.hide.
+// "mensaHide" (TAGS each 1 = only these, -1 = hide them; words, min, max; allergens, see allergens.js), passed in as ctx.hide.
+import { allergenNote } from "./allergens.js";
 import { esc, distance, walkMinutes, BUILDINGS, occupancyLevel } from "./logic.js";
 import { nowDate } from "./clock.js";
 
@@ -153,10 +154,11 @@ function is(d, k, out) {
   if (k === "buffet") return !!d.per;
   return meatOf(d).includes(k);
 }
-// A dish the filters take out: a tag hidden, not one of the "only" tags (of its kind: food, or soup/dessert/buffet),
-// "only food trucks", words, outside the price range
+// A dish the filters take out: it contains an allergen that is left out, a tag hidden, not one of the "only" tags (of its
+// kind: food, or soup/dessert/buffet), "only food trucks", words, outside the price range
 export function hiddenDish(d, ctx) {
   const h = ctx.hide || {};
+  if (allergenNote(d, h)?.out) return true;
   if (tri(h.trucks) === 1) return true;
   for (const k of [...DIET, ...KIND]) if (tri(h[k]) === -1 && is(d, k, true)) return true;
   for (const group of [DIET, KIND]) {

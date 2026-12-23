@@ -7,9 +7,10 @@ import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
 import * as mensa from "./mensa.js";
+import { ALLERGENS, TRACES, allergenNote, isAllergenKey, keyOf, leftOut } from "./allergens.js";
 import { mensaPlan } from "./mensa-plan.js";
 import * as sync from "./sync.js";
-import { profiles, sameFilters, saveProfile, dropProfile } from "./profiles.js";
+import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 import { startBuddy } from "./buddy.js";
@@ -245,7 +246,7 @@ const uni0 = store.get("uni", "both");
 const S = { mmv: store.get("mmv", "dishes"), tlive: "", tra: "", tb: "", tab: "", prev: "home", at: store.get("at", "HG"), uni: uni0 === "eth" || uni0 === "uzh" ? uni0 : "", area: "", sort: store.get("ssort", "near"), more: false, live: false, day: 0, from: 540, dur: 60, seats: 0, ra: "", rsort: store.get("rsort", "near"), open: new Set(), bmore: false, md: 0, exam: store.get("examMode", "auto"), examsort: "exam", examsortm: "exam", pg: [0, 1, 2].includes(store.get("priceGroup", 0)) ? store.get("priceGroup", 0) : 0, mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null, tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", lessMotion()), seasons: store.get("seasons", true), wx: store.get("weather", !matchMedia("(prefers-reduced-motion: reduce)").matches), fopen: "", geo: null, opts: false, saved: store.get("savedTab", "") };
 let favs = new Set(store.get("favs", []));
 const sf = () => store.get("spaceF", {}) || {}, rf = () => store.get("roomF", {}) || {}, mh = () => { const { trucks, ...f } = store.get("mensaHide", {}) || {}; return f; }; // trucks: an older filter, now only the switch
-const setF = (k, f) => { for (const [x, v] of Object.entries(f)) if (v === 0 || v === "" || v == null) delete f[x]; store.set(k, f); };
+const setF = (k, f) => { for (const [x, v] of Object.entries(f)) if (v === 0 || v === "" || v == null) delete f[x]; store.set(k, f); if (k === "mensaHide") bubbles(); };
 // S.auto: the pages follow the clock. It is off only while a day or time picked by hand is shown.
 const pickWhen = () => {
   tick(); const t0 = T0(), wk = weekDates();
@@ -314,18 +315,22 @@ const MTAG = { vegan: ["🌱", "#1f9d55"], vegi: ["🥦", "#5aa832"], beef: ["�
 const tri = (v) => (v === 1 ? 1 : v === -1 || v === true ? -1 : 0);
 const triOk = (v, has) => v === 1 ? has : v === -1 ? !has : true;
 // The state is behind the name: a check (only these) or an x (not these)
-const tchip = (store_, k, t, i, v) => `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}" aria-pressed="${v === 1 ? "true" : v === -1 ? "mixed" : "false"}" aria-label="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}" title="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}">${i.length > 2 ? ic(i) : `<span class="emo">${i}</span>`}${t}${v ? `<i class="tmark">${ic(v === 1 ? "check" : "x")}</i>` : ""}</button>`;
+const tchip = (store_, k, t, i, v) => `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}" aria-pressed="${v === 1 ? "true" : v === -1 ? "mixed" : "false"}" aria-label="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}" title="${v === 1 ? `Only ${t}` : v === -1 ? `Without ${t}` : t}">${!i ? "" : i.length > 2 ? ic(i) : `<span class="emo">${i}</span>`}${t}${v ? `<i class="tmark">${ic(v === 1 ? "check" : "x")}</i>` : ""}</button>`;
 const DISHTYPES = ["beef", "pork", "poultry", "fish", "vegi", "vegan", "buffet", "soup", "dessert", "game"], dishName = (k) => k === "buffet" ? "Buffet" : mensa.TAG_LABEL[k];
-// The filters set on a page, as plain values: what the button counts and a profile keeps
+// The chips of the Mensa filters: what a dish is, and the allergens to leave out (allergens.js)
+const DISHCHIPS = DISHTYPES.map((x) => [x, dishName(x), MTAG[x][0]]), ALLCHIPS = ALLERGENS.map(([id, name]) => [keyOf(id), name, ""]);
+const chipsOf = (st) => ({ spaceF: SF, roomF: RF, mensaHide: [...DISHCHIPS, ...ALLCHIPS] })[st];
+// The filters set on a page, as plain values: what the button counts and a profile keeps. "Also hide traces" does nothing without an allergen
+const mtags = (f) => [...chipsOf("mensaHide").map(([x]) => x), ...(leftOut(f).length ? [TRACES] : [])];
 const filtersOf = (k) => {
-  const f = k === "study" ? sf() : k === "rooms" ? rf() : mh(), tags = k === "trends" ? [] : k === "mensa" ? DISHTYPES : (k === "study" ? SF : RF).map(([x]) => x);
+  const f = k === "study" ? sf() : k === "rooms" ? rf() : mh(), tags = k === "trends" ? [] : k === "mensa" ? mtags(f) : (k === "study" ? SF : RF).map(([x]) => x);
   const more = { study: { seats: f.seats, full: S.max < 100 && S.max }, rooms: { dur: S.dur !== 60 && S.dur, big: S.seats }, mensa: { words: (f.words || "").trim() }, trends: { td: S.td !== 60 && S.td, tlive: S.tlive } }[k];
   return Object.fromEntries([...tags.map((x) => [x, tri(f[x])]), ...Object.entries(more)].filter(([, v]) => v));
 };
 const useFilters = (k, p) => {
   if (k === "study") { setF("spaceF", { ...p }); S.max = p.full || 100; }
   else if (k === "rooms") { const { dur, big, ...f } = p; setF("roomF", f); Object.assign(S, { dur: dur || 60, seats: big || 0 }); }
-  else if (k === "mensa") { const f = mh(); setF("mensaHide", { words: f.words, ...p, mx: f.mx }); }
+  else if (k === "mensa") { const f = mh(); setF("mensaHide", { ...keptBy(p, f), ...p, mx: f.mx }); }
   else Object.assign(S, { td: p.td || 60, tlive: p.tlive || "" });
 };
 const fcount = (k) => Object.keys(filtersOf(k)).length + (k === "mensa" && mh().min ? 1 : 0);
@@ -487,13 +492,12 @@ const fsec = (title, body, hint = "") => `<section><small class="cap">${title}${
 const fseg = (k2, L, v) => `<div class="fseg">${L.map(([x, t]) => `<button type="button" data-act="fset" data-k2="${k2}" data-v="${x}" data-k="${k2}:${x}" aria-pressed="${String(v) === String(x)}">${t}</button>`).join("")}</div>`;
 const fchips = (st, f, L) => `<div class="chips">${L.map(([x, t, i]) => tchip(st, x, t, i, tri(f[x]))).join("")}</div>`;
 // Next to the title: Save as profile once a filter is set, Delete profile while a saved one is on. Up here nothing below moves
-const profileOn = (k) => profiles(k).find((p) => sameFilters(filtersOf(k), p.filters));
 const fspot = (k) => {
-  const on = profileOn(k); if (on) return `<button type="button" class="chip del" data-act="profdel" data-v="${esc(on.name)}" data-k="profspot">${ic("trash")}Delete profile</button>`;
-  return Object.keys(filtersOf(k)).length ? `<button type="button" class="chip new" data-act="profnew" data-k="profspot">${ic("plus")}Save as profile</button>` : "";
+  const now = filtersOf(k), on = profileOn(k, now); if (on && !lacksAllergens(now, on.filters)) return `<button type="button" class="chip del" data-act="profdel" data-v="${esc(on.name)}" data-k="profspot">${ic("trash")}Delete profile</button>`;
+  return Object.keys(now).length ? `<button type="button" class="chip new" data-act="profnew" data-k="profspot">${ic("plus")}Save as profile</button>` : "";
 };
 const fprofs = (k) => {
-  const L = profiles(k), on = profileOn(k)?.name; if (!L.length) return "";
+  const L = profiles(k), on = profileOn(k, filtersOf(k))?.name; if (!L.length) return "";
   return fsec("PROFILES", `<div class="chips prof">${L.map((p, i) => `<button type="button" class="chip" data-act="prof" data-v="${i}" data-k="prof:${i}" aria-pressed="${p.name === on}">${esc(p.name)}</button>`).join("")}</div>`);
 };
 const ffoot = (k) => { const n = fcount(k); return `<div class="ffoot"><button type="button" class="btn main onlyp" data-act="sheetdone">Show results</button><span class="fon onlyd">${n ? `${plural(n, "filter")} on` : "No filters on"}</span><button type="button" class="btn clrf" data-act="${FCLEAR[k]}" data-k="clear"${n ? "" : " disabled"}>Clear filters</button></div>`; };
@@ -505,11 +509,14 @@ const FSECS = {
     + fsec("SEATS", fseg("seats", [[0, "Any"], [3, "30+"], [5, "100+"], [7, "200+"]], S.seats)),
   trends: () => fsec("STAY FOR", fseg("td", [[30, "30 min"], [60, "1 h"], [120, "2 h"], [240, "4 h"]], S.td)) + fsec("SHOW", fseg("tlive", [["", "All places"], ["1", "Counted live only"]], S.tlive || "")),
   mensa: () => `<div class="fpair">${fsec("MEAL", fseg("meal", [["lunch", "Lunch"], ["dinner", "Dinner"]], S.meal))}${fsec("FOOD TRUCKS", `<label class="ftog"><span class="emo">${MTAG.trucks[0]}</span>Show<input type="checkbox" class="switch" data-trucks aria-label="Show food trucks"${trucksOn() ? " checked" : ""}></label>`)}</div>`
-    + fsec("DISH TYPE", fchips("mensaHide", mh(), DISHTYPES.map((x) => [x, dishName(x), MTAG[x][0]])), "Tap once: only these. Twice: not these.")
+    + fsec("DISH TYPE", fchips("mensaHide", mh(), DISHCHIPS), "Tap once: only these. Twice: not these.")
+    + fsec("ALLERGENS", `${fchips("mensaHide", mh(), ALLCHIPS)}<label class="ftog ftrace">Also hide traces<input type="checkbox" class="switch" data-traces${mh()[TRACES] ? " checked" : ""}></label><p class="fnote">From the mensa’s data, can be wrong or missing. With an allergy, ask at the counter.</p>`, "Tap to hide dishes with it.")
     + fsec("LEAVE OUT DISHES WITH", `<label class="pks"><input type="text" data-words value="${esc(mh().words || "")}" placeholder="e.g. curry, Tagessuppe" autocomplete="off" aria-label="Leave out dishes with these words"></label>`)
     + (Object.values(mh().mx || {}).some(Boolean) ? `<p class="fnote">Some mensas are left out by an earlier filter. <button type="button" class="linkish" data-act="mxclear">Show every mensa</button></p>` : ""),
 };
 const fsheetHtml = (k) => `<div class="fhd"><h3>Filters</h3><div id="fspot">${fspot(k)}</div></div><div class="fbody"><div id="fprofs">${fprofs(k)}</div>${FSECS[k]()}</div>${ffoot(k)}`;
+// After a word or a switch: only what stands around it, so it keeps the focus
+const fsheetEdge = (k) => { if (!$("#fprofs")) return; $("#fspot").innerHTML = fspot(k); $("#fprofs").innerHTML = fprofs(k); $("#bsheet .ffoot").outerHTML = ffoot(k); fbtnNew(k); };
 const fbtnNew = (k) => { const b = $(`.fbtn3[data-for="${k}"]`); if (b) b.outerHTML = filterBtn(k); placePop(); };
 // After a tap: the popup shows the new state, at the same scroll position and with the same button focused
 const fsheetNew = (k, focus) => {
@@ -586,12 +593,19 @@ const dheart = (d, flat = "") => `<button class="heart ${flat}" type="button" da
 const stars = (d) => { const r = me(d).r; return r ? `<span class="rated" aria-label="Your rating: ${r} of 5">${"★".repeat(r)}</span>` : ""; };
 const mopen = (m) => { const h = m.hd[S.md]; return !h ? "Closed that day" : S.md === WD && eatOpen(m) ? `Open until ${hm(h[1])}` : S.md === WD && NOW >= h[1] ? `Closed for today (${hm(h[0])} to ${hm(h[1])})` : `${hm(h[0])} to ${hm(h[1])}`; };
 const dish = (d) => dcard(d);
-const plain = (d, pics) => `<li style="--tc:${MTAG[d.tags[0]]?.[1] || "transparent"}">${pics ? (d.pic ? `<img src="${esc(d.pic)}" width="64" height="64" alt="" loading="lazy">` : `<span class="ic">${ic("fork")}</span>`) : ""}<div><a href="#dish-${d.id}">${esc(d.n)}</a><p>${esc(d.d)}</p></div><div class="pr">${money(d)}${stars(d)}${dtag(d, 1)}</div>${dheart(d, "flat")}</li>`;
+const plain = (d, pics) => `<li style="--tc:${MTAG[d.tags[0]]?.[1] || "transparent"}">${pics ? (d.pic ? `<img src="${esc(d.pic)}" width="64" height="64" alt="" loading="lazy">` : `<span class="ic">${ic("fork")}</span>`) : ""}<div><a href="#dish-${d.id}">${esc(d.n)}</a><p>${esc(d.d)}</p>${algTag(d)}</div><div class="pr">${money(d)}${stars(d)}${dtag(d, 1)}</div>${dheart(d, "flat")}</li>`;
 const mxOut = (m) => { const x = mh().mx || {}, on = Object.keys(x).filter((k) => x[k] === 1); return on.length ? !on.includes(m.raw.name) : x[m.raw.name] === -1; };
-const eats = (d) => { const m = D.mensas[d.m]; return ofUni(m) && d.meal === S.meal && !mxOut(m) && !mensa.hiddenDish(d.raw, { hide: mh(), group: S.pg }); };
+// The dish filters, for every list of dishes. Without room for the label of a dish that isn't sure (pins, plates at the top): surely
+const fits = (d) => !mensa.hiddenDish(d.raw, { hide: mh(), group: S.pg });
+const allerg = (d) => allergenNote(d.raw, mh(), d.pred), unsure = (d) => !!allerg(d), surely = (d) => fits(d) && !unsure(d);
+// "Allergens not known", or on a dish that shows although the filters hide it "Contains milk"; nothing while no allergen is left out
+const algTag = (d) => { const a = allerg(d); return a ? `<span class="algtag${a.out ? " out" : ""}">${ic(a.out ? "x" : "alert")}<span>${esc(a.text)}</span></span>` : ""; };
+// In a dish's own popup, which opens whatever the filters say
+const hiddenTag = (d) => algTag(d) || (fits(d) ? "" : `<span class="wknote">${ic("filter")}<span>Left out by your filters</span></span>`);
+const eats = (d) => { const m = D.mensas[d.m]; return ofUni(m) && d.meal === S.meal && !mxOut(m) && fits(d); };
 const cost = (d) => d.p?.[S.pg] ?? 99, menu = (day) => D.dishes.filter((d) => d.i === day && eats(d) && (!S.mra || areaOf(D.mensas[d.m].b) === S.mra) && (!S.mbf || D.mensas[d.m].b === S.mbf));
 const MSORT = { near: (a, b) => dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b) || cost(a) - cost(b), cheap: (a, b) => cost(a) - cost(b) || dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b), fav: (a, b) => me(b).fav - me(a).fav || me(b).r - me(a).r || dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b), rating: (a, b) => (score(b)?.v || 0) - (score(a)?.v || 0) || (score(b)?.n || 0) - (score(a)?.n || 0) || cost(a) - cost(b) };
-const plates = (day, meal = S.meal) => { const was = S.meal; S.meal = meal; const L = menu(day).filter((d) => d.pic && !d.w && cost(d) >= 4 && (S.msort !== "near" || walk(S.at, D.mensas[d.m].b) <= 15)); S.meal = was; return L.sort(MSORT[S.msort] || MSORT.near).filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 8); };
+const plates = (day, meal = S.meal) => { const was = S.meal; S.meal = meal; const L = menu(day).filter((d) => d.pic && !d.w && cost(d) >= 4 && (S.msort !== "near" || walk(S.at, D.mensas[d.m].b) <= 15)); S.meal = was; return closedLast(L, unsure, MSORT[S.msort] || MSORT.near).filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 8); };
 // The mensas of this meal that fit the filters for places: all of them, also those that have nothing to show
 const mealMensas = () => D.mensas.filter((m) => m.meal === S.meal && ofUni(m) && !mxOut(m) && (!S.mra || areaOf(m.b) === S.mra) && (!S.mbf || m.b === S.mbf));
 const trucksOn = () => store.get("showTrucks", false);
@@ -611,7 +625,7 @@ const pushRating = (key, r) => { if (!sync.SYNC_URL || !key) return; fetch(`${sy
 const score = (d) => { const c = RAT[d.key], r = me(d).r; return Array.isArray(c) && c[1] > 0 ? { v: c[0], n: c[1], r } : r ? { v: r, n: 0, r } : null; };
 const rate2 = (d) => { const s = score(d), id = RAW.menus ? d.id : ""; return `<button type="button" class="rt${s ? "" : " none"}${s?.r ? " mine" : ""}" data-rate="${esc(id)}" aria-label="${s ? `Rated ${s.v.toFixed(1)}${s.n ? ` by ${plural(s.n, "person", "people")}` : " by you"}. Rate it` : `Rate ${esc(d.n)}`}" title="${s ? (s.n ? `${s.v.toFixed(1)} from ${plural(s.n, "rating")}` : "Your rating") : "Rate this dish"}">${s ? `<span class="stars" data-n="${s.v.toFixed(1).replace(".0", "")}">${[1, 2, 3, 4, 5].map((n) => n <= Math.round(s.v) ? ic("star") : ic("star").replace('class="i"', 'class="i o"')).join("")}</span>` : `${ic("star")}<span>Rate</span>`}</button>`; };
 const dpill = (d, cls) => { const k = d.tags[0]; if (!k) return ""; const [e] = MTAG[k] || [""]; return `<span class="${cls || "dt2"} ${ttone(k)}"><span class="emo">${e}</span>${esc(mensa.TAG_LABEL[k].replace(" (per 100 g)", ""))}</span>`; };
-const drow = (d, sel) => { const f = me(d).fav; return `<li class="drow${f ? " fav" : ""}${sel ? " sel" : ""}" data-msel="${d.id}"><span class="dp">${d.pic ? `<img src="${esc(d.pic)}" width="80" height="68" alt="" loading="lazy">` : `<span class="nopic">${ic("fork")}</span>`}${dheart(d, "mini")}</span><div class="dn"><a href="#dish-${d.id}">${esc(d.n)}</a><p>${dtag2(d)}${d.l ? `<span class="ln">${esc(d.l)}</span>` : ""}</p></div><div class="dr">${rate2(d)}<b>${price(d) || "–"}</b></div></li>`; };
+const drow = (d, sel) => { const f = me(d).fav; return `<li class="drow${f ? " fav" : ""}${sel ? " sel" : ""}" data-msel="${d.id}"><span class="dp">${d.pic ? `<img src="${esc(d.pic)}" width="80" height="68" alt="" loading="lazy">` : `<span class="nopic">${ic("fork")}</span>`}${dheart(d, "mini")}</span><div class="dn"><a href="#dish-${d.id}">${esc(d.n)}</a><p>${dtag2(d)}${d.l ? `<span class="ln">${esc(d.l)}</span>` : ""}</p>${algTag(d)}</div><div class="dr">${rate2(d)}<b>${price(d) || "–"}</b></div></li>`; };
 // Walking time without the words around it: "8 min", "3.0 km"
 const nearS = (b) => near(b).replace(/ (walk|away)$/, "");
 const dtags = (d) => d.tags.map((k) => `<span class="chip tag ${ttone(k)}"><span class="emo">${(MTAG[k] || [""])[0]}</span>${esc(mensa.TAG_LABEL[k].replace(" (per 100 g)", ""))}</span>`).join("");
@@ -629,6 +643,7 @@ const dcard = (d) => {
       <h3><a href="#dish-${d.id}">${esc(d.n)}</a></h3>
       <div class="r1"><span class="loc">${mlink(m)}<i class="sep"></i><span class="wk" aria-label="${esc(near(m.b))}">${ic("walk")}${esc(nearS(m.b))}</span></span>${d.l ? `<span class="cnt" title="${esc(d.l)}"><span>${esc(d.l)}</span></span>` : ""}</div>
       <p class="ds">${d.d && d.d.length > 2 ? esc(d.d) : "&nbsp;"}</p>
+      ${algTag(d)}
       <div class="fo">${rate2(d)}${dprice(d)}</div>
     </div></article>`;
 };
@@ -640,6 +655,7 @@ const dmini = (d) => {
     <div class="db">
       <h3><a href="#dish-${d.id}">${esc(d.n)}</a></h3>
       <p class="lo">${mlink(m)}<span>· ${esc(nearS(m.b))}</span></p>
+      ${algTag(d)}
       <div class="fo">${rate2(d)}${dprice(d)}</div>
     </div></article>`;
 };
@@ -668,13 +684,13 @@ const mensasRest = () => {
 const truckRow = (v) => {
   const t = RAW.trucks.trucks[v.t], p = RAW.trucks.places[v.place], c = truckShut(v);
   return `<li class="drow trk${c ? " off" : ""}"><span class="dp">${t.logo ? `<img src="${esc(t.logo)}" width="64" height="64" alt="" loading="lazy">` : `<span class="nopic">🚚</span>`}</span><div class="dn"><b>${esc(t.name)}</b>
-    <p>${esc(t.what || "")}${t.what ? ", " : ""}${esc(p?.name || v.where || "")}</p>${c ? shutTag(c) : holidayLine("trucks", p?.uni, v.date)}</div>${c ? "" : `<div class="dr"><small>${esc(mensa.truckStatus(v, NOWD).text)}</small></div>`}</li>`;
+    <p>${esc(t.what || "")}${t.what ? ", " : ""}${esc(p?.name || v.where || "")}</p>${algTag({ raw: {} })}${c ? shutTag(c) : holidayLine("trucks", p?.uni, v.date)}</div>${c ? "" : `<div class="dr"><small>${esc(mensa.truckStatus(v, NOWD).text)}</small></div>`}</li>`;
 };
 R.mensa = () => {
   if (!RAW.menus) return `<div class="none-yet"><h2>The menus couldn’t be loaded</h2><p>Check your connection and try again.</p></div>`;
-  const list = menu(S.md), M = D.mensas.map((m, i) => [m, i, list.filter((d) => d.m === i).sort((a, b) => (S.msort === "rating" ? MSORT.rating(a, b) : 0) || me(b).fav - me(a).fav || !!b.pic - !!a.pic)]).filter((x) => x[2].length).sort((a, b) => (S.msort === "rating" ? topRated(b[2]) - topRated(a[2]) : 0) || (S.msort === "fav" ? b[2].some((d) => me(d).fav) - a[2].some((d) => me(d).fav) : 0) || (S.msort === "cheap" ? Math.min(...a[2].map(cost)) - Math.min(...b[2].map(cost)) : 0) || dist(a[0].b) - dist(b[0].b)), show = S.mmore ? M : M.slice(0, 8), T = closedLast(truckList(), truckShut, () => 0);
+  const list = menu(S.md), M = closedLast(D.mensas.map((m, i) => [m, i, closedLast(list.filter((d) => d.m === i), unsure, (a, b) => (S.msort === "rating" ? MSORT.rating(a, b) : 0) || me(b).fav - me(a).fav || !!b.pic - !!a.pic)]).filter((x) => x[2].length), (x) => x[2].every(unsure), (a, b) => (S.msort === "rating" ? topRated(b[2]) - topRated(a[2]) : 0) || (S.msort === "fav" ? b[2].some((d) => me(d).fav) - a[2].some((d) => me(d).fav) : 0) || (S.msort === "cheap" ? Math.min(...a[2].map(cost)) - Math.min(...b[2].map(cost)) : 0) || dist(a[0].b) - dist(b[0].b)), show = S.mmore ? M : M.slice(0, 8), T = closedLast(truckList(), truckShut, () => 0);
   S.mopen ??= new Set(M[0] ? [M[0][1]] : []);
-  const body = mview() === "dishes" ? `<div class="grid dgrid">${list.filter((d) => !d.w || d.pic).sort(MSORT[S.msort] || MSORT.near).map(dcard).join("")}</div>`
+  const body = mview() === "dishes" ? `<div class="grid dgrid">${closedLast(list.filter((d) => !d.w || d.pic), unsure, MSORT[S.msort] || MSORT.near).map(dcard).join("")}</div>`
     : `<div class="mv">${show.map(mensaBlock).join("")}${M.length > show.length ? `<p class="more"><button class="btn ghost" type="button" data-act="mmore" data-k="mmore">Show ${M.length - show.length} more mensas</button></p>` : ""}</div>`;
   return `${M.length ? body : ""}
     ${T.length ? `<div class="head sec0"><h2>Food trucks ${dayWord(S.md)}</h2><p>No menus or prices are published, only what they sell</p></div><section class="mbox on"><ul class="drows">${T.map(truckRow).join("")}</ul></section>` : ""}
@@ -1003,8 +1019,8 @@ const wxBox = () => {
 };
 const inB = (kind, b) => kind === "study" ? D.spaces.filter((s) => s.b === b && ofUni(s)) : kind === "rooms" ? D.rooms.filter((r) => r.b === b && ofUni(r)) : D.mensas.filter((m) => m.b === b && m.meal === S.meal && ofUni(m));
 const mday = () => S.md, noMenu = () => `No menu ${dayWord(S.md)}`;
-const cheap = (b) => { const p = inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && !d.w && d.p?.[S.pg] > 4).map((d) => d.p[S.pg])); return p.length ? Math.min(...p) : null; };
-const favAt = (b) => RAW.menus ? inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && me(d).fav)) : [];
+const cheap = (b) => { const p = inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && !d.w && d.p?.[S.pg] > 4 && surely(d)).map((d) => d.p[S.pg])); return p.length ? Math.min(...p) : null; };
+const favAt = (b) => RAW.menus ? inB("mensa", b).flatMap((m) => D.dishes.filter((d) => d.i === mday() && d.m === m.i && me(d).fav && surely(d))) : [];
 // What a building says at the chosen time: [tone, bar 0 to 100 or null, short label, longer line, closed?]
 const spotShut = (b) => S.mapk === "study" ? allClosed(inB("study", b).map((s) => closedAt(s))) : S.mapk === "rooms" ? roomsShut(b) : mensasShut(inB("mensa", b));
 const state = (b, t = S.t) => {
@@ -1023,13 +1039,16 @@ const hasFav = (b) => S.mapk === "mensa" ? favAt(b).length > 0 : S.mapk === "stu
 const examFirst = (b) => inB("study", b).filter((s) => !closedAt(s)).sort(byQuiet)[0];
 const mOrder = (a, b) => { const o = sortOf("map")[0], st = (x) => state(x)[1]; if (o === "exam") { const [x, y] = [a, b].map(examFirst); return x && y ? byQuiet(x, y) : 0; } if (o === "free" || o === "quiet") return (S.mapk === "rooms" ? (st(b) ?? -1) - (st(a) ?? -1) : (st(a) ?? 200) - (st(b) ?? 200)); if (o === "cheap") return (cheap(a) ?? 99) - (cheap(b) ?? 99); if (o === "long" && S.mapk === "study") { const c = (x) => Math.max(0, ...inB("study", x).map((s) => (s.n ? 1440 : dayHours(s)?.[1] || 0))); return c(b) - c(a); } return 0; };
 const campusShut = () => allShut(mensasShut(D.mensas.filter((m) => m.meal === S.meal && ofUni(m) && D.b[m.b].c === S.mapc)));
-const mapDishes = () => { const B = new Set(spots()), L = menu(S.md).filter((d) => d.meal === S.meal && B.has(D.mensas[d.m].b)).sort((a, b) => (S.mfav ? me(b).fav - me(a).fav : 0) || (S.msortm === "cheap" ? cost(a) - cost(b) : S.msortm === "rating" ? MSORT.rating(a, b) : dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b))); return L.length ? `<div class="mdl">${L.map(dmini).join("")}</div>` : `<p class="none-yet-s">${campusShut() ? `The mensas on this campus: ${campusShut()}` : `No ${S.meal} menus on this campus ${dayWord(S.md)}`}.</p>${spots().map(li).join("")}`; };
+const NOFIT = "No dish here fits your filters";
+// A mensa's dishes on the day shown, ♥ first
+const dishesOf = (m) => closedLast(D.dishes.filter((d) => d.i === mday() && d.m === m.i && fits(d)), unsure, (a, b) => me(b).fav - me(a).fav);
+const mapDishes = () => { const B = new Set(spots()), here = (d) => d.meal === S.meal && B.has(D.mensas[d.m].b), L = closedLast(menu(S.md).filter(here), unsure, (a, b) => (S.mfav ? me(b).fav - me(a).fav : 0) || (S.msortm === "cheap" ? cost(a) - cost(b) : S.msortm === "rating" ? MSORT.rating(a, b) : dist(D.mensas[a.m].b) - dist(D.mensas[b.m].b))); return L.length ? `<div class="mdl">${L.map(dmini).join("")}</div>` : `<p class="none-yet-s">${campusShut() ? `The mensas on this campus: ${campusShut()}` : D.dishes.some((d) => d.i === S.md && here(d)) ? NOFIT : `No ${S.meal} menus on this campus ${dayWord(S.md)}`}.</p>${spots().map(li).join("")}`; };
 const reMapList = () => { const tmp = document.createElement("div"); tmp.innerHTML = V.map(); for (const s of [".mnear", "#mlist", ".camp", ".mdock"]) { const o = $(s), n = $(s, tmp); if (o && n) o.replaceWith(n); } if (E3) { drawPins(); } };
 const spotName = (b) => S.mapk === "mensa" ? inB("mensa", b).map((m) => m.n).join(", ") : S.mapk === "study" && inB("study", b).length === 1 ? inB("study", b)[0].name : /campus$/.test(bname(b)) ? btitle(b) : bname(b);
 const mdish = (d) => `<li class="md">${d.pic ? `<img src="${esc(d.pic)}" width="48" height="48" alt="" loading="lazy">` : `<span class="ic">${ic("fork")}</span>`}<a href="#dish-${d.id}">${esc(d.n)}</a><span class="num">${price(d) || "–"}</span>${dtag(d, 1)}</li>`;
 const inside = (b) => S.mapk === "study" ? closedLast(inB("study", b), closedAt, (a, c) => (full(a, S.t) ?? 200) - (full(c, S.t) ?? 200)).map((s) => { const c = closedAt(s), p = c ? null : isNow(S.t) ? s.pct : full(s, S.t); return `<li><a href="#place-${s.i}">${esc(s.name)}</a><span class="${tone3(p)}">${c ? closedShort(c) : p == null ? (s.s ? `${s.s} seats` : "No count") : `${p}% full`}</span></li>`; }).join("")
   : S.mapk === "rooms" ? inB("rooms", b).map((r) => [r, freeTo(r, S.from, S.day)]).sort((a, c) => c[1] - a[1]).map(([r, e]) => `<li><a href="#room-${r.i}">${esc(rname(r))}</a><span class="${e - S.from >= 30 ? "g" : ""}">${e - S.from >= 30 ? `Until ${hm(e)}` : "Booked"}</span></li>`).join("")
-  : inB("mensa", b).sort((x, y) => (y.i === S.mfirst) - (x.i === S.mfirst)).map((m) => { const L = D.dishes.filter((d) => d.i === mday() && d.m === m.i).sort((a, c) => me(c).fav - me(a).fav); const h = m.hd[mday()]; return `<li class="mg"><b>${esc(m.n)}</b><small>${h ? `${hm(h[0])} to ${hm(h[1])}` : "Closed"}</small></li>${L.map(mdish).join("") || `<li class="md"><span>${h ? noMenu() : closedShort(mensaShut(m))}</span></li>`}`; }).join("");
+  : inB("mensa", b).sort((x, y) => (y.i === S.mfirst) - (x.i === S.mfirst)).map((m) => { const L = dishesOf(m), h = m.hd[mday()]; return `<li class="mg"><b>${esc(m.n)}</b><small>${h ? `${hm(h[0])} to ${hm(h[1])}` : "Closed"}</small></li>${L.map(mdish).join("") || `<li class="md"><span>${h ? noMenu() : closedShort(mensaShut(m))}</span></li>`}`; }).join("");
 const spotPic = (b) => { const s = S.mapk === "study" && inB("study", b).find((x) => x.photo); return s ? s.pic : render3(b); };
 const busyAt = (L, t) => { const P = L.map((s) => (isNow(t) ? s.pct : full(s, t, S.tday))).filter((x) => x != null); return P.length ? P.reduce((x, y) => x + y, 0) / P.length : null; };
 const openTxt = (L) => { const H = L.map(dayHours).filter(Boolean); return L.some((s) => s.n) ? "Open day and night" : H.length ? `Open ${hm(Math.min(...H.map((h) => h[0])))} to ${hm(Math.max(...H.map((h) => h[1])))}` : ""; };
@@ -1044,7 +1063,7 @@ const xcard = (b) => { const sp = spotPic(b), L = S.mapk === "study" ? inB("stud
     return `${top}${p == null ? "" : `<div class="xbar ${tone3(p)}">${meter(p)}<b>${Math.round(p)}%</b></div>`}<div class="tiles">${tile("group", "Free seats", free == null ? (seats ? `${seats} seats` : "–") : `${free} of ${seats}`)}${tile("clock", "Busiest", bv < 0 ? "–" : hm(bt))}${tile("up", "Trend", tr, spark(O))}</div>${tags.length ? `<div class="feats">${tags.map((q) => `<span>${ic(FEAT[q][0])}${FEAT[q][1]}</span>`).join("")}</div>` : ""}${L.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, L.length === 1 ? L[0].key : "", spotName(b))}</div>`; }
   if (S.mapk === "rooms") { const t = S.from, R = inB("rooms", b).map((r) => [r, freeTo(r, t, S.day)]).sort((x, y) => y[1] - x[1]), n = R.filter(([, e]) => e - t >= 30).length;
     return `${top}<div class="xbar ${n === 0 ? "r" : n / R.length < .25 ? "a" : "g"}">${meter(n / R.length * 100, 1)}<b>${n} of ${R.length} free</b></div><ul class="rlist">${R.slice(0, 6).map(([r, e]) => `<li><i class="dot ${e - t >= 30 ? "g" : "r"}"></i><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s ? `${r.s} seats` : ""}</small><em>${e - t >= 30 ? `free until ${hm(e)}` : "booked"}</em></li>`).join("")}</ul>${cardBtns(b)}</div>`; }
-  return `${top}${inB("mensa", b).map((m) => { const L = D.dishes.filter((d) => d.i === mday() && d.m === m.i).sort((x, y) => me(y).fav - me(x).fav), h = m.hd[mday()], ms = mensaShut(m); const opens = ms?.reopen ? `<li class="drow"><span></span><div class="dn">${opensLine(ms)}</div></li>` : ""; return `<p class="mgh"><b>${esc(m.n)}</b><small>${h ? `${hm(h[0])} to ${hm(h[1])}` : ""}</small>${ms ? shutTag(ms) : ""}</p>${h ? holidayText("mensa", m.u, D.days[mday()], m.link) : ""}<ul class="drows">${L.map(drow).join("") || opens}</ul>`; }).join("")}${cardBtns(b)}</div>`; };
+  return `${top}${inB("mensa", b).map((m) => { const L = dishesOf(m), h = m.hd[mday()], ms = mensaShut(m); const opens = !L.length && hasMenu(m, mday()) ? `<li class="drow"><span></span><div class="dn">${NOFIT}</div></li>` : ms?.reopen ? `<li class="drow"><span></span><div class="dn">${opensLine(ms)}</div></li>` : ""; return `<p class="mgh"><b>${esc(m.n)}</b><small>${h ? `${hm(h[0])} to ${hm(h[1])}` : ""}</small>${ms ? shutTag(ms) : ""}</p>${h ? holidayText("mensa", m.u, D.days[mday()], m.link) : ""}<ul class="drows">${L.map(drow).join("") || opens}</ul>`; }).join("")}${cardBtns(b)}</div>`; };
 const li = (b) => { const [k, p, short, long] = state(b), sp = spotPic(b), on = S.mapb === b, c = spotShut(b); return `<div class="li${on ? " on" : ""}${S.mapk === "mensa" ? " mk" : ""}${c ? " off" : ""}" data-li="${b}"><button type="button" data-pin="${b}" aria-expanded="${on}">${sp ? img(sp, modelOf(b)) : bfill(b)}<span class="lt"><b>${esc(spotName(b))}</b><small>${esc(near(b))}${S.mapk === "mensa" && long && !c?.to ? ` · <em class="${k}">${esc(long)}</em>` : ""}</small>${c ? shutTag(c) : S.mapk === "mensa" ? "" : `<span class="occ ${k}">${p == null ? "" : meter(p, S.mapk === "rooms")}<b>${S.mapk === "rooms" ? esc(long) : p == null ? esc(short) : `${Math.round(p)}%`}</b></span>`}</span><span class="cv">${ic("down")}</span></button><div class="in"><div>${on ? xcard(b) : ""}</div></div></div>`; };
 const pinIn = (b) => { const [k, p, short, long] = state(b), F = S.mapk === "mensa" ? favAt(b) : [], f = F.find((d) => d.pic) || F[0]; return `${f ? `<span class="fd">${f.pic ? `<img src="${esc(f.pic)}" alt="">` : `<span>${ic("heart")}</span>`}<small>${esc(f.n.length > 22 ? f.n.slice(0, 21) + "…" : f.n)}</small></span>` : ""}<span class="b">${p == null ? "" : meter(p, S.mapk === "rooms").replace('class="meter g"', `class="meter ${k}"`)}<span>${esc(S.mapb === b ? spotName(b) : short)}</span><small>${esc(long)}</small></span>`; };
 const pinClass = (b) => { const [k, , , , off] = state(b); return `pin ${k}${off ? " off" : ""}${S.mapb === b ? " on" : ""}`; };
@@ -1306,10 +1325,10 @@ const DETAIL = {
   },
   // TODO(data): "When it’s on" (next / last / every) needs d.when = { next, last, every } from the menu history; the panel stays hidden until then
   dish(i) {
-    const d = dishAt(i); if (!d) return ""; const m = D.mensas[d.m], h = m.hd[d.i], rest = D.dishes.filter((o) => o !== d && o.i === d.i && o.m === d.m && o.meal === d.meal).slice(0, 8), mine = me(d), id = d.id, sc = score(d);
+    const d = dishAt(i); if (!d) return ""; const m = D.mensas[d.m], h = m.hd[d.i], rest = closedLast(D.dishes.filter((o) => o !== d && o.i === d.i && o.m === d.m && o.meal === d.meal && fits(o)), unsure, () => 0).slice(0, 8), mine = me(d), id = d.id, sc = score(d);
     return `<div class="pd dd"><div class="xph">${d.pic ? `<img src="${esc(d.pic)}" alt="Photo of ${esc(d.n)}">` : `<span class="nopic">${ic("fork")}</span>`}<span class="wpill">${ic("walk")}${esc(near(m.b))}</span></div>
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(d.n)}</h2></div>
-      <div class="dmeta">${dtags(d)}${mlink(m)}${d.l ? `<span class="cnt">${esc(d.l)}</span>` : ""}</div>
+      <div class="dmeta">${dtags(d)}${mlink(m)}${d.l ? `<span class="cnt">${esc(d.l)}</span>` : ""}${hiddenTag(d)}</div>
       <p class="xs">${DAYNAMES[d.i]}, ${d.meal}${h ? ` ${hm(h[0])}–${hm(h[1])}` : ""}</p>
       ${h ? holidayText("mensa", m.u, D.days[d.i], m.link) : ""}
       ${d.d && d.d.length > 2 ? `<p class="ddesc">${esc(d.d)}</p>` : ""}
@@ -1318,7 +1337,7 @@ const DETAIL = {
       ${d.p?.some((x) => x != null) ? `<h3 class="gkh">Price in CHF${d.w ? ` per ${esc(d.w)}` : ""}</h3><div class="prc">${["Students", "Staff", "Guests"].map((g, j) => d.p[j] == null ? "" : `<div${j === S.pg ? ' class="on"' : ""}><small>${g}${j === S.pg ? " (you)" : ""}</small><b>${d.p[j].toFixed(2)}</b></div>`).join("")}</div>` : ""}
       ${d.when ? `<h3 class="gkh">When it’s on</h3><div class="tcard"><div class="when">${[["Next", d.when.next], ["Last", d.when.last], ["Every", d.when.every]].map(([k, v]) => `<div><small>${k}</small><b>${esc(v || "–")}</b></div>`).join("")}</div></div>` : ""}
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", `${DAYNAMES[d.i]}, ${d.meal}`, h ? `${esc(m.n)} serves ${hm(h[0])} to ${hm(h[1])}` : "Closed that day")}${d.raw.orig ? gk("leaf", "Origin", esc(d.raw.orig)) : ""}${d.raw.allerg?.length ? gk("list", "Allergens", d.raw.allerg.map(esc).join(", ")) : ""}${m.link ? `<li><span class="sic gr">${ic("globe")}</span><div><b><a class="where" href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.n)}’s own page</a></b></div></li>` : ""}</ul>
-      ${rest.length ? `<h3 class="gkh">More at ${esc(m.n)}</h3><ul class="rlist">${rest.map((o) => `<li><i class="dot" style="background:${MTAG[o.tags[0]]?.[1] || "var(--mu)"}"></i><a href="#dish-${o.id}">${esc(o.n)}</a><small>${o.l ? esc(o.l) : ""}</small><em>${price(o) ? `CHF ${price(o)}` : ""}</em></li>`).join("")}</ul>` : ""}
+      ${rest.length ? `<h3 class="gkh">More at ${esc(m.n)}</h3><ul class="rlist">${rest.map((o) => `<li><i class="dot" style="background:${MTAG[o.tags[0]]?.[1] || "var(--mu)"}"></i><a href="#dish-${o.id}">${esc(o.n)}</a><small>${algTag(o) || (o.l ? esc(o.l) : "")}</small><em>${price(o) ? `CHF ${price(o)}` : ""}</em></li>`).join("")}</ul>` : ""}
       </div><div class="pfoot"><a class="btn main" href="#map-mensa-${m.b}" data-mfirst="${m.i}" data-act="showmap" data-k="mensa" data-b="${m.b}">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(m.b)}" target="_blank" rel="noopener">${ic("go")}Directions</a><button class="heart sq" type="button" data-dfav="${esc(id)}" aria-pressed="${mine.fav}" aria-label="Heart ${esc(d.n)}">${ic("heart")}</button></div>`;
   },
 };
@@ -1334,19 +1353,22 @@ const mensaEnd = (m) => { const c = mensaShut(m); return hitEnd(c?.to ? untilTex
 const index = () => { INDEX = [
   ...D.spaces.map((s) => ({ h: `#place-${s.i}`, n: s.name, s: `Study place, ${s.photo ? s.sub : bname(s.b)}`, e: () => placeEnd(s), img: s.pic || render3(s.b), fb: modelOf(s.b), b: s.b, u: s.uni, w: `${s.name} ${s.t} ${s.b} ${D.b[s.b].n} ${/UB |Biblio|Library|MathBib/.test(s.t + s.d) ? "library Bibliothek" : ""}`, r: 3 })),
   ...[...new Map([...D.mensas.filter((m) => m.meal !== S.meal), ...D.mensas.filter((m) => m.meal === S.meal)].map((m) => [m.n, m])).values()].map((m) => ({ h: `#map-mensa-${m.b}`, n: m.n, s: `Mensa${m.hd[S.md] ? `, ${hm(m.hd[S.md][0])} to ${hm(m.hd[S.md][1])}` : ""}`, e: () => mensaEnd(m), ic: "fork", b: m.b, u: m.u, w: `${m.n} mensa ${m.b}`, r: 4 })),
-  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, n: d.n, s: [D.mensas[d.m].n, d.d].filter(Boolean).join(", "), e: () => hitEnd(price(d) && `CHF ${price(d)}`), img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
+  ...D.dishes.filter((d) => d.i === S.md).map((d) => ({ h: `#dish-${d.id}`, dish: d, n: d.n, s: [D.mensas[d.m].n, d.d].filter(Boolean).join(", "), e: () => hitEnd(price(d) && `CHF ${price(d)}`), img: d.pic, ic: "fork", b: D.mensas[d.m].b, u: D.mensas[d.m].u, w: `${d.n} ${d.d} ${d.tags.map((k) => mensa.TAG_LABEL[k]).join(" ")}`, r: 2 })),
   ...D.rooms.map((r) => ({ h: `#room-${r.i}`, n: rname(r), s: `Classroom${r.s ? `, ${r.s} seats` : ""}`, e: () => roomEnd(r), ic: "board", b: r.b, u: r.uni, w: rname(r), r: 1 })),
   ...[...new Set([...D.spaces, ...D.rooms].map((x) => x.b))].map((b) => ({ h: `#map-study-${b}`, n: btitle(b), s: `Building, ${D.b[b].c}`, e: () => hitEnd(near(b)), img: render3(b), ic: "pin", b, u: D.b[b].u, k: tight(b), w: `${b} ${bname(b)} ${b === "HG" || b === "KOL" ? "Hauptgebäude" : ""}`, r: 0 })),
 ].map((x) => ({ ...x, a: tight(x.n), p: plainText(x.n), t: plainText(x.w), c: tight(x.w) })); };
+// The filters can change after the index was made. Dishes that aren't sure come after everything else
+const shows = (x) => !x.dish || fits(x.dish), later = (x) => !!x.dish && unsure(x.dish);
 const lookUp = (q) => {
   const t = tight(q), W = plainText(q).split(/[^a-z0-9]+/).filter(Boolean); if (!t) return [];
   const all = (text) => W.every((w) => new RegExp(`(^|[^a-z0-9])${w}`).test(text));
-  return INDEX.filter((x) => !S.uni || x.u === S.uni).map((x) => { const v = x.a === t || x.k === t ? 100 : x.a.startsWith(t) ? 70 : all(x.p) ? 55 : all(x.t) ? 35 : t.length > 2 && x.c.includes(t) ? 15 : 0; return [x, v && v + x.r]; })
-    .filter((x) => x[1]).sort((a, b) => b[1] - a[1] || dist(a[0].b) - dist(b[0].b)).slice(0, 8).map((x) => x[0]);
+  const found = INDEX.filter((x) => !S.uni || x.u === S.uni).map((x) => { const v = x.a === t || x.k === t ? 100 : x.a.startsWith(t) ? 70 : all(x.p) ? 55 : all(x.t) ? 35 : t.length > 2 && x.c.includes(t) ? 15 : 0; return [x, v && v + x.r]; })
+    .filter((x) => x[1] && shows(x[0]));
+  return closedLast(found, (x) => later(x[0]), (a, b) => b[1] - a[1] || dist(a[0].b) - dist(b[0].b)).slice(0, 8).map((x) => x[0]);
 };
 // The full-screen search before you type: what you opened last, then what is open and has room near you
 const hitKey = (x) => `${x.h.split("-")[0]}|${x.n}`; // the numbers in the links change with the data, the names don't
-const recent = () => (store.get("recent", []) || []).map((k) => INDEX.find((x) => hitKey(x) === k)).filter(Boolean).slice(0, 3);
+const recent = () => (store.get("recent", []) || []).map((k) => INDEX.find((x) => hitKey(x) === k)).filter((x) => x && shows(x)).slice(0, 3);
 const remember = (x) => store.set("recent", [hitKey(x), ...(store.get("recent", []) || []).filter((k) => k !== hitKey(x))].slice(0, 6));
 const closest = (L, n) => L.filter(ofUni).sort((a, b) => dist(a.b) - dist(b.b)).slice(0, n);
 const ideas = () => {
@@ -1370,7 +1392,7 @@ const fitHits = () => {
   const up = ask.classList.contains("float") || room >= want ? 0 : Math.max(0, Math.min(want - room, r.top - 84));
   if (up) scrollBy(0, up); hits.style.maxHeight = `${Math.round(Math.max(180, Math.min(430, room + up)))}px`;
 };
-const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? img(x.img, x.fb, "", true, 48, 48) : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small></span>${x.e()}</li>`;
+const hitRow = (x, i) => `<li role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${x.img ? img(x.img, x.fb, "", true, 48, 48) : `<span class="ic">${ic(x.ic)}</span>`}<span class="ht"><b>${esc(x.n)}</b><small>${esc(x.s)}</small>${x.dish ? algTag(x.dish) : ""}</span>${x.e()}</li>`;
 const showHits = () => {
   const typed = !!tight(q.value), groups = typed ? [["", lookUp(q.value)]] : ask.classList.contains("full") ? ideas() : [], was = !hits.hidden;
   found = groups.flatMap(([, L]) => L); on = typed && found.length ? 0 : -1; let i = 0;
@@ -1462,7 +1484,7 @@ const heroPic = (name) => `img/h/${name}-s.webp`;
 const loadPic = (k) => { const im = $(`[data-pic="${k}"]`); if (im && !im.src) im.src = heroPic(PICS[k]); };
 // the 3 plates at the top right: the meal being served now (lunch until 15:00, then dinner); a favourite dish served today comes first, with a small heart.
 // Only a wide screen shows them, on Mensa: elsewhere "lazy" keeps their photos from being loaded
-const bubbles = () => { const meal = NOW < 900 ? "lunch" : "dinner", F = RAW.menus ? D.dishes.filter((d) => d.i === S.md && d.pic && me(d).fav) : [], P = [...F, ...plates(S.md, meal)].filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 3); $("#plates").innerHTML = P.map((d) => `<span class="pl"><img src="${esc(d.pic)}" alt="" title="${esc(d.n)}" loading="lazy">${me(d).fav ? `<i class="hf">${ic("heart")}</i>` : ""}</span>`).join(""); $("#plates").hidden = P.length < 3; };
+const bubbles = () => { const meal = NOW < 900 ? "lunch" : "dinner", F = RAW.menus ? D.dishes.filter((d) => d.i === S.md && d.pic && me(d).fav && surely(d)) : [], P = [...F, ...plates(S.md, meal).filter(surely)].filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 3); $("#plates").innerHTML = P.map((d) => `<span class="pl"><img src="${esc(d.pic)}" alt="" title="${esc(d.n)}" loading="lazy">${me(d).fav ? `<i class="hf">${ic("heart")}</i>` : ""}</span>`).join(""); $("#plates").hidden = P.length < 3; };
 const closeMenu = () => {
   const m = $("#dmenu"), b = $("#menuBtn"); b?.setAttribute("aria-expanded", "false"); if (!m) return;
   if (m.contains(document.activeElement)) b.focus({ preventScroll: true });
@@ -1690,15 +1712,15 @@ const ACT = {
   clearrooms() { store.set("roomF", {}); Object.assign(S, { dur: 60, seats: 0, ra: "", rbf: "" }); render("fpanel", "Filters cleared"); },
   bmore() { S.bmore = true; fill(1); }, mmore() { S.mmore = true; fill(1); },
   fset(b) { const k = b.dataset.k2, v = b.dataset.v; if (k === "max") { const f = sf(); f.full = +v; setF("spaceF", f); S.max = +v; } else if (k === "sseats") { const f = sf(); f.seats = +v; setF("spaceF", f); } else set(k, v); if (k === "pg" || k === "meal") { head(); bubbles(); } if (S.tab === "trends") render("-"); else fill(1); },
-  // a profile that is on goes off again: no filters
-  prof(b) { const k = $("#bsheet").dataset.k, p = profiles(k)[+b.dataset.v]; if (!p) return; useFilters(k, sameFilters(filtersOf(k), p.filters) ? (p.filters.words ? { words: "" } : {}) : p.filters); if (S.tab === "trends") render("-"); else fill(1); },
+  // a profile that is on goes off again: none of its filters
+  prof(b) { const k = $("#bsheet").dataset.k, p = profiles(k)[+b.dataset.v]; if (!p) return; useFilters(k, profileOn(k, filtersOf(k))?.name === p.name ? Object.fromEntries(Object.keys(p.filters).map((x) => [x, 0])) : p.filters); if (S.tab === "trends") render("-"); else fill(1); },
   profnew(b) { const eg = { study: "Quiet library", rooms: "Big room", mensa: "My lunch", trends: "Short stay" }[$("#bsheet").dataset.k]; b.outerHTML = ""; $("#bsheet .fhd").insertAdjacentHTML("afterend", `<form class="pform" id="pform"><input type="text" maxlength="24" placeholder="Name, e.g. ${eg}" aria-label="Name of the profile" autocomplete="off" enterkeyhint="done"><button class="btn main">Save</button></form>`); $("#pform input").focus(); placePop(); },
   profdel(b) { dropProfile($("#bsheet").dataset.k, b.dataset.v); toast(`“${b.dataset.v}” deleted, its filters are still on`); },
   cleartrends() { S.td = 60; S.tlive = ""; render("-", "Filters cleared"); },
   mview(b) { S.mview = b.dataset.v; $$("[data-act=mview]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.mview)); fill(); },
   mtog(b) { const i = +b.dataset.v; S.mopen.has(i) ? S.mopen.delete(i) : S.mopen.add(i); fill(); },
-  clearmensa() { const f = mh(); store.set("mensaHide", f.mx ? { mx: f.mx } : {}); S.maxp = 20; S.mra = S.mbf = ""; render("fpanel", "Filters cleared"); },
-  mxclear() { const f = mh(); delete f.mx; store.set("mensaHide", f); render("fpanel"); },
+  clearmensa() { setF("mensaHide", { mx: mh().mx }); S.maxp = 20; S.mra = S.mbf = ""; render("fpanel", "Filters cleared"); },
+  mxclear() { setF("mensaHide", { ...mh(), mx: null }); render("fpanel"); },
   open(b) { const id = b.dataset.b; S.open.has(id) ? S.open.delete(id) : S.open.add(id); fill(1); focusOn("open" + id); }, play(b) { playT ? stopPlay() : play(b.dataset.for); },
   labsheet() { prefs.innerHTML = `<div class="in">${X0}<h2 id="pt">Filters in a sheet</h2><p>On a phone this slides up from the bottom and keeps the list big behind it.</p>${slider("t", "When are you going?", T0(), 1290, 30, S.t, HOURT())}<div class="chips">${SF.slice(0, 6).map(([x, t, i]) => tchip("spaceF", x, t, i, tri(sf()[x]))).join("")}</div><p><a class="btn main" href="#study" data-act="pclose">Show study places</a></p></div>`; prefs.classList.add("bottom"); prefs.showModal(); prefs.addEventListener("close", () => prefs.classList.remove("bottom"), { once: true }); },
 };
@@ -1713,7 +1735,7 @@ const slide = (e) => {
   if (k === "maxp") { const f = mh(); f.max = v >= 20 ? null : v; setF("mensaHide", f); }
   if (k === "t" && S.tab === "study") soon(() => patchFull(v)); else if (prefs.open) { /* the sheet in the Lab */ } else soon(() => fill(S.tab === "trends"));
 };
-document.addEventListener("input", (e) => { if (e.target.dataset?.range) { if (e.isTrusted) stopPlay(); slide(e.target); } if (e.target.matches?.("[data-words]")) { clearTimeout(slide.w); slide.w = setTimeout(() => { const f = mh(); f.words = e.target.value; setF("mensaHide", f); fill(); if ($("#fprofs")) { $("#fspot").innerHTML = fspot("mensa"); $("#fprofs").innerHTML = fprofs("mensa"); $("#bsheet .ffoot").outerHTML = ffoot("mensa"); fbtnNew("mensa"); } }, 400); } });
+document.addEventListener("input", (e) => { if (e.target.dataset?.range) { if (e.isTrusted) stopPlay(); slide(e.target); } if (e.target.matches?.("[data-words]")) { clearTimeout(slide.w); slide.w = setTimeout(() => { const f = mh(); f.words = e.target.value; setF("mensaHide", f); fill(); fsheetEdge("mensa"); }, 400); } });
 /* play the day */
 let playT = 0; const stopPlay = () => { if (!playT) return; clearInterval(playT); playT = 0; const b = $(".play"); if (b) { b.innerHTML = ic("play"); b.setAttribute("aria-label", "Play the day"); } };
 const play = (k) => { const e = $(`[data-range="${k}"]`), b = $(".play"); if (!e) return; if (+e.value >= +e.max) { e.value = e.min; slide(e); } b.innerHTML = ic("pause"); b.setAttribute("aria-label", "Pause"); playT = setInterval(() => { if (!e.isConnected || +e.value >= +e.max) return stopPlay(); e.value = +e.value + +e.step; slide(e); }, 620); };
@@ -1732,7 +1754,7 @@ document.addEventListener("click", (e) => {
   else if (d.wk) { const [date, t] = d.wk.split("|"); pickTrendDay(date, +t); }
   else if (d.lab) { const [k, v] = d.lab.split(":"); LB[k] = k === "area" ? v : v === "" ? null : +v; if (k === "day") LB.t = null; render(); const det = b.closest("details"); if (det) det.open = false; }
   else if (d.sub) { const [k, v] = d.sub.split(":"); if (String(S[k]) === v) return; set(k, v); if (R[S.tab] && !["tr", "meal", "saved", "pg"].includes(k) && !(S.tab === "trends" && k === "tday" && S.tr === "places")) { for (const x of $$(`[data-subs="${k}"] button`)) x.setAttribute("aria-pressed", x === b); b.scrollIntoView({ block: "nearest", inline: "center", behavior: calm.matches ? "auto" : "smooth" }); if (k === "day") { if (S.day === WD) S.from = Math.max(480, Math.min(1260, T0())); const s = $("#sl-from"); if (s) { s.value = S.from; knob(s); } } if (k === "tday" && S.tr === "rooms") fillCols(); else fill(1); $("#say").textContent = count() || ""; } else render(d.k); }
-  else if (d.tchip) { const [st, k] = d.tchip.split(":"), f = store.get(st, {}) || {}, v = tri(f[k]); f[k] = v === 0 ? 1 : v === 1 ? -1 : 0; setF(st, f); const n = tri(f[k]), lbl = b.textContent.trim(); b.outerHTML = tchip(st, k, st === "mensaHide" ? dishName(k) : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[1], st === "mensaHide" ? MTAG[k][0] : (st === "spaceF" ? SF : RF).find((x) => x[0] === k)[2], n); void lbl; if (prefs.open) return; fill(1); fcnt(); if (S.tab === "study") numbers(); $("#say").textContent = count() || ""; }
+  else if (d.tchip) { const [st, k] = d.tchip.split(":"), f = store.get(st, {}) || {}, v = tri(f[k]), [, name, icon] = chipsOf(st).find((x) => x[0] === k); f[k] = isAllergenKey(k) ? (v ? 0 : -1) : v === 0 ? 1 : v === 1 ? -1 : 0; setF(st, f); b.outerHTML = tchip(st, k, name, icon, tri(f[k])); if (prefs.open) return; fill(1); fcnt(); if (S.tab === "study") numbers(); $("#say").textContent = count() || ""; }
   else if (d.pin) { if (e.detail && moved > 7 && b.matches(".pin")) return; pick(d.pin, b.closest("#mlist") ? "list" : "pin"); }
   else if (d.zoom && E3?.q) { E3.follow = null; if (d.zoom === "turn") E3.fly({ az: E3.g.az + 45 }); else if (d.zoom === "me") { if (door3) E3.fly({ x: door3[0], y: door3[1], d: 900, az: 20, tilt: 46 }); else if (!S.geo && D.b[S.at] && D.b[S.at].c !== S.mapc) { S.mapc = D.b[S.at].c; S.mapb = null; render(); } } else E3.zoom(+d.zoom); }
 });
@@ -1742,6 +1764,7 @@ document.addEventListener("change", (e) => {
   const k = e.target.dataset?.set, r = e.target.dataset?.range;
   if (r === "max" || (r === "t" && S.tab === "study")) { fill(1); numbers(); }
   if (e.target.matches("[data-trucks]")) { store.set("showTrucks", e.target.checked); if (S.tab === "mensa") fill(); return; }
+  if (e.target.matches("[data-traces]")) { setF("mensaHide", { ...mh(), [TRACES]: e.target.checked ? -1 : 0 }); if (S.tab === "mensa") fill(1); fsheetEdge("mensa"); return; }
   if (e.target.matches("[data-still]")) { if (e.target.checked !== S.still) ACT.still(); return; }
   if (!k) return;
   if (k === "look") return look(e.target.value === "auto" ? "" : e.target.value);
@@ -1820,7 +1843,7 @@ const tourEnd = (was, { tab, hash, top, side }, { to, drawn, left }) => {
   if (was.auto) pickWhen(); else putWhen(was.date, was.t);
   const { date, t, day, md, tday } = S; // following the clock: now, not the time the tour began
   Object.assign(S, was, was.auto ? { date, t, day, md, tday } : {});
-  index();
+  index(); bubbles(); // the plates at the top by your own filters again
   if (left) return showWhen();
   if (!drawn) return null;
   history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);

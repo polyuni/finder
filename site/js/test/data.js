@@ -78,7 +78,10 @@ const EDIT = {
 
   /* ---- Mensas ---- */
   "menus.json"(data) {
-    const m = fake("mensas"); if (!m) return;
+    const a = fake("allergens"), m = fake("mensas");
+    if (a === "none") for (const d of data.dishes) { delete d.allerg; delete d.trace; }
+    if (a === "new") for (const d of data.dishes) d.allerg = [...(d.allerg || []), "New name"];
+    if (!m) return;
     const days = window3();
     for (const x of Object.values(data.mensas)) {
       const on = ["nomenu", "open"].includes(m) ? days : [];
