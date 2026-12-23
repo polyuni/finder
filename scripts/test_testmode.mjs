@@ -22,11 +22,19 @@ const REAL = { theme: '"dark"', favs: '["space:my real one"]', dishes: '{"curry"
 const problems = [], PICTURES = ["bellold", "belloff", "addnow", "nostudy", "rate"];
 let count = 0;
 const MAP = ["map3d", "season", "weather", "effects", "seasonfx", "motion", "sun", "lights", "parts"]; // menus that change the 3D map
-const SCREENS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
+// For the menus a weaker graphics card: everything on the map is still drawn, with coarser shadows and rougher edges. The map is drawn
+// in software here, and most of the time of this check goes into that
+const WEAK = `{
+  const look = HTMLCanvasElement.prototype.getContext, ask = WebGL2RenderingContext.prototype.getParameter;
+  HTMLCanvasElement.prototype.getContext = function (kind, o) { return look.call(this, kind, /webgl/.test(kind) ? { ...o, antialias: false } : o); };
+  WebGL2RenderingContext.prototype.getParameter = function (p) { const v = ask.call(this, p); return p === this.MAX_TEXTURE_SIZE ? Math.min(v, 1024) : v; };
+}`;
+const MENUPARTS = 4, SCREENS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 async function part(name, step) {
   // a dead proxy: whatever a page asks of another site ends here
   const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }), viewport = SCREENS[name], t0 = Date.now(); let where = `${name}, start`;
-  const ctx = await browser.newContext({ viewport, serviceWorkers: "block", isMobile: name === "phone", hasTouch: name === "phone", deviceScaleFactor: SHOTS && !step.startsWith("menus") ? 2 : 1 });
+  const ctx = await browser.newContext({ viewport, serviceWorkers: "block", isMobile: name === "phone", hasTouch: name === "phone", deviceScaleFactor: step.startsWith("menus") ? .5 : SHOTS ? 2 : 1 }); // menus: the same layout, but the map (drawn in software) in half the pixels
+  if (step.startsWith("menus")) await ctx.addInitScript(WEAK);
   const sent = [], page = await ctx.newPage();
   // other sites stay out of it; the sync service answers with an empty list
   await ctx.route((u) => u.origin !== new URL(URL0).origin, (r) => {
@@ -48,6 +56,12 @@ async function part(name, step) {
   const shot = async (id) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}-${id}.png`) }); };
 
   const half = (L) => L.filter((_, i) => i % 2 === (step.endsWith("2") ? 1 : 0)); // the two halves run side by side
+  // The menus in parts that take about as long: the longest first, each into the part with the least to do. A choice on the map takes 5 times as long
+  const share = (menus) => {
+    const P = Array.from({ length: MENUPARTS }, () => ({ ids: [], n: 0 }));
+    for (const [id, n] of menus.map(([id, n]) => [id, n * (MAP.includes(id) ? 5 : 1) + (id === "age" ? 6 : 0)]).sort((a, b) => b[1] - a[1])) { const p = P.reduce((a, b) => b.n < a.n ? b : a); p.ids.push(id); p.n += n; }
+    return P[step.slice(-1) - 1].ids;
+  };
   // the app's own settings, past test mode's sandbox (a frame has its own, untouched localStorage)
   const kept = () => page.evaluate((keys) => { const f = document.createElement("iframe"); document.body.append(f); const s = f.contentWindow.localStorage, out = Object.fromEntries(keys.map((k) => [k, s.getItem(k)])); f.remove(); return JSON.stringify(out); }, Object.keys(REAL));
   const goTo = (hash, ms) => page.evaluate((x) => { location.hash = x; }, hash).then(() => page.waitForTimeout(ms));
@@ -70,13 +84,18 @@ async function part(name, step) {
   // every menu, every choice, and then back to real
   if (step.startsWith("menus")) {
   await page.goto(`${URL0}#study`); await openPanel();
-  for (const id of half(await page.$$eval("[data-tset]", (L) => L.map((e) => e.dataset.tset)))) {
+  for (const id of share(await page.$$eval("[data-tset]", (L) => L.map((e) => [e.dataset.tset, e.options.length])))) {
     const values = await page.$eval(`[data-tset="${id}"]`, (e) => [...e.options].map((o) => o.value).filter(Boolean));
     for (const v of [...(id === "location" ? values.slice(0, 5) : values), ""]) {
       where = `${name}, ${await page.$eval(`[data-tset="${id}"]`, (e) => e.closest("label").querySelector("span").textContent)} = ${v || "real"}`;
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
       await settled(); if (id === "age" && v === "slow") await page.waitForTimeout(5200);
       if (["places", "rooms", "mensas"].includes(id)) for (const h of ["#rooms", "#mensa", "#trends", "#predict", "#study"]) await goTo(h, 100);
+      if (v === "reopen" && id !== "mensas") {
+        await goTo(id === "rooms" ? "#rooms" : "#study", 100);
+        const L = await page.$$eval("#res .off", (E) => E.map((e) => `${e.querySelector(".shutwhy")?.textContent} | ${e.querySelector(".opens")?.textContent}`));
+        check(L.length && L.every((x) => /^· \w+ \| Opens \d+ \w+, \d\d:\d\d to \d\d:\d\d$/.test(x)), `${where}: closed places without a reason and opening hours: ${L[0]}`);
+      }
       if (MAP.includes(id)) {
         await goTo("#map", 700);
         if (id === "weather" && v) check(await page.evaluate(() => !document.querySelector("#wxbox").hidden) === !["stale", "missing"].includes(v), `${where}: the weather box is ${["stale", "missing"].includes(v) ? "shown" : "missing"}`);
@@ -93,6 +112,10 @@ async function part(name, step) {
     const [t, u] = await page.evaluate(async () => { const a = testMode.now(); await new Promise((ok) => setTimeout(ok, 300)); return [a, testMode.now()]; });
     check(u - t >= 250, `${where}: the clock stands still`); count++;
     if (k === "sunday") check(await page.evaluate(() => { location.hash = "#rooms"; return new Promise((ok) => setTimeout(() => ok(/Weekend/.test(document.querySelector("#main").textContent)), 400)); }), "Sunday: no weekend message");
+    if (k === "closure") {
+      const off = await page.evaluate(() => { document.querySelector("[data-act=more]")?.click(); return [...document.querySelectorAll("#res .card")].map((e) => e.classList.contains("off")); });
+      check(off.includes(true) && off.lastIndexOf(false) < off.indexOf(true), `${where}: the closed study places are not the last ones`);
+    }
     if (k === "sunday" || k === "closure") await shot(`clock-${k}`);
   }
   }
@@ -127,7 +150,9 @@ async function part(name, step) {
   await page.evaluate(() => document.querySelector("#menuBtn").click()); check(await page.locator("#dmenu .testnote").isVisible(), "no reminder in the menu");
   await shot("menu-reminder"); console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); await browser.close();
 }
-const parts = Object.keys(SCREENS).flatMap((n) => ["menus1", "menus2", "clock", "buttons1", "buttons2", "safety"].map((s) => [n, s])).filter((x) => !process.env.ONLY || x.join("-") === process.env.ONLY);
+// the long ones first, so that none is left over at the end
+const STEPS = [...Array.from({ length: MENUPARTS }, (_, i) => `menus${i + 1}`), "safety", "buttons2", "clock", "buttons1"];
+const parts = STEPS.flatMap((s) => ["desktop", "phone"].map((n) => [n, s])).filter((x) => !process.env.ONLY || x.join("-") === process.env.ONLY);
 // four at a time, one per core of a small computer
 await Promise.all([0, 1, 2, 3].map(async () => { for (let p; (p = parts.shift());) await part(...p).catch((e) => problems.push(`${p.join("-")}: ${e.message}`)); }));
 server.close();

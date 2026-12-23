@@ -1,6 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn } from "../site/logic.js";
+import { readFileSync } from "node:fs";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
 import { darkness, lampLevel, sunPosition } from "../site/sun.js";
@@ -212,13 +213,48 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.deepEqual([tv({}), tv({ vegan: 1 }), tv({ beef: 1 }), tv({ trucks: -1 }), tv({ soup: 1 }), tv({ trucks: 1 })], ["ab", "a", "ab", "", "", "ab"]);
   delete globalThis.localStorage;
 }
-{ // closures: both days count, the longest one wins, comments and unknown names are ignored
-  const L = parseClosures("# note\n2026-12-24 2027-01-03  ETH closed over Christmas\n2026-12-22 2027-01-05 HGH30.1 library\n");
-  assert.equal(L.length, 2);
-  assert.equal(closureOn(L, "2026-12-23", ["ETH"]), null);
-  assert.equal(closureOn(L, "2027-01-03", ["ETH"]).to, "2027-01-03");
-  assert.equal(closureOn(L, "2026-12-24", ["HGH30.1", "HG", "ETH"]).to, "2027-01-05");
-  assert.equal(closureOn(L, "2026-12-24", ["KOL"]), null);
+{ // closures: the same cases as in test_closures.py, plus what the site shows
+  const cases = JSON.parse(readFileSync(new URL("closure_cases.json", import.meta.url)));
+  for (const [line, want] of cases.read) {
+    const [c] = parseClosures(line);
+    assert.deepEqual(c ? [c.from, c.to, c.who, c.uni, c.reason, c.reopen, c.note] : null, want, line);
+  }
+  const lines = parseClosures(cases.lines.join("\n"));
+  assert.equal(lines.length, cases.lines.length);
+  for (const [name, day, [id, b, uni], , shown] of cases.closed) {
+    const c = closureOn(lines, day, { id, b, uni });
+    assert.equal(c && closedText(c), shown, name);
+  }
+  assert.equal(closureOn([], "2026-12-24", { id: "HGF30.1", b: "HG", uni: "eth" }), null);
+  assert.equal(parseClosures(undefined).length, 0);
+
+  // the owner's example, and the day it opens again; the end of a chain brings its own hours
+  const at = (text, day, place = {}) => closureOn(parseClosures(text), day, { id: "HGF30.1", b: "HG", uni: "eth", ...place });
+  const said = (c) => c && [closedText(c), opensText(c), untilText(c)];
+  const xmas = "2026-12-24 2027-01-03 ETH reason=holiday reopen=08:00-20:00 Christmas";
+  assert.deepEqual(said(at(xmas, "2026-12-30")), ["Closed until 3 Jan · Christmas", "Opens 4 Jan, 08:00 to 20:00", "until 3 Jan"]);
+  assert.deepEqual(said(at(`${xmas}\n2027-01-04 2027-01-08 HG reason=renovation`, "2026-12-30")), ["Closed until 8 Jan", "", "until 8 Jan"]);
+  assert.deepEqual(said(at(`${xmas}\n2027-01-04 2027-01-31 HG reopen=10:00-18:00 Christmas`, "2026-12-30")), ["Closed until 31 Jan · Christmas", "Opens 1 Feb, 10:00 to 18:00", "until 31 Jan"]);
+
+  // open day and night with a card: only a line for the place or its building closes it
+  assert.equal(at(xmas, "2026-12-30", { own: true }), null);
+  assert.equal(at("2026-12-24 2027-01-03 ALL Christmas\n2026-12-24 2027-01-03 ETH uni=all Christmas", "2026-12-30", { own: true }), null);
+  assert.equal(at(`${xmas}\n2026-12-29 2026-12-30 HG Paint`, "2026-12-29", { own: true }).to, "2026-12-30");
+  assert.equal(at(`${xmas}\n2026-12-29 2026-12-30 HGF30.1 Paint`, "2026-12-29", { own: true }).to, "2026-12-30");
+
+  // the word after the date: the note, shortened if it can be, else the reason; nothing long
+  const word = (text) => closureWord(parseClosures(`2026-12-24 2027-01-03 ETH ${text}`)[0]);
+  for (const [text, want] of [["Christmas", "Christmas"], ["closed over Christmas and New Year", "Christmas and New Year"], ["Closed for the exams", "Exams"], ["closed", ""],
+    ["closed reason=holiday", "Holiday"], ["reason=renovation", "Renovation"], ["reason=exam", "Exams"], ["reason=other", ""], ["", ""],
+    ["ETH library, reading room, over Christmas and New Year", ""], ["reason=renovation New windows on all of the floors", "Renovation"]]) assert.equal(word(text), want, text);
+
+  // a building: closed when all its places are; the first one to open again counts, and only what they agree on
+  const [a, b] = [at(xmas, "2026-12-30"), at("2026-12-24 2027-01-10 HG Paint", "2026-12-30")];
+  assert.equal(allClosed([]), null); assert.equal(allClosed([a, null]), null);
+  assert.deepEqual(said(allClosed([b, a])), said(a));
+  assert.deepEqual(said(allClosed([a, { ...a, why: "Paint", reopen: null }])), ["Closed until 3 Jan", "", "until 3 Jan"]);
+  assert.equal(closedText(allClosed([a, { to: null }])), "Closed"); // one of them only for the night
+  assert.equal(closedText(allClosed([{ word: "No menu", to: null }, { word: "No menu", to: null }])), "No menu");
 }
 
 // filter profiles: on when the same filters are set; words only count when the profile has some

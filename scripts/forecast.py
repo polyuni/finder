@@ -6,7 +6,7 @@ build:  for every space, weekday and half hour, a weighted average of past days,
         - once a space has MIN_SAME_WEEKDAY past Mondays, a Monday is predicted from Mondays only;
         - before that, from all past weekdays (or weekend days, for Sat/Sun);
         - each day weighs 0.5 ** (age in days / HALF_LIFE), so last week counts double the week before;
-        - days in special_days.txt (holidays, breaks) are left out.
+        - days in special_days.txt (holidays, breaks) are left out, and for a closed place its days in closures.txt.
 full:   when a place usually gets full (FULL % or more, as the site calls it) on each weekday, from the same days: the
         median time it first got full and the median time it had space again, if it got full on at least half of them.
 Writes {"generated", "slot": 30, "spaces": {id: {"days": [Mon..Sun: [48 pct|null]], "basis": [Mon..Sun: "weekday"|"days"|null],
@@ -21,6 +21,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import closures
 
 ZH = ZoneInfo("Europe/Zurich")
 DATA = Path(__file__).resolve().parent.parent / "site" / "data"
@@ -129,13 +131,14 @@ def full_times(f):
     return out
 
 
-def load_full(history, today, skip):
+def load_full(history, today, skip, closed=lambda k, day: False):
     """{(id, date): full_times entry} for the same days as load()."""
     out = {}
     for i in range(1, WEEKS * 7 + 1):
         day = today - dt.timedelta(i)
         if day not in skip:
-            out.update({(k, day): v for k, v in full_times(history / f"{day}.jsonl").items() if v[2] >= MIN_SAMPLES})
+            out.update({(k, day): v for k, v in full_times(history / f"{day}.jsonl").items()
+                        if v[2] >= MIN_SAMPLES and not closed(k, day)})
     return out
 
 
@@ -165,13 +168,14 @@ def usually_full(entries):
     return res
 
 
-def load(history, today, skip):
-    """{(id, date): {slot: mean pct}} for the last WEEKS weeks before today, special days left out."""
+def load(history, today, skip, closed=lambda k, day: False):
+    """{(id, date): {slot: mean pct}} for the last WEEKS weeks before today, special days left out, and for each place
+    the days it was closed (closures.py)."""
     out = {}
     for i in range(1, WEEKS * 7 + 1):  # not today: "usual" must not include the count it is compared with
         day = today - dt.timedelta(i)
         if day not in skip:
-            out.update({(k, day): slots for k, slots in read_day(history / f"{day}.jsonl").items()})
+            out.update({(k, day): slots for k, slots in read_day(history / f"{day}.jsonl").items() if not closed(k, day)})
     return out
 
 
@@ -218,7 +222,8 @@ def main():
     history = DATA / ".history"
     record(now, history)
     skip = special_days(SPECIAL.read_text()) if SPECIAL.exists() else set()
-    spaces = build(load(history, now.date(), skip), now.date(), load_full(history, now.date(), skip))
+    closed = closures.load()
+    spaces = build(load(history, now.date(), skip, closed), now.date(), load_full(history, now.date(), skip, closed))
     today = measured(history / f"{now.date()}.jsonl")
     tmp = DATA / "forecast.json.tmp"
     tmp.write_text(json.dumps({"generated": now.isoformat(), "slot": SLOT, "spaces": spaces, "today": today,

@@ -10,7 +10,7 @@ let app = null;
 /* ---- Clock presets: the next day of that kind, counted from the real today ---- */
 const at = (d, h) => +new Date(new Date(d).setHours(h, 0, 0, 0));
 async function closures() {
-  try { return [...(await (await fetch("data/closures.txt", { cache: "no-store" })).text()).matchAll(/^(\S+)\s+(\S+)\s+ETH\b/gm)].map(([, from, to]) => ({ from, to })); } catch { return []; }
+  try { return [...(await (await fetch("data/closures.txt", { cache: "no-store" })).text()).matchAll(/^(\S+)\s+(?:(\S+)\s+)?(?:ETH|ALL)\b/gm)].map(([, from, to = from]) => ({ from, to })); } catch { return []; }
 }
 async function nextDay(fits) {
   const shut = await closures(), d = new Date(); d.setHours(12, 0, 0, 0);

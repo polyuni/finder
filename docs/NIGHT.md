@@ -1,0 +1,37 @@
+# Night log
+
+What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN.md).
+
+## Before the tasks
+
+- The typed message and the attached file differ in three places. The message counts: the tour is task 6 and the bug hunt task 7.
+- `scripts/test_testmode.mjs` checks the same choices as before, but finishes sooner: four even parts per device, and the map (drawn in software there) with coarser shadows and half the pixels.
+
+## 1/11: Closures
+
+**Done**
+- Lines in `closures.txt` take `uni=`, `reason=`, `reopen=` and `src=` in any order, and a short note. Old lines still work.
+- The line that names a place most closely wins: place, building, university, ETH. If another closure follows directly, the site shows that one's end, so it never promises a wrong opening day.
+- "Closed until 3 Jan · Christmas" and "Opens 4 Jan, 08:00 to 20:00" on cards, popups, the map list and the map card. Grey map labels with the date.
+- Closed places come last in every list and in no suggestion, for the day you look at.
+- The forecast, "usually full" and the trends leave closed days out, for that place only. The site and the scripts are tested with the same cases (`scripts/closure_cases.json`).
+
+**Also fixed, because closures would have been wrong without it**
+- On closure days the booking feeds block every room. Normal days (like 5 January) were predicted from such days and showed 0 free classrooms. Closed days are no longer used as a model.
+
+**Decisions**
+- UZH, ETH and ALL don't close the Zentralbibliothek: it has its own holidays. Only a line for ZB does.
+- Places an ETH card opens day and night stay open during a general closure.
+- A mensa with a published menu counts as open during a general closure, unless a line names its building.
+- Notes over 24 characters aren't shown, the reason is used instead.
+- The map shows no legend, so the label itself says "until 3 Jan" or "Closed".
+
+**Added when you asked for it (23 Dec)**
+- UZH closed from 24 Dec to 3 Jan (from its official table). It closes all UZH places on the site except the Zentralbibliothek. Some UZH study centres stay open with a card in that time; the site shows them as closed too.
+
+**To check:** `?test=1`, Clock: Closure day, then Study places, Classrooms, Map and Trends. Or Study places: Closed, with reason and opening hours.
+
+## Where the code differs from the plan
+
+- `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
+- Pages are dark by default and only the map is light, whatever the system is set to (README says it follows the system).
