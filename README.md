@@ -65,6 +65,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       addapp.js: "Add the app to your phone", when and what it shows
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
+                      privacy.html (privacy.js, privacy.css): the privacy page
                       buddy.js: the switch of the study buddy; js/buddy/, buddy.css, buddy-setup.html and zones.js: the rest of it
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
@@ -171,6 +172,15 @@ What the page shows, from top to bottom:
 
 **Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data always comes fresh.
 
+## Privacy page
+
+`site/privacy.html` (footer, and Settings, About) says what is kept, where, for how long and how to delete it: on the device, on the sync service, and which other servers a browser asks. Change it, and its date, together with the code:
+
+- **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and the offline copy.
+- **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". Nothing checks that.
+- The parts with `data-buddy` show only while the study buddy is switched on.
+- **Before release:** replace the placeholder under "Contact". People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace.
+
 ## Favourites sync
 
 Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.
@@ -212,7 +222,7 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
 - **Location**: live location, or a home base for the walking times.
 - **Map**: falling snow, animations, weather effects, season effects.
-- **Share** (a QR code) and **About** (the tour, credits, how old the data is, Update now).
+- **Share** (a QR code) and **About** (the tour, the [privacy page](#privacy-page), credits, how old the data is, Update now).
 
 ## Health check
 
