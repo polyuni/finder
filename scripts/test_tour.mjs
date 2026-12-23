@@ -62,9 +62,9 @@ const noon = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); while (d.ge
 /* ---- What a finished step must look like ---- */
 const OPEN = { 2: "#bsheet.pk", 3: "#sheet[open]", 4: "#bsheet.fs", 6: "#dmenu", 7: "#bsheet.td" };
 const look = (v) => v.page.evaluate(() => {
-  const n = (e, k) => +e.getAttribute(k), r = document.querySelector("#tour .t-ring"), c = document.querySelector("#tour .t-card")?.getBoundingClientRect(), m = document.querySelector("#tour .t-world > .t-ptr").style.transform.match(/-?[\d.]+/g).map(Number);
+  const n = (e, k) => +e.getAttribute(k), [r, r2] = document.querySelectorAll("#tour .t-ring"), c = document.querySelector("#tour .t-card")?.getBoundingClientRect(), m = document.querySelector("#tour .t-world > .t-ptr").style.transform.match(/-?[\d.]+/g).map(Number);
   const f = [n(r, "x"), n(r, "y"), n(r, "width"), n(r, "height")], hit = document.querySelector("#tour .t-hit"), over = c && Math.min(c.right, f[0] + f[2]) - Math.max(c.left, f[0]) > 1 && Math.min(c.bottom, f[1] + f[3]) - Math.max(c.top, f[1]) > 1;
-  return { f, over, ring: r.getAttribute("opacity"), man: m, text: document.querySelector("#tour .t-k")?.textContent, focus: document.activeElement?.dataset.a, W: innerWidth, H: innerHeight, hit: !hit.hidden && hit.getAttribute("aria-label"), dim: +document.querySelector("#tour .t-shade").getAttribute("opacity"), card: c && [c.left, c.top, c.right, c.bottom] };
+  return { f, over, second: +r2.getAttribute("opacity") && [n(r2, "width"), n(r2, "height")], ring: r.getAttribute("opacity"), man: m, text: document.querySelector("#tour .t-k")?.textContent, focus: document.activeElement?.dataset.a, W: innerWidth, H: innerHeight, hit: !hit.hidden && hit.getAttribute("aria-label"), dim: +document.querySelector("#tour .t-shade").getAttribute("opacity"), card: c && [c.left, c.top, c.right, c.bottom] };
 });
 async function good(v, n, no, of) {
   const s = await look(v), [x, y, w, h] = s.f;
@@ -74,7 +74,7 @@ async function good(v, n, no, of) {
   v.check(s.card[0] >= 0 && s.card[1] >= 0 && s.card[2] <= s.W && s.card[3] <= s.H, `the text box is outside the window: ${s.card}`); v.check(s.focus === "next", `the focus is on ${s.focus}`);
   if (n > 1) v.check(/^Close the /.test(s.hit), `the button in the frame says "${s.hit}"`);
   const open = OPEN[n] || (n === 5 && (v.phone ? "#mv:not(.sidehid) .mside" : "#mlist .li.on")); if (open) v.check(await v.page.locator(open).count(), `${open} isn't open`);
-  if (n === 4) v.check(await v.page.locator('#bsheet .tchip.out[data-tchip="mensaHide:beef"]').count(), "beef isn't left out");
+  if (n === 4) { v.check(await v.page.locator('#bsheet .tchip.out[data-tchip="mensaHide:beef"]').count(), "beef isn't left out"); v.check(s.second[0] > 90 && s.second[1] > 70, `the frame around the dishes is only ${s.second}`); }
 }
 
 /* ---- The parts ---- */
@@ -91,19 +91,26 @@ async function keyboard(size) {
   v.where = `${name}, end`; await v.page.evaluate(() => document.querySelector("#tour [data-a=next]").focus()); await key("Enter"); await v.page.waitForTimeout(60); await v.done(); v.check(await v.step() === 8, "no end card"); await v.shot("end");
   await key("ArrowLeft"); await v.page.waitForTimeout(60); await v.done(); v.check(await v.step() === 7, "no way back from the end card"); await key("Escape"); await v.gone(); await v.end();
 }
-// The other sizes, without the 3D model (as in a browser that can't show it). The window changes its size in the middle, too
+// The other sizes, without the 3D model (as in a browser that can't show it) and with Animations switched off in the settings.
+// The window changes its size in the middle, too
 async function sizes(name, list) {
-  const v = await visitor(name, { size: list[0], map: false });
+  const v = await visitor(name, { size: list[0], map: false, still: false });
   for (const s of list) {
-    await v.size(s); v.phone = s.width <= 760; v.where = `${s.width}x${s.height}`; await v.open(); await v.start(); await v.press("start");
+    await v.size(s); v.phone = s.width <= 760; v.where = `${s.width}x${s.height}`; await v.open("#home", { store: { still: true } }); await v.start(); await v.press("start");
     for (const n of ALL) { v.where = `${s.width}x${s.height}, step ${n}`; await v.page.waitForTimeout(40); await v.done(); await good(v, n, n, 7); await v.shot(`${s.width}x${s.height}-${n}`); if (n < 7) await v.press("next"); }
   }
   v.where = `${name}, turned`; const [a] = list; await v.size({ width: a.height, height: a.width }); await v.page.waitForTimeout(400); v.phone = a.height <= 760; await v.done(); await good(v, 7, 7, 7); await v.end();
 }
-// With all the motion: the quick tour as it is, then pressing Next in the middle of it all
+// With all the motion: the quick tour as it is, on the phone with the real map, where the two meet
 async function motion(size) {
-  const name = size === PHONE ? "phone, motion" : "desktop, motion", v = await visitor(name, { size, still: false, map: false }); await v.open(); await v.start(); await v.press("quick");
-  for (const [i, n] of [1, 4, 5].entries()) { v.where = `${name}, quick ${n}`; await v.page.waitForTimeout(100); v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves"); await v.done(); await v.page.waitForTimeout(500); await good(v, n, i + 1, 3); if (i < 2) await v.press("next"); }
+  const name = size === PHONE ? "phone, motion" : "desktop, motion", map = size === PHONE, v = await visitor(name, { size, still: false, map }); await v.open(); await v.start(); await v.press("quick"); let met = false;
+  for (const [i, n] of [1, 4, 5].entries()) {
+    v.where = `${name}, quick ${n}`; await v.page.waitForTimeout(100); v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
+    if (n === 5 && map) met = await v.page.waitForSelector("html.tour-mate #tour .t-fx line", { state: "attached", timeout: 40000 }).then(() => true, () => false); // the sparks of the high five
+    await v.done(); await v.page.waitForTimeout(500); await good(v, n, i + 1, 3); if (i < 2) await v.press("next");
+  }
+  if (map) { v.check(met, "no high five"); v.check(!await v.page.locator("html.tour-mate").count(), "the map's own figure is still hidden"); await v.press("skip"); await v.gone(); return v.end(); }
+  // the end card, the rest of the steps with Next pressed in the middle of everything, and back
   v.where = `${name}, end`; await v.press("next"); await v.page.waitForTimeout(1200); v.check(await v.page.locator("#tour .t-party").count(), "no party"); v.check(/other 4 steps/.test(await v.page.textContent("#tour .t-modal")), "the other steps aren't offered"); await v.press("rest");
   for (const [i, n] of [2, 3, 6, 7].entries()) { v.where = `${name}, early ${n}`; await v.page.waitForTimeout(150 + 420 * i); v.check(await v.step() === n, `it is step ${await v.step()}`); await v.press("next"); }
   v.where = `${name}, back`; await v.page.waitForTimeout(300); await v.press("start"); await v.page.waitForTimeout(700); await v.press("next"); await v.page.waitForTimeout(300); await v.press("back"); await v.done(); await v.page.waitForTimeout(500);

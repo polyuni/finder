@@ -97,7 +97,7 @@
 /* step 4: one tap, two taps */
 .t-taps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .t-tp { --k: var(--accent); --kb: var(--selected); --kt: var(--on-selected); position: relative; display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; overflow: hidden; border: 2px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--surface-2) 50%, var(--surface)); transition: background .25s, border-color .25s; }
-.t-tp.no2 { --k: var(--danger); --kb: var(--danger-bg); --kt: var(--danger); }
+.t-tp.no2 { --k: var(--danger); --kb: var(--danger-bg); --kt: color-mix(in srgb, var(--danger) 82%, var(--text)); }
 .t-tp svg { grid-row: 1 / 3; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--track); color: var(--text-muted); transition: background .25s, color .25s; }
 .t-tp small { color: var(--t-soft); font-size: 13px; font-weight: 700; line-height: 1.25; }
 .t-tp b { color: var(--t-body); font-size: 16px; font-weight: 900; line-height: 1.25; }
@@ -125,6 +125,8 @@
 
 /* ---- the page below while the tour is on: nothing of its own moves or dims, the tour does that ---- */
 html.tour-on :is(.view, .swap h1, .swap > p, .mside, #bsheet, #dmenu, #sheet) { animation: none !important; }
+html.tour-on :is(.hero, .hero *) { transition: none !important; } /* the photo at the top gets smaller on the other pages: at once, so that nothing below it is still on its way */
+html.tour-on :is(#bsheet, #dmenu, #sheet, .mside) { transition: none !important; } /* the tour moves them, and measures them in the same moment */
 html.tour-on #bsback { background: none !important; }
 html.tour-on #sheet::backdrop { background: none !important; }
 html.tour-on .toast { display: none; }

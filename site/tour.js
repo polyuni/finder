@@ -66,10 +66,12 @@ const liveAbove = () => {
   return L.filter((e) => Math.abs(e.getBoundingClientRect().left - x) < 4).at(-1) || L.at(-1);
 };
 const countAbove = () => { const e = liveAbove(); return e && $(".occ", e); };
-// On the map's list: the nearest other building, so that there is a way to show. One with its picture, if it has loaded
-const listCard = (home) => () => {
-  const L = $$("#mlist .li:not(.off)").filter((e) => e.dataset.li !== home());
-  return $("#mlist .li.on") || L.slice(0, 6).find((e) => $("img", e)?.naturalWidth) || L[0] || $("#mlist .li");
+// On the map's list: the nearest other building, so that there is a way to show. One with its picture, if some have loaded
+// when he sets out (choose); from then on it stays that one
+const listCard = (home) => {
+  let id = "";
+  const best = () => { const L = $$("#mlist .li:not(.off)").filter((e) => e.dataset.li !== home()); return L.slice(0, 6).find((e) => $("img", e)?.naturalWidth) || L[0] || $("#mlist .li"); };
+  return Object.assign(() => (id && $(`#mlist [data-li="${id}"]`)) || best(), { choose() { id = ""; id = best()?.dataset.li || ""; } });
 };
 const dishes = () => $$("#res .card.dc").filter(shown);
 
@@ -85,7 +87,7 @@ const NL = "“No\u00a0live\u00a0data”";
 const BEEF = "#bsheet [data-tchip='mensaHide:beef']";
 const CAMPUS = ".trh .cmp", FILTERS = ".trh [data-act=fsheet]";
 
-const desktopSteps = (home) => [null,
+const desktopSteps = (inList) => [null,
   { p: "Study places", h: "See how full it is", t: `Only a few libraries have sensors that count people live. Green has plenty of room, orange is filling up. All other places say ${NL}.`,
     page: "study", rest: [CAMPUS, 95], pre: { s: spot(firstCard, 10, 26), g: spot(countedLine, [10, 11, 11, 11], 14) }, scroll: 1, s: spot(noCount, 10, 26), g: spot(liveAbove, 10, 26) },
   { p: "Study places", h: "Choose your campus", t: "Tap “All campuses” to see one campus, only ETH or only UZH. Or search for a building.",
@@ -96,7 +98,7 @@ const desktopSteps = (home) => [null,
     page: "mensa", rest: [FILTERS, 87.5], pre: { s: spot(() => dishes()[0], 10, 30), wait: "s4Menu" }, s: spot("#bsheet", 4, 26), b: spot(FILTERS, 6, 26), x: "#bsheet .bsx", c: "mid", what: "filters",
     list: 30, pop: { k: "pop", q: "#bsheet" }, acts: [{ q: BEEF, wait: "s4Once" }, { q: BEEF, wait: "s4Twice" }] },
   { p: "Map", h: "See it all on the map", t: "The number shows how full a building is. Tap one in the list for its free seats and the way there.",
-    page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot(listCard(home), 6, 26), b: spot(listCard(home), 6, 24), solo: 1, x: "#mlist .li.on .xph", what: "card", pop: { k: "expand", q: "#mlist .li.on" } },
+    page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot(inList, 6, 26), b: spot(inList, 6, 24), solo: 1, x: "#mlist .li.on .xph", what: "card", pop: { k: "expand", q: "#mlist .li.on" } },
   { p: "Map", h: "Find more settings here", t: "Some pages have extra settings in the ⋮ menu. On the map, you can turn snow and animations on or off.",
     page: "map", s: spot("#dmenu", 4, 24), b: spot("#menuBtn", [8, 7, 8, 5], 25), what: "menu", pop: { k: "pop", q: "#dmenu" } },
   { p: "Every page", h: "Plan for later", t: "Tap Today to pick another day or time. Every page then shows how it will be.",
@@ -171,7 +173,7 @@ class Stage {
   constructor(ui, app, dlg) {
     this.ui = ui; this.app = app; this.dlg = dlg;
     this.ph = innerWidth <= 760; this.u = this.ph ? 1 : 50 / 38; this.live = new Set(); this.tok = 0; this.n = -1;
-    this.steps = this.ph ? phoneSteps() : desktopSteps(ui.home);
+    this.steps = this.ph ? phoneSteps() : desktopSteps(listCard(ui.home));
     dlg.classList.toggle("t-phone", this.ph);
     this.W0 = dlg.clientWidth; this.H0 = dlg.clientHeight;
     this.k = 1; this.matePos = [0, 0]; this.bigger = 1.6;
@@ -693,7 +695,7 @@ class Stage {
     const k = this.tok, dead = () => k !== this.tok, pre = s.pre;
     if (pre.g) { await this.wait(V.s1Card); if (dead()) return false; if (this.measure(pre.g)) { await this.gTo(this.box(pre.g), pre.g); if (dead()) return false; } await this.wait(V.s1Live); } else await this.wait(V[pre.wait]);
     if (dead()) return false;
-    if (pre.meet && await this.mapReady()) await this.meet();
+    if (pre.meet && !this.still && !this.quiet && await this.mapReady()) await this.meet();
     if (dead()) return false;
     const bar = this.bar, half = () => this.tw(700, io, (p) => { bar.style.transform = `scaleX(${.5 + .5 * p})`; });
     if (s.scroll) {
@@ -703,7 +705,7 @@ class Stage {
       const seen = (g) => this.measure(g)?.[1] > 62, g = [s.g, spot(countAbove, [10, 9, 10, 9], 14)].find(seen); if (g) await this.gTo(this.box(g), g); // the whole card, or its line with the count
       return false;
     }
-    this.G = this.gs = null; this.paint(); half(); const y = s.rest && this.yFor(s.b, s);
+    s.b.q[0].choose?.(); this.G = this.gs = null; this.paint(); half(); const y = s.rest && this.yFor(s.b, s);
     await Promise.all([s.rest && this.scrollTo(y), this.frame(s.b)]); return !dead();
   }
   hitbox(s) { this.hit.hidden = !s.pop; if (s.pop) { this.place(this.hit, this.box(s.b)); this.hit.setAttribute("aria-label", `${this.isOpen ? "Close" : "Open"} the ${s.what}`); } }
@@ -765,7 +767,12 @@ export async function startTour(ui) {
     // Closes the tour: everything as it was before, on the page it was started on, or on another one (to)
     async end(to) { if (app.n === SHUT) return; app.to = to; app.n = SHUT; over.abort(); await app.stage.go(SHUT); finish(); },
   };
-  const finish = () => { cancelAnimationFrame(app.raf); app.stage.tok++; app.stage.finish(); document.documentElement.classList.remove("tour-on", "tour-mate", "tour-slide"); if (dlg.open) dlg.close(); dlg.remove(); };
+  const finish = () => {
+    cancelAnimationFrame(app.raf); app.stage.tok++; app.stage.finish();
+    // the page doesn't come in once more now that its own animations are allowed again
+    for (const e of $$("#main .view, #mv .mside")) e.style.animation = "none"; $(".lead")?.classList.remove("swap");
+    document.documentElement.classList.remove("tour-on", "tour-mate", "tour-slide"); if (dlg.open) dlg.close(); dlg.remove();
+  };
   const leave = () => app.end();
   const nav = (d) => { if (app.n === 0 && d > 0) app.route = app.quick.length ? app.quick : app.full; app.go(app.next(d)); };
   const build = (n) => { const s = new Stage(ui, app, dlg), old = app.stage; if (old) { old.tok++; old.finish(); old.gone(); old.root.remove(); } app.stage = s; return n === undefined ? null : s.jump(n); };
