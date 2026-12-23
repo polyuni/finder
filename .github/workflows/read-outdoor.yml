@@ -23,5 +23,5 @@ jobs:
       - name: Read them
         shell: bash # stops on an error although the output goes through tee
         run: |
-          python3 scripts/fetch_outdoor.py --show | tee outdoor.txt
+          python3 -u scripts/fetch_outdoor.py --show 2>&1 | tee outdoor.txt
           { echo '```'; cat outdoor.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

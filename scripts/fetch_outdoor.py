@@ -200,8 +200,9 @@ def read_osm(text, houses, city):
 
 
 def curl(url, *more):
-    done = subprocess.run(["curl", "-fsSL", "--compressed", "--retry", "2", "--max-time", "90", "-A", "eth-room-finder", *more, url],
-                          capture_output=True, check=True)
+    """An answer as text. A server that doesn't even take the call is given up after 10 seconds: the data update waits for this"""
+    limits = ["--connect-timeout", "10", "--max-time", "60"]
+    done = subprocess.run(["curl", "-fsSL", "--compressed", *limits, "-A", "eth-room-finder", *more, url], capture_output=True, check=True)
     return done.stdout.decode("utf-8-sig")
 
 
