@@ -2,6 +2,7 @@
 import { CONTROLS, BUTTONS, seasonSnow } from "./controls.js";
 import { fake, setFake, setClock, now, iso, hhmm, raw, wipe, appChanged } from "./state.js";
 import { examSessions } from "./data.js";
+import { keepOut } from "./map.js";
 
 const $ = (q) => document.querySelector(q);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -127,5 +128,5 @@ export function buildPanel() {
 }
 // app.js hands over what the panel needs (see connect() there)
 export function connectPanel(x) {
-  app = { ...x, choose }; seasonSnow(app); paint();
+  app = { ...x, choose }; seasonSnow(app); keepOut(app); paint();
 }
