@@ -78,7 +78,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_testmode.mjs, test_tour.mjs, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_testmode.mjs, test_tour.mjs, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -352,7 +352,7 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 
 - the public holidays of the canton of Zurich, worked out from the date of Easter (they close both universities and the Zentralbibliothek),
 - ETH's academic calendar,
-- UZH's list of opening hours on holidays,
+- UZH's list of opening hours on holidays (it doesn't always answer GitHub, see below),
 - the ETH Library's table of special opening hours (reading room, architecture and civil engineering, GESS and green library),
 - the Mathematics Library's closed days and reduced hours and
 - the Zentralbibliothek's list of special hours, of its reading rooms,
@@ -360,6 +360,8 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 and writes the closures of the next 400 days to `closures_auto.txt` on the `data` branch. The site puts them together with the lines in this repository. What happens when:
 
 - **A list doesn't answer, looks different or says something odd** (a closure over 21 days, only days that are over, a place nobody knows, many more lines than last time, most of them gone): its last good lines stay. Something odd is reported at once, silence after three days, by the same email as other data problems (`scripts/health.py`). `closures_auto.json` on the `data` branch has the details.
+- **UZH doesn't answer:** now and then UZH's network doesn't answer GitHub's servers at all, for minutes or hours, although the page opens on a PC. So UZH's list, and only this one, is asked for again every hour until it answers. Until then its last good lines count, or those of `scripts/uzh_holidays.txt` if that file was read later. There is no email about it, except for a single reminder when UZH was silent for three days and its last known day is 60 days away or less.
+- **Reading UZH's list by hand** is only needed after that reminder. On a PC that can open UZH's page, in this repository: `git pull`, then `python3 scripts/auto_closures.py --uzh`. It reads the page, puts its days into `scripts/uzh_holidays.txt`, shows what changed and says how to put it on GitHub. If UZH doesn't list any new days yet, it says so and changes nothing: try again some weeks later, there is no second reminder for the same last day.
 - **Half days** (Sechseläuten, the morning of 24 December) and words the script doesn't know close nothing. They are listed in `closures_auto.json` under `notes`.
 - **“Closed except HG 10:00-16:00”** in one of the lists keeps that building open with these hours.
 - **An automatic closure is wrong?** Say in `scripts/closures.txt` that it is open: `2027-05-01 UZH open=yes`, or `2027-05-01 HG open=10:00-17:00` for a building with hours. A line written by hand always counts before an automatic one.

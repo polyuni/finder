@@ -1,10 +1,11 @@
 """python3 scripts/test_auto_closures.py: closures that come by themselves (scripts/auto_closures.py): what is taken over, what keeps the
-last good lines, that lines by hand win, and that the lists are asked for once a day at most."""
+last good lines, that lines by hand win, that the lists are asked for once a day at most, and what happens when UZH doesn't answer."""
 import datetime as dt
 import io
 import json
 import sys
 import tempfile
+import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -14,6 +15,8 @@ import closures  # noqa: E402
 import draft_closures as lists  # noqa: E402
 import health  # noqa: E402
 
+real_file = auto.kept_uzh()
+auto.UZH_FILE = Path("no such file")  # scripts/uzh_holidays.txt has tests of its own below
 D, NOW = dt.date, dt.date(2026, 12, 23)
 KNOWN = closures.Names({"HG", "CAB", "ZB", "RAI"}, {"HGH30.1", "HILE2.1", "IFWB35.1", "CHNH43", "uzh:MathBib", "uzh:Zentralbibliothek", "uzh:UB Law"})
 
@@ -138,6 +141,93 @@ said = health.closure_problems(clock(later), after(first, now=later, uzh="<table
 assert len(said) == 1 and said[0].startswith("UZH's list of holidays (closures) is odd since 2026-12-24"), said
 assert health.closure_problems(clock(D(2026, 12, 30)), first) == ["The daily look for closures is stuck since 2026-12-23"]
 
+# UZH doesn't answer: the site still gets all its days, from scripts/uzh_holidays.txt
+SIX = ["2026-12-24 2027-01-03 UZH uni=uzh reason=holiday src=auto Christmas", "2027-03-26 2027-03-29 UZH uni=uzh reason=holiday src=auto Easter",
+       "2027-05-01 2027-05-01 UZH uni=uzh reason=holiday src=auto Labour Day", "2027-05-06 2027-05-06 UZH uni=uzh reason=holiday src=auto Ascension",
+       "2027-05-16 2027-05-17 UZH uni=uzh reason=holiday src=auto Whitsun", "2027-08-01 2027-08-01 UZH uni=uzh reason=holiday src=auto National Day"]
+ROWS = [("24.12.2026 – 3.1.2027", "Weihnachten"), ("26.3.2027", "Karfreitag"), ("27.3.2027", "Ostersamstag"), ("28.3.2027", "Ostersonntag"), ("29.3.2027", "Ostermontag"),
+        ("1.5.2027", "Tag der Arbeit"), ("6.5.2027", "Auffahrt"), ("16.5.2027", "Pfingstsonntag"), ("17.5.2027", "Pfingstmontag"), ("1.8.2027", "Nationalfeiertag")]
+SILENT = urllib.error.URLError(TimeoutError("timed out"))
+assert after({}, uzh=SILENT)["sources"]["uzh"]["lines"] == []  # without the file there was nothing
+with tempfile.TemporaryDirectory() as tmp:
+    auto.UZH_FILE = Path(tmp) / "uzh_holidays.txt"
+    auto.UZH_FILE.write_text("# a comment\n# read 2026-12-23\n" + "\n".join(SIX) + "\n")
+    state = after({}, uzh=SILENT)
+    u = state["sources"]["uzh"]
+    assert u["lines"] == SIX and u["problem"] == "URLError: <urlopen error timed out>" and not u["odd"] and u["read"] == "2026-12-23", u
+    assert all(f"{x}  # UZH's list of holidays\n" in auto.text_of(state) for x in SIX) and auto.uzh_silent(state)
+    # the page answers: it counts, also with a day more or less. What it said stays when it is silent again, the older file doesn't come back
+    live = after(state, now=later, uzh=table(*ROWS[:-1], ("2.8.2027", "Nationalfeiertag")))
+    assert live["sources"]["uzh"]["lines"] == [*SIX[:-1], SIX[-1].replace("08-01", "08-02")] and live["sources"]["uzh"]["read"] == str(later) and not auto.uzh_silent(live)
+    gone = after(live, now=D(2026, 12, 25), uzh=SILENT)
+    assert gone["sources"]["uzh"]["lines"] == live["sources"]["uzh"]["lines"], gone["sources"]["uzh"]
+    # a page that says something odd doesn't count, the file does
+    assert after({}, uzh=table(ROWS[5]))["sources"]["uzh"]["lines"] == SIX and after({}, uzh="<table></table>")["sources"]["uzh"]["lines"] == SIX
+    # the file was read again on a PC, later than the last answer: its days ahead count, those that are over stay
+    NEXT = "2027-12-24 2028-01-02 UZH uni=uzh reason=holiday src=auto Christmas"
+    auto.UZH_FILE.write_text(f"# read 2027-06-01\n{SIX[-1]}\n{NEXT}\n")
+    assert after(live, now=D(2027, 6, 2), uzh=SILENT)["sources"]["uzh"]["lines"] == [*SIX, NEXT]
+    # asked again: only UZH. Its half days are added to the notes of the others
+    again = auto.ask_uzh_again(state, NOW, KNOWN, pages(eth=ValueError("not asked for"), uzh=table(*ROWS).replace("</table>", "<tr><td>25.3.2027</td><td>Gründonnerstag</td>" + "<td>ab 16.30</td>" * 3 + "</tr></table>")))
+    assert again["sources"]["uzh"]["lines"] == SIX and again["sources"]["uzh"]["problem"] is None and again["sources"]["eth"] == state["sources"]["eth"]
+    assert list(again["sources"]) == list(state["sources"]) and again["notes"] == [*state["notes"], "25 Mar 2027, UZH: Gründonnerstag: ab 16.30"], again["notes"]
+
+    # --uzh on a PC: writes the file and says what changed. A page that can't be read or says nothing new leaves it alone
+    def refresh(now, uzh):
+        with redirect_stdout(io.StringIO()) as out:
+            auto.refresh(now, KNOWN, pages(uzh=uzh))
+        return out.getvalue()
+
+    auto.UZH_FILE.write_text("# a comment\n# read 2026-11-02\n" + "\n".join(SIX[:-1]) + "\n")
+    said = refresh(NOW, table(*ROWS))
+    assert auto.UZH_FILE.read_text() == "# a comment\n# read 2026-12-23\n" + "\n".join(SIX) + "\n" and auto.kept_uzh() == {"read": "2026-12-23", "lines": SIX}
+    assert f"  + {SIX[-1]}\n" in said and "  - " not in said and "until 1 Aug 2027" in said and "git push" in said, said
+    before = auto.UZH_FILE.read_text()
+    assert refresh(later, table(*ROWS)).startswith("Nothing new") and auto.UZH_FILE.read_text() == before
+    for bad in (SILENT, "<table></table>", table(ROWS[5])):
+        try:
+            refresh(later, bad)
+        except SystemExit as e:
+            assert str(e).startswith("UZH's list can't be used, nothing was changed") and auto.UZH_FILE.read_text() == before
+            continue
+        raise AssertionError(bad)
+    auto.UZH_FILE.unlink()
+    refresh(NOW, table(*ROWS))
+    assert auto.kept_uzh() == {"read": "2026-12-23", "lines": SIX}
+
+    # health.py: UZH's silence is no problem while its days reach far enough. 60 days before the last one a single reminder, whatever follows
+    data = Path(tmp)
+    health.problems, real_problems = lambda now, data: list(others), health.problems
+
+    def checked(day, state, hour=12):
+        (data / "closures_auto.json").write_text(json.dumps(state))
+        with redirect_stdout(io.StringIO()):
+            alert = health.main(clock(day).replace(hour=hour), data)
+        return alert, json.loads((data / "health.json").read_text())
+
+    others, silent = [], after({}, uzh=SILENT)
+    assert health.closure_problems(clock(D(2027, 5, 1)), {**silent, "tried": "2027-05-01"}) == []
+    assert checked(D(2027, 6, 1), silent)[0] == 0
+    alert, said = checked(D(2027, 6, 2), silent)
+    assert alert == 1 and "until 2027-08-01" in said["reminded"] and "python3 scripts/auto_closures.py --uzh" in said["reminded"] and said["ok"] and said["problems"] == []
+    assert [checked(D(2027, *day), silent, hour)[0] for day, hour in (((6, 2), 13), ((6, 4), 12), ((8, 1), 12), ((9, 1), 12))] == [0] * 4
+    # it was silent for less than three days, or answers: no reminder. Then other days are known, and it begins anew
+    (data / "health.json").unlink()
+    short = {**silent, "sources": {**silent["sources"], "uzh": {**silent["sources"]["uzh"], "since": "2027-06-30"}}}
+    assert checked(D(2027, 7, 1), short)[0] == 0 and checked(D(2027, 7, 1), after({}, uzh=table(*ROWS)))[0] == 0
+    assert checked(D(2027, 7, 3), short)[0] == 1
+    longer = {**short, "sources": {**short["sources"], "uzh": {**short["sources"]["uzh"], "lines": [*SIX, NEXT]}}}
+    assert checked(D(2027, 7, 4), longer)[0] == 0 and [checked(D(2027, 11, day), longer)[0] for day in (3, 4, 5)] == [1, 0, 0]
+    # the other alerts are as before: at once, and once more after a day
+    others = ["Weather is 40 min old"]
+    assert [checked(D(2027, 11, day), longer, hour)[0] for day, hour in ((6, 12), (6, 13), (7, 11), (7, 13))] == [1, 0, 0, 1]
+    health.problems = real_problems
+auto.UZH_FILE = Path("no such file")
+
+# The real file: every line can be used and is about UZH as a whole
+assert real_file["lines"] and closures.read("\n".join(real_file["lines"]))[1] == [] and D.fromisoformat(real_file["read"])
+assert all((c.who, c.src) == ("UZH", "auto") for c in closures.read("\n".join(real_file["lines"]))[0])
+
 # The whole script: it reads once a day, writes both files, and says which mensas stay open and why
 MENUS = {"mensas": {"eth:9:lunch": {"name": "Polyterrasse", "building": "MM", "uni": "eth", "meal": "lunch", "days": {"2026-12-25": "11:15–13:30"}, "official": ["2026-12-22", "2026-12-23", "2026-12-25"]},
                     "uzh:mensa:lunch": {"name": "Mensa Irchel", "building": "Y21", "uni": "uzh", "meal": "lunch", "days": {}, "official": ["2026-12-24"]}, "eth:7:lunch": {"name": "food&lab", "building": "CAB", "uni": "eth", "meal": "lunch", "days": {}}},
@@ -172,6 +262,19 @@ with tempfile.TemporaryDirectory() as tmp:
     (tmp / "closures_auto.json").write_text("{broken")  # begins again, the lines come back
     run(tmp, later)
     assert asked == [NOW, later, later] and (tmp / "closures_auto.txt").read_text().startswith(E_LINES[0])
+
+    # UZH didn't answer: it alone is asked again, once an hour, until it does
+    hours, real_again = [], auto.ask_uzh_again
+    answers = {15: SILENT, 16: UZH}
+    auto.update = lambda state, now, known, get=None: asked.append(now) or real[0](state, now, KNOWN, pages(uzh=SILENT))
+    auto.ask_uzh_again = lambda state, now, known: hours.append(hour) or real_again(state, now, KNOWN, pages(uzh=answers[hour]))
+    third = NOW + dt.timedelta(2)
+    for hour in (14, 14, 15, 15, 16, 16, 17):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            auto.main(tmp, lambda: third, lambda: hour)
+    kept = json.loads((tmp / "closures_auto.json").read_text())
+    assert asked == [NOW, later, later, third] and hours == [15, 16] and kept["sources"]["uzh"]["problem"] is None and kept["open_anyway"] == [], (asked, hours)
+    auto.ask_uzh_again = real_again
 auto.update, closures.read_files, sys.argv = real
 
 print("auto closures ok")

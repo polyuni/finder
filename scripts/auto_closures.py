@@ -2,6 +2,7 @@
 
     python3 scripts/auto_closures.py           what fetch_live.sh runs every time; the lists are read once a day at most
     python3 scripts/auto_closures.py --show    reads the lists now and prints what they close in the next 12 months. Changes nothing
+    python3 scripts/auto_closures.py --uzh     on a PC: puts what UZH's page says now into uzh_holidays.txt, and says what changed
 
 It reads the lists of draft_closures.py (SOURCES) and writes to site/data, which the data branch keeps:
 
@@ -9,16 +10,20 @@ It reads the lists of draft_closures.py (SOURCES) and writes to site/data, which
                        which count before them. Days that are over stay in it for as long as the averages need them (closures.KEEP)
   closures_auto.json   {"v", "tried": the day the lists were last asked for, "sources": {key: {"name", "read": day of the last good
                        reading, "lines", "problem": null or why the last reading didn't count, "since": first day with a problem,
-                       "odd": true if the page answered but can't be right}}, "notes": [half days and new words],
+                       "odd": true if the page answered but can't be right}}, "notes": [half days and new words], "hour": when UZH was last asked,
                        "open_anyway": [mensas that stay open although their university is closed, and why]}
 
 A list that doesn't answer, looks different or says something odd (see odd_in) keeps its last good lines. health.py tells the owner.
+
+UZH is special: its whole network doesn't answer GitHub's servers now and then, for minutes or hours. So its list is asked for again every
+hour until it answers, and until then uzh_holidays.txt counts, if that was read later than the last good lines (see last_good).
 """
 import datetime as dt
 import http.client
 import json
 import re
 import sys
+from zoneinfo import ZoneInfo
 
 import closures
 import draft_closures as lists
@@ -28,6 +33,8 @@ MANY = 40  # lines of one list for the days ahead (10 to 25 are usual); more are
 AHEAD = dt.timedelta(days=400)  # further away nothing is taken over
 UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)  # it answered, but in another form
 SILENT = (OSError, http.client.HTTPException)  # it didn't answer
+UZH_FILE = closures.HERE / "uzh_holidays.txt"  # UZH's list as a PC read it last
+READ = re.compile(r"^# read (\d{4}-\d\d-\d\d)$", re.M)  # in that file: the day
 
 
 def tidy(text):
@@ -97,6 +104,25 @@ def reading(source, old, now, known, get=lists.fetch):
     return {**entry, "read": str(now), "problem": None, "since": None, "odd": False}, [h for h in hints if now <= h.day <= until]
 
 
+def kept_uzh():
+    """UZH's entry as uzh_holidays.txt has it: {"read", "lines"}, or {} without that file"""
+    try:
+        text = UZH_FILE.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    read = READ.search(text)
+    return {"read": read[1], "lines": [x for x in text.splitlines() if x and not x.startswith("#")]} if read else {}
+
+
+def last_good(key, old):
+    """The last entry of a list. For UZH with the days of uzh_holidays.txt, if that was read later"""
+    kept = kept_uzh() if key == "uzh" else {}
+    if not kept or kept["read"] <= (old.get("read") or ""):
+        return old
+    over = [s for s in days_of(old.get("lines", [])) if str(s.day) < kept["read"]]
+    return {**old, "read": kept["read"], "lines": lists.lines_of(over + days_of(kept["lines"]))}
+
+
 def note(hint):
     return f"{closures.day_text(hint.day)}, {hint.who}: {tidy(hint.words)}"
 
@@ -105,9 +131,21 @@ def update(state, now, known, get=lists.fetch):
     """The state after reading every list"""
     old, sources, hints = state.get("sources") or {}, {}, []
     for key, source in lists.SOURCES.items():
-        sources[key], more = reading(source, old.get(key) or {}, now, known, get)
+        sources[key], more = reading(source, last_good(key, old.get(key) or {}), now, known, get)
         hints += more
     return {**state, "v": VERSION, "tried": str(now), "sources": sources, "notes": [note(h) for h in sorted(set(hints))]}
+
+
+def uzh_silent(state):
+    """Didn't UZH's list answer the last time?"""
+    s = state["sources"].get("uzh") or {}
+    return bool(s.get("problem")) and not s["odd"]
+
+
+def ask_uzh_again(state, now, known, get=lambda url: lists.fetch(url, 0)):
+    """The state after asking only for UZH's list, once"""
+    entry, hints = reading(lists.SOURCES["uzh"], last_good("uzh", state["sources"]["uzh"]), now, known, get)
+    return {**state, "sources": {**state["sources"], "uzh": entry}, "notes": state["notes"] + [note(h) for h in sorted(set(hints))]}
 
 
 def text_of(state):
@@ -167,17 +205,46 @@ def show(now, known, get=lists.fetch):
     until = now + dt.timedelta(365)
     for s in state["sources"].values():
         lines = [line for line in s["lines"] if closures.read_line(line)[0].first <= until]
-        print(f"\n{s['name']}: {s['problem'] or f'{len(lines)} lines'}\n" + "".join(f"  {line}\n" for line in lines), end="")
+        kept = f". These lines are from scripts/{UZH_FILE.name}, read on {s['read']}" if s["problem"] and s["read"] else ""
+        print(f"\n{s['name']}: {s['problem'] or f'{len(lines)} lines'}{kept}\n" + "".join(f"  {line}\n" for line in lines), end="")
     print("\nNo line for:\n" + "".join(f"  {n}\n" for n in state["notes"]), end="")
 
 
-def main(data=closures.DATA, today=closures.today):
+def refresh(now, known, get=lists.fetch):
+    """Reads UZH's page and puts its days into uzh_holidays.txt. Says what changed and what to do next"""
+    old = kept_uzh()
+    new = reading(lists.SOURCES["uzh"], old, now, known, get)[0]
+    if new["problem"]:
+        sys.exit(f"UZH's list can't be used, nothing was changed: {new['problem']}")
+    was, lines = old.get("lines", []), new["lines"]
+    last = closures.day_text(max(s.day for s in days_of(lines)))
+    if lines == was:
+        return print(f"Nothing new: UZH's page still has the same days, the last one is {last}. Nothing was changed.")
+    text = UZH_FILE.read_text(encoding="utf-8") if old else f"# UZH's holidays: python3 scripts/auto_closures.py --uzh\n# read {now}\n"
+    head = [READ.sub(f"# read {now}", x) for x in text.splitlines() if x.startswith("#")]
+    UZH_FILE.write_bytes("".join(f"{x}\n" for x in head + lines).encode())
+    print("What changed (- gone, + new):")
+    print("".join(f"  - {x}\n" for x in was if x not in lines) + "".join(f"  + {x}\n" for x in lines if x not in was))
+    print(f"scripts/{UZH_FILE.name} now goes until {last}. To put it on the site:\n  git add scripts/{UZH_FILE.name}\n"
+          "  git commit -m \"UZH's holidays\"\n  git push")
+
+
+def this_hour():
+    return dt.datetime.now(ZoneInfo("Europe/Zurich")).hour
+
+
+def main(data=closures.DATA, today=closures.today, hour=this_hour):
     now = today()
-    if sys.argv[1:] == ["--show"]:
-        return show(now, closures.names(data))
+    if sys.argv[1:] in (["--show"], ["--uzh"]):
+        return (show if sys.argv[1] == "--show" else refresh)(now, closures.names(data))
     state = load("closures_auto.json", data)
+    new = None
     if state.get("v") != VERSION or state.get("tried") != str(now):
-        state = update(state if state.get("v") == VERSION else {}, now, closures.names(data))
+        new = update(state if state.get("v") == VERSION else {}, now, closures.names(data))
+    elif uzh_silent(state) and state.get("hour") != hour():
+        new = ask_uzh_again(state, now, closures.names(data))
+    if new:
+        state = {**new, "hour": hour()}
         report(state)
         save("closures_auto.txt", text_of(state), data)
         save("closures_auto.json", json.dumps(state, ensure_ascii=False, indent=1), data)
