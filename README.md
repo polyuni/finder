@@ -65,6 +65,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       addapp.js: "Add the app to your phone", when and what it shows
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
+                      buddy.js: the switch of the study buddy; js/buddy/, buddy.css, buddy-setup.html and zones.js: the rest of it
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
@@ -175,7 +176,7 @@ What the page shows, from top to bottom:
 Favourites (the ☆ on each card) are saved on the device. To have the same ones on a phone and a computer, “★ Sync favourites across devices” at the bottom of the page connects devices with a **sync code** like `blue-tiger-4821`: no account, no email, no password. The code is the key, and only the list of favourites is stored.
 
 - `site/sync.js`: the site's side. A star change is uploaded right away; the list is fetched when the site opens, on pull-to-refresh and when the app comes back to the foreground (and on the map). The newest change wins. Connecting a second device keeps the favourites of both.
-- `sync/worker.js`: the sync service, a free [Cloudflare Worker](https://workers.cloudflare.com) with one KV namespace. It accepts calls only from the site (`ORIGINS` at the top), checks every list, and forgets a code after ~13 months without a change. It keeps the last 30 versions of each list, so the sync window offers **Undo last change** and **Earlier versions** (on every device). With an older copy of the worker the site still syncs, just without these two. Since the redesign it also keeps the ♥ and star ratings of mensa dishes; with an older copy of the worker only the saved places sync. It also collects the **community ratings** of dishes (one rating per device, `/ratings`); the dish cards show the average and the number of ratings. With an older copy of the worker each device sees only its own stars: deploy the new `sync/worker.js` to turn on the averages.
+- `sync/worker.js`: the sync service, a free [Cloudflare Worker](https://workers.cloudflare.com) with one KV namespace. It accepts calls only from the site (`ORIGINS` at the top; the [study buddy](#study-buddy-off)'s `place` also from a phone), checks every list, and forgets a code after ~13 months without a change. It keeps the last 30 versions of each list, so the sync window offers **Undo last change** and **Earlier versions** (on every device). With an older copy of the worker the site still syncs, just without these two. Since the redesign it also keeps the ♥ and star ratings of mensa dishes; with an older copy of the worker only the saved places sync. It also collects the **community ratings** of dishes (one rating per device, `/ratings`); the dish cards show the average and the number of ratings. With an older copy of the worker each device sees only its own stars: deploy the new `sync/worker.js` to turn on the averages.
 
 Setup once (Cloudflare dashboard, free plan):
 
@@ -188,11 +189,24 @@ Setup once (Cloudflare dashboard, free plan):
 If the site moves to another address, add it to `ORIGINS` in `sync/worker.js` and deploy the Worker again.
 After `sync/worker.js` changes (as for undo and versions): open the Worker → **Edit code**, replace everything with the new file, **Deploy**. The KV binding and the address stay the same.
 
+## Study buddy (off)
+
+"I'm at this library", for friends with your link. **It is switched off**: `BUDDY` in `site/buddy.js` is the only switch. While it is off nothing of it is loaded, shown or asked; a friend's link only loses its token from the address.
+
+- **Who sees what:** whoever makes a link is the one seen. Friends open `#buddy=<token>` and see the name, the library and since when: a line on Home and Study places, a label on the map. They ask every 2 minutes and when the app comes back to the front, for up to 10 friends, and can hide each one.
+- **Where:** not a position but a zone (`site/zones.js`): 100 m around a building with study places; buildings within 200 m of each other share one. After a change of `BUILDINGS`, or when a new building gets study places: `node scripts/make_zones.mjs`. The zones' ids are in people's phones, so look at the difference first.
+- **By hand or by itself:** Settings, Study buddy has "I'm here now" and "I left". `buddy-setup.html` explains how an iPhone (Shortcuts) or an Android phone (MacroDroid) does it on arriving and leaving.
+- **What the service keeps** (routes at the top of `sync/worker.js`): the name (up to 20 characters), the zone, since when, whether it is paused, and only the SHA-256 of the two random tokens. The place goes when you leave, on a pause, and after 10 hours; the link after about 13 months without a change, or when it is erased. No position, no earlier places, no IP address or browser. A pause or a new link can take about a minute to reach everyone.
+- **What a device keeps** (localStorage): `buddyMe`, your link; `buddies`, your friends' links and names. The write token in `buddyMe` can move you: it is only shown on the page for the phone.
+
+To switch it on: deploy `sync/worker.js` (see above; the same `FAVS` namespace), keep **Workers Logs** off in the Worker's settings (the addresses contain the tokens), try it with [test mode](docs/TESTING.md), then set `BUDDY = true`. Every arrival is one KV write of the free plan's 1,000 a day, which the favourites share.
+
 ## Settings
 
 In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync and the stars you give a dish (for the average).
 
 - **Sync**: the code that connects your devices, the last changes, undo.
+- **Study buddy**: only when it is [switched on](#study-buddy-off).
 - **Appearance**: the look (Default: every page dark, only the map light, whatever the system says; Light or Dark: all of them), one or both
   universities, exam mode, the price group for the mensas, food trucks, and your favorites.
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
@@ -216,6 +230,8 @@ Needs Python 3, curl and (for the tests) Node.
 ./scripts/fetch_live.sh && python3 scripts/scrape_rooms.py
 python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
+node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
+node scripts/test_zones.mjs              # study buddy: the circles round the libraries
 node scripts/check_paths.mjs             # 3D map: nothing drives or walks through walls, water, the ground or each other
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
