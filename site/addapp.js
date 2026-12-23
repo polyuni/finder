@@ -1,6 +1,6 @@
 // "Add the app to your phone": the banner on Home, the strip above the tab bar (Classrooms, Map) and the how-to sheet.
 // Phone only: style.css shows none of it above 760px. app.js opens the sheet and says when it would be in the way.
-import { nowMs } from "./clock.js";
+import { realMs } from "./clock.js";
 import { ic } from "./logic.js";
 
 const KEY = "addApp", HOUR = 60 * 60e3, DAY = 24 * HOUR;
@@ -69,20 +69,20 @@ export function initAddApp(ui) {
     const on = allowed() && !state().lastClosed, was = document.body.classList.contains("addapp-on");
     if (on !== was) { document.body.classList.toggle("addapp-on", on); ui.changed(); }
   };
-  const closed = () => { due = false; if (allowed()) keep({ lastClosed: nowMs() }); paint(); };
-  const later = () => { due = false; if (onPhone()) keep({ lastShown: nowMs() }); }; // something else is shown now: the pop-up waits an hour
+  const closed = () => { due = false; if (allowed()) keep({ lastClosed: realMs() }); paint(); };
+  const later = () => { due = false; if (onPhone()) keep({ lastShown: realMs() }); }; // something else is shown now: the pop-up waits an hour
   const installed = () => { due = false; keep({ installed: true }); ui.close(); paint(); };
   // The switch in Settings. On again: as on the first visit, so the banner is back at once and no pop-up follows it
-  const remind = (on) => { due = false; keep(on ? { off: false, installed: false, lastClosed: 0, lastShown: nowMs() } : { off: true }); paint(); };
+  const remind = (on) => { due = false; keep(on ? { off: false, installed: false, lastClosed: 0, lastShown: realMs() } : { off: true }); paint(); };
   const check = () => {
     if (document.hidden || !onPhone()) return;
-    const now = nowMs(); due ||= popupDue(state(), now); keep({ lastSeen: now }); paint();
+    const now = realMs(); due ||= popupDue(state(), now); keep({ lastSeen: now }); paint();
     if (!due || !allowed() || ui.busy()) return;
     due = false; keep({ lastShown: now }); ui.open(howHtml(myPhone()));
   };
   const start = () => {
     check(); setInterval(check, 15e3);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); else if (onPhone()) keep({ lastSeen: nowMs() }); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); else if (onPhone()) keep({ lastSeen: realMs() }); });
   };
   const actions = {
     addhow() { ui.open(howHtml(myPhone())); },

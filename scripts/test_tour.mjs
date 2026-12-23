@@ -592,11 +592,87 @@ async function byItself(size) {
   await v.end();
 }
 
+// Always the same content, also in the night of a holiday and with everything set differently: a weekday at 11:00, all mensas with a
+// menu, every campus, no filters, nothing that closes soon, no trucks, nothing outside, no "Add the app". And at each step a skip
+// gives everything back, also what came from the network in the meantime
+async function fixed(size) {
+  const name = size === PHONE ? "phone, fixed" : "desktop, fixed",
+    v = await visitor(name, { size, time: +new Date(2026, 11, 25, 23, 40) });
+  const mine = { at: "HIL", showTrucks: true, outside: ["velo", "water"], mensaHide: { fish: -1, "no-milk": -1 }, ssort: "seats", msort: "price", mmv: "week", snow: true, priceGroup: 2,
+    favs: ["space:mine"], dishes: { "bowl chicken satay": { r: 5, fav: true, name: "Bowl" } }, mprof: [["Mine", { vegan: 1 }]], addApp: { lastSeen: Date.now() } };
+  await v.open("#mensa", mine);
+  await v.page.waitForTimeout(400);
+  const stored = () => v.page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !/^(tour|addApp)$/.test(k)).sort()));
+  const page = () => v.page.evaluate(() => {
+    const text = (q) => document.querySelector(q)?.textContent.replace(/\s+/g, " ").trim();
+    return [location.hash, Math.round(scrollY), document.documentElement.className, text("#todayL"), text("#at b"), text("#sub"), text("#nsaved"), text("#main"), document.querySelectorAll("#main .card").length].join(" | ");
+  });
+  const kept = await stored(), was = await page();
+  const seen = (n) => v.page.evaluate((step) => {
+    const all = (q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length), texts = (q) => all(q).map((e) => e.textContent.replace(/\s+/g, " ").trim());
+    const me = document.querySelector("#pins .me")?.getBoundingClientRect(), side = document.querySelector(".mside")?.getBoundingClientRect(), text = document.querySelector("#tour .t-card").getBoundingClientRect();
+    return { step, day: texts("#todayL")[0] ?? document.querySelector("#todayL").textContent, soon: all(".wtag").length, add: all(".addbanner, .addstrip").length, bell: all("#bellBtn").length, closed: all(".shuttag").length,
+      places: all("#res .pc").length, live: texts("#res .pc .occ b").filter((t) => /% full/.test(t)).length, dishes: all("#res .dc").length, mensas: new Set(texts("#res .dc .ml")).size,
+      trucks: all(".tk, [data-spot]").length, saved: all(".heart[aria-pressed=true]").length, campus: texts("#mv .camp [aria-pressed=true]")[0], kind: texts("#mv .seg3 [aria-pressed=true]")[0],
+      time: texts("#tdt")[0], figure: !!me, card: texts("#mlist .li.on .xph")[0], go: document.querySelector("#pins .me b")?.textContent,
+      // the figure on the map stands in the free part of it
+      at: me && [me.left, me.top, me.right, me.bottom].map(Math.round), free: me && me.left > side.right && me.right < innerWidth && me.top > 74 && me.bottom < innerHeight && !(me.right > text.left && me.bottom > text.top) };
+  }, n);
+  for (const n of ALL) {
+    v.where = `${name}, step ${n}`;
+    await v.start();
+    await v.press("start");
+    await v.page.waitForTimeout(30);
+    if (n > 1) await v.click(`#tour [data-a=go][data-n="${n}"]`);
+    await v.page.waitForTimeout(40);
+    await v.done();
+    if (n === 5) await v.page.waitForSelector("#mv.ready #pins .me", { state: "attached", timeout: 60000 }).then(() => v.page.waitForTimeout(500)); // drawn in software here
+    const x = await seen(n);
+    v.check(x.day === "Today" && !x.soon && !x.add && !x.bell && !x.closed && !x.trucks && !x.saved, `it shows ${JSON.stringify(x)}`);
+    if (n < 4) v.check(x.places > 12 && x.live >= 8, `only ${x.places} places, ${x.live} with a count`);
+    if (n === 4) v.check(x.dishes > 12 && x.mensas > 7, `only ${x.dishes} dishes of ${x.mensas} mensas`);
+    if (n === 5) {
+      v.check(x.figure && /Zentrum/.test(x.campus) && /Study/.test(x.kind), `the map shows ${JSON.stringify(x)}`);
+      if (!v.phone) v.check(/^[34] min/.test(x.card) && /^[34] min/.test(x.go) && x.free, `the open building and the figure: ${JSON.stringify(x)}`);
+    }
+    if (n === 7) v.check(x.time === "11:00", `the time is ${x.time}`);
+    await v.press("skip");
+    await v.gone();
+    await v.page.waitForTimeout(60);
+    v.check((await stored()) === kept, "settings changed");
+    v.check((await page()) === was, `it was "${was.slice(0, 200)}", now it is "${(await page()).slice(0, 200)}"`);
+  }
+  // an update of the data that comes in the middle, and one that is still on its way when the tour begins
+  v.where = `${name}, update`;
+  let late;
+  const wait = new Promise((ok) => { late = ok; });
+  await v.page.route("**/data/status.json", async (route) => { await wait; await route.continue(); });
+  const come = () => v.page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await come();
+  await v.page.waitForTimeout(200);
+  await v.start();
+  await v.press("start");
+  await v.page.waitForTimeout(40);
+  await v.done();
+  const before = await v.page.textContent("#main");
+  late();
+  await come();
+  await v.page.waitForTimeout(600);
+  v.check((await v.page.textContent("#main")) === before, "an update changed the page in the middle of the tour");
+  await v.press("skip");
+  await v.gone();
+  await v.page.waitForTimeout(500);
+  v.check((await page()) === was, `after an update it is "${(await page()).slice(0, 200)}"`);
+  await v.end();
+}
+
 const PARTS = [
   ["desktop motion", () => motion(DESKTOP)],
   ["phone motion", () => motion(PHONE)],
   ["desktop keyboard", () => keyboard(DESKTOP)],
   ["phone keyboard", () => keyboard(PHONE)],
+  ["phone fixed", () => fixed(PHONE)],
+  ["desktop fixed", () => fixed(DESKTOP)],
   ["phone new", () => byItself(PHONE)],
   ["desktop new", () => byItself(DESKTOP)],
   [

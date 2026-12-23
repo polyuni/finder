@@ -70,18 +70,21 @@ const countAbove = () => {
   const e = liveAbove();
   return e && $(".occ", e);
 };
-// On the map's list: the nearest other building, so that there is a way to show. One with its picture, if some have loaded
-// when he sets out (choose); from then on it stays that one
-const listCard = (home) => {
+// On the map's list: a building with a count, 3 to 4 minutes away: so there is a way to show, and the figure walks next to the
+// open card. choose() picks it when the map is drawn, and scrolls the list to it; from then on it stays that one
+const listCard = (minutes) => {
   let id = "";
   const best = () => {
-    const L = $$("#mlist .li:not(.off)").filter((e) => e.dataset.li !== home());
-    return L.slice(0, 4).find((e) => $("img", e)?.naturalWidth) || L[0] || $("#mlist .li");
+    const L = $$("#mlist .li:not(.off)").filter((e) => minutes(e.dataset.li) > 1),
+      near = L.filter((e) => [3, 4].includes(minutes(e.dataset.li)));
+    return near.find((e) => $(".occ .meter", e)) || near[0] || L[0] || $("#mlist .li");
   };
   return Object.assign(() => (id && $(`#mlist [data-li="${id}"]`)) || best(), {
     choose() {
       id = "";
-      id = best()?.dataset.li || "";
+      const row = best();
+      id = row?.dataset.li || "";
+      row?.scrollIntoView({ block: "center", behavior: "instant" });
     },
   });
 };
@@ -243,7 +246,7 @@ class Stage {
     this.live = new Set();
     this.tok = 0;
     this.n = -1;
-    this.steps = this.ph ? phoneSteps() : desktopSteps(listCard(ui.home));
+    this.steps = this.ph ? phoneSteps() : desktopSteps(listCard(ui.minutes));
     dlg.classList.toggle("t-phone", this.ph);
     this.W0 = dlg.clientWidth;
     this.H0 = dlg.clientHeight;
@@ -699,6 +702,7 @@ class Stage {
   arrange(s) {
     if (s.page === "map") {
       if (this.ph) this.ui.panel(false);
+      else this.steps[5].b.q[0].choose();
       return;
     }
     this.goal = null;
@@ -1605,7 +1609,6 @@ class Stage {
       if (g) await this.gTo(this.box(g), g); // the whole card, or its line with the count
       return false;
     }
-    s.b.q[0].choose?.();
     this.G = this.gs = null;
     this.paint();
     half();
@@ -1701,16 +1704,17 @@ const css = () =>
         document.head.append(l);
       });
 
-/* ui, from app.js: S the app's state, home() the building he is at, has() what there is to show, still() nothing may move,
-   begin() the pages as a new visitor sees them (it gives back a function that puts everything back), redraw(), show(page),
+/* ui, from app.js: S the app's state, minutes(building) how far to walk, has() what there is to show, still() nothing may move,
+   begin() the pages as a new visitor sees them, always with the same content (it gives back a function that puts everything back), redraw(), show(page),
    open(link), shut() every popup, panel(up) and unpick() on the map, clean() the menu without filters, warm() the map's files,
    started() so that it doesn't come by itself again */
-export async function startTour(ui) {
+let starting = null;
+export const startTour = (ui) => (starting ??= openTour(ui).finally(() => { starting = null; }));
+async function openTour(ui) {
   if ($("#tour")) return;
   await css();
-  if ($("#tour")) return;
   const from = ui.S.tab,
-    back = ui.begin(),
+    back = await ui.begin(),
     has = ui.has(),
     can = [1, 2, 3, 4, 5, 6, 7].filter((n) => (n === 4 ? has.dishes : n > 5 || has.places));
   const dlg = el("dialog", "tour", document.body),
@@ -1943,5 +1947,5 @@ export async function startTour(ui) {
     app.raf = requestAnimationFrame(f);
   };
   app.raf = requestAnimationFrame(f);
-  return app.go(0);
+  app.go(0);
 }

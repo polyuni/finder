@@ -2,7 +2,7 @@
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
 import { esc, ic, iso, BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, openingOn, hoursMayDiffer, HOLIDAY_NOTE, minutesLeft, closingText, tooLate } from "./logic.js";
-import { nowMs, nowDate } from "./clock.js";
+import { nowMs, nowDate, realMs, showMoment } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
@@ -21,10 +21,11 @@ import { asItWas, loadAhead, openWay, photosIn, smaller, startPhotos } from "./p
 
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
-// store.trial: what is set while the tour shows how things work. It is never kept, and gone when the tour ends
+// store.trial: what is set while the tour shows how things work. It is never kept, and gone when the tour ends. Meanwhile the pages
+// are as a new visitor sees them: only the look and Animations stay as they were set
 const store = {
   trial: null,
-  get(k, d) { if (store.trial?.has(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  get(k, d) { if (store.trial && !["theme", "still"].includes(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { if (store.trial) { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
 };
 const $ = (q, el = document) => el.querySelector(q);
@@ -137,15 +138,20 @@ const weekData = (days) => {
     m.out = days.map((date) => plan.isOut(m.id, date));
   }
 };
+// Where the data comes from: the site's files, or what the guided tour shows (js/tour/content.js)
+const SITE_FILES = { json: getJSON, text: (p) => fetch(p, { cache: "no-cache" }).then((x) => (x.ok ? x.text() : "")) };
+let files = SITE_FILES, loads = 0, dropped = false;
+// False if something else was loaded in the meantime (the tour's content): then this answer is dropped
 async function load() {
   followClock();
-  const opt = (p, d) => getJSON(p).catch(() => d), text = (p) => fetch(p, { cache: "no-cache" }).then((x) => (x.ok ? x.text() : "")).catch(() => "");
+  const mine = ++loads, opt = (p, d) => files.json(p).catch(() => d), text = (p) => files.text(p).catch(() => "");
   const [spaces, avail, uzh, fc, run, extra, rooms, menus, trucks, health, weather, closures, examHours] = await Promise.all([
     opt("data/spaces.json", { data: [] }), opt("data/availability.json", { data: [] }), opt("data/uzh_spaces.json", { spaces: [] }),
     opt("data/forecast.json", { spaces: {} }), opt("data/status.json", null), opt("data/eth_extra.json", null),
     opt("data/rooms.json", { rooms: [] }), opt("data/menus.json", null), opt("data/foodtrucks.json", null), opt("data/health.json", null),
     opt("data/weather.json", null), text("data/closures.txt"), text("data/exam_hours.txt")
   ]);
+  if (mine !== loads) { dropped = true; return false; }
   RAW = { menus, trucks, fc, health, weather, rooms, hist: null, closures: parseClosures(closures), examHours: parseExamHours(examHours) };
   // "The university is closed except HG" says nothing about the mensas in HG: they need a menu or hours of their own (mensa-plan.js)
   RAW.mensaLines = RAW.closures.filter((c) => !(c.auto && c.open));
@@ -211,13 +217,16 @@ async function load() {
   D.mensas.forEach((m, i) => { m.i = i; });
   RAW.MI = MI;
   weekData(days);
-  getJSON("data/menu_history.json").then((h) => {
+  const raw = RAW;
+  files.json("data/menu_history.json").then((h) => {
+    if (raw !== RAW) { dropped = true; return; }
     RAW.hist = h;
     makePlan();
     if (D.days.some((d) => !RAW.menus?.dishes?.some((x) => x.date === d))) { weekData(D.days); index(); if (S.tab) quiet(); }
     showDishWhen();
   }).catch(() => {});
   META.run = run?.at ? new Date(run.at) : null; META.health = health; META.loaded = true;
+  return true;
 }
 // How full a study place is at minute t of a weekday: measured today, live now, otherwise the usual level (forecast).
 const isToday = () => !S.date || S.date === iso(NOWD), isNow = (t) => t === T0() && isToday();
@@ -672,7 +681,7 @@ V.home = () => {
   const nearest = [...new Set(free.map((r) => r.b))].sort((a, b) => dist(a) - dist(b))[0],
     rooms = free.filter((r) => r.b === nearest).sort((a, b) => freeTo(b, time, S.day) - freeTo(a, time, S.day)).slice(0, 4),
     eat = plates(S.md, S.meal).slice(0, 4);
-  return `<div class="wrap view">${addBanner}${buddy ? buddy.cards() : ""}<div class="now">${tile("study", "book", "Study places", roomy, live.length, "counted places have room", placesNone() || "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : allShut(roomsClosed(allRooms)) || "Buildings are closing")}${tile("mensa", "fork", "Mensa", mensasOpen, mensasToday.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : mensasNone() || `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
+  return `<div class="wrap view">${store.trial ? "" : addBanner}${pals() ? pals().cards() : ""}<div class="now">${tile("study", "book", "Study places", roomy, live.length, "counted places have room", placesNone() || "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : allShut(roomsClosed(allRooms)) || "Buildings are closing")}${tile("mensa", "fork", "Mensa", mensasOpen, mensasToday.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : mensasNone() || `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
     ${one ? `<div class="head sec0"><h2>${S.auto ? "Best place right now" : `Best place${when}`}</h2><a class="btn sm" href="#study">All study places</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>${placesNone() || (live.length ? "The counted places close before you get there" : "No live count right now")}</h2><p>${live.length ? "" : META.updated ? `The last count came in at ${hm(minsOf(META.updated))}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${META.updated.toLocaleDateString("en-GB")}`}.` : "The counts couldn’t be loaded."} The places and their usual levels are still there.</p><div class="nyb"><a class="btn main" href="#study">Look at study places</a>${resetBtn()}</div></div>`}
     ${bandHtml()}
     ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${D.days[S.md] === todayIso() ? "" : ` on ${DAYNAMES[S.md]}`}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", mensasNone() ? `${mensasNone()}.` : "No dishes with a photo at this time.")}
@@ -820,12 +829,12 @@ const fseg = (k2, L, v) => `<div class="fseg">${L.map(([x, t]) => `<button type=
 const fchips = (st, f, L) => `<div class="chips">${L.map(([x, t, i]) => tchip(st, x, t, i, tri(f[x]))).join("")}</div>`;
 // Next to the title: Save as profile once a filter is set, Delete profile while a saved one is on. Up here nothing below moves
 const fspot = (k) => {
-  const now = filtersOf(k), on = profileOn(k, now);
+  const now = filtersOf(k), on = store.trial ? null : profileOn(k, now);
   if (on && !lacksAllergens(now, on.filters)) return `<button type="button" class="chip del" data-act="profdel" data-v="${esc(on.name)}" data-k="profspot">${ic("trash")}Delete profile</button>`;
   return Object.keys(now).length ? `<button type="button" class="chip new" data-act="profnew" data-k="profspot">${ic("plus")}Save as profile</button>` : "";
 };
 const fprofs = (k) => {
-  const L = profiles(k), on = profileOn(k, filtersOf(k))?.name; if (!L.length) return "";
+  const L = store.trial ? [] : profiles(k), on = profileOn(k, filtersOf(k))?.name; if (!L.length) return "";
   return fsec("PROFILES", `<div class="chips prof">${L.map((p, i) => `<button type="button" class="chip" data-act="prof" data-v="${i}" data-k="prof:${i}" aria-pressed="${p.name === on}">${esc(p.name)}</button>`).join("")}</div>`);
 };
 const ffoot = (k) => {
@@ -876,7 +885,7 @@ document.addEventListener("keydown", (e) => {
 
 V.study = () => {
   const base = studyBase();
-  return `<div class="wrap view">${ctlHead("study", examOn() ? wknote(`Exam session${sortOf("study") === EXAMSORT ? ": quiet places first" : ""}`) : "")}${only()}${buddy ? buddy.cards() : ""}<div id="res">${R.study()}</div></div>`;
+  return `<div class="wrap view">${ctlHead("study", examOn() ? wknote(`Exam session${sortOf("study") === EXAMSORT ? ": quiet places first" : ""}`) : "")}${only()}${pals() ? pals().cards() : ""}<div id="res">${R.study()}</div></div>`;
 };
 
 /* ---- Classrooms ---- */
@@ -1683,7 +1692,7 @@ const drawPins = () => {
   truckPins = S.mapk === "mensa" ? trucks.pinsHtml(S.mapc) : "";
   el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotName(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + truckPins + (door3
     ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>`
-    : "") + (buddy ? buddy.pins(S.mapc) : "");
+    : "") + (pals()?.pins(S.mapc) || "");
   $$(".meter", el).forEach((m) => m.classList.add("in"));
   wide3 = null;
   placePins();
@@ -1718,7 +1727,7 @@ const placePins = () => {
     // the live marker comes first: no label may cover it
     if (x > -40 && y > -60 && x < innerWidth + 40 && y < innerHeight + 60) used.push([x - 22, y - (me.classList.contains("go") ? 96 : 62), x + 22, y + 4]);
   }
-  if (buddy) buddy.placePins(el, spotAt, used);
+  pals()?.placePins(el, spotAt, used);
   const spotOn = (p) => (p.dataset.spot ? spotAt(...p.dataset.spot.split(",").map(Number)) : E3.at(p.dataset.pin));
   const placed = pins.map((p) => [p, spotOn(p)]).sort((a, b) => b[0].classList.contains("on") - a[0].classList.contains("on") || a[0].classList.contains("off") - b[0].classList.contains("off") || a[0].classList.contains("n") - b[0].classList.contains("n"));
   const over = (B, q) => B.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]), lines = [];
@@ -1766,7 +1775,7 @@ const loop3 = () => {
   };
   raf3 = requestAnimationFrame(f);
 };
-let force3 = 0;
+let force3 = 0, mapView = null;
 // home: the whole campus as a 3D model, tinted by how full the study buildings are at the time on the slider
 const bandT0 = () => (WEEKEND() ? 720 : Math.min(1260, Math.max(480, Math.ceil(T0() / 30) * 30)));
 const bandLab = (t) => WEEKEND() ? `Mon, ${hm(t)}` : t === bandT0() ? `Now, ${hm(T0())}` : hm(t);
@@ -1900,6 +1909,8 @@ const startMap = async () => {
     loop3();
     force3 = 1;
     if (b) { const only = S.showOnly && smallMap(); pick(b, only ? "show" : "open"); }
+    if (mapView) E3.fly(mapView, true); // back from the tour
+    mapView = null;
     if (spot && smallMap() && !mv.classList.contains("sidehid")) ACT.mhide($(".mhide")); // the panel would cover it
     S.showOnly = false;
   } catch (e) { if (run === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; showOutside(); console.warn(e); }
@@ -2574,7 +2585,7 @@ document.addEventListener("keydown", (e) => {
   const m = $("#dmenu"); if (!m) return;
   if (e.key === "Escape" || e.key === "Tab") closeMenu(); else moveInMenu(m, e);
 });
-const nsaved = () => favs.size + mensa.favDishes();
+const nsaved = () => (store.trial ? 0 : favs.size + mensa.favDishes());
 const badge = () => {
   const b = $("#nsaved"), n = nsaved();
   b.hidden = !n;
@@ -3227,7 +3238,7 @@ const wknote = (t) => `<span class="wknote">${ic("cal")}<span>${t}</span></span>
 // Old data or offline: a bell with a badge next to Today, the note in its popover
 // TODO(data): a "New version available" item needs a signal from the service worker
 const stale = () => {
-  const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine;
+  const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine && !store.trial;
   const show = (old || off) && !(old && !off && S.staleHid === t);
   bell.hidden = !show;
   if (!show && el.matches(":popover-open")) el.hidePopover();
@@ -3235,7 +3246,7 @@ const stale = () => {
   el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`;
 };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
-const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
+const refresh = async () => { if (!await load()) return; index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
 for (const net of ["online", "offline"]) addEventListener(net, () => { stale(); legiAgain(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
 
@@ -3246,7 +3257,7 @@ const minute = () => {
   const t = S.t; followClock();
   if (paintClosing() || S.t !== t) { index(); quiet(); }
 };
-const everyMinute = () => { minute(); setTimeout(everyMinute, 60e3 - (nowMs() % 60e3) + 20); };
+const everyMinute = () => { minute(); setTimeout(everyMinute, 60e3 - (realMs() % 60e3) + 20); };
 document.addEventListener("visibilitychange", minute); addEventListener("pageshow", minute);
 
 /* ---- Add the app to your phone (addapp.js) ---- */
@@ -3271,6 +3282,7 @@ Object.assign(ACT, addApp.actions);
 
 /* ---- Study buddy (buddy.js): null while it is switched off, then nothing of it is loaded or shown ---- */
 let buddy = null;
+const pals = () => (store.trial ? null : buddy); // not in the tour
 const buddyUi = {
   S, esc, ic, near, dist, toast,
   data: () => D,
@@ -3316,31 +3328,43 @@ const wantOutside = () => outsideWait ??= import("./js/outdoor/main.js").then((m
 const showOutside = () => { if (outLayer || outsideOn().length) wantOutside().then((layer) => layer?.shown()); };
 
 /* ---- Guided tour: tour.js, loaded when it is needed. When it comes by itself: tour-due.js ---- */
-// What the tour changes to show the pages as a new visitor sees them: no filters, every campus, now
-const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from"];
-const tourBegin = () => {
-  const was = Object.fromEntries(TRIED.map((k) => [k, S[k]]));
-  const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid") };
-  store.trial = new Map([["spaceF", {}], ["mensaHide", {}], ["outside", []]]);
+// What the tour changes to show the pages as a new visitor sees them: no filters, every campus, at the ETH main building
+const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from",
+  "at", "geo", "sort", "msort", "mmv", "exam", "pg", "snow", "wx"];
+const NEWCOMER = { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false, mapk: "study", mapc: "Zentrum", mapb: null,
+  at: "HG", geo: null, sort: "near", msort: "near", mmv: "dishes", exam: "auto", pg: 0, snow: null };
+// Its content is always the same (js/tour/content.js): the live data waits meanwhile. Without it the tour shows the live data
+let tourUndo = null;
+const tourBegin = async () => {
+  const shows = await (await import("./js/tour/content.js")).tourContent();
+  const was = Object.fromEntries(TRIED.map((k) => [k, S[k]])), live = { D, RAW, meta: { ...META } };
+  const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid"), view: S.tab === "map" && E3?.q ? { ...E3.g } : null };
+  tourUndo = (how) => { tourUndo = null; tourEnd(was, live, page, how); };
+  store.trial = new Map([["showTrucks", !shows]]); favs = new Set();
+  Object.assign(S, NEWCOMER, { wx: !lessMotion() });
+  if (shows) { showMoment(shows.moment); files = shows; RAW = {}; await load(); }
   pickWhen();
-  Object.assign(S, { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false });
-  Object.assign(S, { mapk: "study", mapc: D.b[S.at]?.c || "Zentrum", mapb: null });
   // no dishes for this meal, e.g. late on a Friday: the other one
   const [meal, other] = S.meal === "lunch" ? ["lunch", "dinner"] : ["dinner", "lunch"];
   if (!menu(S.md).length) { S.meal = other; if (!menu(S.md).length) S.meal = meal; }
   index();
-  return (how) => tourEnd(was, page, how);
+  return tourUndo;
 };
 // Everything as it was. drawn: the tour showed pages; to: another page than the old one; left: the browser's Back was used
-const tourEnd = (was, { tab, hash, top, side }, { to, drawn, left }) => {
-  store.trial = null;
-  if (was.auto) pickWhen(); else putWhen(was.date, was.t);
+const tourEnd = (was, live, { tab, hash, top, side, view }, { to, drawn, left }) => {
+  store.trial = null; favs = new Set(store.get("favs", []));
+  showMoment(null); files = SITE_FILES; loads++;
+  ({ D, RAW } = live); Object.assign(META, live.meta);
+  document.documentElement.classList.remove("tour-shows");
+  if (was.auto) pickWhen(); else { tick(); putWhen(was.date, was.t); }
   const { date, t, day, md, tday } = S; // following the clock: now, not the time the tour began
   Object.assign(S, was, was.auto ? { date, t, day, md, tday } : {});
-  index(); bubbles(); // the plates at the top by your own filters again
+  index(); bubbles(); badge(); stale(); atLabel(); // the plates at the top by your own filters again
+  if (dropped) { dropped = false; refresh(); } // an update that came during the tour
   if (left) return showWhen();
   if (!drawn) return null;
   history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);
+  mapView = to ? null : view;
   show(to || tab);
   S.prev = was.prev;
   scrollTo({ top: to ? 0 : top, behavior: "instant" });
@@ -3349,15 +3373,17 @@ const tourEnd = (was, { tab, hash, top, side }, { to, drawn, left }) => {
 };
 // Shows a page or a popup without a new entry in the browser's history
 const visit = (hash) => { history.replaceState(null, "", hash); read(); };
+// From its first page on: what the page behind the welcome card doesn't need yet
+const tourShows = () => { document.documentElement.classList.add("tour-shows"); atLabel(); badge(); stale(); };
 const tourUi = {
   S,
-  home: () => S.at,
+  minutes: (b) => walk(S.at, b),
   begin: tourBegin,
   started: tourStarted,
   still: () => S.still || lessMotion(),
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
-  redraw: () => showWhen(),
-  show(page) { store.set("mensaHide", {}); visit(`#${page}`); },
+  redraw() { tourShows(); showWhen(); },
+  show(page) { tourShows(); store.set("mensaHide", {}); visit(`#${page}`); },
   open(link) { visit(link.getAttribute("href")); },
   shut() { sheetClose(); closeMenu(); if (sheet.open) sheet.close(); },
   panel(up) { const b = $(".mhide"); if (b && $("#mv").classList.contains("sidehid") === up) ACT.mhide(b); },
@@ -3375,7 +3401,7 @@ const openTour = async () => {
   if (prefs.open) prefs.close();
   tourUi.shut(); addApp.later(); tourShown();
   try { await (await import("./tour.js")).startTour(tourUi); } catch (e) {
-    store.trial = null; console.warn(e); toast("The tour couldn’t be loaded");
+    tourUndo?.({}); console.warn(e); toast("The tour couldn’t be loaded");
   }
 };
 ACT.tour = () => { openTour(); };

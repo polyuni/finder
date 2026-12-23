@@ -136,6 +136,8 @@ html.tour-on :is(#bsheet, #dmenu, #sheet, .mside) { transition: none !important;
 html.tour-on #bsback { background: none !important; }
 html.tour-on #sheet::backdrop { background: none !important; }
 html.tour-on .toast { display: none; }
+html.tour-shows .addstrip { display: none !important; } /* "Add the app to your phone" waits; the banner on Home isn't drawn either */
+html.tour-shows body { --addstrip: 0px !important; }
 html.tour-mate #pins .me { visibility: hidden; }
 /* from one page to the next: the new one comes in over the old one, the tour itself goes on on top */
 html.tour-slide::view-transition { pointer-events: none; }
