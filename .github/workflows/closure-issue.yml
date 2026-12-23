@@ -1,0 +1,74 @@
+# Turns an issue of the repository's owner, usually made with site/admin/closure.html, into a pull request that adds its lines
+# to scripts/closures.txt, and answers in the issue. It never pushes to main: the owner looks at the pull request and merges it.
+#
+# The text of an issue is data. It goes into scripts/closure_issue.py as an environment variable and nowhere else, never into a
+# shell line, and only lines that fit the rules there come out. It is the text the issue had when this was started.
+name: Closure from an issue
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions: {}
+
+jobs:
+  pull-request:
+    # A new issue counts by its label or, as long as the label doesn't exist, by its title. Putting the label on again tries again.
+    if: >-
+      github.event.issue.user.login == github.repository_owner &&
+      github.actor == github.repository_owner &&
+      (github.event.label.name == 'closure' ||
+       (github.event.action == 'opened' &&
+        (startsWith(github.event.issue.title, 'Closure:') || contains(github.event.issue.labels.*.name, 'closure'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the branch closure/issue-<number>
+      pull-requests: write
+      issues: write # the answer and the label
+    # A new issue with the label starts this twice: one after the other, and the second one finds nothing to do
+    concurrency:
+      group: closure-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: The label, if it isn't there yet
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name=closure -f color=c63a2e -f description="A closed place, for scripts/closures.txt" --silent 2>/dev/null || true
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/labels" -f "labels[]=closure" --silent || true
+
+      - name: The lists of study places, to know their ids
+        run: |
+          mkdir -p site/data
+          if git fetch -q --depth=1 origin data; then
+            git archive FETCH_HEAD spaces.json uzh_spaces.json | tar -x -C site/data || echo "no lists: only the shape of an id is checked"
+          fi
+
+      - name: Pull request and answer
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          text=$RUNNER_TEMP/text.md
+          answer=$RUNNER_TEMP/answer.md
+          code=0
+          python3 scripts/closure_issue.py > "$text" || code=$?
+          case $code in
+            0) result=$(sh scripts/closure_pr.sh "closure/issue-$ISSUE_NUMBER" "$text") ;;
+            3) result=wrong ;;
+            *) exit "$code" ;;
+          esac
+          case $result in
+            same*) echo "Nothing to do: $result"; exit 0 ;;
+            wrong) cp "$text" "$answer" ;;
+            refused*)
+              echo "The line is ready on its own branch, but this repository doesn't let Actions open pull requests. Open it with one tap: ${result#* }" > "$answer"
+              echo "Next time it can come by itself: Settings > Actions > General > Allow GitHub Actions to create and approve pull requests." >> "$answer" ;;
+            *) echo "The line is ready: ${result#* }. Merge it and the site shows the closure with its next update." > "$answer" ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" -F body=@"$answer" --silent

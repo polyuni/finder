@@ -1,0 +1,49 @@
+# Once a day: are there new holidays in the calendars of ETH and UZH? Then scripts/draft_closures.py writes lines for
+# scripts/closures.txt, and they go into one pull request (branch closures-draft) for the owner to look at. It never pushes to main.
+#
+# GitHub's own schedule never fired for this repo, so the outside timer (cron-job.org) starts it too, see README:
+#   POST .../actions/workflows/closure-drafts.yml/dispatches with the body {"ref":"main"}
+# Started twice a day it does nothing the second time.
+name: Closure drafts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 4 * * *"
+
+permissions: {}
+
+concurrency:
+  group: closure-drafts
+  cancel-in-progress: false
+
+jobs:
+  drafts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the branch closures-draft
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main # whatever branch this was started on
+
+      - name: New lines, pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          earlier=$RUNNER_TEMP/earlier.json
+          text=$RUNNER_TEMP/text.md
+          # no line is suggested twice: what is in a closed or merged pull request of this branch doesn't come back
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&per_page=100&head=$GITHUB_REPOSITORY_OWNER:closures-draft" --jq '[.[].body]' > "$earlier"
+          python3 scripts/draft_closures.py --earlier "$earlier" --write "$text"
+          if [ ! -f "$text" ]; then echo "No new lines" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          python3 scripts/closures.py --check
+          result=$(sh scripts/closure_pr.sh closures-draft "$text")
+          echo "Pull request: $result" >> "$GITHUB_STEP_SUMMARY"
+          case $result in
+            refused*)
+              echo "::error::New closures are ready, but this repository doesn't let Actions open pull requests (Settings > Actions > General). Open it by hand: ${result#* }"
+              exit 1 ;; # so that GitHub emails you, once for each new set of lines
+          esac
