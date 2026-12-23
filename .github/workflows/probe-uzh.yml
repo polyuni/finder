@@ -18,32 +18,21 @@ jobs:
       - name: The Internet Archive's copies
         run: |
           cat > "$RUNNER_TEMP/probe.py" <<'PY'
-          import datetime as dt, sys, time, urllib.request
+          import re, sys, urllib.request
+          from pathlib import Path
           sys.path.insert(0, "scripts")
-          import draft_closures as lists
+          import auto_closures as auto, closures, draft_closures as lists
 
-          PAGE = lists.UZH_URL
-          print(dt.datetime.now(dt.timezone.utc).isoformat())
-
-          def ask(name, url, timeout, rows=False):
-              t = time.time()
+          auto.UZH_FILE = Path("not there")  # the archive alone
+          lists.SOURCES = {"uzh": lists.SOURCES["uzh"]}
+          auto.show(closures.today(), closures.names())
+          real = lists.ARCHIVE
+          for day in ("20250804", "20250913", "20260609", "20260820"):
+              lists.ARCHIVE = real.replace("29991231", day)
               try:
-                  with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "eth-room-finder"}), timeout=timeout) as r:
-                      body = r.read(5_000_000).decode("utf-8", "replace")
-                      print(f"{name}: {r.status} after {time.time() - t:.1f} s, {len(body)} characters, {r.geturl()}", flush=True)
-                      print("   taken:", r.headers.get("Memento-Datetime"), "| page changed:", r.headers.get("X-Archive-Orig-Last-Modified"))
+                  taken, text = lists.archived(lists.UZH_URL)
+                  print("copy of", taken, "first and last date:", re.findall(r"\d+\.\d+\.20\d\d", text)[:1], lists.lines_of(lists.uzh(text)[0])[-1])
               except Exception as e:
-                  return print(f"{name}: FAILED after {time.time() - t:.1f} s: {type(e).__name__}: {e} {dict(getattr(e, 'headers', None) or {}).get('X-Archive-Src', '')}", flush=True)
-              if not rows:
-                  return print("  ", body[:1500].replace("\n", "\n   "))
-              try:
-                  print("".join(f"   {x}\n" for x in lists.lines_of(lists.uzh(body)[0])))
-              except Exception as e:
-                  print(f"   can't be used: {type(e).__name__}: {e}")
-
-          ask("page itself", PAGE, 10, True)
-          ask("list of copies", f"https://web.archive.org/cdx/search/cdx?url={PAGE}&fl=timestamp,statuscode,digest&limit=-12", 40)
-          ask("newest copy", f"https://web.archive.org/web/29991231id_/{PAGE}", 40, True)
-          ask("take a new copy", f"https://web.archive.org/save/{PAGE}", 90, True)
+                  print("copy of", day, type(e).__name__, e)
           PY
           python3 "$RUNNER_TEMP/probe.py"

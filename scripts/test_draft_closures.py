@@ -1,6 +1,7 @@
 """python3 scripts/test_draft_closures.py: what is read out of ETH's and UZH's lists of holidays (scripts/draft_closures.py), and the
 public holidays. The texts are cut from the real answers of 22 Dec 2026. What becomes of it: test_auto_closures.py."""
 import datetime as dt
+import io
 import json
 import sys
 from pathlib import Path
@@ -192,5 +193,23 @@ for key, texts in (("zb", broken_zb), ("eth", broken_eth), ("uzh", broken_uzh), 
         except (ValueError, KeyError, TypeError, AttributeError):
             continue
         raise AssertionError((key, text[-300:], got))
+
+
+
+# The Internet Archive's copy: the day is in the address it leads to
+class Answer(io.BytesIO):
+    geturl = lambda self: address  # noqa: E731
+
+
+real, drafts.urllib.request.urlopen = drafts.urllib.request.urlopen, lambda req, timeout: Answer(req.full_url.encode())
+address = "https://web.archive.org/web/20260906053140id_/" + drafts.UZH_URL
+assert drafts.archived(drafts.UZH_URL) == (D(2026, 9, 6), "https://web.archive.org/web/29991231id_/" + drafts.UZH_URL)
+address = "https://web.archive.org/sorry"
+try:
+    drafts.archived(drafts.UZH_URL)
+    raise AssertionError("a copy without a date")
+except ValueError:
+    pass
+drafts.urllib.request.urlopen = real
 
 print("draft closures ok")

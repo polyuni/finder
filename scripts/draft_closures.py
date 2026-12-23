@@ -34,6 +34,7 @@ import closures
 ETH_URL = ("https://idapps.ethz.ch/pcm-pub-services/v2/entries?rs-first=0&rs-size=9999&filters%5B0%5D.series=370,369,368"
            "&filters%5B0%5D.min-till-end=-7&filters%5B0%5D.max-till-start=999&lang=en&client-id=wcms&filters%5B0%5D.cals=2")
 UZH_URL = "https://www.uzh.ch/de/explore/info/hours/holidays.html"
+ARCHIVE = "https://web.archive.org/web/29991231id_/"  # and the address of a page: leads to its newest copy, as the page was
 DAY = dt.timedelta(1)
 LONGEST = 21  # days: a longer holiday must be a misprint
 ETH_LIBRARY_URL = ("https://library.ethz.ch/en/about-us-and-locations/locations-and-opening-hours/special-opening-hours"
@@ -436,3 +437,13 @@ def fetch(url, wait=5):
             raise
     time.sleep(wait)
     return fetch(url, 0)
+
+
+def archived(url):
+    """(the day it was taken, the text) of the newest copy of a page in the Internet Archive"""
+    req = urllib.request.Request(ARCHIVE + url, headers={"User-Agent": "eth-room-finder"})
+    with urllib.request.urlopen(req, timeout=40) as answer:
+        taken = re.search(r"/web/(\d{4})(\d\d)(\d\d)\d{6}id_/", answer.geturl())
+        if not taken:
+            raise ValueError("no copy with a date")
+        return dt.date(*map(int, taken.groups())), answer.read(5_000_000).decode("utf-8")

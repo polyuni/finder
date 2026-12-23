@@ -17,6 +17,13 @@ import health  # noqa: E402
 
 real_file = auto.kept_uzh()
 auto.UZH_FILE = Path("no such file")  # scripts/uzh_holidays.txt has tests of its own below
+
+
+def no_copy(url):
+    raise TimeoutError("timed out")
+
+
+lists.archived = no_copy  # nor does the Internet Archive answer, unless a test says so
 D, NOW = dt.date, dt.date(2026, 12, 23)
 KNOWN = closures.Names({"HG", "CAB", "ZB", "RAI"}, {"HGH30.1", "HILE2.1", "IFWB35.1", "CHNH43", "uzh:MathBib", "uzh:Zentralbibliothek", "uzh:UB Law"})
 
@@ -64,7 +71,8 @@ def pages(eth=ETH, uzh=UZH, library=LIBRARY, math=CLOSED, hours=REDUCED, zb=ZB):
 
 
 def after(state, now=NOW, **kw):
-    return auto.update(state, now, KNOWN, pages(**kw))
+    with redirect_stdout(io.StringIO()):
+        return auto.update(state, now, KNOWN, pages(**kw))
 
 
 # A first reading: the lines of every list for the days ahead, nothing that is over, each with its list behind it
@@ -155,10 +163,10 @@ with tempfile.TemporaryDirectory() as tmp:
     state = after({}, uzh=SILENT)
     u = state["sources"]["uzh"]
     assert u["lines"] == SIX and u["problem"] == "URLError: <urlopen error timed out>" and not u["odd"] and u["read"] == "2026-12-23", u
-    assert all(f"{x}  # UZH's list of holidays\n" in auto.text_of(state) for x in SIX) and auto.uzh_silent(state)
+    assert all(f"{x}  # UZH's list of holidays\n" in auto.text_of(state) for x in SIX) and auto.is_silent(u)
     # the page answers: it counts, also with a day more or less. What it said stays when it is silent again, the older file doesn't come back
     live = after(state, now=later, uzh=table(*ROWS[:-1], ("2.8.2027", "Nationalfeiertag")))
-    assert live["sources"]["uzh"]["lines"] == [*SIX[:-1], SIX[-1].replace("08-01", "08-02")] and live["sources"]["uzh"]["read"] == str(later) and not auto.uzh_silent(live)
+    assert live["sources"]["uzh"]["lines"] == [*SIX[:-1], SIX[-1].replace("08-01", "08-02")] and live["sources"]["uzh"]["read"] == str(later) and not auto.is_silent(live["sources"]["uzh"])
     gone = after(live, now=D(2026, 12, 25), uzh=SILENT)
     assert gone["sources"]["uzh"]["lines"] == live["sources"]["uzh"]["lines"], gone["sources"]["uzh"]
     # a page that says something odd doesn't count, the file does
@@ -167,6 +175,28 @@ with tempfile.TemporaryDirectory() as tmp:
     NEXT = "2027-12-24 2028-01-02 UZH uni=uzh reason=holiday src=auto Christmas"
     auto.UZH_FILE.write_text(f"# read 2027-06-01\n{SIX[-1]}\n{NEXT}\n")
     assert after(live, now=D(2027, 6, 2), uzh=SILENT)["sources"]["uzh"]["lines"] == [*SIX, NEXT]
+    # the Internet Archive's copy of the page: only when UZH doesn't answer, and only if it is newer than what is known
+    asked_copy = []
+    lists.archived = lambda url: asked_copy.append(url) or copy
+    auto.UZH_FILE.write_text("# read 2026-12-23\n" + "\n".join(SIX[:-1]) + "\n")
+    copy = (D(2026, 12, 23), table(*ROWS))
+    assert after({}, uzh=SILENT)["sources"]["uzh"]["lines"] == SIX[:-1] and asked_copy == [lists.UZH_URL]
+    copy = (D(2027, 1, 14), table(*ROWS))
+    u = after(state, now=D(2027, 1, 20), uzh=SILENT)["sources"]["uzh"]
+    assert u["lines"] == SIX and u["read"] == "2027-01-14" and u["problem"] is None, u
+    again = after({"sources": {"uzh": u}}, now=D(2027, 1, 21), uzh=SILENT)["sources"]["uzh"]  # the same copy the next day: silent again
+    assert again["lines"] == SIX and auto.is_silent(again) and again["since"] == "2027-01-21"
+    for useless in ("<table></table>", table(ROWS[5]), table(("1.5.2026", "Tag der Arbeit"))):  # as if there was none
+        copy = (D(2027, 1, 14), useless)
+        assert after(state, now=D(2027, 1, 20), uzh=SILENT)["sources"]["uzh"]["lines"] == SIX and len(asked_copy) > 2
+    asked_copy.clear()
+    after({}), after({}, uzh="<table></table>"), after({}, eth=SILENT), auto.ask_uzh_again(state, NOW, KNOWN, pages(uzh=SILENT))
+    assert asked_copy == []  # UZH answers, or it isn't the first look of the day
+    auto.UZH_FILE.unlink()
+    copy = (D(2026, 9, 6), table(*ROWS))
+    assert after({}, uzh=SILENT)["sources"]["uzh"]["lines"] == SIX  # without the file: the copy alone
+    lists.archived = no_copy
+
     # asked again: only UZH. Its half days are added to the notes of the others
     again = auto.ask_uzh_again(state, NOW, KNOWN, pages(eth=ValueError("not asked for"), uzh=table(*ROWS).replace("</table>", "<tr><td>25.3.2027</td><td>Gründonnerstag</td>" + "<td>ab 16.30</td>" * 3 + "</tr></table>")))
     assert again["sources"]["uzh"]["lines"] == SIX and again["sources"]["uzh"]["problem"] is None and again["sources"]["eth"] == state["sources"]["eth"]

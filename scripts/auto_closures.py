@@ -16,7 +16,8 @@ It reads the lists of draft_closures.py (SOURCES) and writes to site/data, which
 A list that doesn't answer, looks different or says something odd (see odd_in) keeps its last good lines. health.py tells the owner.
 
 UZH is special: its whole network doesn't answer GitHub's servers now and then, for minutes or hours. So its list is asked for again every
-hour until it answers, and until then uzh_holidays.txt counts, if that was read later than the last good lines (see last_good).
+hour until it answers. Until then the newest of these counts: its last good lines, uzh_holidays.txt (see last_good) and the Internet
+Archive's copy of the page, looked at once a day (see from_archive).
 """
 import datetime as dt
 import http.client
@@ -104,6 +105,11 @@ def reading(source, old, now, known, get=lists.fetch):
     return {**entry, "read": str(now), "problem": None, "since": None, "odd": False}, [h for h in hints if now <= h.day <= until]
 
 
+def is_silent(entry):
+    """Didn't this list answer the last time?"""
+    return bool(entry.get("problem")) and not entry["odd"]
+
+
 def kept_uzh():
     """UZH's entry as uzh_holidays.txt has it: {"read", "lines"}, or {} without that file"""
     try:
@@ -123,6 +129,19 @@ def last_good(key, old):
     return {**old, "read": kept["read"], "lines": lists.lines_of(over + days_of(kept["lines"]))}
 
 
+def from_archive(old, now, known):
+    """UZH's entry and hints from the Internet Archive's copy of its page. None if that isn't newer than the last good lines (old), or
+    can't be used"""
+    try:
+        taken, text = lists.archived(lists.UZH_URL)
+    except (*SILENT, *UNREADABLE) as e:
+        return print(f"closures, the Internet Archive's copy of UZH's list: {tidy(f'{type(e).__name__}: {e}')}")
+    if str(taken) <= (old.get("read") or ""):
+        return None
+    entry, hints = reading(lists.SOURCES["uzh"], old, now, known, lambda url: text)
+    return None if entry["problem"] else ({**entry, "read": str(taken)}, hints)
+
+
 def note(hint):
     return f"{closures.day_text(hint.day)}, {hint.who}: {tidy(hint.words)}"
 
@@ -131,15 +150,13 @@ def update(state, now, known, get=lists.fetch):
     """The state after reading every list"""
     old, sources, hints = state.get("sources") or {}, {}, []
     for key, source in lists.SOURCES.items():
-        sources[key], more = reading(source, last_good(key, old.get(key) or {}), now, known, get)
-        hints += more
+        before = last_good(key, old.get(key) or {})
+        found = reading(source, before, now, known, get)
+        if key == "uzh" and is_silent(found[0]):
+            found = from_archive(before, now, known) or found
+        sources[key] = found[0]
+        hints += found[1]
     return {**state, "v": VERSION, "tried": str(now), "sources": sources, "notes": [note(h) for h in sorted(set(hints))]}
-
-
-def uzh_silent(state):
-    """Didn't UZH's list answer the last time?"""
-    s = state["sources"].get("uzh") or {}
-    return bool(s.get("problem")) and not s["odd"]
 
 
 def ask_uzh_again(state, now, known, get=lambda url: lists.fetch(url, 0)):
@@ -205,8 +222,10 @@ def show(now, known, get=lists.fetch):
     until = now + dt.timedelta(365)
     for s in state["sources"].values():
         lines = [line for line in s["lines"] if closures.read_line(line)[0].first <= until]
-        kept = f". These lines are from scripts/{UZH_FILE.name}, read on {s['read']}" if s["problem"] and s["read"] else ""
-        print(f"\n{s['name']}: {s['problem'] or f'{len(lines)} lines'}{kept}\n" + "".join(f"  {line}\n" for line in lines), end="")
+        where = ""
+        if s["read"] not in (None, str(now)):  # only UZH's, when it doesn't answer
+            where = f". It is from {f'scripts/{UZH_FILE.name}, read' if s['problem'] else 'the Internet Archive, a copy taken'} on {s['read']}"
+        print(f"\n{s['name']}: {s['problem'] or f'{len(lines)} lines'}{where}\n" + "".join(f"  {line}\n" for line in lines), end="")
     print("\nNo line for:\n" + "".join(f"  {n}\n" for n in state["notes"]), end="")
 
 
@@ -241,7 +260,7 @@ def main(data=closures.DATA, today=closures.today, hour=this_hour):
     new = None
     if state.get("v") != VERSION or state.get("tried") != str(now):
         new = update(state if state.get("v") == VERSION else {}, now, closures.names(data))
-    elif uzh_silent(state) and state.get("hour") != hour():
+    elif is_silent(state["sources"].get("uzh") or {}) and state.get("hour") != hour():
         new = ask_uzh_again(state, now, closures.names(data))
     if new:
         state = {**new, "hour": hour()}
