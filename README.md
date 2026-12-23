@@ -67,7 +67,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
                       trees.js (tree colors, bare trees), falling.js (petals, leaves), lakeside.js (summer by the lake),
-                      geometry.js and mesh.js (helpers)
+                      snowmen.js (snowmen and Christmas trees), geometry.js and mesh.js (helpers)
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile

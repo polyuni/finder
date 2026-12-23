@@ -33,7 +33,8 @@ function besideStop(stop, routes, free) {
 export class Shelters {
   constructor(scene, M, high, around, routes) {
     const [l, t, d] = SIZE, list = [];
-    for (const [x, y, yaw] of shelterSpots(M, routes, around)) {
+    this.spots = shelterSpots(M, routes, around);
+    for (const [x, y, yaw] of this.spots) {
       const h = high(x, y), bx = Math.sin(yaw) * (d / 2 - .1), by = -Math.cos(yaw) * (d / 2 - .1); // the back wall is away from the street
       list.push({ x, y, h: h + t - .25, yaw, size: [l + .6, .25, d + .5], color: "#8d93a0" }, { x: x + bx, y: y + by, h, yaw, size: [l, t - .25, .15], color: "#b9d3e2" });
       for (const u of [-1, 1]) list.push({ x: x + Math.cos(yaw) * u * l / 2, y: y + Math.sin(yaw) * u * l / 2, h, yaw, size: [.15, t - .25, d], color: "#b9d3e2" });

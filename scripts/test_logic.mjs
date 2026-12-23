@@ -393,6 +393,23 @@ const inBloom = colorsOf(3000, spring); assert.ok(shedding(inBloom, petals).ever
 assert.equal(shedding(["pink", "pink"], petals).length, 2); // an event recolored them: from any tree
 for (const kind of ["petals", "leaves"]) for (const n of [600, 3900]) { assert.ok(amountOf(kind, n, true) < amountOf(kind, n, false) / 2); assert.ok(amountOf(kind, n, true) > 50); }
 
+// Snowmen and Christmas trees: two to one on every campus, fewer on a phone, the same places every time, and the snowmen
+// look in all directions. That they are in nobody's way is measured by check_paths.mjs, here only the worst of it
+import { heights, surroundings } from "../site/js/map/geometry.js";
+import { RADIUS, winterSpots } from "../site/js/map/snowmen.js";
+globalThis.window = {};
+for (const [key, onComputer, onPhone] of [["zentrum", 15, 9], ["hoenggerberg", 12, 6], ["irchel", 12, 6], ["oerlikon", 9, 6]]) {
+  (0, eval)(readFileSync(new URL(`../site/img/model/${key}.js`, import.meta.url), "utf8"));
+  const M = window.MODEL[key], around = surroundings(M), high = heights(M), places = (small) => winterSpots(M, high, around, [], [], small); M.key = key;
+  const all = places(false), men = all.filter((o) => o.kind === "snowman"), phone = places(true);
+  assert.equal(all.length, onComputer, key); assert.equal(phone.length, onPhone, key); assert.equal(men.length, onComputer / 3 * 2, key);
+  assert.deepEqual(places(false), all); assert.deepEqual(phone, all.slice(0, onPhone));
+  for (const { x, y, kind } of all) for (const what of Object.values(around)) assert.ok(!what.near(x, y, RADIUS[kind]), `${key}: a ${kind} at ${x}, ${y} stands in something`);
+  const turns = men.map((o) => o.yaw).sort((a, b) => a - b), gaps = turns.map((a, i) => (turns[i + 1] ?? turns[0] + 2 * Math.PI) - a);
+  assert.ok(Math.max(...gaps) < Math.PI * .6, `${key}: no snowman looks to one side`);
+}
+delete globalThis.window;
+
 // The sun. Known values: the worked example of NREL's Solar Position Algorithm (table A5.1), and noon in Zurich on the
 // longest day, when it stands 90° - 47.37° + 23.44° high, due south
 const near2 = (a, b, by) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);

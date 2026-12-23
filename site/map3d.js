@@ -10,6 +10,7 @@ import { Lamps } from "./js/map/lamps.js";
 import { block, glowing, light, many, put as place } from "./js/map/mesh.js";
 import { People } from "./js/map/people.js";
 import { Shelters } from "./js/map/shelters.js";
+import { Snowmen } from "./js/map/snowmen.js";
 import { Station } from "./js/map/station.js";
 import { Trees } from "./js/map/trees.js";
 import { Vehicles } from "./js/map/vehicles.js";
@@ -94,7 +95,7 @@ const MAP3D = (() => {
       add(A, paint("#fcfcfd", "#464c58", "#ffcf94", .27, 1.4, 0)); if (lit.i.length) { const u = paint("#fcfcfd", "#6b6a68", "#ffcf94", .1, 1, 0); u.uFlood.value = .95; add(lit, u); } await breathe();
       const uni = {}, hit = []; M.codes.forEach((cs, i) => { const u = paint(C.rest, C.rest2, "#ffcf94", LIT.s, LIT.g, 0), m = add(U[i], u, cs), sp = M.spots[cs.split("+")[0]]; if (sp) u.uY.value.set(Math.min(high(sp[0], sp[1]), wallTop[i] - 4), wallTop[i]); u.goal = null; if (cs.split("+").some((k) => FLOODLIT.includes(k))) u.uFlood.value = .5; hit.push(m); for (const k of cs.split("+")) (uni[k] ??= []).push(u); });
       // trees
-      const tv = dec(M.trees), trees = new Trees(S, tv, high, this.N, small), xt = this.o.still ? null : this.winter(S, M, high, tv); await breathe();
+      const tv = dec(M.trees), trees = new Trees(S, tv, high, this.N, small), xt = this.o.still ? null : this.winter(S, high, tv); await breathe();
       // soft shadow under the plate
       const q = document.createElement("canvas"); q.width = q.height = 256; const k = q.getContext("2d"), gr = k.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, "rgba(24,28,40,.36)"); gr.addColorStop(1, "rgba(24,28,40,0)"); k.fillStyle = gr; k.fillRect(0, 0, 256, 256); const pl = new THREE.Mesh(new THREE.PlaneGeometry(M.w * 1.7, M.d * 1.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(q), transparent: true, depthWrite: false, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.y = low - 2; S.add(pl);
       // light
@@ -115,25 +116,17 @@ const MAP3D = (() => {
       for (const x of life.extra) x.remove();
       life.extra = ["petals", "leaves"].filter((kind) => season[kind]).map((kind) => new Falling(S, trees, kind, season[kind], this.T, small));
       if (season.lake) life.extra.push(new Lakeside(S, M, high, around, small));
+      if (season.snowGround) life.extra.push(new Snowmen(S, M, high, around, q.lamps.spots, life.shelters.spots, small));
     }
 
-    // Winter: snow on the trees, a few small Christmas trees and snowmen.
-    winter(S, M, high, tv) {
+    // Winter: snow on the trees. The snowmen and Christmas trees come with the season, see dress() and js/map/snowmen.js
+    winter(S, high, tv) {
       const small = this.o.small, mm = new THREE.Matrix4();
       // snow caps on every tree
       const n = tv.length / 3, capM = new THREE.MeshLambertMaterial({ color: "#ffffff", transparent: true, opacity: 0 }), caps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, small ? 8 : 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), capM, n); let x = 0, y = 0; const trees = [];
       for (let i = 0; i < n; i++) { x += tv[i * 3]; y += tv[i * 3 + 1]; const r = tv[i * 3 + 2] / 4, X = x / 2, Y = y / 2, h = high(X, Y); trees.push([X, Y, r]); mm.makeScale(r * .9, r * .78, r * .9).setPosition(X, h + r * 1.15 + r * .42, -Y); caps.setMatrixAt(i, mm); }
       caps.visible = false; S.add(caps);
-      // a few small decorated Christmas trees and snowmen next to the buildings
-      const deco = new THREE.Group(), green = new THREE.MeshLambertMaterial({ color: "#2f6b3c" }), star = new THREE.MeshLambertMaterial({ color: "#ffd44d", emissive: new THREE.Color("#ffb800"), emissiveIntensity: .4 }), balls = ["#d6283a", "#f2c14e", "#3b7dd8", "#ffffff"].map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c), emissiveIntensity: 0 })), white = new THREE.MeshLambertMaterial({ color: "#ffffff" }), orange = new THREE.MeshLambertMaterial({ color: "#f08a24" }), dark = new THREE.MeshLambertMaterial({ color: "#1b1d22" });
-      const PK = [], hg = M.spots?.HG; if (hg && M.park) { let best = null; for (const r of M.park) { const p = line(r[0]); if (p.length < 3) continue; let ar = 0, cx = 0, cy = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length]; ar += x1 * y2 - x2 * y1; cx += x1; cy += y1; } ar = Math.abs(ar / 2); cx /= p.length; cy /= p.length; if (Math.hypot(cx - hg[0], cy - hg[1]) < 320 && ar > 2500 && (!best || ar > best[2])) best = [cx, cy, ar]; } if (best) PK.push([best[0] - 12, best[1] + 7], [best[0] + 14, best[1] - 9]); }
-      const spots = Object.values(M.spots || {}), rnd = ((a) => () => (a = (a * 16807) % 2147483647) / 2147483647)(7), pick = Math.min(spots.length, small ? 5 : 9);
-      for (let j = 0; j < pick + PK.length; j++) { const pk = j < PK.length, sp = pk ? PK[j] : spots[Math.floor(rnd() * spots.length)], a = rnd() * 6.28, X = sp[0] + (pk ? 0 : Math.cos(a) * 26), Y = sp[1] + (pk ? 0 : Math.sin(a) * 26), h = high(X, Y), g = new THREE.Group(); g.position.set(X, h, -Y);
-        if (pk || (j - PK.length) % 3 !== 2) { for (const [r, hh, yy] of [[5, 7, 4], [4, 6, 8], [2.8, 5, 11.5]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(r, hh, 9), green); c.position.y = yy; c.castShadow = true; g.add(c); } const st = new THREE.Mesh(new THREE.OctahedronGeometry(.9), star); st.position.y = 14.6; g.add(st); for (let b = 0; b < 12; b++) { const t = b / 12, rr = 4.6 - t * 3.4, an = b * 2.4, o = new THREE.Mesh(new THREE.SphereGeometry(.42, 6, 5), balls[b % 4]); o.position.set(Math.cos(an) * rr, 2.6 + t * 9.5, Math.sin(an) * rr); g.add(o); } }
-        else { for (const [r, yy] of [[2.6, 2.4], [1.9, 6.2], [1.3, 9.1]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), white); b.position.y = yy; g.add(b); } const nose = new THREE.Mesh(new THREE.ConeGeometry(.3, 1.6, 6), orange); nose.rotation.z = -Math.PI / 2; nose.position.set(1.9, 9.1, 0); g.add(nose); const hat = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 1.4, 8), dark); hat.position.y = 10.9; g.add(hat); g.userData.snowman = 1; }
-        g.scale.setScalar(.9); deco.add(g); }
-      deco.visible = false; S.add(deco);
-      return { step: (E) => { const sn = E.snow.value, L = E.L.value; const W = E.gsnow.value > .5; caps.visible = W && !E.season.bare; capM.opacity = 1; deco.visible = W; const tw = E.clock; balls.forEach((m, i) => { m.emissiveIntensity = (.25 + .35 * Math.max(0, Math.sin(tw * 2.2 + i * 1.7))) * Math.max(.35, L); }); star.emissiveIntensity = .4 + L * .8; } };
+      return { step: (E) => { caps.visible = E.gsnow.value > .5 && !E.season.bare; capM.opacity = 1; } };
     }
     // Everything that moves by itself: trams, trains, buses and funiculars (js/map/vehicles.js), people (js/map/people.js), boats, birds, snow.
     alive(S, M, high, around) {

@@ -122,6 +122,11 @@ export class Areas {
     for (let i = 0; i < 8; i++) if (this.hit(x + r * Math.cos(i * Math.PI / 4), y + r * Math.sin(i * Math.PI / 4))) return true;
     return false;
   }
+  // is any edge of an area closer than r (up to 12)? Exact, where near() only looks in eight directions
+  edge(x, y, r) {
+    const here = [[-r, -r], [-r, r], [r, -r], [r, r]].flatMap(([u, v]) => this.grid.at(x + u, y + v));
+    return here.some((a) => a.rings.some((ring) => ring.some((p, i) => toSegment(x, y, p, ring[(i + 1) % ring.length]) < r)));
+  }
 }
 
 // Lines with a width (streets, tracks): near(x, y, r) says whether the point is on one, or closer than r to its edge
@@ -147,6 +152,13 @@ export const RAIL = 6, FOOTPATH = 5;
 export const footprint = (h) => [h[6], ...h.slice(8)].map(line);
 export const houseTop = (h) => (h[2] + h[3]) * K;
 
+// The trees as [x, y, radius of the crown]
+export function crowns(M) {
+  const d = decode(M.trees), out = [];
+  for (let i = 0, x = 0, y = 0; i < d.length; i += 3) { x += d[i] / 2; y += d[i + 1] / 2; out.push([x, y, d[i + 2] / 4]); }
+  return out;
+}
+
 // Is the point on the plate (a rectangle with round corners), at least `edge` metres from its rim?
 export function onPlate(M, [x, y], edge = 0) {
   const w = M.w / 2 - edge, h = M.d / 2 - edge, r = Math.max(0, M.r - edge), ax = Math.abs(x), ay = Math.abs(y);
@@ -158,7 +170,7 @@ export function onPlate(M, [x, y], edge = 0) {
 export function surroundings(M) {
   const rails = new Lines(6), roads = new Lines(6);
   M.roads.forEach((list, k) => { for (const s of list) (k === RAIL ? rails : roads).add(line(s), ROAD_WIDTH[k] / 2, k); });
-  return { houses: new Areas(M.houses.map(footprint)), water: new Areas(M.water.map((a) => a.map(line))), rails, roads };
+  return { houses: new Areas(M.houses.map((h) => Object.assign(footprint(h), { top: houseTop(h) }))), water: new Areas(M.water.map((a) => a.map(line))), rails, roads };
 }
 
 /* ---- The ground as it is drawn: a grid of triangles, a bit coarser than high() ---- */
