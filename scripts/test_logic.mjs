@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
+import { tourDue, visited } from "../site/tour-due.js";
 import { closureLine, issueUrl, missing } from "../site/admin/closure-line.js";
 import { darkness, lampLevel, sunPosition } from "../site/sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "../site/weather.js";
@@ -348,6 +349,20 @@ assert.equal(popupDue({ lastClosed: T1 - H1 }, T1), true);
 assert.equal(popupDue({ lastClosed: T1 - 5 * H1, lastShown: T1 - H1 + 1 }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - 48 * H1, installed: true }, T1), false);
 assert.equal(popupDue({ lastClosed: T1 - 48 * H1, off: true }, T1), false);
+// Guided tour: for a new visitor, once more on the third visit if it wasn't started, then never by itself
+const tourOf = (s) => tourDue({ visits: 1, seen: T1, asked: 0, ...s });
+assert.equal(tourDue(null), false); // somebody who knows the app: nothing is kept
+assert.equal(tourOf({}), true); // new
+assert.equal(tourOf({ visits: 2 }), false); // it couldn't come on the first visit
+assert.equal(tourOf({ asked: 1 }), false); // said no, still the same visit
+assert.equal(tourOf({ asked: 1, visits: 2 }), false);
+assert.equal(tourOf({ asked: 1, visits: 3 }), true);
+assert.equal(tourOf({ asked: 1, visits: 4 }), true); // the third visit began on another page
+assert.equal(tourOf({ asked: 2, visits: 3 }), false); assert.equal(tourOf({ asked: 2, visits: 30 }), false); // said no twice
+for (const s of [{}, { asked: 1, visits: 3 }]) assert.equal(tourOf({ ...s, done: true }), false); // started or finished
+// a visit: opened again after at least 30 minutes away
+assert.deepEqual(visited({ visits: 1, seen: T1, asked: 1 }, T1 + H1 / 2 - 1), { visits: 1, seen: T1 + H1 / 2 - 1, asked: 1 });
+assert.deepEqual(visited({ visits: 1, seen: T1, asked: 1 }, T1 + H1 / 2), { visits: 2, seen: T1 + H1 / 2, asked: 1 });
 // Seasons: what the map shows on the days around every change, with the same call as look3() in app.js; 2028 has a 29 February
 import { SEASONS, pickedSeason, seasonInAddress, seasonsOn, seasonLook } from "../site/seasons.js";
 const mapOn = (day, year = 2028) => seasonLook(new Date(`${year}-${day}T12:00`));
