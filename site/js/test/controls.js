@@ -73,6 +73,8 @@ function studyBuddy(app, v) {
 // Refused: ask right away, so that the message shows. Anything else starts with the page.
 const located = (app, v) => { if (!["denied", "unsupported"].includes(v)) return "reload"; app.S.geo = null; app.ACT.locate(); };
 const trucks = (app, v) => { if (v) appSet("showTrucks", true); else if (!fake("trucks") && !fake("trucklook")) appReal("showTrucks"); return "data"; };
+// Every switch of "Outside" on, else there is nothing to see; back to real: the switches as they were
+const outside = (app, v) => { if (v) appSet("outside", ["velo", "water", "share"]); else appReal("outside"); return "reload"; };
 const connection = (app, v) => { if (["saver", "slow"].includes(v)) return "reload"; dispatchEvent(new Event(navigator.onLine ? "online" : "offline")); };
 const placesToBe = (app) => {
   const B = app.data().b, name = (b) => B[b].n ? `${b}, ${B[b].n}` : b;
@@ -102,6 +104,7 @@ export const CONTROLS = [
 
   { group: "3D map" },
   { id: "weather", label: "Weather", options: [["", "Real"], ["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Light rain"], ["heavy_rain", "Heavy rain"], ["snow", "Snow"], ["fog", "Possible fog"], ["stale", "Older than 30 minutes"], ["missing", "Missing"]], then: "data", hint: "On the map, for now only: not with another time picked." },
+  { id: "outside", label: "Outside", options: [["", "Real"], ["many", "Many"], ["none", "None"], ["old", "Old data"], ["down", "Not available"]], then: outside, hint: "Velo parking, fountains, bikes and scooters on the map. Also turns their switches on." },
   { id: "effects", label: "Weather effects", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: effects },
   { id: "seasonfx", label: "Season effects", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: seasonEffects, hint: "Off only shows with the season on Auto." },
   { id: "sun", label: "Sun", options: [["", "Real (by the clock)"], ["midday", "Midday"], ["low", "Low, before sunset"], ["dusk", "Dusk"], ["night", "Night"]], then: (app) => app.showWhen() },
