@@ -129,7 +129,8 @@ jobs:
           v=${GITHUB_SHA::7}
           sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js))\"#\1=\"\2?v=$v\"#g" _site/*.html _site/admin/*.html
           sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" _site/*.js _site/js/map/*.js _site/admin/*.js
-          sed -i -E "s#\"\./map3d\.js\"#\"./map3d.js?v=$v\"#g" _site/app.js
+          # loaded later, when they are needed (tour.js gives its ?v= to tour.css)
+          sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" _site/app.js
           # TEST MODE: remove before release (docs/TESTING.md)
           sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" _site/index.html
           sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" _site/js/test/*.js
