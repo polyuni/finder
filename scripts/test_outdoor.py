@@ -1,6 +1,10 @@
 """python3 scripts/test_outdoor.py: velo parking and fountains (scripts/fetch_outdoor.py)."""
+import contextlib
+import datetime as dt
+import io
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -100,4 +104,45 @@ assert second["generated"] == "2026-12-01"
 # never read at all: null, not an empty list, so that the site can say "not available"
 none, problems = fo.update({}, dict.fromkeys(good, down), "2026-12-01")
 assert len(problems) == 3 and none["parking"] is None and none["fountains"] is None and none["generated"] is None
+
+# ---- Read on a PC: what was read last counts, and the sources are asked once a week at most ----
+pc = {"v": 1, "src": {"parking": "2026-12-05", "osm": "2026-12-05", "fountains": None}, "parking": [{"pos": [4, 4]}, {"pos": [5, 5], "osm": True}]}
+mix = fo.newest(second, pc)
+assert mix["parking"] == [{"pos": [4, 4]}, {"pos": [2, 2], "osm": True}] and mix["fountains"] == fountains, mix  # the city's from the PC, the rest later
+assert mix["src"] == {"parking": "2026-12-05", "osm": "2026-12-08", "fountains": "2026-12-01"}
+assert fo.newest({}, pc)["parking"] == pc["parking"] and fo.newest({}, pc)["fountains"] is None and fo.newest({}, {})["parking"] is None
+asked = []
+
+
+def silent(*_):
+    asked.append(1)
+    raise ValueError("no answer")
+
+
+with tempfile.TemporaryDirectory() as folder:
+    out, kept, day = Path(folder) / "data" / "outdoor.json", Path(folder) / "kept.json", dt.date(2026, 12, 1)
+    run = lambda n, **s: fo.main(day + dt.timedelta(days=n), out, kept, {**dict.fromkeys(good, silent), **s})  # noqa: E731
+    assert len(run(0)) == 3 and len(asked) == 3 and json.loads(out.read_text())["parking"] is None  # nothing yet, but it was tried
+    assert run(1) == [] and run(6) == [] and len(asked) == 3  # not again within a week
+    kept.write_text(json.dumps(pc))
+    assert run(6) == [] and len(asked) == 3 and json.loads(out.read_text())["parking"] == pc["parking"]  # a PC's list is there at once
+    before = out.stat().st_mtime_ns
+    assert run(6) == [] and out.stat().st_mtime_ns == before  # nothing new, nothing written
+    assert len(run(7)) == 3 and len(asked) == 6 and json.loads(out.read_text())["parking"] == pc["parking"]
+    assert run(14, parking=lambda: city_list) and json.loads(out.read_text())["parking"] == [*city_list, pc["parking"][1]]  # GitHub got through
+    kept.write_text("<html>")
+    assert run(15) == [] and '{"v":1,' in out.read_text()
+
+# the command for a PC, with answers as above: what it writes is what the update then uses
+with tempfile.TemporaryDirectory() as folder:
+    fo.KEPT, real = Path(folder) / "outdoor.json", fo.curl
+    fo.curl = lambda url, *more: geo(spot("Velo", name="Veloparkplatz")) if "Zweirad" in url else geo((HG, {"wasserart": "Trinkwasser"})) if "Brunnen" in url else osm(new)
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        fo.look(keep=False)
+        assert not fo.KEPT.exists()
+        fo.look(keep=True)
+    fo.curl = real
+    written = fo.load(fo.KEPT)
+    assert len(written["parking"]) == 2 and written["fountains"] == [{"pos": [47.37642, 8.548], "water": True}], written
+    assert "parking, read" in said.getvalue() and "Zentrum 1, Hönggerberg 0" in said.getvalue() and "git add scripts/outdoor.json" in said.getvalue()
 print("outdoor ok")

@@ -1,6 +1,11 @@
 """Velo parking and fountains around the campuses: site/data/outdoor.json, for "Outside" on the map (site/js/outdoor/).
-Run by fetch_live.sh once a week at most. python3 scripts/fetch_outdoor.py --show reads the sources now, prints what is in them
-and how many points each campus gets, and changes nothing.
+
+    python3 scripts/fetch_outdoor.py           run by fetch_live.sh with every update; it asks the sources once a week at most
+    python3 scripts/fetch_outdoor.py --pc      on a PC: reads them now, says what is in them, and keeps it in scripts/outdoor.json
+    python3 scripts/fetch_outdoor.py --show    the same, but changes nothing (the workflow "Read the outdoor data now")
+
+On 23 December 2026 neither the city's servers nor overpass-api.de took a connection from GitHub's machines. So for each source the
+list that was read last counts: by the update, or on a PC (scripts/outdoor.json).
 
 Sources:
 1. City of Zurich, open data, GeoJSON in WGS84:
@@ -16,8 +21,8 @@ the type of a parking space nobody could tell velo from motorbike, and the scrip
 Writes {"v", "generated", "tried", "src": {"parking", "osm", "fountains": the day each was read, or null},
 "parking": [{"pos": [lat, lon], "n"?: places, "roof"?, "fee"?: true or false, "moto"?: true (motorbikes too), "osm"?: true}] or null,
 "fountains": [{"pos", "water"?: true (the data says drinking water), "name"?}] or null}. What isn't known is left out.
-Only points up to NEAR metres from a building of the site. A source that doesn't answer or looks different keeps what it had
-in the last file; null means that it was never read.
+Only points up to NEAR metres from a building of the site. A source that doesn't answer or looks different keeps its last list;
+null means that it was never read.
 """
 import datetime as dt
 import json
@@ -33,7 +38,9 @@ from zoneinfo import ZoneInfo
 ZH = ZoneInfo("Europe/Zurich")
 SITE = Path(__file__).resolve().parent.parent / "site"
 OUT = SITE / "data" / "outdoor.json"
-FORMAT = 1  # outdoor.json's "v": raise when the output changes, and fetch_live.sh's check with it
+KEPT = Path(__file__).resolve().parent / "outdoor.json"  # as a PC read it last
+AGAIN = dt.timedelta(days=7)  # not asked more often, also after a failure
+FORMAT = 1  # outdoor.json's "v": raise when the output changes
 DOWNLOAD = "https://www.stadt-zuerich.ch/geodaten/download/{name}?format=geojson_link"
 WFS = "https://www.ogd.stadt-zuerich.ch/wfs/geoportal/{name}"
 OVERPASS = "https://overpass-api.de/api/interpreter"
@@ -57,7 +64,7 @@ YES, NO = re.compile(r"^(ja|j|yes|true|1|gedeckt|überdacht|ueberdacht|geb(ü|ue
 
 def buildings():
     """The buildings the site knows, from site/logic.js: the one list of them"""
-    text = (SITE / "logic.js").read_text()
+    text = (SITE / "logic.js").read_text(encoding="utf-8")
     found = [(float(a), float(b)) for a, b in re.findall(r"\b[A-Z][A-Z0-9]{1,3}: \[(4\d\.\d+), (8\.\d+)\]", text)]
     if len(found) < 50:
         raise ValueError(f"only {len(found)} buildings in site/logic.js")
@@ -202,7 +209,7 @@ def read_osm(text, houses, city):
 def curl(url, *more):
     """An answer as text. A server that doesn't even take the call is given up after 10 seconds: the data update waits for this"""
     limits = ["--connect-timeout", "10", "--max-time", "60"]
-    done = subprocess.run(["curl", "-fsSL", "--compressed", *limits, "-A", "eth-room-finder", *more, url], capture_output=True, check=True)
+    done = subprocess.run(["curl", "-fsSL", *limits, "-A", "eth-room-finder", *more, url], capture_output=True, check=True)
     return done.stdout.decode("utf-8-sig")
 
 
@@ -217,6 +224,88 @@ def city(name, read, houses):
     if not layer:
         raise ValueError(f"{name}: the WFS lists no layer")
     return read(curl(f"{base}GetFeature&outputFormat=GeoJSON&typename={urllib.parse.quote(layer[1])}"), houses)
+
+
+def campus(pos):
+    """As campusOf in site/logic.js"""
+    return ("Hönggerberg" if pos[1] < 8.52 else "Oerlikon") if pos[0] > 47.405 else "Irchel" if pos[0] > 47.39 else "Zentrum"
+
+
+def describe(text):
+    """The columns of a dataset with their most common values, and one entry as it came"""
+    features = features_of(text, "dataset")
+    print(f"  {len(features)} entries, geometry {json.dumps(features[0].get('geometry'))[:120]}")
+    for name in dict.fromkeys(k for f in features for k in f.get("properties") or {}):
+        values = Counter(str((f.get("properties") or {}).get(name))[:40] for f in features)
+        print(f"  {name}: {len(values)} different, {', '.join(f'{v} ({n})' for v, n in values.most_common(8))}")
+
+
+def sources_of(houses, told=lambda read: read):
+    query = overpass_query(houses)
+    return {
+        "parking": lambda: city("Zweiradparkierung", told(read_parking), houses),
+        "fountains": lambda: city("Brunnen", told(read_fountains), houses),
+        "osm": lambda parking: read_osm(curl(OVERPASS, "--data-urlencode", f"data={query}"), houses, parking),
+    }
+
+
+def look(keep):
+    """Reads the sources now and says what is in them. keep: also into scripts/outdoor.json"""
+    def told(read):
+        return lambda text, houses: (describe(text), read(text, houses))[1]
+
+    data, problems = update(load(KEPT), sources_of(buildings(), told), dt.date.today().isoformat())
+    for key, points in lists_of(data).items():
+        n = Counter(campus(p["pos"]) for p in points)
+        print(f"{key}, read {data['src'][key] or 'never'}: {', '.join(f'{c} {n[c]}' for c in ('Zentrum', 'Hönggerberg', 'Irchel', 'Oerlikon'))}")
+        print(f"  for example {json.dumps(points[:3], ensure_ascii=False)}")
+    for p in problems:
+        print(f"not read, {p}")
+    if keep and len(problems) < len(SOURCES):
+        KEPT.write_text(as_text(data).replace('{"pos"', '\n{"pos"') + "\n", encoding="utf-8")
+        print(f"\nscripts/{KEPT.name} is written. To put it on the site:\n  git add scripts/{KEPT.name}\n  git commit -m \"Outside: velo parking and fountains, read on a PC\"\n  git push")
+
+
+def reason(e):
+    return (e.stderr or b"").decode(errors="replace").strip() or str(e) if isinstance(e, subprocess.CalledProcessError) else str(e)
+
+
+SOURCES = ("parking", "osm", "fountains")  # in this order: osm leaves out what the city has
+
+
+def lists_of(data):
+    """{source: its list}, with OpenStreetMap's velo parking apart from the city's"""
+    parking = data.get("parking") or []
+    return {"parking": [p for p in parking if not p.get("osm")], "osm": [p for p in parking if p.get("osm")], "fountains": data.get("fountains") or []}
+
+
+def packed(lists, src, tried):
+    """outdoor.json from the lists and the days they were read (src). null for what was never read"""
+    read = [d for d in src.values() if d]
+    return {"v": FORMAT, "generated": min(read) if read else None, "tried": tried, "src": src,
+            "parking": lists["parking"] + lists["osm"] if src["parking"] or src["osm"] else None, "fountains": lists["fountains"] if src["fountains"] else None}
+
+
+def newest(old, kept):
+    """For each source the list that was read last, by the update or on a PC"""
+    lists, src = {}, {}
+    for key in SOURCES:
+        best = max((old, kept), key=lambda d: (d.get("src") or {}).get(key) or "")
+        lists[key], src[key] = lists_of(best)[key], (best.get("src") or {}).get(key)
+    return packed(lists, src, old.get("tried"))
+
+
+def update(old, sources, today):
+    """The new outdoor.json from the last one. sources: {"parking", "fountains": () → list, "osm": (city's parking) → list};
+    one that raises keeps its last list"""
+    lists, src, problems = lists_of(old), {k: (old.get("src") or {}).get(k) for k in SOURCES}, []
+    for key in SOURCES:
+        try:
+            lists[key] = sources[key](lists["parking"]) if key == "osm" else sources[key]()
+            src[key] = today
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as e:
+            problems.append(f"{key}: {reason(e)}")
+    return packed(lists, src, today), problems
 
 
 def campus(pos):
@@ -281,31 +370,36 @@ def update(old, sources, today):
     return data, problems
 
 
-def main():
-    houses = buildings()
+def load(path):
     try:
-        old = json.loads(OUT.read_text())
-        old = old if old.get("v") == FORMAT else {}
-    except (OSError, ValueError):
-        old = {}
-    query = overpass_query(houses)
-    data, problems = update(old, {
-        "parking": lambda: city("Zweiradparkierung", read_parking, houses),
-        "fountains": lambda: city("Brunnen", read_fountains, houses),
-        "osm": lambda parking: read_osm(curl(OVERPASS, "--data-urlencode", f"data={query}"), houses, parking),
-    }, dt.datetime.now(ZH).date().isoformat())
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    tmp = OUT.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    tmp.replace(OUT)
-    n = data["parking"] or []
-    print(f"outdoor: {len(n)} velo parkings, {sum(bool(p.get('osm')) for p in n)} of them only in OpenStreetMap, {len(data['fountains'] or [])} fountains")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if data.get("v") == FORMAT else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def as_text(data):
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
+def main(today=None, out=OUT, kept=KEPT, sources=None):
+    today = today or dt.datetime.now(ZH).date()
+    old, problems = load(out), []
+    data = newest(old, load(kept))
+    if not old.get("tried") or today - dt.date.fromisoformat(old["tried"]) >= AGAIN:
+        data, problems = update(data, sources or sources_of(buildings()), today.isoformat())
+        print(f"outdoor: {len(data['parking'] or [])} velo parkings, {len(data['fountains'] or [])} fountains")
+    if data != old:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_suffix(".json.tmp")
+        tmp.write_text(as_text(data), encoding="utf-8")
+        tmp.replace(out)
     return problems
 
 
 if __name__ == "__main__":
-    if "--show" in sys.argv:
-        sys.exit(show())
+    if sys.argv[1:] in (["--show"], ["--pc"]):
+        sys.exit(look(keep=sys.argv[1] == "--pc"))
     try:
         failed = main()
     except (OSError, ValueError) as e:
