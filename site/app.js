@@ -663,7 +663,7 @@ const mensasRest = () => {
 };
 const truckRow = (v) => {
   const t = RAW.trucks.trucks[v.t], p = RAW.trucks.places[v.place], c = truckShut(v);
-  return `<li class="drow${c ? " off" : ""}"><span class="dp">${t.logo ? `<img src="${esc(t.logo)}" width="64" height="64" alt="" loading="lazy">` : `<span class="nopic">🚚</span>`}</span><div class="dn"><b>${esc(t.name)}</b>
+  return `<li class="drow trk${c ? " off" : ""}"><span class="dp">${t.logo ? `<img src="${esc(t.logo)}" width="64" height="64" alt="" loading="lazy">` : `<span class="nopic">🚚</span>`}</span><div class="dn"><b>${esc(t.name)}</b>
     <p>${esc(t.what || "")}${t.what ? ", " : ""}${esc(p?.name || v.where || "")}</p>${c ? "" : holidayLine("trucks", p?.uni, v.date)}</div><div class="dr">${c ? shutTag(c) : `<small>${esc(mensa.truckStatus(v, NOWD).text)}</small>`}</div></li>`;
 };
 R.mensa = () => {
