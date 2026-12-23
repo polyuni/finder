@@ -102,6 +102,23 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** open `/admin/closure.html`, search "lesesaal", pick the place and fill in the dates.
 
+## 5/11: Snowmen
+
+**Done**
+- Two snowmen for every Christmas tree: three snowballs, carrot, two eyes, black top hat with a brim, looking in all directions. 7 m tall instead of 10.4 m, lower than three of four trees on the map.
+- 15 decorations in Zentrum instead of 11, 12 on the Hönggerberg and at Irchel instead of 9, 9 in Oerlikon instead of 5. On a phone 9 and 6.
+- The same places on every load, never on streets, footpaths, tracks, water, trees or in buildings. `scripts/check_paths.mjs` checks this for all four campuses. With the old rule, 21 of 32 stood in a house or on a street.
+- They are drawn in a few steps instead of one by one: the map needs a third to a quarter of the draw calls in winter.
+
+**Decisions**
+- One size for all campuses.
+- The two fixed Christmas trees in the park near HG are gone, all trees follow the same rule now.
+
+**Good to know**
+- From the opening view a snowman is only a few pixels big, because they should be small. Zoom in to see them well.
+
+**To check:** `?season=winter#map`, then zoom in: Hönggerberg near HPT (this one looks at you), Irchel near Y17, Zentrum on the square near GLT.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
