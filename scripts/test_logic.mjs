@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
 import { darkness, lampLevel, sunPosition } from "../site/sun.js";
@@ -257,6 +257,56 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.equal(closedText(allClosed([{ word: "No menu", to: null }, { word: "No menu", to: null }])), "No menu");
 }
 
+{ // exam hours: on their days they take the place of the normal ones
+  const math = "2027-01-09 2027-02-14 uzh:MathBib 09:00-17:00 days=sat-sun math.ethz.ch", place = { id: "uzh:MathBib", b: "HG" };
+  const on = (text, day, p = place) => { const x = examHoursOn(parseExamHours(text), day, p); return x && examHoursText(x); };
+  assert.equal(on(math, "2027-01-30"), "Exam hours 09:00 to 17:00"); assert.equal(on(math, "2027-02-14"), "Exam hours 09:00 to 17:00");
+  for (const day of ["2027-01-29", "2027-01-08", "2027-01-03", "2027-02-20"]) assert.equal(on(math, day), null, day); // a weekday, before, after
+  assert.equal(on(math, "2027-01-30", { id: "HGH30.1", b: "HG" }), null);
+  // the days of the week, and lines that make no sense: left out, never "every day" instead
+  const days = (text) => parseExamHours(`2027-01-25 2027-02-19 HG 08:00-22:00 ${text}`).map((x) => x.days.join(""))[0];
+  assert.deepEqual(["", "days=mon-fri", "days=sat-sun", "days=sat", "days=mon,wed", "days=Mon-Wed,sat", "days=sun,mon,mon", "a note"].map(days), ["0123456", "01234", "56", "5", "02", "0125", "06", "0123456"]);
+  assert.deepEqual(["days=", "days=fri-mon", "days=weekend", "days=mon-tue-wed"].map(days), Array(4).fill(undefined));
+  for (const bad of ["", "# 2027-01-25 2027-02-19 HG 08:00-22:00", "2027-01-25 2027-02-19 HG", "2027-01-25 2027-02-19 HG 8:00-22:00", "2027-01-25 2027-02-19 HG 22:00-08:00", "2027-01-25 2027-02-30 HG 08:00-22:00", "2027-02-19 2027-01-25 HG 08:00-22:00"])
+    assert.deepEqual(parseExamHours(bad), [], bad);
+  assert.equal(on("2027-01-30 HG 10:00-14:00 one day", "2027-01-30"), "Exam hours 10:00 to 14:00"); assert.deepEqual(parseExamHours(undefined), []);
+  // several lines: the place before its building, then the one for fewer days; not for a whole university
+  const many = `2027-01-25 2027-02-19 HG 06:00-23:00\n${math}\n2027-02-06 2027-02-07 uzh:MathBib 10:00-14:00\n2027-01-25 2027-02-19 ETH 05:00-23:00`;
+  assert.deepEqual(["2027-01-29", "2027-01-30", "2027-02-06"].map((d) => on(many, d)), ["06:00 to 23:00", "09:00 to 17:00", "10:00 to 14:00"].map((t) => `Exam hours ${t}`));
+  assert.equal(on(many, "2027-01-30", { id: "CABF31", b: "CAB" }), null);
+  // in a popup: every line of these weeks, on any day of the week
+  const lines = (text, day) => examLines(parseExamHours(text), day, place).map(examLineText);
+  assert.deepEqual(lines(math, "2027-01-27"), ["Exam hours until 14 Feb, Sat - Sun: 09:00 to 17:00"]); assert.deepEqual(lines(math, "2026-12-22"), []);
+  assert.deepEqual(lines("2027-01-25 2027-02-19 HG 08:00-22:00\n2027-01-25 2027-02-05 HG 08:00-23:00 days=mon,wed\n2027-01-25 2027-02-06 HG 09:00-23:00 days=sat", "2027-01-27"),
+    ["Exam hours until 5 Feb, Mon, Wed: 08:00 to 23:00", "Exam hours until 6 Feb, Sat: 09:00 to 23:00", "Exam hours until 19 Feb: 08:00 to 22:00"]);
+  // the real file: every line that isn't a comment can be read
+  const file = readFileSync(new URL("exam_hours.txt", import.meta.url), "utf8"), real = file.split("\n").filter((l) => l && !l.startsWith("#"));
+  assert.equal(parseExamHours(file).length, real.length); assert.ok(real.length > 0);
+}
+{ // exam mode: on in the exam session, or by hand; quiet places first, then the emptier ones
+  const fc = { periods: [{ from: "2027-01-04", to: "2027-01-22", kind: "lernphase" }, { from: "2027-01-25", to: "2027-02-19", kind: "exam" }] };
+  assert.deepEqual(["2027-01-22", "2027-01-23", "2027-01-25", "2027-01-31", "2027-02-19", "2027-02-20"].map((d) => phaseOn(fc, d)), ["lernphase", null, "exam", "exam", "exam", null]);
+  assert.equal(phaseOn(undefined, "2027-01-25"), null); assert.equal(phaseOn({ spaces: {} }, "2027-01-25"), null); // a file from before
+  assert.deepEqual(["auto", "on", "off", null, "?"].map((m) => [examModeOn(m, "exam"), examModeOn(m, "semester"), examModeOn(m, null)].map(Number).join("")), ["100", "111", "000", "100", "100"]);
+  const L = [["loud, empty", "um.laut", 0], ["some, 20", "um.normal", 20], ["unknown, empty", "food.mensa", 0], ["quiet, no count", "um.ruhig", null], ["quiet, 80", "um.ruhig", 80], ["quiet, 30", "um.ruhig", 30], ["some, 10", "um.normal", 10]]
+    .map(([name, key, level]) => ({ name, level, keys: new Set([key]) }));
+  assert.deepEqual([...L].sort(quietFirst((s) => s.level)).map((s) => s.name), ["quiet, 30", "quiet, 80", "quiet, no count", "some, 10", "some, 20", "loud, empty", "unknown, empty"]);
+}
+{ // the usual levels of the period a day is in. Here only the name of the curve, on a Thursday in the last week of the Lernphase
+  const next = { days: ["exam", "exam", "exam", "lern", "lern", "gap", "gap"], basis_phase: ["exam", "exam", "exam", "lernphase", "lernphase", "break", "break"] };
+  const fc = { spaces: { A: next, B: {} }, periods: [{ from: "2027-01-04", to: "2027-01-22", kind: "lernphase" }, { from: "2027-01-25", to: "2027-02-19", kind: "exam" }, { from: "2027-02-22", to: "2027-06-04", kind: "semester" }],
+    ahead: [{ phase: "break", from: "2027-01-23", to: "2027-01-24", spaces: { A: { days: "ahead: gap" } } }, { phase: "exam", from: "2027-01-25", to: "2027-02-19", spaces: { A: { days: "ahead: exam" } } }, { phase: "semester", from: "2027-02-22", to: "2027-06-04", spaces: { A: { days: "ahead: semester" } } }] };
+  const at = (date) => forecastOn(fc, "A", date).days;
+  assert.equal(at("2027-01-21"), next.days); assert.equal(at("2027-01-22"), next.days); assert.equal(at("2027-01-24"), "ahead: gap");
+  assert.equal(at("2027-01-25"), "ahead: exam"); assert.equal(at("2027-02-06"), "ahead: exam"); assert.equal(at("2027-03-01"), "ahead: semester");
+  // a Monday that is no exam day never gets the exam session's level, in the past or far ahead; a Thursday has a normal one
+  assert.equal(at("2027-01-18"), "ahead: semester"); assert.equal(at("2027-07-05"), "ahead: semester"); assert.equal(at("2027-07-08"), next.days);
+  const upTo = (n, date) => forecastOn({ ...fc, ahead: fc.ahead.slice(0, n) }, "A", date)?.days;
+  assert.equal(upTo(2, "2027-03-01"), "ahead: gap"); assert.equal(upTo(0, "2027-03-01"), undefined); assert.equal(upTo(0, "2027-03-04"), next.days); // nothing better: no level at all
+  assert.equal(forecastOn(fc, "B", "2027-02-01"), fc.spaces.B); assert.equal(forecastOn(fc, "C", "2027-02-01"), undefined); // no level of its own there
+  assert.equal(forecastOn({ spaces: { A: { days: 1 } } }, "A", "2027-02-01").days, 1); assert.equal(forecastOn(undefined, "A", "2027-02-01"), undefined); // an older file, or none
+}
+
 // filter profiles: on when the same filters are set; words only count when the profile has some
 import { sameFilters } from "../site/profiles.js";
 assert.ok(sameFilters({ vegan: 1 }, { vegan: 1 }));
@@ -336,6 +386,7 @@ const words = (...F) => { const m = madeOf(F, 0); return m && m.days + m.marks; 
 assert.equal(words(fc(12, 12)), "12"); assert.equal(words(fc(3, 3)), "3, early");
 assert.equal(words(fc(6, 4, "weekday", true)), "6, including normal-period days");
 assert.equal(words(fc(6, 3, "days", true)), "6, including normal-period days and other weekdays, early");
+assert.equal(words({ ...fc(6, 3, "days", true), basis_phase: ["exam"] }), "6, including non-exam days and other weekdays, early");
 assert.equal(words(fc(5, 4, "days")), "5, including other weekdays"); assert.equal(words(fc(8, 4, "any")), "8, including days of other periods");
 // many places: more than half of them decide, those without a level that day don't count
 assert.equal(words(fc(6, 4, "days", true), fc(4, 4), fc(0, 0, null)), "5"); assert.equal(words(fc(6, 4, "days", true), fc(6, 4, "days"), fc(9, 9)), "7, including other weekdays");

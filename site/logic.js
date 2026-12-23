@@ -24,17 +24,24 @@ const dayPlus = (date, n) => {
   return isNaN(d) ? "" : d.toISOString().slice(0, 10);
 };
 const isDay = (date) => dayPlus(date, 0) === date;
+const weekdayOf = (date) => (new Date(`${date}T12:00Z`).getUTCDay() + 6) % 7; // 0 to 6, Monday first
 const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-const CLOSURE = /^(\d{4}-\d\d-\d\d)\s+(?:(\d{4}-\d\d-\d\d)\s+)?(\S+)\s*(.*)$/;
+const DATED = /^(\d{4}-\d\d-\d\d)\s+(?:(\d{4}-\d\d-\d\d)\s+)?(\S+)\s*(.*)$/;
 const CLOSURE_FIELDS = {
   uni: (v) => ["eth", "uzh", "all"].includes(v),
   reason: (v) => ["holiday", "renovation", "exam", "other"].includes(v),
-  reopen: (v) => { const [a, b, more] = v.split("-"); return isTime(a) && isTime(b) && a < b && more == null; },
+  reopen: (v) => isHours(v),
 };
-function parseClosure(line) {
-  const [, from, to = from, who, rest] = line.split("#")[0].trim().match(CLOSURE) || [];
+const isHours = (v) => { const [a, b, more] = String(v).split("-"); return isTime(a) && isTime(b) && a < b && more == null; };
+// The beginning of a line: its days and whom it is for, and the words after that. Null if there is no such day
+function datedLine(line) {
+  const [, from, to = from, who, rest] = line.split("#")[0].trim().match(DATED) || [];
   if (!from || !isDay(from) || !isDay(to) || to < from) return null;
-  const words = rest.split(/\s+/), c = { from, to, who: who.replace(/_/g, " ") };
+  return { from, to, who: who.replace(/_/g, " "), words: rest.split(/\s+/) };
+}
+function parseClosure(line) {
+  const start = datedLine(line); if (!start) return null;
+  const { words, ...c } = start;
   for (const [k, ok] of Object.entries(CLOSURE_FIELDS)) {
     const v = words.find((w) => w.startsWith(`${k}=`))?.slice(k.length + 1) || "";
     c[k] = ok(v) ? v : ""; // a field that makes no sense is left out, the closure still counts
@@ -95,6 +102,68 @@ export const dayMonth = (date) => new Date(`${date}T12:00`).toLocaleDateString("
 export const untilText = (c) => (c.to ? `until ${dayMonth(c.to)}` : "");
 export const closedText = (c) => [c.word || "Closed", untilText(c)].filter(Boolean).join(" ") + (c.why ? ` · ${c.why}` : "");
 export const opensText = (c) => (c.reopen ? `Opens ${dayMonth(c.opens)}, ${c.reopen.join(" to ")}` : "");
+
+/* ---- Exam hours (data/exam_hours.txt), one per line: first and last day, who, hours, days of the week, a note:
+   "2027-01-09 2027-02-14 uzh:MathBib 09:00-17:00 days=sat-sun math.ethz.ch"
+   scripts/exam_hours.txt explains them. On those days they take the place of the normal hours. ---- */
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], EVERY = [0, 1, 2, 3, 4, 5, 6];
+// "mon-fri" → [0, 1, 2, 3, 4], "sat" → [5], "mon,wed" → [0, 2]; null if it makes no sense
+function weekdaysIn(text) {
+  const days = [];
+  for (const part of text.toLowerCase().split(",")) {
+    const [a, b = a, more] = part.split("-").map((d) => WEEKDAYS.indexOf(d));
+    if (a < 0 || b < a || more != null) return null;
+    for (let d = a; d <= b; d++) days.push(d);
+  }
+  return [...new Set(days)].sort();
+}
+const inMinutes = (t) => t.slice(0, 2) * 60 + +t.slice(3);
+// A line with hours or days that make no sense is left out: better the normal hours than a closed door
+function parseExamLine(line) {
+  const start = datedLine(line); if (!start || !isHours(start.words[0])) return null;
+  const { words: [hours, ...words], ...x } = start, on = words.find((w) => w.startsWith("days="));
+  const days = on ? weekdaysIn(on.slice(5)) : EVERY;
+  return days && { ...x, days, hours: hours.split("-").map(inMinutes) };
+}
+export const parseExamHours = (text) => String(text || "").split("\n").map(parseExamLine).filter(Boolean);
+
+// The lines whose dates cover a date and that name the place { id, b } or its building, whatever the day of the week. The one
+// for the place itself comes first, then the one for fewer days
+const daysLong = (x) => Date.parse(x.to) - Date.parse(x.from);
+export const examLines = (list, date, place) => list
+  .filter((x) => x.from <= date && date <= x.to && closeness(x, place) >= 3)
+  .sort((a, b) => closeness(b, place) - closeness(a, place) || daysLong(a) - daysLong(b));
+// The one that counts on a date, or null: then the normal hours do
+export const examHoursOn = (list, date, place) => examLines(list, date, place).find((x) => x.days.includes(weekdayOf(date))) || null;
+const spanText = ([a, b]) => `${fmtMin(a)} to ${fmtMin(b)}`;
+export const examHoursText = (x) => `Exam hours ${spanText(x.hours)}`; // on a card
+// "Exam hours until 14 Feb, Sat - Sun: 09:00 to 17:00", for the list of opening hours
+export function examLineText({ to, days, hours }) {
+  const name = (d) => DAYS[(d + 1) % 7], row = days.every((d, i) => d === days[0] + i);
+  const when = days.length === 7 ? "" : `, ${row && days.length > 1 ? `${name(days[0])} - ${name(days.at(-1))}` : days.map(name).join(", ")}`;
+  return `Exam hours until ${dayMonth(to)}${when}: ${spanText(hours)}`;
+}
+
+/* ---- Periods (data/forecast.json, from scripts/periods.txt) and exam mode ---- */
+// "semester", "lernphase" or "exam"; null between two of them
+export const phaseOn = (fc, date) => (fc?.periods || []).find((p) => p.from <= date && date <= p.to)?.kind || null;
+// The usual levels of a place for a date. fc.spaces has them for the next Monday, Tuesday and so on, fc.ahead for the periods that
+// begin soon: that way a day in the exam session has its own level during the Lernphase already. A normal day never gets the
+// level of the exam session: where that is the next such weekday, the latest normal period known has to do
+export function forecastOn(fc, id, date) {
+  const ahead = fc?.ahead || [], next = fc?.spaces?.[id];
+  const own = ahead.find((p) => p.from <= date && date <= p.to); if (own) return own.spaces[id] ?? next;
+  const P = next?.basis_phase; if (!P?.includes("exam") || P[weekdayOf(date)] !== "exam" || phaseOn(fc, date) === "exam") return next;
+  return ahead.findLast((p) => p.phase !== "exam")?.spaces[id];
+}
+
+// mode: the setting, "auto" (on while the day shown is in an exam session), "on" or "off"
+export const examModeOn = (mode, phase) => mode === "on" || (mode !== "off" && phase === "exam");
+// How loud a study place is, by ETH's own words: 0 quiet, 1 normal, 2 lively, 3 not known
+const NOISE = ["um.ruhig", "um.normal", "um.laut"];
+const noise = (s) => { const i = NOISE.findIndex((k) => s.keys.has(k)); return i < 0 ? NOISE.length : i; };
+// The order of exam mode: quiet places first, then the emptier ones. level(place): how full it is, null (last) if nobody knows
+export const quietFirst = (level) => (a, b) => noise(a) - noise(b) || (level(a) ?? 200) - (level(b) ?? 200);
 
 export const getJSON = (p) => fetch(p, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 
@@ -302,7 +371,7 @@ export function madeOf(forecasts, wd) {
   const F = forecasts.filter((f) => f?.n?.[wd]), most = (is) => F.filter(is).length > F.length / 2;
   if (!F.length) return null;
   const others = [
-    most((f) => f.mixed?.[wd]) && "normal-period days",
+    most((f) => f.mixed?.[wd]) && (most((f) => f.basis_phase?.[wd] === "exam") ? "non-exam days" : "normal-period days"),
     most((f) => f.basis?.[wd] === "days") && "other weekdays",
     most((f) => f.basis?.[wd] === "any") && "days of other periods",
   ].filter(Boolean);
