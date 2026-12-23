@@ -80,6 +80,28 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** `?test=1`, Clock: Exam session day, then Study places, Trends and Map. Clock: Exam session, Saturday, then the Mathematics Library.
 
+## 4/11: Closure tools
+
+**Done**
+- `python3 scripts/closures.py --check`: dates, order, fields, known places and buildings in `closures.txt`, `special_days.txt` and `exam_hours.txt`.
+- `check.yml`: this check and all tests that need no browser, on every pull request and every push to main. It only reads.
+- `/admin/closure.html` (linked from nowhere, noindex): a form that shows the finished line and what visitors will read, with "Copy line" and "Open GitHub issue".
+- `closure-issue.yml` turns such an issue into a pull request. Only your own issues count, and the text is treated as data: hostile texts were tried and do nothing.
+- `closure-drafts.yml` looks at ETH's calendar and UZH's holiday table once a day and keeps one pull request with draft lines. Nothing is suggested twice, nothing goes to main by itself.
+
+**Skipped on purpose**
+- The library news pages (ETH Library, UB, ZB). They can't be opened from here, so no reader for them could be checked. Their links stand in the draft pull request instead.
+
+**Not tested for real**
+- The two workflows that open pull requests can only run on GitHub after the merge. Their scripts ran here against a stand-in.
+
+**Your to-dos**
+- Settings > Actions > General > Workflow permissions: tick "Allow GitHub Actions to create and approve pull requests". Without it the workflows give you a link to open the pull request by hand.
+- cron-job.org, once a day: `POST https://api.github.com/repos/polyuni/finder/actions/workflows/closure-drafts.yml/dispatches`, same headers as your other jobs, body `{"ref":"main"}`.
+- The first run will suggest 12 lines (Easter, Labour Day, Ascension, Whitsun, National Day, ETH Day, and UZH's Christmas). You can also start it by hand: Actions > Closure drafts > Run workflow.
+
+**To check:** open `/admin/closure.html`, search "lesesaal", pick the place and fill in the dates.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.

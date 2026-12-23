@@ -1,0 +1,39 @@
+# The tests that need neither a browser nor data, and a look at the lines written by hand (closures, exam hours).
+# On every pull request and every push to main. It only reads: no secrets, nothing is published.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Closures and exam hours
+        run: python3 scripts/closures.py --check
+
+      - name: Tests
+        if: always()
+        run: |
+          failed=
+          for t in scripts/test_*.mjs scripts/test_*.py; do
+            case $t in
+              */test_testmode.mjs) continue ;; # needs a browser and data
+              *.mjs) run=node ;;
+              *) run=python3 ;;
+            esac
+            echo "::group::$t"
+            $run "$t" || failed="$failed $t"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi

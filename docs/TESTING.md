@@ -109,7 +109,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - Being offline is only faked for the message; the saved copy (`sw.js`) needs a real disconnect, e.g. airplane mode.
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
 - An open Settings or details window covers the panel: close it first.
-- `wifi-test.html` and the update workflow (health check, emails) are not part of it.
+- `wifi-test.html`, the form for closures (`admin/closure.html`) and the workflows (updates with health check and emails, closures) are not part of it.
 
 ## Seasons
 

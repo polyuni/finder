@@ -1,0 +1,49 @@
+/* The form for a closure (closure.html). Colors from css/tokens.css; buttons, boxes and the Closed badge from style.css */
+.cf { width: min(720px, 100% - 32px); min-height: 100vh; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 0 calc(48px + env(safe-area-inset-bottom)); border-radius: 0; }
+.cf h1 { font-size: 34px; font-weight: 900; }
+.cf h2, .cf legend { padding: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.cfsub { margin: 8px 0 20px; color: var(--text-muted); }
+.cf .panel { min-width: 0; margin: 0 0 16px; padding: 20px; }
+.cf legend { float: left; width: 100%; margin-bottom: 12px; }
+.cf legend + * { clear: both; }
+.cf .cfgrid + .cfhint { margin-bottom: 14px; }
+.cf .panel > .cfhint:last-child { margin-bottom: 0; }
+.cfgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cfgrid p { min-width: 0; }
+.cf label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.cfhint { margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); }
+
+.cf :is(input:not([type=radio]), select) { display: block; width: 100%; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); color: var(--text); font-size: 16px; font-weight: 700; }
+.cf select { appearance: none; padding-right: 36px; }
+.cf ::placeholder { font-weight: 600; color: var(--text-muted); opacity: 1; }
+.cf .psel { max-width: none; }
+.cf .psel .i { right: 12px; top: 15px; }
+
+.cflist { position: relative; max-height: 292px; margin-top: 10px; padding: 6px; overflow: auto; border: 1px solid var(--border); border-radius: 13px; }
+.cflist h3 { margin: 10px 8px 4px; font-size: 13px; font-weight: 800; color: var(--text-muted); }
+.cflist label { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 6px 10px; border-radius: 10px; font-size: 15px; cursor: pointer; }
+.cflist label:hover { background: var(--surface-2); }
+.cflist label:has(:checked) { background: var(--selected); color: var(--on-selected); }
+.cflist input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.cflist span { min-width: 0; line-height: 1.3; }
+.cflist small { display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.cflist label:has(:checked) small { color: inherit; }
+.cflist .none { padding: 10px; color: var(--text-muted); }
+
+.cfline { display: block; margin: 12px 0; padding: 12px 14px; border-radius: 13px; background: var(--surface-2); font: 600 14px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.cfline.wait { color: var(--text-muted); font-family: inherit; }
+.cftodo li { margin: 6px 0; padding-left: 14px; font-size: 14.5px; font-weight: 700; color: var(--danger); text-indent: -14px; }
+.cftodo li::before { content: "·"; display: inline-block; width: 14px; text-indent: 0; }
+.cf .shuttag { margin-top: 6px; }
+.cf .opens { margin-top: 6px; }
+.cfact { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.cfact .btn:not(.main) { background: var(--surface-2); color: var(--text); }
+.cfact :is([aria-disabled=true], :disabled) { opacity: .5; cursor: default; transform: none; }
+#said { font-size: 14px; font-weight: 700; }
+
+@media (max-width: 480px) {
+  .cf h1 { font-size: 30px; }
+  .cf .panel { padding: 16px; }
+  .cfgrid { gap: 10px; }
+  .cfact .btn { flex: 1 1 100%; }
+}

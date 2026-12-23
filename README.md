@@ -62,6 +62,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
+                      admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
@@ -70,7 +71,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, closures.py, draft_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -92,7 +93,9 @@ GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron
 | Live data | every 10 minutes | `{"ref":"main","inputs":{"source":"timer"}}` |
 | Room bookings | every 8 hours | `{"ref":"main","inputs":{"source":"timer","rooms":"true"}}` |
 
-The token is a fine-grained GitHub token for this repository only, with "Actions: Read and write". When it expires, cron-job.org's jobs start failing: create a new token and paste it into both jobs.
+A third job, once a day, looks for [new holidays](#closures): `POST https://api.github.com/repos/polyuni/finder/actions/workflows/closure-drafts.yml/dispatches` with the same headers and the body `{"ref":"main"}`.
+
+The token is a fine-grained GitHub token for this repository only, with "Actions: Read and write". When it expires, cron-job.org's jobs start failing: create a new token and paste it into all of them.
 
 Setup once: **Settings → Pages → Source: GitHub Actions**; then **Actions → Update data and publish → Run workflow** with "rooms" ticked. The site appears at `https://polyuni.github.io/finder/`. (This repo is deliberately not a fork: GitHub disables scheduled workflows in forks.)
 
@@ -195,9 +198,14 @@ python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers
 python3 scripts/test_forecast.py         # occupancy forecast
 python3 scripts/test_certainty.py        # how sure the forecast is
 python3 scripts/test_closures.py         # closures, and that closed days stay out of the forecast and the trends
+python3 scripts/test_draft_closures.py   # draft lines from the calendars of ETH and UZH
+python3 scripts/test_closure_workflows.py # from an issue or the calendars to a pull request (needs git)
+python3 scripts/closures.py --check      # the lines written by hand: closures, special days, exam hours
 python3 scripts/test_weather.py          # MeteoSwiss' measurements
 python3 scripts/test_menus.py            # mensa menus (ETH's menu answer, dish names)
 ```
+
+`.github/workflows/check.yml` runs all of these but `check_paths.mjs` on every pull request and every push to `main`.
 
 ## Test mode (temporary)
 
@@ -284,7 +292,7 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 
 ## Closures
 
-One line in `scripts/closures.txt` closes a place, a building or a university for some days (all of ETH: in `scripts/special_days.txt`, in the same form). The top of that file explains every field:
+One line in `scripts/closures.txt` closes a place, a building or a university for some days (all of ETH: here or in `scripts/special_days.txt`, in the same form). The top of that file explains every field:
 
 ```
 2026-12-24 2027-01-03 HG reason=holiday reopen=08:00-20:00 src=manual Christmas
@@ -294,6 +302,20 @@ One line in `scripts/closures.txt` closes a place, a building or a university fo
 - If several lines cover a day, the one that names the place most closely counts: place, building, UZH or ALL, ETH. If another closure follows right after, its end is shown.
 - Closed days are left out of the forecast and the Trends tab, for that place only (days in `special_days.txt`: for all).
 - `scripts/fetch_live.sh` puts the lines of both files into `site/data/closures.txt` for the site. `site/logic.js` and `scripts/closures.py` read them by the same rules; `scripts/closure_cases.json` has the cases both are tested with.
+
+You don't have to write the lines yourself:
+
+- **The form:** https://polyuni.github.io/finder/admin/closure.html (nothing links to it) makes the line, shows what visitors will read and opens a filled-in GitHub issue. The page itself stores and sends nothing.
+- **An issue becomes a pull request:** `closure-issue.yml` takes the lines out of an issue with the label `closure`, or with a title that begins with "Closure:". It answers in the issue with the address of the pull request, or with what is wrong. Only issues of the repository's owner count. To try again, change the issue, take the label off and put it on again. That also helps when a pull request has a conflict because another one was merged first.
+- **New holidays:** once a day `closure-drafts.yml` compares ETH's academic calendar and UZH's list of holidays with the lines (`scripts/draft_closures.py`) and puts new ones into one pull request. Half days are only listed in its text, the site can't show them. No line is suggested twice: delete it in the pull request or close that, and it stays away. A list that suddenly looks different is skipped with a warning in the run. The libraries' own news pages can't be read reliably, so the text has their links.
+- **The check:** `python3 scripts/closures.py --check` goes through all lines written by hand: real days in the right order, known fields, places and buildings that exist, nothing twice. Lines that are over are only mentioned: leave closures in for 13 months, as long as the averages need them.
+
+These workflows only open pull requests: nothing gets to `main` without you. GitHub doesn't start `check.yml` by itself on them, so they check the lines themselves. To do once:
+
+1. **Settings → Actions → General → Workflow permissions**: tick "Allow GitHub Actions to create and approve pull requests". Without it you get a link that opens the pull request by hand.
+2. Add the daily job at cron-job.org, see [Hosting](#hosting-on-github-pages-this-repo). To try it: Actions → Closure drafts → Run workflow.
+
+The label `closure` comes with the first issue.
 
 ## Exam mode
 
