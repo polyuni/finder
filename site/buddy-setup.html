@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Study buddy on your phone · PolyUni Room Finder</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="buddy.css">
+<script src="js/test/load.js"></script><!-- TEST MODE: remove before release (docs/TESTING.md) -->
+<script type="module" src="buddy-setup.js"></script>
+</head>
+<body>
+<!-- Linked from Settings, "Study buddy". The write token is read from this device's storage, never from the address -->
+<main class="bup">
+  <a class="btn sm bupback" href="./#home">Back to Room Finder</a>
+  <h1>Let your phone say where you are</h1>
+  <p class="bupsub" id="state">Loading…</p>
+
+  <div id="ready" hidden>
+    <section class="panel">
+      <h2>1. Which library?</h2>
+      <span class="psel"><select id="zone" aria-label="Library"></select><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+      <div class="bupaddr"><b>Its middle</b><code id="middle"></code><button class="btn sm" type="button" data-copy="middle">Copy</button></div>
+      <p class="buphint"><span id="size"></span> <a id="maplink" target="_blank" rel="noopener">Show on a map</a></p>
+    </section>
+
+    <section class="panel">
+      <h2>2. Its two addresses</h2>
+      <div class="bupaddr"><b>When you arrive</b><code id="arrive"></code><button class="btn sm" type="button" data-copy="arrive">Copy</button></div>
+      <div class="bupaddr"><b>When you leave</b><code id="leave"></code><button class="btn sm" type="button" data-copy="leave">Copy</button></div>
+      <p class="bupwarn">Keep them to yourself: whoever has one of them can change where your friends see you. If one got out, tap “Stop and erase” in Settings and create a new link.</p>
+      <details>
+        <summary>For an app that sends JSON</summary>
+        <div class="bupaddr"><b>Address, for both</b><code id="address"></code><button class="btn sm" type="button" data-copy="address">Copy</button></div>
+        <div class="bupaddr"><b>Body when you arrive</b><code id="arrivebody"></code><button class="btn sm" type="button" data-copy="arrivebody">Copy</button></div>
+        <div class="bupaddr"><b>Body when you leave</b><code id="leavebody"></code><button class="btn sm" type="button" data-copy="leavebody">Copy</button></div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>3. On your phone</h2>
+      <div class="buptabs" role="group" aria-label="Your phone"><button type="button" data-phone="iphone">iPhone</button><button type="button" data-phone="android">Android</button></div>
+      <ol class="bupsteps" id="steps-iphone">
+        <li><b>Open the Shortcuts app</b><small>Tap Automation, then the plus, then Arrive.</small></li>
+        <li><b>Choose the place</b><small>Search for the building, or paste the middle from step 1. Drag the blue circle until it is about <span class="r"></span> m around it. The app shows no number.</small></li>
+        <li><b>Let it run without asking</b><small>Run Immediately. On older iPhones: switch off “Ask Before Running”, then tap “Don’t Ask”.</small></li>
+        <li><b>Add the action “Get Contents of URL”</b><small>Paste the address for arriving into it.</small></li>
+        <li><b>Set its method to POST</b><small>In the details of the action. With GET nothing happens.</small></li>
+        <li><b>The same again with Leave</b><small>Same place, same circle, and the address for leaving.</small></li>
+      </ol>
+      <ol class="bupsteps" id="steps-android" hidden>
+        <li><b>Install MacroDroid</b><small>A free app from the Play Store. Its free version has room for 5 macros, and a library needs 2.</small></li>
+        <li><b>Set up a geofence</b><small>With the middle from step 1 and <span class="r"></span> m as its radius.</small></li>
+        <li><b>Add a macro for arriving</b><small>Trigger: Geofence Trigger, when you enter that zone.</small></li>
+        <li><b>Its action: an HTTP request</b><small>Method POST, the address for arriving, no body.</small></li>
+        <li><b>Let the app use your location</b><small>All the time: otherwise it may only notice you while it is open.</small></li>
+        <li><b>A second macro for leaving</b><small>When you leave that zone, with the address for leaving.</small></li>
+      </ol>
+      <p class="buphint">Names and places of the buttons may differ by version. A phone looks where it is only now and then, so it can take a few minutes.</p>
+    </section>
+
+    <section class="panel">
+      <h2>4. Test it</h2>
+      <p class="buphint">Sends the same as your phone will, for the library above. Your friends see it, so end with “I left”.</p>
+      <div class="bupact"><button class="btn main" type="button" data-test="arrive">I arrive</button><button class="btn" type="button" data-test="leave">I left</button></div>
+      <p class="buphint" id="answer" role="status"></p>
+    </section>
+
+    <details class="panel">
+      <summary>All libraries</summary>
+      <ul class="buplist" id="all"></ul>
+    </details>
+
+    <section class="panel bupkept">
+      <h2>What is sent and kept</h2>
+      <ul>
+        <li>Your phone works out by itself where it is. Only the short name of the library is sent, like “hg”.</li>
+        <li>The service keeps your name, that short name and since when. It forgets the place when you leave, and after 10 hours at the latest.</li>
+        <li>No exact position, no earlier places. Your link lasts about 13 months without a change, or until you erase it.</li>
+        <li>Everyone with your link sees you. A new link ends the old one within about a minute.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+</body>
+</html>
