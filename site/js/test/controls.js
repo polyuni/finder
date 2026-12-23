@@ -4,6 +4,7 @@
 //   then      what the app must do after a change: "data" load again, "reload" the page, or a function (app, value)
 import { fake, now, iso, raw, appSet, appGet, appGone, appReal } from "./state.js";
 import { SAMPLE_CODE } from "./network.js";
+import { FRIEND } from "./buddy.js";
 import { examSessions } from "./data.js";
 import { effects, leaveOut, seasonEffects } from "./map.js";
 
@@ -63,6 +64,12 @@ function syncState(app, v) {
   }
   return app.refresh();
 }
+// The made-up friend's link is there or not, your own link stays as it is
+function studyBuddy(app, v) {
+  const others = appGet("buddies", []).filter((f) => f.view !== FRIEND), known = { view: FRIEND, name: "Kim", added: now() };
+  if (v === "friend" || v === "paused") appSet("buddies", [known, ...others]); else appSet("buddies", others);
+  return "reload";
+}
 // Refused: ask right away, so that the message shows. Anything else starts with the page.
 const located = (app, v) => { if (!["denied", "unsupported"].includes(v)) return "reload"; app.S.geo = null; app.ACT.locate(); };
 const trucks = (app, v) => { if (v) appSet("showTrucks", true); else appReal("showTrucks"); return "data"; };
@@ -102,6 +109,7 @@ export const CONTROLS = [
   { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"]], then: connection },
   { id: "saved", label: "Saved (♥)", options: [["", "Real"], ["none", "Nothing saved"], ["some", "Some places and dishes"]], then: saved },
   { id: "sync", label: "Sync", options: [["", "Real"], ["off", "Not connected"], ["on", "Connected, with changes"], ["down", "Service can’t be reached"]], then: syncState },
+  { id: "buddy", label: "Study buddy", options: [["", "Real"], ["on", "On"], ["friend", "On, a friend is at a library"], ["paused", "On, the friend has paused"]], then: studyBuddy, hint: "Real: switched off for now. Settings, Study buddy; links made here only work here." },
   { id: "exam", label: "Exam mode", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: examMode, hint: "Real: as chosen in Settings. Automatic needs a day in an exam session, see Clock." },
   { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },
   { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: (app) => app.showWhen(), hint: "For petals, leaves and the season’s snow." },

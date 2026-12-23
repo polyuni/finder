@@ -2,6 +2,7 @@
 // sent to the sync service. What the app wants to upload is answered here, from this device's sandbox.
 import { fake, now, raw, appGet } from "./state.js";
 import { fakeFile, covers } from "./data.js";
+import { buddyAnswer } from "./buddy.js";
 
 const fetchReal = window.fetch.bind(window);
 const json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { "Content-Type": "application/json" } });
@@ -41,6 +42,11 @@ export function fakeNetwork() {
     }
     const sync = url.pathname.match(/^\/favs\/([\w-]+)(\/history)?$/);
     if ((sync || url.pathname === "/ratings") && fake("sync") === "down") down();
+    if (url.pathname.startsWith("/buddy/")) {
+      if (fake("sync") === "down") down();
+      const [status, answer] = buddyAnswer(url, method, init.body);
+      return json(answer, status);
+    }
     if (sync) return favs(sync[1], !!sync[2], method, input, init);
     if (url.pathname === "/ratings") return ratings(method, input, init);
     return method === "GET" ? fetchReal(input, init) : json({ error: "test mode: not sent" }, 503);
