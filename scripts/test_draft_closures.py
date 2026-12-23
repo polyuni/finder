@@ -1,5 +1,5 @@
-"""python3 scripts/test_draft_closures.py: draft lines from ETH's and UZH's lists of holidays (scripts/draft_closures.py). The texts
-are cut from the real answers of 22 Dec 2026."""
+"""python3 scripts/test_draft_closures.py: what is read out of ETH's and UZH's lists of holidays (scripts/draft_closures.py), and the
+public holidays. The texts are cut from the real answers of 22 Dec 2026. What becomes of it: test_auto_closures.py."""
 import datetime as dt
 import json
 import sys
@@ -53,81 +53,77 @@ UZH = page(
     ("31.7.2027", "&nbsp;", *("normale &Ouml;ffnungszeiten",) * 3), ("1.8.2027", "Nationalfeiertag", *shut))
 
 
-def sources(eth=ETH, uzh=UZH):
-    return lambda url: json.dumps(eth) if url == drafts.ETH_URL else uzh
-
-
-def lines(known="", now=D(2026, 12, 23), until=D(2027, 12, 31), **kw):
-    return drafts.new_lines(drafts.read_sources(sources(**kw))[0], closures.read(known)[0], now, until)
+def lines(eth=ETH, uzh=UZH, year="2027"):
+    """The lines of both lists together, of one year and the Christmas before it"""
+    found = drafts.lines_of(drafts.eth(eth)[0] + drafts.uzh(uzh)[0])
+    return [x for x in found if x.split()[1] >= f"{int(year) - 1}-12" and x.split()[0] <= f"{year}-12-23"]
 
 
 # Both lists: whole closed days only, neighbours of one name in one line, every line fine for the site
-ALL = ["2026-12-24 2027-01-03 UZH reason=holiday src=web Christmas", "2026-12-25 2027-01-03 ETH reason=holiday src=web Christmas",
-       "2027-03-26 2027-03-29 ETH reason=holiday src=web Easter", "2027-03-26 2027-03-29 UZH reason=holiday src=web Easter",
-       "2027-05-01 2027-05-01 ETH reason=holiday src=web Labour Day", "2027-05-01 2027-05-01 UZH reason=holiday src=web Labour Day",
-       "2027-05-06 2027-05-06 ETH reason=holiday src=web Ascension", "2027-05-06 2027-05-06 UZH reason=holiday src=web Ascension",
-       "2027-05-16 2027-05-17 ETH reason=holiday src=web Whitsun", "2027-08-01 2027-08-01 ETH reason=holiday src=web National Day",
-       "2027-08-01 2027-08-01 UZH reason=holiday src=web National Day", "2027-11-20 2027-11-20 HG reason=other src=web ETH Day"]
+ALL = ["2026-12-24 2027-01-03 UZH uni=uzh reason=holiday src=auto Christmas", "2026-12-25 2027-01-03 ETH uni=eth reason=holiday src=auto Christmas",
+       "2027-03-26 2027-03-29 ETH uni=eth reason=holiday src=auto Easter", "2027-03-26 2027-03-29 UZH uni=uzh reason=holiday src=auto Easter",
+       "2027-05-01 2027-05-01 ETH uni=eth reason=holiday src=auto Labour Day", "2027-05-01 2027-05-01 UZH uni=uzh reason=holiday src=auto Labour Day",
+       "2027-05-06 2027-05-06 ETH uni=eth reason=holiday src=auto Ascension", "2027-05-06 2027-05-06 UZH uni=uzh reason=holiday src=auto Ascension",
+       "2027-05-16 2027-05-17 ETH uni=eth reason=holiday src=auto Whitsun", "2027-08-01 2027-08-01 ETH uni=eth reason=holiday src=auto National Day",
+       "2027-08-01 2027-08-01 UZH uni=uzh reason=holiday src=auto National Day", "2027-11-20 2027-11-20 HG reason=other src=auto ETH Day"]
 assert lines() == ALL, lines()
 found, wrong = closures.read("\n".join(ALL))
 assert len(found) == len(ALL) and not wrong, wrong
-assert all(len(c.note) <= 24 for c in found)
+assert all(len(c.note) <= 24 and c.src == closures.AUTO for c in found)
 
-# Half days get no line, the text says why; so does the day a closure begins at noon
-hints = [(str(h.day), h.who, h.words) for h in drafts.read_sources(sources())[1] if h.day.year > 2026 or h.day.month == 12]
+# Half days get no line, a hint says why; so does the day a closure begins at noon
+hints = [(str(h.day), h.who, h.words) for h in drafts.eth(ETH)[1] + drafts.uzh(UZH)[1] if h.day.year > 2026 or h.day.month == 12]
 assert [h[:2] for h in hints] == [("2027-04-19", "ETH"), ("2027-11-27", "ETH"), ("2026-12-24", "ETH"), ("2027-03-25", "UZH"), ("2027-04-19", "UZH")], hints
 assert hints[3][2] == "Gründonnerstag: ab 16.30 geschlossen" and "Zentrum ab 18.00 geschlossen, Irchel ab 19.00" in hints[4][2], hints
 
-# What a line covers already is left out, for the same university or for more than it
-assert lines(known="\n".join(ALL)) == []
-left = lines(known="2026-12-24 2027-01-03 ETH reason=holiday Christmas\n2027-05-01 ALL Labour Day\n2027-03-26 UZH Good Friday\n2027-11-15 2027-11-21 ETH Party")
-assert "2027-03-27 2027-03-29 UZH reason=holiday src=web Easter" in left and "2027-03-26 2027-03-29 ETH reason=holiday src=web Easter" in left, left
-assert not [x for x in left if "Labour" in x or " HG " in x or "ETH reason=holiday src=web Christmas" in x], left
-assert len(lines(known="2027-03-26 2027-03-29 HG Easter\n2027-03-26 2027-03-29 ETH uni=uzh Easter")) == len(ALL)  # not all of ETH
-# over, running, and too far ahead
-assert lines(now=D(2027, 1, 3))[0] == ALL[0] and lines(now=D(2027, 1, 4))[0] == ALL[2]
-assert lines(until=D(2027, 3, 27)) == ALL[:4] and not [x for x in lines() if x.startswith("2028")]
+# "Closed except": the listed buildings stay open, with their hours if there are any. Anything else in the words: only a hint
+for words, want in [("HG 10:00-16:00", {"HG": "10:00-16:00"}), ("HG and CAB 8.00 to 16.00 h, HCI", {"HG": "08:00-16:00", "CAB": "08:00-16:00", "HCI": "yes"}), ("the library", None),
+                    ("HGX", None), ("HG from 10:00", None), ("10:00-16:00", None), ("HG 16:00-10:00", None), ("", None)]:
+    assert drafts.exceptions(words) == want, (words, drafts.exceptions(words))
+some = {"entry-array": [entry("Christmas break", "Buildings closed except HG 10:00-16:00", ("2027-12-27", "2027-12-28")), entry("Labour day", "Buildings closed except the library", "2027-05-01")]}
+rows = page(("26.3.2027", "Karfreitag", "geschlossen (ausser KOL 10.00-16.00 Uhr)", "geschlossen", "geschlossen"), ("1.5.2027", "Tag der Arbeit", "geschlossen ausser Lichthof", "geschlossen", "geschlossen"))
+got = drafts.lines_of(drafts.eth(some)[0] + drafts.uzh(rows)[0])
+assert got == ["2027-03-26 2027-03-26 KOL reason=holiday open=10:00-16:00 src=auto Easter", "2027-03-26 2027-03-26 UZH uni=uzh reason=holiday src=auto Easter",
+               "2027-12-27 2027-12-28 ETH uni=eth reason=holiday src=auto Christmas", "2027-12-27 2027-12-28 HG reason=holiday open=10:00-16:00 src=auto Christmas"], got
+day, read = D(2027, 3, 26), closures.read("\n".join(got))[0]
+assert closures.closure_on(read, day, closures.Place("uzh:UB Law", "RAI", "uzh")) and not closures.closure_on(read, day, closures.Place("uzh:UB Economics", "KOL", "uzh"))
+assert [h.day.month for h in drafts.eth(some)[1] + drafts.uzh(rows)[1]] == [5, 5]
+
+# The public holidays: Easter over the years, and that they close everything, the Zentralbibliothek too
+assert [str(drafts.easter(y)) for y in (2024, 2025, 2026, 2027, 2028, 2038)] == ["2024-03-31", "2025-04-20", "2026-04-05", "2027-03-28", "2028-04-16", "2038-04-25"]
+assert [f"{d:%m-%d} {n}" for d, n in drafts.public_holidays(2027)] == ["01-01 New Year", "03-26 Easter", "03-29 Easter", "05-01 Labour Day", "05-06 Ascension", "05-17 Whitsun",
+                                                                      "08-01 National Day", "12-25 Christmas", "12-26 Christmas"]
+got = drafts.lines_of([s for s in drafts.public(D(2027, 6, 1))[0] if s.day.year == 2027 and s.day.month == 12])
+assert got == ["2027-12-25 2027-12-26 ALL uni=all reason=holiday src=auto Christmas", "2027-12-25 2027-12-26 ZB reason=holiday src=auto Christmas"], got
+for place in (("CABF31", "CAB", "eth"), ("uzh:UB Law", "RAI", "uzh"), ("uzh:Zentralbibliothek", "ZB", "uzh")):
+    assert closures.closure_on(closures.read("\n".join(got))[0], D(2027, 12, 26), closures.Place(*place)), place
 
 # Words nobody has checked: no line, only a hint. A closure without a known name: a line without a note
 new = {"entry-array": [entry("Labour day", "Buildings partly closed", "2027-05-01"), entry("Cleaning", "Buildings closed.", "2027-07-05"),
                        entry("Ascension day", "Thursday no classes, buildings closed; Friday: classes", ("2027-05-06", "2027-05-07")),
                        entry("Christmas break", "Buildings closed throughout starting Friday, December 24, 12 pm", ("2028-12-23", "2028-12-31")),
                        entry("Week after Easter", "No classes up to and including Sunday, 04.04.2027 | Buildings closed over Easter from Good Friday until Easter Monday!", ("2027-03-25", "2027-04-04"))]}
-got, said, _ = drafts.read_sources(sources(eth=new, uzh=page(("2.8.2027", "Putztag", *shut), ("3.8.2027", "Fest", "geschlossen", "offen", "geschlossen"))))
-assert drafts.new_lines(got, [], D(2026, 12, 23), D(2028, 12, 31)) == ["2027-07-05 2027-07-05 ETH reason=other src=web", "2027-08-02 2027-08-02 UZH reason=other src=web"], got
+tidying = page(("2.8.2027", "Putztag", *shut), ("3.8.2027", "Fest", "geschlossen", "offen", "geschlossen"))
+got, said = (a + b for a, b in zip(drafts.eth(new), drafts.uzh(tidying)))
+assert drafts.lines_of(got) == ["2027-07-05 2027-07-05 ETH uni=eth reason=holiday src=auto", "2027-08-02 2027-08-02 UZH uni=uzh reason=holiday src=auto"], got
 assert len(said) == 5 and "Irchel offen" in said[-1].words, said
 part = json.loads(json.dumps({"entry-array": [entry("Labour day", "Buildings closed", "2027-05-01")]}).replace("true", "false"))
-got, said, _ = drafts.read_sources(sources(eth=part, uzh=page()))
-assert not got and said == [drafts.Hint(D(2027, 5, 1), "ETH", "Labour day: Buildings closed")], (got, said)  # not the whole day
+assert drafts.eth(part) == ([], [drafts.Hint(D(2027, 5, 1), "ETH", "Labour day: Buildings closed")]), drafts.eth(part)  # not the whole day
 
-# A list that looks different is skipped as a whole, the other one still counts
+# A list that looks different can't be read at all: better nothing than half of it
 broken_eth = ["<html>Sorry</html>", json.dumps(ETH).replace("all-day", "whole-day"), "[]", "{}", '{"entry-array": []}', '{"entry-array": {"a": 1}}', '{"entry-array": [{"content": {}}]}',
               json.dumps({"entry-array": [entry("Labour day", "Buildings closed", "2027-05-01")]}).replace("2027-05-01", "1 May 2027")]
-for text in broken_eth:
-    got, _, skipped = drafts.read_sources(lambda url: text if url == drafts.ETH_URL else UZH)
-    assert {s.who for s in got} == {"UZH"} and len(skipped) == 1 and skipped[0].startswith("ETH: "), (text, skipped)
 good = ("1.5.2027", "Tag der Arbeit", *shut)
 broken_uzh = ["", "<p>geschlossen</p>", page(good, head=HEAD.replace("Irchel", "Oerlikon")), page(good, head=""), page(good) + page(good),
               page(good, ("1. Mai 2027", "Fest", *shut)), page(good, ("3.1.2027 - 24.12.2026", "Fest", *shut)), page(good, ("1.5.2027 (Freitag)", "Fest", *shut)),
               page(good, ("1.3.2027 - 30.6.2027", "Fest", *shut)), page(good, ("30.2.2027", "Fest", *shut)), page(good).replace("<td>Tag", '<td colspan="2">Tag'),
               page(good).replace("<td>geschlossen</td>\n\t<td>", "<td>", 1)]
-for text in broken_uzh:
-    got, _, skipped = drafts.read_sources(sources(uzh=text))
-    assert {s.who for s in got} == {"ETH", "HG"} and len(skipped) == 1 and skipped[0].startswith("UZH: "), (text[-300:], skipped)
-
-
-def offline(url):
-    raise TimeoutError("timed out")
-
-
-assert drafts.read_sources(offline) == ([], [], ["ETH: TimeoutError: timed out", "UZH: TimeoutError: timed out"])
-
-# The text of the pull request: its lines can be read again (a closed one's lines don't come back), foreign words stay words
-text = drafts.text_of(ALL, [drafts.Hint(D(2027, 4, 19), "ETH", "a `b`\n@someone [x](y) <img>")], ["UZH: ValueError: `no` table"])
-assert text.split("\n")[0] == "Closures: 12 new lines from the calendars of ETH and UZH" and text.split("\n")[1] == "", text
-assert "- 19 Apr 2027, ETH, `a 'b' @someone [x](y) <img>`\n" in text and "- `UZH: ValueError: 'no' table`\n" in text and "Irchel" in text, text
-again = closures.read(text)[0]
-assert again == found, again
-assert drafts.new_lines(drafts.read_sources(sources())[0], again, D(2026, 12, 23), D(2027, 12, 31)) == []
+for key, texts in (("eth", broken_eth), ("uzh", broken_uzh)):
+    for text in texts:
+        try:
+            got = drafts.SOURCES[key].read(text, D(2026, 12, 23))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        raise AssertionError((key, text[-300:], got))
 
 print("draft closures ok")

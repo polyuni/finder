@@ -48,9 +48,10 @@ if [ ! -f "$DIR/trends.json" ]; then
   python3 "$(dirname "$0")/trends.py" || echo "trends failed" >&2
 fi
 # Closures for the site: the days a whole university is closed, "ETH closed ..." or "ETH reason=... ..." in special_days.txt
-# (not every note that starts with ETH is one), and the lines of closures.txt
+# (not every note that starts with ETH is one), the lines of closures.txt, and the ones that came by themselves (src=auto: the site lets
+# every line written by hand count before them)
 HERE="$(dirname "$0")"
-{ grep -E "^[0-9-]+ +([0-9-]+ +)?(ETH|UZH|ALL) +(closed|[a-z]+=)" "$HERE/special_days.txt" || true; grep -v "^#" "$HERE/closures.txt" || true; } > "$DIR/closures.txt"
+{ grep -E "^[0-9-]+ +([0-9-]+ +)?(ETH|UZH|ALL) +(closed|[a-z]+=)" "$HERE/special_days.txt" || true; grep -v "^#" "$HERE/closures.txt" || true; cat "$DIR/closures_auto.txt" 2>/dev/null || true; } > "$DIR/closures.txt"
 # Exam hours for the site: the lines of exam_hours.txt, without its comments
 grep -v "^#" "$HERE/exam_hours.txt" > "$DIR/exam_hours.txt" || true
 # A one-off ETH hiccup is fine; only fail (and alert) once the live data is 15+ minutes old.

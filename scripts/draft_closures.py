@@ -1,29 +1,22 @@
-"""Draft lines for closures.txt from the two lists of holidays that a script can read reliably:
+"""Reads the lists of holidays that a script can read reliably, for auto_closures.py:
 
   ETH: its academic calendar, as the JSON behind ethz.ch/staffnet/en/news-and-events/academic-calendar.html
     → "entry-array": [{"content": {"title-en", "description-en": "No classes, buildings closed"},
       "date-time-indication": {"date-with-times-array": [{"date": "2027-05-01", "all-day": true}, one per day]}}]
   UZH: the table "Öffnungszeiten der universitären Gebäude an Feiertagen": Datum, Feiertag, Zentrum, Irchel, Oerlikon (Nord);
     26.3.2027 | Karfreitag | geschlossen | geschlossen | geschlossen
+  The public holidays of the canton of Zurich, worked out from the date of Easter: no page is needed
 
-    python3 scripts/draft_closures.py                              shows what is new, changes nothing
-    python3 scripts/draft_closures.py --earlier FILE --write FILE  adds the lines to closures.txt and writes the pull request's
-                                                                   text; --earlier: the texts of the closed ones, a JSON list
-
-closure-drafts.yml runs it once a day. It never guesses: only whole closed days, in words it knows, become lines. Half days and
-words it doesn't know go into the text of the pull request. If a list looks different than above, it is skipped with a warning.
-The libraries' own news pages can't be read reliably: the text has their addresses.
+It never guesses: only whole closed days, in words it knows, count. Half days and words it doesn't know become a Hint, which is only
+kept for the owner to read. If a list looks different than above, reading it raises an error. What a page says is only data: words
+from it never get into a line, its name comes from the lists below.
 """
-import argparse
 import datetime as dt
-import http.client
 import json
 import re
-import sys
 import urllib.request
 from html.parser import HTMLParser
-from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 import closures
 
@@ -39,29 +32,14 @@ ETH_NAMES = {"christmas break": "Christmas", "week after easter": "Easter", "lab
 UZH_NAMES = {"Weihnachten": "Christmas", "Neujahr": "New Year", "Karfreitag": "Easter", "Oster": "Easter", "Tag der Arbeit": "Labour Day",
              "Auffahrt": "Ascension", "Pfingst": "Whitsun", "Nationalfeiertag": "National Day", "Bundesfeiertag": "National Day"}
 
-HEADER = """Draft lines for `scripts/closures.txt` from [ETH's academic calendar](https://ethz.ch/staffnet/en/news-and-events/academic-calendar.html) and [UZH's hours on holidays](%s). The site shows them once you merge this.
-
-""" % UZH_URL
-CHOICE = """
-You don't want one of them? Delete it under Files changed (Edit file), then merge the rest. Or close this pull request. No line is suggested twice.
-"""
-UZH_FIRST = """
-**Look at this first**
-- UZH's study centres at Irchel stay open with a card on some of these days. A `UZH` line closes them on the site too; if that is wrong, take lines for single buildings instead.
-- The Zentralbibliothek has its own holidays. These lines don't close it.
-"""
-ELSEWHERE = """
-**Look there yourself**, a script can't read these pages reliably
-- ETH Library: https://library.ethz.ch
-- UZH's libraries: https://www.ub.uzh.ch/de/ub-besuchen/oeffnungszeiten_schliessungen.html
-- Zentralbibliothek: https://zb.uzh.ch/en/ueber-uns/kontakt
-"""
+HOLIDAYS = {*ETH_NAMES.values(), *UZH_NAMES.values()} - {"ETH Day"}
 
 
 class Shut(NamedTuple):  # a closed day
     who: str
     name: str
     day: dt.date
+    open: str = ""  # an exception from it: "yes" or its hours, "10:00-16:00"
 
 
 class Hint(NamedTuple):  # a day with something to say about, but no line
@@ -87,6 +65,37 @@ def runs(days):
 
 def name_of(title, names):
     return next((n for begin, n in names.items() if title.lower().startswith(begin.lower())), "")
+
+
+HOURS = r"(\d\d?)[.:](\d\d)(?: ?(?:h|Uhr))? ?(?:-|–|to|bis) ?(\d\d?)[.:](\d\d)(?: ?(?:h|Uhr))?"
+PART = re.compile(rf"\s*(?:{HOURS}|([A-Z][A-Z0-9]{{1,3}})\b|,|and\b|und\b|&|open\b|offen\b|\(|\))")
+
+
+def exceptions(text):
+    """{building: "10:00-16:00", or "yes" without hours} of "HG and CAB 10:00 to 16:00, HCI", or None if anything else is in it.
+    Hours count for the buildings in front of them."""
+    out, waiting, at, known = {}, [], 0, closures.buildings()
+    while at < len(text.rstrip()):
+        m = PART.match(text, at)
+        if not m or (m[5] and m[5] not in known):
+            return None
+        if m[5]:
+            waiting.append(m[5])
+        elif m[1]:
+            hours = f"{int(m[1]):02d}:{m[2]}-{int(m[3]):02d}:{m[4]}"
+            if not waiting or not closures.is_hours(hours):
+                return None
+            out.update(dict.fromkeys(waiting, hours))
+            waiting = []
+        at = m.end()
+    out.update(dict.fromkeys(waiting, "yes"))
+    return out or None
+
+
+def closed_except(words):
+    """What stays open, of "Buildings closed except HG 10:00-16:00" or "geschlossen (ausser KOL)"; None for anything else"""
+    m = re.fullmatch(r"(?:(?:no classes, )?buildings closed|geschlossen),? \(?(?:except|ausser) (?:for |in )?(.+?)[ .!]*", words, re.I)
+    return m and exceptions(m[1])
 
 
 def eth_closed(words, days):
@@ -120,9 +129,10 @@ def eth(feed):
         days, whole = [dt.date.fromisoformat(d["date"]) for d in dates], all(d["all-day"] is True for d in dates)
         if not re.search(r"\bclos", f"{title} {words}", re.I):
             continue
+        name, stay = name_of(title, ETH_NAMES), closed_except(words) or {}
         for run in runs(set(days)):
-            who, closed = whole and eth_closed(words, run) or ("ETH", [])
-            shut += [Shut(who, name_of(title, ETH_NAMES), d) for d in closed]
+            who, closed = whole and (("ETH", run) if stay else eth_closed(words, run)) or ("ETH", [])
+            shut += [Shut(who, name, d) for d in closed] + [Shut(b, name, d, hours) for b, hours in stay.items() for d in closed]
             if not closed or closed[0] != run[0]:  # not understood, or the first day is only half closed
                 hints.append(Hint(run[0], "ETH", f"{title}: {words}"))
     return shut, hints
@@ -181,95 +191,65 @@ def uzh(html):
         if len(row) != 5:
             raise ValueError(f"a row with {len(row)} columns: {' | '.join(row)[:60]}")
         date, title, *cells = row
-        days = uzh_days(date)
-        if set(cells) == {"geschlossen"}:
-            shut += [Shut("UZH", name_of(title, UZH_NAMES), d) for d in days]
+        days, name, stay = uzh_days(date), name_of(title, UZH_NAMES), [closed_except(c) for c in cells]
+        if all(c == "geschlossen" or x for c, x in zip(cells, stay)):
+            shut += [Shut("UZH", name, d) for d in days]
+            shut += [Shut(b, name, d, hours) for x in stay if x for b, hours in x.items() for d in days]
         elif set(cells) != {"normale Öffnungszeiten"}:
             words = cells[0] if len(set(cells)) == 1 else f"Zentrum {cells[0]}, Irchel {cells[1]}, Oerlikon {cells[2]}"
             hints.append(Hint(days[0], "UZH", f"{title}: {words}"))
     return shut, hints
 
 
-def is_known(who, day, known):
-    """Is it closed that day already, by a line for it or for more?"""
-    wider = {who, "ALL"} | ({"ETH"} if who not in closures.GENERAL else set())
-    unis = ("", "all", "uzh" if who == "UZH" else "eth")
-    return any(c.first <= day <= c.last and c.who in wider and c.uni in unis for c in known)
+def easter(year):
+    """Easter Sunday (Gauss, in the form of Meeus, Jones and Butcher)"""
+    a, b, c = year % 19, year // 100, year % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = h + k - 7 * ((a + 11 * h + 22 * k) // 451) + 114
+    return dt.date(year, m // 31, m % 31 + 1)
 
 
-def new_lines(shut, known, now, until):
-    """The lines for all closed days that no line covers yet, neighbouring days of one name together. Closures that are over or
-    begin after `until` are left out."""
+def public_holidays(year):
+    """[(day, name)]: the public holidays of the canton of Zurich that aren't always a Sunday (Ruhetags- und Ladenöffnungsgesetz, § 1),
+    with the names the lists of ETH and UZH get here"""
+    e = easter(year)
+    return [(dt.date(year, 1, 1), "New Year"), (e - 2 * DAY, "Easter"), (e + DAY, "Easter"), (dt.date(year, 5, 1), "Labour Day"),
+            (e + 39 * DAY, "Ascension"), (e + 50 * DAY, "Whitsun"), (dt.date(year, 8, 1), "National Day"),
+            (dt.date(year, 12, 25), "Christmas"), (dt.date(year, 12, 26), "Christmas")]
+
+
+def public(now):
+    """([Shut], []): they close both universities, and the Zentralbibliothek, which no line for a university closes"""
+    days = [x for year in (now.year, now.year + 1, now.year + 2) for x in public_holidays(year)]
+    return [Shut(who, name, day) for day, name in days for who in ("ALL", "ZB")], []
+
+
+class Source(NamedTuple):
+    name: str  # for the log, the alert and the end of its lines
+    url: str  # "" if no page is needed
+    read: Callable  # (the page's text, today) → ([Shut], [Hint])
+
+
+SOURCES = {
+    "eth": Source("ETH's academic calendar", ETH_URL, lambda text, now: eth(json.loads(text))),
+    "uzh": Source("UZH's list of holidays", UZH_URL, lambda text, now: uzh(text)),
+    "public": Source("Public holidays in the canton of Zurich", "", lambda text, now: public(now)),
+}
+
+
+def lines_of(shut):
+    """The lines for closed days, neighbouring days of the same place and name together"""
     out = []
-    for who, name in sorted({(s.who, s.name) for s in shut}):
-        days = {s.day for s in shut if (s.who, s.name) == (who, name) and not is_known(who, s.day, known)}
-        for run in runs(days):
-            if run[-1] >= now and run[0] <= until:
-                reason = "holiday" if who in closures.GENERAL and name else "other"
-                out.append(f"{run[0]} {run[-1]} {who} reason={reason} src=web {name}".strip())
+    for who, name, hours in sorted({(s.who, s.name, s.open) for s in shut}):
+        uni = f" uni={closures.GENERAL[who]}" if who in closures.GENERAL else ""
+        reason = "holiday" if uni or name in HOLIDAYS else "other"
+        for run in runs({s.day for s in shut if (s.who, s.name, s.open) == (who, name, hours)}):
+            fields = f"{uni} reason={reason}{f' open={hours}' if hours else ''} src={closures.AUTO}"
+            out.append(f"{run[0]} {run[-1]} {who.replace(' ', '_')}{fields} {name}".strip())
     return sorted(out)
-
-
-def quoted(text):
-    """Somebody else's words in a pull request: as code, so that nothing in them can do anything there"""
-    return "`" + re.sub(r"[`\x00-\x1f]", "'", tidy(text))[:220] + "`"
-
-
-def text_of(lines, hints, skipped):
-    """The text of the pull request, its title first"""
-    out = [f"Closures: {len(lines)} new line{'s' * (len(lines) > 1)} from the calendars of ETH and UZH\n\n", HEADER,
-           "```\n" + "\n".join(lines) + "\n```\n", CHOICE]
-    out += [UZH_FIRST] if any(" UZH " in line for line in lines) else []
-    if hints:
-        out.append("\n**No line, because they aren't closed all day or the words are new**\n")
-        out += [f"- {closures.day_text(h.day)}, {h.who}, {quoted(h.words)}\n" for h in hints]
-    out += ["\n**Skipped this time**\n"] + [f"- {quoted(s)}\n" for s in skipped] if skipped else []
-    return "".join(out + [ELSEWHERE])
 
 
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "eth-room-finder"})
     return urllib.request.urlopen(req, timeout=30).read(5_000_000).decode("utf-8")
-
-
-def read_sources(get=fetch):
-    """([Shut], [Hint], [why a source was skipped])"""
-    shut, hints, skipped = [], [], []
-    for who, url, read in (("ETH", ETH_URL, lambda text: eth(json.loads(text))), ("UZH", UZH_URL, uzh)):
-        try:
-            a, b = read(get(url))
-            shut, hints = shut + a, hints + b
-        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
-            skipped.append(f"{who}: {type(e).__name__}: {tidy(e)}")
-    return shut, hints, skipped
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--earlier", type=Path)
-    p.add_argument("--write", type=Path)
-    args = p.parse_args()
-    now = closures.today()
-    until = dt.date((now + dt.timedelta(183)).year, 12, 31)  # from July on the next year too: its holidays come together, not one by one
-    earlier = json.loads(args.earlier.read_text()) if args.earlier else []
-    files = closures.read_files()
-    special = "\n".join(x for x in files["special_days.txt"].splitlines() if closures.CLOSED_DAY.match(x))
-    known = [c for text in (files["closures.txt"], special, *(t or "" for t in earlier)) for c in closures.read(text)[0]]
-
-    shut, hints, skipped = read_sources()
-    lines = new_lines(shut, known, now, until)
-    hints = sorted({h for h in hints if now <= h.day <= until and not is_known(h.who, h.day, known)})
-    for s in skipped:
-        print(f"::warning::closures, source skipped: {s}", file=sys.stderr)
-    if not lines:
-        print("No new lines")
-    elif not args.write:
-        print(text_of(lines, hints, skipped))
-    else:
-        closures.add(lines)
-        args.write.write_text(text_of(lines, hints, skipped))
-        print("\n".join(lines))
-
-
-if __name__ == "__main__":
-    main()
