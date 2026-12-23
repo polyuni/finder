@@ -1294,11 +1294,12 @@ $("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.curren
 const sheet = $("#sheet"), prefs = $("#prefs"), scope = $("#scope"), X0 = `<button class="close" type="button" data-act="close" aria-label="Close">${ic("x")}</button>`; let tapped = null;
 const openSheet = (kind, id) => {
   const html = DETAIL[kind](kind === "bld" ? id : +id); if (!html) return false; const from = tapped?.isConnected ? tapped : null; tapped = null;
-  const put = () => { if (from) from.style.viewTransitionName = ""; sheet.innerHTML = X0 + html; if (!sheet.open) sheet.showModal(); $("#st").focus({ preventScroll: true }); watch(sheet); };
+  const put = () => { if (from) from.style.viewTransitionName = ""; sheet.innerHTML = X0 + html; sheet.dataset.at = location.hash; if (!sheet.open) sheet.showModal(); $("#st").focus({ preventScroll: true }); watch(sheet); };
   if (!from || sheet.open || !document.startViewTransition || calm.matches) { put(); return true; }
   from.style.viewTransitionName = "pic"; const v = document.startViewTransition(() => { put(); const im = $(".big img", sheet); if (im) im.style.viewTransitionName = "pic"; }); v.finished.finally(() => { const im = $(".big img", sheet); if (im) im.style.viewTransitionName = ""; }); v.ready.catch(() => {}); return true;
 };
-const tidy = () => { if (!sheet.open && /^#(place|room|dish|bld)-/.test(location.hash)) { try { history.replaceState(null, "", `#${S.tab}`); } catch { location.hash = S.tab; } } };
+// Closed: its address goes too, but not the one of a popup that is about to open
+const tidy = () => { if (!sheet.open && location.hash === sheet.dataset.at) { try { history.replaceState(null, "", `#${S.tab}`); } catch { location.hash = S.tab; } } };
 const closeSheet = () => { if (!sheet.open) return; if (calm.matches || !sheet.animate) { sheet.close(); return tidy(); } sheet.classList.add("bye"); setTimeout(() => { sheet.classList.remove("bye"); sheet.close(); tidy(); }, 220); };
 sheet.addEventListener("pointerover", (e) => { const d = e.target.closest("[data-tip]"), t = $(".tip", sheet); if (t) t.textContent = d ? d.dataset.tip : t.dataset.was; });
 
