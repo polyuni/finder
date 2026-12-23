@@ -1,6 +1,6 @@
 // People on the real footpaths between the buildings. They walk outside only: a way that goes through a building is
 // left out there, they fade out at its door and come back at the next one.
-import { clamp, ease, heading, line, path, resample } from "./geometry.js";
+import { average, clamp, ease, heading, line, path, resample } from "./geometry.js";
 import { block, many, put } from "./mesh.js";
 
 const STEP = 3; // metres between two points of a way
@@ -8,7 +8,6 @@ const BODY = 1.3; // half the width of a person as drawn (they are bigger than r
 const REACH = 4; // tries to the left and right, BODY metres apart
 const FADE = 5; // metres before a door in which they fade
 const TONES = ["#2f6fd0", "#1b1d22", "#7a52c7", "#e0568f", "#2aa3b8", "#5a606b", "#f3f4f6"];
-const average = (a, r) => a.map((_, i) => { const L = a.slice(Math.max(0, i - r), i + r + 1); return L.reduce((x, y) => x + y, 0) / L.length; });
 
 // A way with, at each point, how far to the side there is room: no house, no water, no track
 export function walkway(points, { houses, water, rails }) {

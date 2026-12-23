@@ -61,13 +61,25 @@ There's no backend. The site is plain static files, and two systemd timers on th
 
 Visitors only ever load these copies, so ETH sees the same handful of requests whether 10 or 10,000 people use the site.
 
+### Code structure
+
+No build step: what is in `site/` is the site. `index.html` asks for the modules that `app.js` imports ahead of time (`modulepreload`), so a new one needs a line there too (`node scripts/test_logic.mjs` checks it). `sw.js` keeps whatever was loaded for offline.
+
 ```
-site/                 index.html, app.js (UI), logic.js (pure helpers + building coordinates), style.css
-                      app.js renders the Map tab (3D model, map3d.js)
+site/                 index.html: the page with the header, the search, the icons (<symbol>) and the empty popups
+                      css/tokens.css: every color (light and dark) and size, each under one name
+                      style.css: everything else. The order matters: the basics first, then page by page, the shared components
+                      (button, chip, card, popup, header) near the end; what comes later wins
+                      app.js: the pages (V: a whole page, R: its list), the popups with details (DETAIL), what each button does
+                      (ACT), the map's panel and labels, search, settings
+                      logic.js: helpers without a page: opening hours, closures, exam hours, forecasts, buildings, dates, icons
+                      mensa.js: dishes: names, tags, hearts and ratings, hidden ones, food trucks
+                      map3d.js: the 3D model of the campus, loaded when it is needed
                       profiles.js: saved filter profiles, per page
                       allergens.js: the 14 allergens, every name the menus have for them, and what the filter says about a dish
                       mensa-plan.js: what the mensas serve on a day and when, predicted menus, closed until when
                       dish-when.js: when a dish is on again (published menu, or a prediction), the last time, how often
+                      sync.js: hearts and ratings on several devices, by a sync code
                       clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events,
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
@@ -75,6 +87,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
                       photos.js: the photos: smaller ones, what is in view first, at hand on the next page, loaded ahead
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
+                      sw.js: the copy for offline, and the photos kept on the device
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       privacy.html (privacy.js, privacy.css): the privacy page
                       buddy.js: the switch of the study buddy; js/buddy/, buddy.css, buddy-setup.html and zones.js: the rest of it
@@ -83,13 +96,26 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
                       trees.js (tree colors, bare trees), falling.js (petals, leaves), lakeside.js (summer by the lake),
                       snowmen.js (snowmen and Christmas trees), geometry.js and mesh.js (helpers)
-site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
+                      js/test/: test mode, see docs/TESTING.md
+site/img/             b, bd: a picture of each building (day, night); c, cd: of each campus; h: the photos at the top of the pages;
+                      model/: the 3D models. The night pictures are made with scripts/render_night.html
+site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share), both MIT, loaded when they are needed
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_photos.mjs, test_allergens.mjs, test_testmode.mjs, test_tour.mjs, check_paths.mjs
+sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings and the study buddy
+scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fetch_uzh_live.py, fetch_eth_extra.py, fetch_menus.py (with
+                      rsc.py), fetch_foodtrucks.py, fetch_weather.py, auto_closures.py (with draft_closures.py), forecast.py and
+                      trends.py (with certainty.py). scrape_rooms.py: the bookings. health.py: is everything fresh?
+                      by hand: closures.txt, special_days.txt, periods.txt, exam_hours.txt, extra_rooms.txt, uzh_holidays.txt
+                      closures: closures.py (--check), closure_issue.py and closure_pr.sh (from an issue to a pull request)
+                      make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
+                      test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally
+.github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
+                      read-lists.yml: closures
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
+docs/                 TESTING.md (test mode), MOVE.md (to an own server), NIGHT.md (open points), UNUSED.md (code nothing uses)
 ```
 
 ## Hosting on GitHub Pages (this repo)

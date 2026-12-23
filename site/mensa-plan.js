@@ -5,9 +5,9 @@
 // A prediction is only shown where the mensa would really serve it. It never opens a mensa: the hours don't look at it.
 
 const noon = (date) => new Date(`${date}T12:00Z`);
-const plus = (date, n) => { const d = noon(date); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const plus = (date, n) => { const d = noon(date); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const weekday = (date) => (noon(date).getUTCDay() + 6) % 7; // 0 to 6, Monday first
-const monday = (date) => plus(date, -weekday(date));
+export const monday = (date) => plus(date, -weekday(date));
 const minutes = (t) => { const [h, m] = t.split(/[:.]/); return h * 60 + +m; };
 // "11:15–13:30" → [675, 810]
 export const span = (text) => { const t = String(text || "").match(/\d{1,2}[:.]\d\d/g); return t?.length === 2 ? t.map(minutes) : null; };

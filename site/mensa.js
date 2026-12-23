@@ -5,15 +5,14 @@
 // {r, fav, name, at}}); "dishSplit": ["keyA|keyB"] for "Not the same". The tab's hide filters are app.js's
 // "mensaHide" (TAGS each 1 = only these, -1 = hide them; words, min, max; allergens, see allergens.js), passed in as ctx.hide.
 import { allergenNote } from "./allergens.js";
-import { esc, distance, walkMinutes, BUILDINGS, occupancyLevel } from "./logic.js";
+import { esc, iso, distance, walkMinutes, BUILDINGS, occupancyLevel } from "./logic.js";
 import { nowDate } from "./clock.js";
+import { write } from "./sync.js";
 
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const GROUPS = ["Student", "Staff", "External"];
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayName = (s) => WEEKDAYS[(new Date(`${s}T12:00`).getDay() + 6) % 7];
 const dateLabel = (s) => { const d = new Date(`${s}T12:00`); return `${dayName(s)} ${d.getDate()}.${d.getMonth() + 1}.`; };
 // "today", "tomorrow" or "Thu 17.12."

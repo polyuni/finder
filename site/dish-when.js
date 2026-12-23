@@ -1,13 +1,10 @@
 // When a dish is on: the next time, the last time and how often it comes back, at one mensa and meal.
 // The next time is a fact when a published menu has it (menus.json: this week and mostly the next one). Otherwise it can only be a
 // prediction, the week in which the dish is due by its rhythm so far. No DOM, no clock. Tested by scripts/test_logic.mjs.
+import { monday, plus } from "./mensa-plan.js";
 
 const RARELY = 2; // served in fewer weeks than this: no rhythm yet, so no prediction
 const LOOK = 40; // weeks ahead at most
-
-const noon = (date) => new Date(`${date}T12:00Z`);
-const plus = (date, n) => { const d = noon(date); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const monday = (date) => plus(date, -((noon(date).getUTCDay() + 6) % 7));
 
 // How many weeks the mensa was open from one Monday (not counted) to another: a holiday doesn't stretch the rhythm
 function openWeeks(from, to, open) {

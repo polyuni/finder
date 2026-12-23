@@ -1,9 +1,9 @@
 // "Add the app to your phone": the banner on Home, the strip above the tab bar (Classrooms, Map) and the how-to sheet.
 // Phone only: style.css shows none of it above 760px. app.js opens the sheet and says when it would be in the way.
 import { nowMs } from "./clock.js";
+import { ic } from "./logic.js";
 
 const KEY = "addApp", HOUR = 60 * 60e3, DAY = 24 * HOUR;
-const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
 const TILE = `<span class="apptile"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></span>`;
 const X = `<button class="addx" type="button" data-act="addclose" aria-label="Close">${ic("x")}</button>`;
 
