@@ -1570,7 +1570,7 @@ const ACT = {
   trendweek(b) { setWhen(plusDays(S.auto && WEEKEND() ? D.days[0] : S.date, +b.dataset.v), S.t); focusOn(b.dataset.k); },
   whennow() { pickWhen(); showWhen(); sheetClose(); },
   usehome() { S.geo = null; store.set("homeMode", true); sheetClose(); topChips(); if (S.tab === "map" && E3) { drawPins(); reMapList(); } else render(); },
-  update(b) { b.disabled = true; refresh().then(() => { toast("Up to date"); reprefs(); }); },
+  update(b) { b.disabled = true; refresh().then(() => { toast(navigator.onLine && (META.run || META.updated) ? "Up to date" : "Couldn’t load new data. Check your connection"); reprefs(); }); },
   locate() { sheetClose(); store.set("homeMode", false); locate(); },
   close(b) { const d = b.closest("dialog"); if (d && d !== sheet) d.close(); else closeSheet(); }, more() { S.more = true; fill(1); }, live() { S.live = true; fill(1); },
   clear() { store.set("spaceF", {}); S.area = S.bf = ""; S.max = 100; render("fpanel", "Filters cleared"); },
