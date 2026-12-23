@@ -1696,20 +1696,22 @@ const tourUi = {
   warm() { Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${LAND[S.mapc]}.js`)]).catch(() => { /* the map says so itself */ }); },
 };
 const openTour = () => {
-  if (prefs.open) prefs.close(); tourUi.shut(); tourShown();
-  return import("./tour.js").then((m) => m.startTour(tourUi)).catch((e) => { console.warn(e); toast("The tour couldn’t be loaded"); });
+  if (prefs.open) prefs.close(); tourUi.shut(); addApp.later(); tourShown();
+  return import("./tour.js").then((m) => m.startTour(tourUi)).catch((e) => { store.trial = null; console.warn(e); toast("The tour couldn’t be loaded"); });
 };
 ACT.tour = () => { openTour(); };
-// By itself only on the start page, once its data is there and nothing else is open
+// By itself only on the start page, once its data is there and nothing else is open. "Add to phone" lets it go first
+const tourComes = () => isTourDue() && !document.hidden && S.tab === "home" && D.spaces.length > 0 && innerHeight >= 480;
 const offerTour = (tries = 20) => {
-  if (!isTourDue() || document.hidden || S.tab !== "home" || !D.spaces.length || innerHeight < 480) return;
+  if (!tourComes()) return;
   if (!inTheWay()) openTour(); else if (tries) setTimeout(offerTour, 1000, tries - 1);
 };
-document.addEventListener("visibilitychange", () => { if (document.hidden) return lookAway(); lookIn(); return offerTour(); });
+const visitTour = () => { lookIn(); if (tourComes()) { addApp.later(); setTimeout(offerTour, 600); } };
+document.addEventListener("visibilitychange", () => { if (document.hidden) lookAway(); else visitTour(); });
 
 /* ---- Start ---- */
 (async () => {
-  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); addApp.start(); lookIn(); setTimeout(offerTour, 600);
+  await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); visitTour(); addApp.start();
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
