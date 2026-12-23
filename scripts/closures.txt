@@ -16,3 +16,4 @@
 # UZH, ETH and ALL don't close the Zentralbibliothek, it has its own holidays: only a line for ZB does.
 # They don't close the places an ETH card opens day and night either: only a line for the place or its building does.
 2026-12-22 2027-01-03 HGH30.1 reason=holiday src=manual Christmas  # ETH library, reading room
+2026-12-24 2027-01-03 UZH reason=holiday src=web Christmas  # uzh.ch, opening hours on holidays
