@@ -49,3 +49,13 @@ export function leaveOut(app) {
   q.lamps.lit.value = fake("parts") === "lamps" ? 0 : 1; // the light on the ground is part of the ground
   app.map3d().R.shadowMap.needsUpdate = app.map3d().dirty = true;
 }
+// Another campus, a reload or another season makes those parts anew: the choice is put on them again
+export function keepOut(app) {
+  let last = {};
+  setInterval(() => {
+    const q = app.map3d()?.q;
+    if (!q?.life || (q === last.q && q.worn === last.worn)) return;
+    last = { q, worn: q.worn };
+    leaveOut(app);
+  }, 200);
+}

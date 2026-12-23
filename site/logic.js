@@ -188,6 +188,12 @@ export const UZH_BUILDINGS = {
   MEN: [47.374003, 8.548252], // Künstlergasse 10, the Obere and Untere Mensa (OSM)
 };
 export const uniOf = (building) => (building in UZH_BUILDINGS ? "uzh" : "eth");
+// Is this place, classroom, mensa or building one of the chosen university ("eth", "uzh"; "" shows both)? It says so itself
+// in "uni", a mensa in "u", else its building decides. A study place has a "u" too, but that is its web link
+export const ofUniversity = (x, uni) => {
+  const own = [x.uni, x.u].find((v) => v === "eth" || v === "uzh") ?? uniOf(x.b);
+  return !uni || own === uni;
+};
 // "HG E 5" at ETH, "KOL-F-101" at UZH: each the way its own university writes it
 export const roomTitle = (r) => [r.building, r.floor, r.room].join(r.uni === "uzh" ? "-" : " ");
 

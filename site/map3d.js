@@ -51,7 +51,7 @@ const MAP3D = (() => {
 
   return class {
     constructor(canvas, o = {}) {
-      this.o = o; this.cv = canvas; this.S = {}; this.N = { value: o.night || 0 }; this.night = this.N.value; this.L = { value: 0 }; this.lights = 0; this.snow = { value: 0 }; this.gsnow = { value: 0 }; this.T = { value: 0 }; this.snowy = 0; this.up = { value: o.still ? 1 : 0 }; this.cam = new THREE.PerspectiveCamera(28, 1, 20, 24000); this.c = { x: 0, y: 0, d: 1600, az: 20, tilt: 46 }; this.g = { ...this.c }; this.shift = [0, 0]; this.dirty = true; this.clock = 0; this.air = new Atmosphere(); this.wear(o.season || {});
+      this.o = o; this.cv = canvas; this.S = {}; this.making = {}; this.want = ""; this.N = { value: o.night || 0 }; this.night = this.N.value; this.L = { value: 0 }; this.lights = 0; this.snow = { value: 0 }; this.gsnow = { value: 0 }; this.T = { value: 0 }; this.snowy = 0; this.up = { value: o.still ? 1 : 0 }; this.cam = new THREE.PerspectiveCamera(28, 1, 20, 24000); this.c = { x: 0, y: 0, d: 1600, az: 20, tilt: 46 }; this.g = { ...this.c }; this.shift = [0, 0]; this.dirty = true; this.clock = 0; this.air = new Atmosphere(); this.wear(o.season || {});
       const r = this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.setPixelRatio(Math.min(devicePixelRatio, o.small ? 2 : 2));
       this.ray = new THREE.Raycaster(); this.v = new THREE.Vector3();
     }
@@ -63,8 +63,14 @@ const MAP3D = (() => {
       if (!this.o.still) { c.fillStyle = C.ink; c.textAlign = "center"; c.textBaseline = "middle"; for (const [n, x, y, a, k] of M.names) { if (k > 3) continue; let r = a * RAD; if (Math.cos(r - .35) < 0) r += Math.PI; c.save(); c.translate(x, y); c.rotate(r); c.scale(1, -1); c.font = `800 ${k < 2 ? 11 : k < 3 ? 9.5 : 7.5}px "Nunito",sans-serif`; c.fillText(n, 0, 0); c.restore(); } if (M.key === "zentrum") { c.save(); c.translate(-372, 300); c.rotate(1.42); c.scale(1, -1); c.font = `700 20px "Nunito",sans-serif`; c.fillStyle = "#3f7f95"; c.fillText("Limmat", 0, 0); c.restore(); } }
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
     }
+    // Shows a campus. The start page and the map may ask for the same one at the same moment: it is only built once.
+    // If another one is asked for in the meantime, that one stays on the screen
     async load(key, M) {
-      if (this.S[key]) { this.use(key); return; }
+      this.want = key;
+      if (!this.S[key]) await (this.making[key] ??= this.build(key, M).finally(() => { delete this.making[key]; }));
+      if (this.want === key) this.use(key);
+    }
+    async build(key, M) {
       M.key = key; const S = new THREE.Scene(), big = key === "zentrum", small = this.o.small, hw = M.w / 2, hd = M.d / 2; S.background = new THREE.Color(); S.fog = new THREE.Fog(0, 1, 2);
       const [nx, ny] = M.grid, g = dec(M.land), z = new Float32Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = g[j * nx + i] + (i ? z[j * nx + i - 1] : j ? z[(j - 1) * nx] : 0); for (let i = 0; i < z.length; i++) z[i] *= K;
       const high = (x, y) => { const u = Math.min(nx - 1.001, Math.max(0, (x + hw) / M.w * (nx - 1))), v = Math.min(ny - 1.001, Math.max(0, (y + hd) / M.d * (ny - 1))), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * nx + i; return (z[q] * (1 - a) + z[q + 1] * a) * (1 - b) + (z[q + nx] * (1 - a) + z[q + nx + 1] * a) * b; };
@@ -101,7 +107,8 @@ const MAP3D = (() => {
       // light
       const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), far = big ? (this.o.still ? 420 : 980) : Math.max(M.w, M.d) * .62, sc = big ? [120, 280] : [0, 0]; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far, near: 100, far: 7000 }); const ms = Math.min(this.R.capabilities.maxTextureSize, small ? 4096 : 8192); sun.shadow.mapSize.set(ms, ms); sun.shadow.normalBias = 1; sun.shadow.bias = -.0004; sun.shadow.radius = 4; S.add(hemi, sun, sun.target);
       const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, fog: false }), 900), ghost = new THREE.InstancedMesh(dots.geometry, new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, opacity: .28, depthTest: false, fog: false }), 400); dots.frustumCulled = ghost.frustumCulled = false; dots.count = ghost.count = 0; dots.renderOrder = 2; ghost.renderOrder = 3; S.add(dots, ghost);
-      this.S[key] = { S, M, high, uni, hit, land, hemi, sun, sc, sideM, trees, xt, dots, ghost, way: null, ring: null, far, life: around && this.alive(S, M, high, around), around, lamps }; this.dress(this.S[key]); this.sunAt(this.S[key], sc); this.use(key); this.look(true); this.R.compile(S, this.cam);
+      this.S[key] = { S, M, high, uni, hit, land, hemi, sun, sc, sideM, trees, xt, dots, ghost, way: null, ring: null, far, life: around && this.alive(S, M, high, around), around, lamps }; this.dress(this.S[key]); this.sunAt(this.S[key], sc);
+      if (this.want === key) { this.use(key); this.look(true); this.R.compile(S, this.cam); }
     }
     // The season: what it turns on (seasons.js), and whether petals and leaves may be in the air
     wear(season, falls = false) {
@@ -123,8 +130,8 @@ const MAP3D = (() => {
     winter(S, high, tv) {
       const small = this.o.small, mm = new THREE.Matrix4();
       // snow caps on every tree
-      const n = tv.length / 3, capM = new THREE.MeshLambertMaterial({ color: "#ffffff", transparent: true, opacity: 0 }), caps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, small ? 8 : 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), capM, n); let x = 0, y = 0; const trees = [];
-      for (let i = 0; i < n; i++) { x += tv[i * 3]; y += tv[i * 3 + 1]; const r = tv[i * 3 + 2] / 4, X = x / 2, Y = y / 2, h = high(X, Y); trees.push([X, Y, r]); mm.makeScale(r * .9, r * .78, r * .9).setPosition(X, h + r * 1.15 + r * .42, -Y); caps.setMatrixAt(i, mm); }
+      const n = tv.length / 3, capM = new THREE.MeshLambertMaterial({ color: "#ffffff", transparent: true, opacity: 0 }), caps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, small ? 8 : 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), capM, n); let x = 0, y = 0;
+      for (let i = 0; i < n; i++) { x += tv[i * 3]; y += tv[i * 3 + 1]; const r = tv[i * 3 + 2] / 4, X = x / 2, Y = y / 2, h = high(X, Y); mm.makeScale(r * .9, r * .78, r * .9).setPosition(X, h + r * 1.15 + r * .42, -Y); caps.setMatrixAt(i, mm); }
       caps.visible = false; S.add(caps);
       return { step: (E) => { caps.visible = E.gsnow.value > .5 && !E.season.bare; capM.opacity = 1; } };
     }

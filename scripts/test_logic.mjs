@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
 import { tourDue, visited } from "../site/tour-due.js";
@@ -17,6 +17,11 @@ assert.equal(campusOf("HCI"), "Hönggerberg");
 assert.deepEqual(["KOL", "Y15", "TFA", "BIN", "AFL", "ZB", "BOT", "nope"].map(campusOf),
   ["Zentrum", "Irchel", "Irchel", "Oerlikon", "Oerlikon", "Zentrum", "Zentrum", "Zentrum"]);
 assert.equal(uniOf("HG"), "eth"); assert.equal(uniOf("KOL"), "uzh");
+// Settings, Universities: as app.js has them, a study place with its web link in "u" (UZH's may have none), a classroom, a mensa, a building
+const things = [{ uni: "eth", u: "https://ethz.ch/en/utils/location.html", b: "HG" }, { uni: "uzh", u: "https://www.ub.uzh.ch/", b: "RAA" }, { uni: "uzh", u: "", b: "ZB" },
+  { uni: "eth", b: "ML" }, { uni: "uzh", b: "KOL" }, { u: "eth", b: "MM" }, { u: "uzh", b: "MEN" }, { b: "CAB" }, { b: "Y15" }];
+const shownFor = (uni) => things.filter((x) => ofUniversity(x, uni)).map((x) => x.b).join(" ");
+assert.equal(shownFor("eth"), "HG ML MM CAB"); assert.equal(shownFor("uzh"), "RAA ZB KOL MEN Y15"); assert.equal(shownFor(""), "HG RAA ZB ML KOL MM MEN CAB Y15");
 assert.equal(roomTitle({ building: "HG", floor: "E", room: "5" }), "HG E 5");
 assert.equal(roomTitle({ uni: "uzh", building: "KOL", floor: "F", room: "101" }), "KOL-F-101");
 assert.equal(formatDistance(220), "220 m · 4 min walk");
