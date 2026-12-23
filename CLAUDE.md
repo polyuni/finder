@@ -35,6 +35,16 @@ Repo: polyuni/finder (GitHub Pages, no build step, plain files + ES modules).
   dark buttons). One accent/highlight color everywhere.
 - Shared components (popup, button, chip, card, rating stars, Today
   control, notice pill, header row) are defined once and reused.
-- Source of truth for the new look: design/static.html and
-  design/design-sheet.html. Don't use the old v10 design.
+- Source of truth for the look: the live CSS, site/css/tokens.css (colors,
+  sizes) and site/style.css. Sizes that have a variable (--radius,
+  --radius-lg, --radius-sm, --control-h, --pill) are used through it, shadows
+  are --shadow, --sh or --sh2.
+- Phone means up to 760px wide, the same in CSS and JS.
+- Text and background of a pair have a contrast of at least 4.5:1, light and
+  dark. The map is light unless Dark is chosen, the other pages are dark
+  unless Light is chosen.
+- What is selected lights up (--selected or --accent), it never gets darker.
+- Popups: on the phone the title row comes first, with the X level with it;
+  on a desktop the photo comes first.
+- "Full" starts at 80% everywhere: lists, map and charts.
 - Popups always have an X at the top right. Directions links use --link.
