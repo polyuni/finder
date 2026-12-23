@@ -524,7 +524,7 @@ const price = (d, g = S.pg) => d.p?.[g] == null ? "" : d.p[g].toFixed(2);
 const money = (d) => price(d) ? `<span class="num">${price(d)}${d.w ? ` <small>per ${esc(d.w)}</small>` : ""}</span>` : `<small>Price at the counter</small>`;
 const dtag = (d, small) => { const k = d.tags[0]; if (!k) return ""; const [e, c] = MTAG[k] || ["", "#888"]; return `<span class="diet dt" style="--tc:${c}"><span class="emo">${e}</span>${small ? "" : mensa.TAG_LABEL[k].replace(" (per 100 g)", "")}</span>`; };
 const me = (d) => RAW.menus ? mensa.mineFor(d.raw, RAW.menus) : { fav: false, r: 0 };
-const dheart = (d, flat = "") => `<button class="heart ${flat}" type="button" data-dfav="${esc(mensa.dishId(d.raw))}" aria-pressed="${me(d).fav}" aria-label="Heart ${esc(d.n)}">${ic("heart")}</button>`;
+const dheart = (d, flat = "") => `<button class="heart ${flat}" type="button" data-dfav="${d.id}" aria-pressed="${me(d).fav}" aria-label="Heart ${esc(d.n)}">${ic("heart")}</button>`;
 const stars = (d) => { const r = me(d).r; return r ? `<span class="rated" aria-label="Your rating: ${r} of 5">${"★".repeat(r)}</span>` : ""; };
 const mopen = (m) => { const h = m.hd[S.md]; return !h ? "Closed that day" : S.md === WD && eatOpen(m) ? `Open until ${hm(h[1])}` : S.md === WD && NOW >= h[1] ? `Closed for today (${hm(h[0])} to ${hm(h[1])})` : `${hm(h[0])} to ${hm(h[1])}`; };
 const dish = (d) => dcard(d);
@@ -546,7 +546,7 @@ const loadRatings = async () => { if (!sync.SYNC_URL) return; try { const r = aw
 const devId = () => { let v = store.get("dev", ""); if (!/^[a-z0-9]{16,40}$/.test(v)) { v = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(36).padStart(2, "0")).join(""); store.set("dev", v); } return v; };
 const pushRating = (key, r) => { if (!sync.SYNC_URL || !key) return; fetch(`${sync.SYNC_URL}/ratings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device: devId(), key, r }) }).then((x) => x.ok ? x.json() : null).then((j) => { if (!j) return; if (j.rating) RAT[key] = j.rating; else delete RAT[key]; }).catch(() => {}); };
 const score = (d) => { const c = RAT[d.key], r = me(d).r; return Array.isArray(c) && c[1] > 0 ? { v: c[0], n: c[1], r } : r ? { v: r, n: 0, r } : null; };
-const rate2 = (d) => { const s = score(d), id = RAW.menus ? mensa.dishId(d.raw) : ""; return `<button type="button" class="rt${s ? "" : " none"}${s?.r ? " mine" : ""}" data-rate="${esc(id)}" aria-label="${s ? `Rated ${s.v.toFixed(1)}${s.n ? ` by ${plural(s.n, "person", "people")}` : " by you"}. Rate it` : `Rate ${esc(d.n)}`}" title="${s ? (s.n ? `${s.v.toFixed(1)} from ${plural(s.n, "rating")}` : "Your rating") : "Rate this dish"}">${s ? `<span class="stars" data-n="${s.v.toFixed(1).replace(".0", "")}">${[1, 2, 3, 4, 5].map((n) => n <= Math.round(s.v) ? ic("star") : ic("star").replace('class="i"', 'class="i o"')).join("")}</span>` : `${ic("star")}<span>Rate</span>`}</button>`; };
+const rate2 = (d) => { const s = score(d), id = RAW.menus ? d.id : ""; return `<button type="button" class="rt${s ? "" : " none"}${s?.r ? " mine" : ""}" data-rate="${esc(id)}" aria-label="${s ? `Rated ${s.v.toFixed(1)}${s.n ? ` by ${plural(s.n, "person", "people")}` : " by you"}. Rate it` : `Rate ${esc(d.n)}`}" title="${s ? (s.n ? `${s.v.toFixed(1)} from ${plural(s.n, "rating")}` : "Your rating") : "Rate this dish"}">${s ? `<span class="stars" data-n="${s.v.toFixed(1).replace(".0", "")}">${[1, 2, 3, 4, 5].map((n) => n <= Math.round(s.v) ? ic("star") : ic("star").replace('class="i"', 'class="i o"')).join("")}</span>` : `${ic("star")}<span>Rate</span>`}</button>`; };
 const dpill = (d, cls) => { const k = d.tags[0]; if (!k) return ""; const [e] = MTAG[k] || [""]; return `<span class="${cls || "dt2"} ${ttone(k)}"><span class="emo">${e}</span>${esc(mensa.TAG_LABEL[k].replace(" (per 100 g)", ""))}</span>`; };
 const drow = (d, sel) => { const f = me(d).fav; return `<li class="drow${f ? " fav" : ""}${sel ? " sel" : ""}" data-msel="${d.id}"><span class="dp">${d.pic ? `<img src="${esc(d.pic)}" width="80" height="68" alt="" loading="lazy">` : `<span class="nopic">${ic("fork")}</span>`}${dheart(d, "mini")}</span><div class="dn"><a href="#dish-${d.id}">${esc(d.n)}</a><p>${dtag2(d)}${d.l ? `<span class="ln">${esc(d.l)}</span>` : ""}</p></div><div class="dr">${rate2(d)}<b>${price(d) || "–"}</b></div></li>`; };
 // Walking time without the words around it: "8 min", "3.0 km"
@@ -1221,7 +1221,7 @@ const DETAIL = {
   },
   // TODO(data): "When it’s on" (next / last / every) needs d.when = { next, last, every } from the menu history; the panel stays hidden until then
   dish(i) {
-    const d = dishAt(i); if (!d) return ""; const m = D.mensas[d.m], h = m.hd[d.i], rest = D.dishes.filter((o) => o !== d && o.i === d.i && o.m === d.m && o.meal === d.meal).slice(0, 8), mine = me(d), id = mensa.dishId(d.raw), sc = score(d);
+    const d = dishAt(i); if (!d) return ""; const m = D.mensas[d.m], h = m.hd[d.i], rest = D.dishes.filter((o) => o !== d && o.i === d.i && o.m === d.m && o.meal === d.meal).slice(0, 8), mine = me(d), id = d.id, sc = score(d);
     return `<div class="pd dd"><div class="xph">${d.pic ? `<img src="${esc(d.pic)}" alt="Photo of ${esc(d.n)}">` : `<span class="nopic">${ic("fork")}</span>`}<span class="wpill">${ic("walk")}${esc(near(m.b))}</span></div>
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(d.n)}</h2></div>
       <div class="dmeta">${dtags(d)}${mlink(m)}${d.l ? `<span class="cnt">${esc(d.l)}</span>` : ""}</div>
@@ -1327,10 +1327,12 @@ const scopeBox = (raw, field, pick, v) => {
     ${scopeOpt("here", "pin", `Only at ${esc(m.name || mine.at)}`, "This dish here, nowhere else", pick === "here", off)}${scopeOpt("all", fav ? "heart" : "star", "At every mensa", "Wherever it is on, also under a similar name", pick === "all", off)}
     ${kept || pick ? `<div class="scft">${kept ? `<button type="button" class="scrm" data-scope="remove">${ic("trash")}Remove</button>` : ""}<button type="button" class="scok" data-scope="save"${pick && !off ? "" : " disabled"}>Save</button></div>` : ""}</div>`;
 };
-const scopeDish = () => mensa.findDish(RAW.menus, scope.dataset.dish || "");
+// By the number of the dish on the page: a past or predicted menu has dishes that are not in this week's menus
+const rawDish = (id) => RAW.menus && dishAt(id)?.raw;
+const scopeDish = () => rawDish(scope.dataset.dish);
 const scopeDraw = () => { const d = scopeDish(), s = scope.dataset, at = document.activeElement?.dataset?.scope; if (!d) return scope.close(); scope.innerHTML = scopeBox(d, s.field, s.pick, +s.value || 0); if (at) $(`[data-scope="${at}"]`, scope)?.focus(); };
 const openScope = (id, field, value) => {
-  const d = mensa.findDish(RAW.menus, id); if (!d) return; const mine = mensa.mineFor(d, RAW.menus);
+  const d = rawDish(id); if (!d) return; const mine = mensa.mineFor(d, RAW.menus);
   if (field === "r" && value == null) value = mine.r || 0;
   Object.assign(scope.dataset, { dish: id, field, value: String(value ?? ""), pick: (field === "fav" ? mine.fav && mine.favScope : mine.r && mine.rScope) || "" });
   scopeDraw(); if (!scope.open) scope.showModal();
@@ -1342,7 +1344,7 @@ const keepScope = (d, field, sc) => {
   sync.dishesChanged(before, d.name).then((ch) => { if (ch) quiet(); }).catch((x) => console.warn(x));
   toast(!value ? (field === "fav" ? "Heart removed" : "Rating removed") : `${field === "fav" ? "Hearted" : "Rated"} ${sc === "here" ? `only at ${at}` : "at every mensa"}`);
   scope.close(); badge(); const sh = location.hash.match(/^#dish-(\d+)$/); if (sheet.open && sh) { sheet.innerHTML = X0 + DETAIL.dish(+sh[1]); }
-  for (const x of $$(`[data-dfav="${CSS.escape(scope.dataset.dish)}"]`)) x.setAttribute("aria-pressed", field === "fav" ? !!value : x.getAttribute("aria-pressed"));
+  for (const x of $$("[data-dfav]")) { const y = dishAt(x.dataset.dfav); if (y) x.setAttribute("aria-pressed", me(y).fav); } // the same dish may be there twice
   if (S.tab === "saved" || S.tab === "predict" || (S.tab === "mensa" && (S.msort !== "near" || field === "r"))) fill(); else if (S.tab === "map") { if (field === "r" && S.mapk === "mensa") reMapList(); mapTime(); } else if (S.tab === "home" && field === "r") render();
 };
 scope.addEventListener("click", (e) => {

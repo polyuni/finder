@@ -163,6 +163,11 @@ async function part(name, step) {
   }
   check(places.eth && places.uzh && places.eth + places.uzh === places[""], `${where}: ${places.eth} study places of ETH, ${places.uzh} of UZH, ${places[""]} of both`); count++;
 
+  // the heart of a dish also opens its popup on a day whose menu is only predicted
+  where = `${name}, a heart in 3 weeks`; await page.evaluate(() => document.querySelector('[data-tfire="later"]').click()); await page.waitForTimeout(1200); await goTo("#mensa", 300);
+  check(await page.evaluate(() => { const heart = document.querySelector("#main [data-dfav]"); heart?.click(); return !heart || document.querySelector("#scope").open; }), `${where}: nothing happens`); count++;
+  await page.evaluate(() => document.querySelector("#scope").close());
+
   // a heart, a rating and a setting in test mode stay in test mode
   where = `${name}, safety`; await openPanel(); await page.evaluate(() => { document.querySelector("[data-treset]").click(); }); await settled();
   check(await page.$eval("#testpanel .tlist", (e) => /everything is real/.test(e.textContent)), "Reset leaves fakes on");
