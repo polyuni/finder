@@ -250,6 +250,8 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.equal(closureOn([], "2026-12-24", { id: "HGF30.1", b: "HG", uni: "eth" }), null);
   assert.equal(parseClosures(undefined).length, 0);
 
+  assert.deepEqual(["", " src=auto"].map((src) => openingOn(parseClosures(`2027-03-25 HG open=08:00-16:30${src}`), "2027-03-25", { b: "HG", uni: "eth" })), [{ hours: [480, 990], auto: false }, { hours: [480, 990], auto: true }]);
+
   // the owner's example, and the day it opens again; the end of a chain brings its own hours
   const at = (text, day, place = {}) => closureOn(parseClosures(text), day, { id: "HGF30.1", b: "HG", uni: "eth", ...place });
   const said = (c) => c && [closedText(c), opensText(c), untilText(c)];

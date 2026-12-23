@@ -5,15 +5,23 @@
       "date-time-indication": {"date-with-times-array": [{"date": "2027-05-01", "all-day": true}, one per day]}}]
   UZH: the table "Öffnungszeiten der universitären Gebäude an Feiertagen": Datum, Feiertag, Zentrum, Irchel, Oerlikon (Nord);
     26.3.2027 | Karfreitag | geschlossen | geschlossen | geschlossen
+  ETH Library: the table "Special opening hours" of library.ethz.ch, as the JSON behind it: Closure, from, to, Closed;
+    Christmas/New Year | Thu, 24.12.2026 | Sun, 03.01.2027 | All locations
+    ETH Library excursion | Fri, 04.09.2026 | - | All locations except: Reading Room
+  Mathematics Library: the tables "Closed" and "Reduced opening hours" of math.ethz.ch/library/opening-hours.html, the same way:
+    Christmas/New Year | 23 December 2026 – 03 January 2027      22 December 2026 | 8.00 a.m. – 4.30 p.m.
   The public holidays of the canton of Zurich, worked out from the date of Easter: no page is needed
+A library's list says something about its own places only (Source.only).
 
 It never guesses: only whole closed days, in words it knows, count. Half days and words it doesn't know become a Hint, which is only
 kept for the owner to read. If a list looks different than above, reading it raises an error. What a page says is only data: words
 from it never get into a line, its name comes from the lists below.
 """
 import datetime as dt
+import html
 import json
 import re
+import time
 import urllib.request
 from html.parser import HTMLParser
 from typing import Callable, NamedTuple
@@ -25,6 +33,9 @@ ETH_URL = ("https://idapps.ethz.ch/pcm-pub-services/v2/entries?rs-first=0&rs-siz
 UZH_URL = "https://www.uzh.ch/de/explore/info/hours/holidays.html"
 DAY = dt.timedelta(1)
 LONGEST = 21  # days: a longer holiday must be a misprint
+ETH_LIBRARY_URL = ("https://library.ethz.ch/en/about-us-and-locations/locations-and-opening-hours/special-opening-hours"
+                   "/_jcr_content/par/table.tableComp.json")
+MATH_URLS = tuple(f"https://math.ethz.ch/library/opening-hours/_jcr_content/par/{t}.tableComp.json" for t in ("table", "table_0"))
 
 # Short English names, at most 24 characters, by how the title begins. A closure without one gets no note
 ETH_NAMES = {"christmas break": "Christmas", "week after easter": "Easter", "labour day": "Labour Day", "ascension day": "Ascension",
@@ -32,7 +43,14 @@ ETH_NAMES = {"christmas break": "Christmas", "week after easter": "Easter", "lab
 UZH_NAMES = {"Weihnachten": "Christmas", "Neujahr": "New Year", "Karfreitag": "Easter", "Oster": "Easter", "Tag der Arbeit": "Labour Day",
              "Auffahrt": "Ascension", "Pfingst": "Whitsun", "Nationalfeiertag": "National Day", "Bundesfeiertag": "National Day"}
 
-HOLIDAYS = {*ETH_NAMES.values(), *UZH_NAMES.values()} - {"ETH Day"}
+LIBRARY_NAMES = {**ETH_NAMES, "christmas": "Christmas", "easter": "Easter", "whit": "Whitsun", "swiss national": "National Day", "national": "National Day",
+                 "sechseläuten": "Sechseläuten", "knabenschiessen": "Knabenschiessen", "renovation": "Renovation", "construction": "Construction work",
+                 "maintenance": "Maintenance", "dies academicus": "ETH Day", "eth library excursion": "Staff excursion"}
+HOLIDAYS = {*ETH_NAMES.values(), *UZH_NAMES.values(), "Sechseläuten", "Knabenschiessen"} - {"ETH Day"}
+WORKS = {"Renovation", "Construction work", "Maintenance"}
+# The study places of the libraries, by the names their pages give them
+ETH_LIBRARIES = {"Reading Room": "HGH30.1", "Architecture and Civil Engineering Library": "HILE2.1", "GESS Library": "IFWB35.1", "Green Library": "CHNH43"}
+MATH_LIBRARY = "uzh:MathBib"
 
 
 class Shut(NamedTuple):  # a closed day
@@ -179,10 +197,10 @@ def uzh_days(text):
     return [first + i * DAY for i in range((last - first).days + 1)]
 
 
-def uzh(html):
+def uzh(text):
     """([Shut], [Hint]) from UZH's table. Any other shape raises an error."""
     page = Tables()
-    page.feed(html)
+    page.feed(text)
     found = [t for t in page.tables if t and t[0] == ["Datum", "Feiertag", "Zentrum", "Irchel", "Oerlikon (Nord)"]]
     if len(found) != 1:
         raise ValueError("the table isn't there, or its columns are others")
@@ -199,6 +217,90 @@ def uzh(html):
             words = cells[0] if len(set(cells)) == 1 else f"Zentrum {cells[0]}, Irchel {cells[1]}, Oerlikon {cells[2]}"
             hints.append(Hint(days[0], "UZH", f"{title}: {words}"))
     return shut, hints
+
+
+def table_rows(text, *head):
+    """The rows of one of ETH's tables (tableComp.json), as plain texts; a <br> is a line break. Other columns raise an error."""
+    table = json.loads(text)
+
+    def rows(part):
+        return [["\n".join(filter(None, (tidy(html.unescape(re.sub(r"<[^>]*>", " ", x))) for x in re.split(r"<br */?>", c["content"])))) for c in r["cells"]]
+                for r in table[part]["rows"]]
+
+    if rows("thead") != [list(head)] or any(len(r) != len(head) for r in rows("tbody")):
+        raise ValueError("the table has other columns")
+    return rows("tbody")
+
+
+def library_day(text):
+    """(day, is it closed all day) of "Thu, 24.12.2026" or "Mon, 20.04.2026 from 12.00"; None if the day of the week is another one"""
+    m = re.fullmatch(r"(\w{3})\w*, (\d+)\.(\d+)\.(\d{4})(\sfrom \d+\.\d\d)?", text)
+    if not m:
+        raise ValueError(f"not a date: {tidy(text)[:40]}")
+    day = dt.date(int(m[4]), int(m[3]), int(m[2]))
+    return (day, not m[5]) if f"{day:%a}" == m[1] else None
+
+
+def libraries_in(text):
+    """({closed places}, {places that stay open}) of "All locations", "All locations except:" and names, or names. None if it says
+    anything else about all of them."""
+    first, *more = [x.rstrip(": ") for x in text.split("\n")]
+    named = {ETH_LIBRARIES[x] for x in (first, *more) if x in ETH_LIBRARIES}
+    if first == "All locations except":
+        return {*ETH_LIBRARIES.values()} - named, named
+    if first == "All locations":
+        return None if more else ({*ETH_LIBRARIES.values()}, set())
+    return named, set()
+
+
+def eth_library(text):
+    """([Shut], [Hint]) from the ETH Library's table"""
+    shut, hints = [], []
+    for title, start, end, where in table_rows(text, "Closure", "from", "to", "Closed"):
+        first, last = library_day(start), None if end == "-" else library_day(end)
+        places, words = libraries_in(where), f"{title}: {start} to {end}, {where}"
+        if not first or (end != "-" and (not last or last[0] < first[0])) or places is None:
+            day = re.search(r"(\d+)\.(\d+)\.(\d{4})", start)
+            hints.append(Hint(dt.date(int(day[3]), int(day[2]), int(day[1])), "ETH Library", words))
+            continue
+        days = [first[0] + i * DAY for i in range(((last or first)[0] - first[0]).days + 1)]
+        if not first[1]:  # closed from noon on: not the whole first day
+            hints += [Hint(first[0], "ETH Library", words)] if places[0] else []
+            days = days[1:]
+        name = name_of(title, LIBRARY_NAMES)
+        shut += [Shut(who, name, d) for who in sorted(places[0]) for d in days] + [Shut(who, name, d, "yes") for who in sorted(places[1]) for d in days]
+    return shut, hints
+
+
+def english_days(text):
+    """"23 December 2026 – 03 January 2027", "26 March – 29 March 2027" or "01 May 2027" → [days]"""
+    first, _, last = (tidy(x) for x in text.partition("–"))
+    end = dt.datetime.strptime(last or first, "%d %B %Y").date()
+    if not last:
+        return [end]
+    if re.search(r"\d{4}$", first):
+        begin = dt.datetime.strptime(first, "%d %B %Y").date()
+    else:
+        begin = dt.datetime.strptime(f"{first} {end.year}", "%d %B %Y").date()
+        begin = begin if begin <= end else begin.replace(year=end.year - 1)
+    if not 0 <= (end - begin).days < 100:
+        raise ValueError(f"a date that makes no sense: {tidy(text)[:40]}")
+    return [begin + i * DAY for i in range((end - begin).days + 1)]
+
+
+def english_hours(text):
+    """08:00-16:30 of 8.00 a.m. – 4.30 p.m."""
+    m = re.fullmatch(r"(\d+)\.(\d\d) ([ap])\.m\. ?[–-] ?(\d+)\.(\d\d) ([ap])\.m\.", tidy(text))
+    hours = m and "-".join(f"{int(h) % 12 + 12 * (half == 'p'):02d}:{minute}" for h, minute, half in (m.groups()[:3], m.groups()[3:]))
+    if not hours or not closures.is_hours(hours):
+        raise ValueError(f"not a time: {tidy(text)[:40]}")
+    return hours
+
+
+def math_library(closed, reduced):
+    """([Shut], []) from the Mathematics Library's two tables: closed days, and days with other hours"""
+    shut = [Shut(MATH_LIBRARY, name_of(title, LIBRARY_NAMES), d) for title, date in table_rows(closed, "Public holiday", "Date") for d in english_days(date)]
+    return shut + [Shut(MATH_LIBRARY, "", d, english_hours(time)) for date, time in table_rows(reduced, "Date", "Time") for d in english_days(date)], []
 
 
 def easter(year):
@@ -227,14 +329,17 @@ def public(now):
 
 class Source(NamedTuple):
     name: str  # for the log, the alert and the end of its lines
-    url: str  # "" if no page is needed
-    read: Callable  # (the page's text, today) → ([Shut], [Hint])
+    urls: tuple  # empty if no page is needed
+    read: Callable  # (today, the text of each page) → ([Shut], [Hint])
+    only: frozenset = frozenset()  # a library: the only places it can say something about
 
 
 SOURCES = {
-    "eth": Source("ETH's academic calendar", ETH_URL, lambda text, now: eth(json.loads(text))),
-    "uzh": Source("UZH's list of holidays", UZH_URL, lambda text, now: uzh(text)),
-    "public": Source("Public holidays in the canton of Zurich", "", lambda text, now: public(now)),
+    "eth": Source("ETH's academic calendar", (ETH_URL,), lambda now, text: eth(json.loads(text))),
+    "uzh": Source("UZH's list of holidays", (UZH_URL,), lambda now, text: uzh(text)),
+    "public": Source("Public holidays in the canton of Zurich", (), public),
+    "ethlib": Source("ETH Library, special opening hours", (ETH_LIBRARY_URL,), lambda now, text: eth_library(text), frozenset(ETH_LIBRARIES.values())),
+    "mathlib": Source("Mathematics Library, opening hours", MATH_URLS, lambda now, closed, reduced: math_library(closed, reduced), frozenset({MATH_LIBRARY})),
 }
 
 
@@ -243,13 +348,21 @@ def lines_of(shut):
     out = []
     for who, name, hours in sorted({(s.who, s.name, s.open) for s in shut}):
         uni = f" uni={closures.GENERAL[who]}" if who in closures.GENERAL else ""
-        reason = "holiday" if uni or name in HOLIDAYS else "other"
+        reason = "holiday" if uni or name in HOLIDAYS else "renovation" if name in WORKS else "other"
         for run in runs({s.day for s in shut if (s.who, s.name, s.open) == (who, name, hours)}):
-            fields = f"{uni} reason={reason}{f' open={hours}' if hours else ''} src={closures.AUTO}"
+            why = f" reason={reason}" if name or not hours else ""
+            fields = f"{uni}{why}{f' open={hours}' if hours else ''} src={closures.AUTO}"
             out.append(f"{run[0]} {run[-1]} {who.replace(' ', '_')}{fields} {name}".strip())
     return sorted(out)
 
 
-def fetch(url):
+def fetch(url, wait=5):
+    """The text of a page. A server that has a problem of its own (5xx, or it hangs up) is asked once more, after some seconds"""
     req = urllib.request.Request(url, headers={"User-Agent": "eth-room-finder"})
-    return urllib.request.urlopen(req, timeout=30).read(5_000_000).decode("utf-8")
+    try:
+        return urllib.request.urlopen(req, timeout=30).read(5_000_000).decode("utf-8")
+    except OSError as e:
+        if not wait or getattr(e, "code", 500) < 500:
+            raise
+    time.sleep(wait)
+    return fetch(url, 0)

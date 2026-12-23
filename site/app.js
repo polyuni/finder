@@ -152,9 +152,12 @@ const full = (s, t, wd = S.tday) => levelOn(s, t, wd, wd === S.tday ? S.date || 
 const usual = (s, t, wd = WD, date = todayIso()) => fcOn(s, date)?.days?.[wd]?.[Math.floor(t / 30)] ?? null;
 // The exam hours on a date (data/exam_hours.txt), unless exam mode is off or an ETH card opens the place anyway
 const examHours = (s, date) => S.exam === "off" || s.n ? null : examHoursOn(RAW.examHours || [], date, s);
-// The opening hours on a date: those of a line that opens it, the exam hours or the usual ones. The feed's "closed" means right now,
-// so it counts for today only
-const lineHours = (s, date) => (s.n ? null : openingOf(date, { id: s.id, b: s.b, uni: s.uni })?.hours);
+// The opening hours on a date: those of a line for that day, the exam hours or the usual ones. The exam hours are written by hand, so
+// they count before a line that came by itself. The feed's "closed" means right now, so it counts for today only
+const lineHours = (s, date) => {
+  const line = s.n ? null : openingOf(date, { id: s.id, b: s.b, uni: s.uni });
+  return line?.hours && !(line.auto && examHours(s, date)) ? line.hours : null;
+};
 const hoursOf = (s, date) => lineHours(s, date) ?? examHours(s, date)?.hours ?? (date === todayIso() ? s.h : s.hw[wdOf(date)]);
 const openAt = (s, t, date = todayIso()) => { if (s.closed && date === todayIso()) return false; if (s.n) return true; const h = hoursOf(s, date); return h === undefined ? null : !!h && t >= h[0] && t < h[1]; };
 
@@ -167,7 +170,7 @@ const examOn = () => examModeOn(S.exam, phaseOn(RAW.fc, viewDate()));
 const memoOf = (what, key, make) => { const memo = RAW[what] ??= new Map(); if (!memo.has(key)) memo.set(key, make()); return memo.get(key); };
 const placeKey = (date, { id, b, uni, own, mensa: m }) => [date, id, b, uni, own, m].join("|");
 const closureOf = (date, place) => memoOf("closedMemo", placeKey(date, place), () => closureOn((place.mensa ? RAW.mensaLines : RAW.closures) || [], date, place));
-// A line that opens a place while others are closed: { hours or null for the usual ones }, else null
+// A line that opens a place on a day: { hours or null for the usual ones, auto }, else null
 const openingOf = (date, place) => memoOf("openMemo", placeKey(date, place), () => openingOn(RAW.closures || [], date, place));
 // The closures list alone, for a whole day. An ETH card opens the 24-hour places while the rest of ETH is closed
 const placeClosure = (s, date) => closureOf(date, { id: s.id, b: s.b, uni: s.uni, own: s.n });

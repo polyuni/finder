@@ -98,6 +98,42 @@ assert got == ["2027-12-25 2027-12-26 ALL uni=all reason=holiday src=auto Christ
 for place in (("CABF31", "CAB", "eth"), ("uzh:UB Law", "RAI", "uzh"), ("uzh:Zentralbibliothek", "ZB", "uzh")):
     assert closures.closure_on(closures.read("\n".join(got))[0], D(2027, 12, 26), closures.Place(*place)), place
 
+# The libraries' tables: ETH's JSON of a table, with links and <br> in its cells
+def plate(head, *rows):
+    row = lambda cells: {"cells": [{"content": c} for c in cells]}  # noqa: E731
+    return json.dumps({"thead": {"rows": [row(head)]}, "tbody": {"rows": [row(r) for r in rows]}})
+
+
+def link(*names):
+    return "<br>".join(f'<a href="/en/{n[:3]}.html" class="eth-link">{n}</a>' for n in names)
+
+
+LIB, MATH = ["Closure", "from", "to", "Closed"], ["Public holiday", "Date"]
+library = plate(LIB, ["<b>Easter</b>", "Fri, 26.03.2027", "Mon, 29.03.2027", link("All locations")],
+                ["<b>Christmas/New Year</b>", "Thu, 24.12.2026<br>", "Sun, 03.01.2027", link("All locations") + "<br>"],
+                ["<b>ETH Library excursion</b>", "Fri, 03.09.2027", "-", link("All locations") + "&nbsp;except:<br>" + link("Reading Room", "Graphische Sammlung") + "<br>"],
+                ["<b>Dies Academicus (ETH-Tag)</b>", "Sat, 20.11.2027", "-", "Main building HG:<br>" + link("Reading Room", "Exhibition room extract")],
+                ["<b>Renovation of CHN building</b>", "Mon, 05.07.2027", "Tue, 06.07.2027", link("Green Library")], ["<b>Party</b>", "Mon, 05.07.2027", "-", link("Exhibition room extract")],
+                ["<b>Hackathon</b>", "Fri, 08.10.2027<br>from 12.00", "Sat, 09.10.2027", link("Reading Room")], ["<b>Sechseläuten</b>", "Mon, 19.04.2027<br>from 12.00", "-", link("All locations")],
+                ["<b>Misprint</b>", "Mon, 06.07.2027", "-", link("Green Library")], ["<b>Misprint</b>", "Tue, 06.07.2027", "Mon, 05.07.2027", link("Green Library")],
+                ["<b>Fest</b>", "Tue, 06.07.2027", "-", "All locations, only in the morning"], ["<b>Fest</b>", "Wed, 07.07.2027", "-", link("All locations") + "<br>from noon"])
+got, said = drafts.eth_library(library)
+four = [*drafts.ETH_LIBRARIES.values()]
+want = [f"{a} {b} {who} reason=holiday src=auto {name}" for a, b, name in (("2027-03-26", "2027-03-29", "Easter"), ("2026-12-24", "2027-01-03", "Christmas")) for who in four]
+want += [f"2027-09-03 2027-09-03 {who} reason=other src=auto Staff excursion" for who in four if who != "HGH30.1"] + ["2027-09-03 2027-09-03 HGH30.1 reason=other open=yes src=auto Staff excursion"]
+want += ["2027-11-20 2027-11-20 HGH30.1 reason=other src=auto ETH Day", "2027-07-05 2027-07-06 CHNH43 reason=renovation src=auto Renovation", "2027-10-09 2027-10-09 HGH30.1 reason=other src=auto"]
+assert drafts.lines_of(got) == sorted(want), drafts.lines_of(got)
+assert [str(h.day)[5:] for h in said] == ["10-08", "04-19", "07-06", "07-06", "07-07"], said  # half days, misprints and words nobody has checked
+assert closures.read("\n".join(want))[1] == []
+
+closed = plate(MATH, ["Christmas/New Year", "23 December 2026 \u2013 03 January 2027"], ["Easter", "26 March \u2013 29 March 2027"], ["Labour Day", "01 May 2027"], ["Christmas/New Year", "30 December \u2013 03 January 2028"], ["Construction Works", "5 July 2027"])
+reduced = plate(["Date", "Time"], ["22 December 2026", "8.00 a.m. \u2013 4.30 p.m."], ["30 March \u2013 02 April 2027", "9.00 a.m. \u2013 12.30 p.m."])
+got, said = drafts.math_library(closed, reduced)
+assert drafts.lines_of(got) == ["2026-12-22 2026-12-22 uzh:MathBib open=08:00-16:30 src=auto", "2026-12-23 2027-01-03 uzh:MathBib reason=holiday src=auto Christmas", "2027-03-26 2027-03-29 uzh:MathBib reason=holiday src=auto Easter",
+                                "2027-03-30 2027-04-02 uzh:MathBib open=09:00-12:30 src=auto", "2027-05-01 2027-05-01 uzh:MathBib reason=holiday src=auto Labour Day",
+                                "2027-07-05 2027-07-05 uzh:MathBib reason=renovation src=auto Construction work", "2027-12-30 2028-01-03 uzh:MathBib reason=holiday src=auto Christmas"], drafts.lines_of(got)
+assert [drafts.english_hours(x) for x in ("8.00 a.m. – 12.00 p.m.", "12.15 p.m. - 6.00 p.m.")] == ["08:00-12:00", "12:15-18:00"]
+
 # Words nobody has checked: no line, only a hint. A closure without a known name: a line without a note
 new = {"entry-array": [entry("Labour day", "Buildings partly closed", "2027-05-01"), entry("Cleaning", "Buildings closed.", "2027-07-05"),
                        entry("Ascension day", "Thursday no classes, buildings closed; Friday: classes", ("2027-05-06", "2027-05-07")),
@@ -118,10 +154,12 @@ broken_uzh = ["", "<p>geschlossen</p>", page(good, head=HEAD.replace("Irchel", "
               page(good, ("1. Mai 2027", "Fest", *shut)), page(good, ("3.1.2027 - 24.12.2026", "Fest", *shut)), page(good, ("1.5.2027 (Freitag)", "Fest", *shut)),
               page(good, ("1.3.2027 - 30.6.2027", "Fest", *shut)), page(good, ("30.2.2027", "Fest", *shut)), page(good).replace("<td>Tag", '<td colspan="2">Tag'),
               page(good).replace("<td>geschlossen</td>\n\t<td>", "<td>", 1)]
-for key, texts in (("eth", broken_eth), ("uzh", broken_uzh)):
+broken_table = ["<html>Sorry</html>", "{}", "[]", plate(["Closure", "from", "to"], ["Easter", "Fri, 26.03.2027", "-"]), plate(LIB, ["Easter", "Fri, 26.03.2027", "-"]), plate(LIB, ["Easter", "March 2027", "-", "All locations"])]
+broken_math = broken_table[:3] + [plate(MATH, ["Easter", "Easter week"]), plate(MATH, ["Easter", "30 February 2027"]), plate(MATH, ["Easter", "29 March 2027 – 26 March 2027"])]
+for key, texts in (("eth", broken_eth), ("uzh", broken_uzh), ("ethlib", broken_table), ("mathlib", broken_math)):
     for text in texts:
         try:
-            got = drafts.SOURCES[key].read(text, D(2026, 12, 23))
+            got = drafts.SOURCES[key].read(D(2026, 12, 23), *(text,) * len(drafts.SOURCES[key].urls))
         except (ValueError, KeyError, TypeError, AttributeError):
             continue
         raise AssertionError((key, text[-300:], got))

@@ -81,10 +81,11 @@ function openDay(list, after, to, place) {
   for (let d = from > after ? from : dayPlus(after, 1); d <= to; d = dayPlus(d, 1)) if (lineFor(list, d, place)?.open) return d;
   return "";
 }
-// A line that opens a place on a date while others are closed: { hours: [from, to] in minutes, or null for the usual ones }
+// A line that opens a place on a date, while others are closed or for other hours than usual: { hours: [from, to] in minutes, or null
+// for the usual ones, auto: nobody wrote it }
 export function openingOn(list, date, place) {
   const c = lineFor(list, date, place);
-  return c?.open ? { hours: c.open === "yes" ? null : c.open.split("-").map(inMinutes) } : null;
+  return c?.open ? { hours: c.open === "yes" ? null : c.open.split("-").map(inMinutes), auto: c.auto } : null;
 }
 
 // Why it is closed, short enough for a card: the note ("closed over Christmas": "Christmas"), else a word for the reason

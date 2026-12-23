@@ -45,9 +45,10 @@ def is_known(who, known):
     return who in closures.GENERAL or not closures.who_wrong(who, known)
 
 
-def odd_in(ahead, before, known):
-    """[what can't be right in a reading], [the closed days that still can]: both for the days ahead. before: those of the last one"""
-    if not ahead:
+def odd_in(ahead, before, known, only=frozenset()):
+    """[what can't be right in a reading], [the closed days that still can]: both for the days ahead. before: those of the last one.
+    only: the places of a library, whose list may have nothing ahead for a while (in January, before the new one is out)"""
+    if not ahead and (before or not only):
         return ["it only has days that are over"], []
     odd, fine = [], []
     for key in dict.fromkeys((s.who, s.name, s.open) for s in ahead):
@@ -55,6 +56,8 @@ def odd_in(ahead, before, known):
         longest = max(lists.runs({s.day for s in mine}), key=len)
         if not is_known(key[0], known):
             odd.append(f"there is no place {tidy(key[0])}")
+        elif only and key[0] not in only:
+            odd.append(f"it can't close {tidy(key[0])}")
         elif len(longest) > lists.LONGEST:
             odd.append(f"{key[0]} would be closed for {len(longest)} days from {longest[0]}")
         else:
@@ -79,13 +82,13 @@ def reading(source, old, now, known, get=lists.fetch):
         return {**entry, "problem": why, "since": old.get("since") or str(now), "odd": odd}
 
     try:
-        shut, hints = source.read(get(source.url) if source.url else "", now)
+        shut, hints = source.read(now, *(get(url) for url in source.urls))
     except SILENT as e:
         return failed(tidy(f"{type(e).__name__}: {e}"), False), []
     except UNREADABLE as e:
         return failed(tidy(f"{type(e).__name__}: {e}"), True), []
     until = now + AHEAD
-    odd, fine = odd_in([s for s in shut if now <= s.day <= until], before, known)
+    odd, fine = odd_in([s for s in shut if now <= s.day <= until], before, known, source.only)
     if odd and before:
         return failed("; ".join(odd), True), []
     entry["lines"] = lists.lines_of(over + fine)

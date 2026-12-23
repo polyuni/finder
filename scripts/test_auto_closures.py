@@ -15,7 +15,7 @@ import draft_closures as lists  # noqa: E402
 import health  # noqa: E402
 
 D, NOW = dt.date, dt.date(2026, 12, 23)
-KNOWN = closures.Names({"HG", "CAB", "ZB", "RAI"}, {"HGH30.1", "uzh:UB Law"})
+KNOWN = closures.Names({"HG", "CAB", "ZB", "RAI"}, {"HGH30.1", "HILE2.1", "IFWB35.1", "CHNH43", "uzh:MathBib", "uzh:UB Law"})
 
 
 def feed(**days):
@@ -38,9 +38,18 @@ ETH = feed(Christmas_break=span("2026-12-25", "2027-01-03"), Labour_day=["2026-0
 UZH = table(("24.12.2026 – 3.1.2027", "Weihnachten"), ("1.5.2027", "Tag der Arbeit"), ("6.5.2027", "Auffahrt"))
 
 
-def pages(eth=ETH, uzh=UZH):
+def plate(head, *rows):
+    row = lambda cells: {"cells": [{"content": c} for c in cells]}  # noqa: E731
+    return json.dumps({"thead": {"rows": [row(head)]}, "tbody": {"rows": [row(r) for r in rows]}})
+
+
+LIBRARY = plate(["Closure", "from", "to", "Closed"], ["Christmas/New Year", "Thu, 24.12.2026", "Sun, 03.01.2027", "All locations"])
+CLOSED, REDUCED = plate(["Public holiday", "Date"], ["Sechseläuten", "19 April 2027"]), plate(["Date", "Time"], ["25 March 2027", "8.00 a.m. – 4.30 p.m."])
+
+
+def pages(eth=ETH, uzh=UZH, library=LIBRARY, math=CLOSED, hours=REDUCED):
     def get(url):
-        answer = eth if url == lists.ETH_URL else uzh
+        answer = {lists.ETH_URL: eth, lists.UZH_URL: uzh, lists.ETH_LIBRARY_URL: library, lists.MATH_URLS[0]: math, lists.MATH_URLS[1]: hours}[url]
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -59,7 +68,7 @@ U_LINES = ["2026-12-24 2027-01-03 UZH uni=uzh reason=holiday src=auto Christmas"
            "2027-05-06 2027-05-06 UZH uni=uzh reason=holiday src=auto Ascension"]
 S = first["sources"]
 assert S["eth"]["lines"] == E_LINES and S["uzh"]["lines"] == U_LINES, S
-assert [s["problem"] for s in S.values()] == [None] * 3 and {s["read"] for s in S.values()} == {"2026-12-23"} and first["tried"] == "2026-12-23"
+assert [s["problem"] for s in S.values()] == [None] * 5 and {s["read"] for s in S.values()} == {"2026-12-23"} and first["tried"] == "2026-12-23"
 assert "2027-03-29 2027-03-29 ALL uni=all reason=holiday src=auto Easter" in S["public"]["lines"] and "2027-03-29 2027-03-29 ZB reason=holiday src=auto Easter" in S["public"]["lines"]
 text = auto.text_of(first)
 assert closures.read(text)[1] == [] and f"{E_LINES[1]}  # ETH's academic calendar\n" in text and all(c.src == "auto" for c in closures.read(text)[0])
@@ -89,6 +98,17 @@ assert e["lines"] == [E_LINES[1]] and e["odd"] and e["read"] is None, e
 assert after({}, eth=many)["sources"]["eth"]["lines"] == []
 odd, fine = auto.odd_in([lists.Shut("HGX", "", D(2027, 2, 1)), lists.Shut("uzh:UB Law", "", D(2027, 2, 1)), lists.Shut("uzh:UB Lore", "", D(2027, 2, 1))], [], KNOWN)
 assert odd == ["there is no place HGX", "there is no place uzh:UB Lore"] and [s.who for s in fine] == ["uzh:UB Law"], (odd, fine)
+
+# A library's page closes only that library, never a building or a university, whatever it says. Its other hours are lines too
+assert S["ethlib"]["lines"] == [f"2026-12-24 2027-01-03 {who} reason=holiday src=auto Christmas" for who in ("CHNH43", "HGH30.1", "HILE2.1", "IFWB35.1")], S["ethlib"]
+assert S["mathlib"]["lines"] == ["2027-03-25 2027-03-25 uzh:MathBib open=08:00-16:30 src=auto", "2027-04-19 2027-04-19 uzh:MathBib reason=holiday src=auto Sechseläuten"], S["mathlib"]
+assert all(s.only for k, s in lists.SOURCES.items() if k.endswith("lib")) and not any(who in closures.GENERAL or who in closures.buildings() for s in lists.SOURCES.values() for who in s.only)
+strict = lists.SOURCES["mathlib"]._replace(read=lambda now, *pages: ([lists.Shut(who, "Easter", D(2027, 3, 26)) for who in ("HG", "ETH", "uzh:MathBib")], []))
+e = auto.reading(strict, {}, NOW, KNOWN, pages())[0]
+assert e["lines"] == ["2027-03-26 2027-03-26 uzh:MathBib reason=holiday src=auto Easter"] and e["problem"] == "it can't close HG; it can't close ETH", e
+# in January, before the new list is out, a library's list may have nothing ahead: no problem. A list that lost its closures is one
+empty = plate(["Closure", "from", "to", "Closed"], ["Easter", "Fri, 03.04.2026", "-", "All locations"])
+assert after(first, now=D(2027, 1, 5), library=empty)["sources"]["ethlib"]["problem"] is None and after(first, now=later, library=empty)["sources"]["ethlib"]["odd"]
 
 # A changed list: a day less, a day more, another end
 new = after(first, now=later, eth=feed(Christmas_break=span("2026-12-25", "2027-01-05"), Labour_day=["2027-05-01"], Ascension_day=["2027-05-06"], ETH_Day=["2027-11-20"]))["sources"]["eth"]

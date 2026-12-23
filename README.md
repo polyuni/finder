@@ -51,7 +51,7 @@ There's no backend. The site is plain static files, and two systemd timers on th
 | Mensa menus with photos (UZH: Obere and Untere Mensa, Platte 14, Mensa Irchel) | FOOD2050's public menu pages (`app.food2050.ch/de/zfv/…/menu/week/…`, the plans embedded on zfv.ch's mensa pages), read from the page's React server component data (`scripts/rsc.py`). Their hours are zfv.ch's, by period (`UZH_LECTURES` / `UZH_BREAKS` in `fetch_menus.py`, from uzh.ch's semester dates; update once a year): Untere Mensa dinner and Obere Mensa only in the lecture period, all closed at weekends and over Christmas; each dish's own page adds the photo, prices, allergens and nutrition, kept in `uzh_dishes.json` so a run only loads new ones | every 3 hours |
 | Food trucks on campus (ETH Polyterrasse, ETH Zentrum, Zentralbibliothek, ETH Hönggerberg, UZH Irchel), the next 7 days | Craftplaces' API (`api.craftplaces.com/api/v1/dip/<key>/week`, one key per point, in the `CRAFTPLACES_DIPS` secret: "polyterrasse=…,hoenggerberg=…,irchel=…"): visits with exact positions, cancellations, payments, food tags. foodtrucks-schweiz.ch's public location pages (`/trucks/location/zuerich-polyterrasse`, `…/zuerich-hoenggerberg`, `…/zuerich-uni-irchel`) add each truck's description and photos, and give the schedule when the secret is missing or the API doesn't answer. `scripts/fetch_foodtrucks.py` → `foodtrucks.json` | every 3 hours |
 
-| Closures: public holidays, the holidays of ETH and UZH | worked out from the date of Easter; ETH's academic calendar (`idapps.ethz.ch/pcm-pub-services/v2/entries`); UZH's list of opening hours on holidays (`uzh.ch/de/explore/info/hours/holidays.html`). `scripts/auto_closures.py` → `closures_auto.txt`, `closures_auto.json`, see [Closures](#closures) | once a day |
+| Closures: public holidays, the holidays of ETH and UZH | worked out from the date of Easter; ETH's academic calendar (`idapps.ethz.ch/pcm-pub-services/v2/entries`); UZH's list of opening hours on holidays (`uzh.ch/de/explore/info/hours/holidays.html`); the tables of the ETH Library (`library.ethz.ch`, Special opening hours) and the Mathematics Library (`math.ethz.ch/library/opening-hours.html`). `scripts/auto_closures.py` → `closures_auto.txt`, `closures_auto.json`, see [Closures](#closures) | once a day |
 | Weather right now, for the 3D map: temperature, rain, sunshine, radiation, humidity, wind | MeteoSwiss' open data (`data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv`), station Zürich / Fluntern (SMA), for the Hönggerberg Zürich / Affoltern (REH) if it is listed. `scripts/fetch_weather.py` → `weather.json`; clear, cloudy, rain, snow and (a guess) fog are derived from the measurements there | every 10 minutes |
 
 Visitors only ever load these copies, so ETH sees the same handful of requests whether 10 or 10,000 people use the site.
@@ -351,8 +351,10 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 **Holidays come by themselves**, nobody has to write or merge anything. The first data update of each day (`scripts/auto_closures.py`, run by `fetch_live.sh`) reads
 
 - the public holidays of the canton of Zurich, worked out from the date of Easter (they close both universities and the Zentralbibliothek),
-- ETH's academic calendar and
+- ETH's academic calendar,
 - UZH's list of opening hours on holidays,
+- the ETH Library's table of special opening hours (reading room, architecture and civil engineering, GESS and green library) and
+- the Mathematics Library's closed days and reduced hours,
 
 and writes the closures of the next 400 days to `closures_auto.txt` on the `data` branch. The site puts them together with the lines in this repository. What happens when:
 
@@ -362,7 +364,7 @@ and writes the closures of the next 400 days to `closures_auto.txt` on the `data
 - **An automatic closure is wrong?** Say in `scripts/closures.txt` that it is open: `2027-05-01 UZH open=yes`, or `2027-05-01 HG open=10:00-17:00` for a building with hours. A line written by hand always counts before an automatic one.
 - `python3 scripts/auto_closures.py --show` prints what the lists close in the next 12 months, and what can't be read. It changes nothing.
 
-The pages of the libraries (library.ethz.ch, ub.uzh.ch, zb.uzh.ch) are running text and can't be read reliably: their own closures need a line. A library's line closes only that library.
+A library's page only ever closes that library. The other libraries (Infozentrum, UZH's libraries, Zentralbibliothek) have their closures in running text, which can't be read reliably: what goes beyond the holidays above needs a line. Mensas close by their own menu plans, see below.
 
 **On a holiday** study places, classrooms, mensas and food trucks are closed. Exceptions:
 
