@@ -147,6 +147,39 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** `#tour` in the address. To see it come by itself: `?test=1`, Guided tour, Tour: New visitor (your own browser has saved data, so it won't come by itself there).
 
+## 7/11: Bug hunt
+
+327 states of the site, each on phone and desktop, light and dark, plus 1155 clicks. Kinds of findings before and after:
+
+| Kind | Before | After |
+|---|---|---|
+| Console errors, missing files, controls without a name | 0 | 0 |
+| Text with too little contrast (also placeholders and faded text) | 29 | 0 |
+| Outside the window, text over text on small phones | 4 | 0 |
+| Tap targets that are too small | 18 | 2 |
+
+**The important ones**
+- "Only ETH" and "Only UZH" (Settings, campus popup) emptied the Study places page: 0 of 119. Fixed, with a test.
+- Hearts and stars did nothing on past and predicted menus.
+- Going quickly from Home to the Hönggerberg showed the Zentrum map. A campus was sometimes built twice.
+- With another day picked, the ⋮ menu was half off the phone's screen.
+- A popup opened right after a page change sat too low on a desktop.
+- Long messages left the phone's screen on both sides.
+- Photos that don't load now become the building's model or a plain tile everywhere.
+- "Update now" said "Up to date" even when nothing had loaded.
+
+**Decisions**
+- Five light colors are slightly darker (`--danger`, `--fav`, `--text-muted`, `--h3`, `--tapkey`), because their own pairs were below 4.5:1. `design/static.html` still has the old values.
+- With another day picked, the phone header leaves out the calendar icon to make room.
+
+**Left as it is**
+- The 14 hour columns in Trends, Classrooms, are 20 px wide on a phone. More would be a redesign.
+- Study places in building BSS stay hidden: it has no coordinates, and it seems to be ETH's building in Basel.
+- "Only UZH" shows no free classrooms from 24 Dec: UZH blocks all its rooms then.
+- Only tested in Chromium.
+
+**To check:** Settings, Universities: Only UZH, then Study places. Mensa with another day picked: tap a heart.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
