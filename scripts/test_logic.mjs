@@ -1,7 +1,7 @@
 // node scripts/test_logic.mjs
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
+import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, openingOn, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
 import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { popupDue } from "../site/addapp.js";
 import { tourDue, visited } from "../site/tour-due.js";
@@ -237,6 +237,14 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   for (const [name, day, [id, b, uni], , shown] of cases.closed) {
     const c = closureOn(lines, day, { id, b, uni });
     assert.equal(c && closedText(c), shown, name);
+  }
+  // lines that open a place while others are closed, and a line by hand against an automatic one
+  for (const [line, want] of cases.open) assert.equal(parseClosures(line)[0].open, want, line);
+  const opening = parseClosures(cases.opening.join("\n"));
+  for (const [name, day, [id, b, uni], , shown, then] of cases.opened) {
+    const c = closureOn(opening, day, { id, b, uni }), o = openingOn(opening, day, { id, b, uni });
+    assert.equal(c && closedText(c), shown, name); assert.equal(!!o, !c, name);
+    assert.equal(c ? opensText(c) : o.hours?.join("-") || "usual", then, name);
   }
   assert.equal(closureOn([], "2026-12-24", { id: "HGF30.1", b: "HG", uni: "eth" }), null);
   assert.equal(parseClosures(undefined).length, 0);

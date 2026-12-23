@@ -1,5 +1,6 @@
 # Study places, buildings or a university that are closed for some days. The site shows "Closed until 3 Jan · Christmas" on
-# them, puts them last and doesn't suggest them. The forecast and the Trends tab leave those days out for them.
+# them, puts them last and doesn't suggest them. Public holidays and the holidays of ETH and UZH come by themselves
+# (scripts/auto_closures.py): they don't need a line here. The forecast and the Trends tab leave those days out for them.
 # All of ETH closed: Christmas is in special_days.txt, in the same form. A line here works too.
 # site/admin/closure.html is a form that makes such a line, python3 scripts/closures.py --check looks through this file.
 #
@@ -10,10 +11,15 @@
 #   uni=        eth, uzh or all: whose places the line counts for, e.g. "HG uni=eth" only ETH's places in HG
 #   reason=     holiday, renovation, exam or other: shown as Holiday, Renovation or Exams when there is no note
 #   reopen=     HH:MM-HH:MM, the hours on the day it opens again: "Opens 4 Jan, 08:00 to 20:00"
+#   open=       these days it is open although another line closes it: open=yes with its usual hours, open=10:00-17:00 with these
 #   src=        poster, web or manual: where you have it from (not shown)
 #   note        what visitors read after the date, at most 24 characters: Christmas
 #
-# If several lines cover a day, the one that names the place most closely counts: id, building, UZH or ALL, ETH.
+# A closure that came by itself is wrong? Say that it is open on those days, for all of it or for a building or a place:
+#   2027-05-01 UZH open=yes
+#
+# If several lines cover a day, one written by hand counts before one that came by itself, then the one that names the place
+# most closely: id, building, UZH or ALL, ETH. Of two alike the one with open= counts.
 # UZH, ETH and ALL don't close the Zentralbibliothek, it has its own holidays: only a line for ZB does.
 # They don't close the places an ETH card opens day and night either: only a line for the place or its building does.
 2026-12-22 2027-01-03 HGH30.1 reason=holiday src=manual Christmas  # ETH library, reading room

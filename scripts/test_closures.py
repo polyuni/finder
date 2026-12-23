@@ -30,6 +30,14 @@ for name, day, place, line, _ in CASES["closed"]:
     c = closures.closure_on(lines, D.fromisoformat(day), closures.Place(*place))
     assert (c and c.note) == line, (name, c)
 
+for line, want in CASES["open"]:
+    assert closures.read_line(line)[0].open == want, line
+opening, wrong = closures.read("\n".join(CASES["opening"]))
+assert len(opening) == len(CASES["opening"]) and not wrong, wrong
+for name, day, place, line, *_ in CASES["opened"]:
+    c = closures.closure_on(opening, D.fromisoformat(day), closures.Place(*place))
+    assert (c and c.note) == line, (name, c)
+
 # What is wrong is said, with the number of the line, and the rest still counts
 text = "# note\n2027-02-01 2027-02-05 HG reson=exam src=radio uni=eth uni=uzh reopen=8-20 Party\nbad\n2027-02-30 HG\n"
 lines, wrong = closures.read(text)
@@ -52,6 +60,7 @@ assert checked(**fine) == ([], []), checked(**fine)
 for texts, want in [
         ({"closures": "\n2027-02-30 HG"}, "closures.txt:2: no such day"), ({"closures": "2027-03-02 2027-03-01 HG"}, "closures.txt:1: the last day is before the first"),
         ({"closures": "2027-03-01 HG reopen=20:00-08:00"}, "closures.txt:1: reopen=20:00-08:00 makes no sense"), ({"closures": "2027-03-01 HG Reason=exam"}, "there is no field Reason="),
+        ({"closures": "2027-03-01 HG open=8-20"}, "open=8-20 makes no sense"), ({"closures": "2027-03-01 HG src=auto"}, "src=auto is only for lines nobody wrote"),
         ({"closures": "2027-03-01 HGH30.2"}, "there is no place or building HGH30.2, maybe HGH30.1?"), ({"closures": "2027-03-01 UB_Law"}, "UB Law, maybe uzh:UB_Law?"),
         ({"closures": "2027-03-01 2027-1-3 HG"}, "there is no place or building 2027-1-3"), ({"closures": "2027-03-01 HG Party\n2027-03-01 2027-03-01 HG Paint"}, "closures.txt:2: the same as closures.txt:1"),
         ({"closures": "2027-05-17 UZH", "special_days": "2027-05-17 UZH closed"}, "special_days.txt:1: the same as closures.txt:1"),
@@ -122,6 +131,12 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()) as log
     assert known["uzh:MathBib"].uni == "eth" and known["uzh:UB Law"].uni == "uzh", known
     closed = closures.load(tmp, tmp)
     assert [k for k in ("HGF30.1", "CABF31", "uzh:MathBib", "uzh:UB Law", "uzh:Zentralbibliothek", "GONE1") if closed(k, day)] == ["HGF30.1", "uzh:MathBib", "uzh:UB Law"]
+    # what auto_closures.py found counts too, unless a line by hand says it is open
+    (tmp / "closures_auto.txt").write_text("2027-02-01 2027-02-03 ETH uni=eth reason=holiday src=auto Party  # a list\n")
+    (tmp / "closures.txt").write_text("2027-02-02 CAB open=yes\n")
+    closed = closures.load(tmp, tmp)
+    assert closed("HGF30.1", day) and not closed("CABF31", day) and closed("CABF31", D(2027, 2, 3)) and not closed("uzh:UB Law", day)
+    (tmp / "closures_auto.txt").unlink()
     (tmp / "closures.txt").unlink()
     assert not closures.load(tmp, tmp)("HGF30.1", day)  # no file: nothing is closed
 

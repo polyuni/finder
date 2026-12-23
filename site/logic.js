@@ -18,6 +18,7 @@ export function withExtra(live, extra, now = nowMs()) {
 
 /* ---- Closures (data/closures.txt), one per line: first and last closed day (or one day), who, fields, a short note:
    "2026-12-24 2027-01-03 ETH reason=holiday reopen=08:00-20:00 src=manual Christmas"
+   With open=yes or open=10:00-17:00 a line says that it is open on those days. src=auto: nobody wrote it (auto_closures.py).
    scripts/closures.txt explains them. scripts/closures.py reads the same lines by the same rules: change both. ---- */
 const dayPlus = (date, n) => {
   const d = new Date(`${date}T12:00Z`); d.setUTCDate(d.getUTCDate() + n);
@@ -47,6 +48,10 @@ function parseClosure(line) {
     c[k] = ok(v) ? v : ""; // a field that makes no sense is left out, the closure still counts
   }
   c.note = words.filter((w) => !/^\w+=/.test(w)).join(" ");
+  // "yes" or hours. Whatever stands there, a line that opens never becomes one that closes
+  const open = words.find((w) => w.startsWith("open="))?.slice(5);
+  c.open = open == null ? "" : isHours(open) ? open : "yes";
+  c.auto = words.includes("src=auto");
   return c;
 }
 export const parseClosures = (text) => String(text || "").split("\n").map(parseClosure).filter(Boolean);
@@ -64,10 +69,23 @@ const closeness = (c, { id, b, uni, own }) => {
   if (!GENERAL[c.who] || own || OWN_HOLIDAYS.includes(b)) return 0;
   return c.who === "ETH" && !c.uni ? 1 : 2;
 };
-// The line that counts on a date: the one that names the place most closely, then the one that ends last
-const closureFor = (list, date, place) => list
+// The line that counts on a date: written by hand before automatic, then the one that names the place most closely, one that
+// opens before one that closes, and the one that ends last
+const lineFor = (list, date, place) => list
   .filter((c) => c.from <= date && date <= c.to && closeness(c, place))
-  .sort((a, b) => closeness(b, place) - closeness(a, place) || b.to.localeCompare(a.to))[0];
+  .sort((a, b) => a.auto - b.auto || closeness(b, place) - closeness(a, place) || !!b.open - !!a.open || b.to.localeCompare(a.to))[0];
+// The first day after one, up to another, on which a line opens the place again in the middle of a closure
+function openDay(list, after, to, place) {
+  const from = list.filter((c) => c.open && c.from <= to && c.to > after && closeness(c, place)).map((c) => c.from).sort()[0];
+  if (!from) return "";
+  for (let d = from > after ? from : dayPlus(after, 1); d <= to; d = dayPlus(d, 1)) if (lineFor(list, d, place)?.open) return d;
+  return "";
+}
+// A line that opens a place on a date while others are closed: { hours: [from, to] in minutes, or null for the usual ones }
+export function openingOn(list, date, place) {
+  const c = lineFor(list, date, place);
+  return c?.open ? { hours: c.open === "yes" ? null : c.open.split("-").map(inMinutes) } : null;
+}
 
 // Why it is closed, short enough for a card: the note ("closed over Christmas": "Christmas"), else a word for the reason
 const NOTE_MAX = 24, REASONS = { holiday: "Holiday", renovation: "Renovation", exam: "Exams" };
@@ -78,14 +96,19 @@ export const closureWord = ({ note, reason }) => {
 
 // null, or while a place is closed on that date { to: its last closed day, opens: the day after, reopen: that day's hours
 // [from, to] or null, why }. If another line covers the day after, that one's end counts: never promise an opening.
+// A line that opens the place in between ends the closure.
 export function closureOn(list, date, place) {
-  const first = closureFor(list, date, place); if (!first) return null;
-  let last = first, why = closureWord(first), next;
-  while ((next = closureFor(list, dayPlus(last.to, 1), place))) {
+  const first = lineFor(list, date, place); if (!first || first.open) return null;
+  let last = first, why = closureWord(first), day = date, opens, next;
+  for (;;) {
+    opens = openDay(list, day, last.to, place) || dayPlus(last.to, 1);
+    next = lineFor(list, opens, place);
+    if (!next || next.open) break;
     if (closureWord(next) !== why) why = "";
-    last = next;
+    day = last.to; last = next;
   }
-  return { to: last.to, opens: dayPlus(last.to, 1), reopen: last.reopen ? last.reopen.split("-") : null, why };
+  const hours = isHours(next?.open) ? next.open : opens > last.to ? last.reopen : "";
+  return { to: dayPlus(opens, -1), opens, reopen: hours ? hours.split("-") : null, why };
 }
 // Several places that are all closed: the first one to open again counts. null if one of them is open
 export function allClosed(list) {
