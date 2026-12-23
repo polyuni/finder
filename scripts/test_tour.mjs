@@ -1,0 +1,636 @@
+// The guided tour (site/tour.js) in a real browser: every step on phones, tablets and desktops, by mouse, by keyboard and with
+// reduced motion, that it leaves everything as it was, and when it comes by itself.
+// Needs Playwright and data in site/data:  node scripts/test_tour.mjs [folder for screenshots]
+// Its parts run at the same time, each in its own browser. ONLY=phone runs the parts with that in their name.
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { extname, join } from "node:path";
+import { execSync } from "node:child_process";
+
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+  ({ chromium } = require("playwright"));
+} catch {
+  ({ chromium } = require(join(execSync("npm root -g").toString().trim(), "playwright")));
+}
+const SITE = new URL("../site/", import.meta.url).pathname,
+  SHOTS = process.argv[2];
+const TYPE = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+};
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  try {
+    const body = await readFile(join(SITE, path.endsWith("/") ? `${path}index.html` : path));
+    res.writeHead(200, { "Content-Type": TYPE[extname(path)] || (path.endsWith("/") ? "text/html" : "text/plain") });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+}).listen(0);
+await new Promise((ok) => server.once("listening", ok));
+const URL0 = `http://localhost:${server.address().port}/`;
+const PHONE = { width: 390, height: 844 },
+  DESKTOP = { width: 1440, height: 900 };
+const problems = [];
+let count = 0;
+
+// Another time for the page: its clock goes on from there
+const clock = (t) =>
+  `{ const Real = Date, ahead = ${t} - Real.now(); globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } }; }`;
+const NOMAP =
+  "HTMLCanvasElement.prototype.getContext = ((real) => function (kind, ...more) { return /webgl/.test(kind) ? null : real.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext);";
+// The map is drawn in software here: a weaker graphics card, as in test_testmode.mjs, keeps that short
+const WEAK = `{
+  const look = HTMLCanvasElement.prototype.getContext, ask = WebGL2RenderingContext.prototype.getParameter;
+  HTMLCanvasElement.prototype.getContext = function (kind, o) { return look.call(this, kind, /webgl/.test(kind) ? { ...o, antialias: false } : o); };
+  WebGL2RenderingContext.prototype.getParameter = function (p) { const v = ask.call(this, p); return p === this.MAX_TEXTURE_SIZE ? Math.min(v, 1024) : v; };
+}`;
+
+/* ---- One page, with what a visitor and this test do on it ---- */
+async function visitor(name, { size = PHONE, still = true, map = true, time = noon } = {}) {
+  const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }),
+    phone = size.width <= 760; // a dead proxy: other sites stay out of it
+  const ctx = await browser.newContext({
+    viewport: size,
+    serviceWorkers: "block",
+    isMobile: phone,
+    hasTouch: phone,
+    deviceScaleFactor: SHOTS ? 1 : 0.5,
+    reducedMotion: still ? "reduce" : "no-preference",
+  });
+  await ctx.addInitScript(map ? WEAK : NOMAP);
+  if (time) await ctx.addInitScript(clock(time));
+  const page = await ctx.newPage(),
+    v = { page, phone, where: name };
+  v.check = (ok, what) => {
+    count++;
+    if (!ok) problems.push(`${v.where}: ${what}`);
+  };
+  page.on("pageerror", (e) => problems.push(`${v.where}: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource|net::ERR|WebGL/i.test(m.text())) problems.push(`${v.where}: ${m.text()}`);
+  });
+  v.size = async (s) => {
+    await page.setViewportSize(s);
+  };
+  // Somebody who knows the app (at is kept), with these settings
+  v.open = async (hash = "#home", store = {}) => {
+    await page.goto(`${URL0}robots.txt`);
+    await page.evaluate(
+      (s) => {
+        localStorage.clear();
+        for (const [k, x] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(x));
+      },
+      { at: "HG", ...store },
+    );
+    await page.goto(`${URL0}?n=${count}${hash}`);
+    await page.waitForFunction(() => document.querySelector("#main")?.firstChild);
+    await page.waitForTimeout(100);
+  };
+  const click = (q) =>
+    page.evaluate((x) => {
+      const e = document.querySelector(x);
+      if (!e) throw new Error(`nothing to click: ${x}`);
+      e.click();
+    }, q);
+  v.press = (a) => click(`#tour [data-a="${a}"]`);
+  v.click = click;
+  v.start = async () => {
+    await click("#menuBtn");
+    await click('#dmenu [data-act="tour"]');
+    await v.done();
+  };
+  v.done = () =>
+    page.waitForFunction(
+      () => {
+        const t = document.querySelector("#tour");
+        return t?.dataset.step && !t.classList.contains("busy");
+      },
+      null,
+      { polling: 30, timeout: 45000 },
+    ); // the software-drawn map is slow
+  v.gone = () => page.waitForFunction(() => !document.querySelector("#tour"), null, { polling: 30, timeout: 8000 });
+  v.step = () => page.evaluate(() => +document.querySelector("#tour")?.dataset.step);
+  v.shot = async (id) => {
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `tour-${name}-${id}.png`) });
+  };
+  v.end = () => browser.close();
+  return v;
+}
+// The next weekday at noon that is no holiday, so that there are counts and menus
+const shut = [...(await readFile(join(SITE, "data/closures.txt"), "utf8").catch(() => "")).matchAll(/^(\S+)\s+(?:(\S+)\s+)?(?:ETH|ALL)\b/gm)].map(
+  ([, a, b = a]) => [a, b],
+);
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const noon = (() => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  while (d.getDay() % 6 === 0 || shut.some(([a, b]) => a <= iso(d) && iso(d) <= b)) d.setDate(d.getDate() + 1);
+  return +d;
+})();
+
+/* ---- What a finished step must look like ---- */
+const OPEN = { 2: "#bsheet.pk", 3: "#sheet[open]", 4: "#bsheet.fs", 6: "#dmenu", 7: "#bsheet.td" };
+const look = (v) =>
+  v.page.evaluate(() => {
+    const n = (e, k) => +e.getAttribute(k),
+      [r, r2] = document.querySelectorAll("#tour .t-ring"),
+      c = document.querySelector("#tour .t-card")?.getBoundingClientRect(),
+      m = document
+        .querySelector("#tour .t-world > .t-ptr")
+        .style.transform.match(/-?[\d.]+/g)
+        .map(Number);
+    const f = [n(r, "x"), n(r, "y"), n(r, "width"), n(r, "height")],
+      hit = document.querySelector("#tour .t-hit"),
+      over = c && Math.min(c.right, f[0] + f[2]) - Math.max(c.left, f[0]) > 1 && Math.min(c.bottom, f[1] + f[3]) - Math.max(c.top, f[1]) > 1;
+    return {
+      f,
+      over,
+      second: +r2.getAttribute("opacity") && [n(r2, "width"), n(r2, "height")],
+      ring: r.getAttribute("opacity"),
+      man: m,
+      text: document.querySelector("#tour .t-k")?.textContent,
+      focus: document.activeElement?.dataset.a,
+      W: innerWidth,
+      H: innerHeight,
+      hit: !hit.hidden && hit.getAttribute("aria-label"),
+      dim: +document.querySelector("#tour .t-shade").getAttribute("opacity"),
+      card: c && [c.left, c.top, c.right, c.bottom],
+    };
+  });
+async function good(v, n, no, of) {
+  const s = await look(v),
+    [x, y, w, h] = s.f;
+  v.check(s.text?.endsWith(`step ${no} of ${of}`), `the text box says "${s.text}"`);
+  v.check(x >= 0 && y >= 0 && x + w <= s.W && y + h <= s.H, `the frame is outside the window: ${s.f}`);
+  v.check(w > 40 && h > 40 && +s.ring === 1, `the frame is only ${Math.round(w)} x ${Math.round(h)}`);
+  v.check(!s.over, `the text box covers the frame: ${s.f} and ${s.card}`);
+  v.check(s.man[0] > 0 && s.man[0] < s.W && s.man[1] > 30 && s.man[1] <= s.H + 6, `he stands outside the window: ${s.man}`);
+  v.check(s.dim > 0.5, "the page isn't dimmed");
+  v.check(s.card[0] >= 0 && s.card[1] >= 0 && s.card[2] <= s.W && s.card[3] <= s.H, `the text box is outside the window: ${s.card}`);
+  v.check(s.focus === "next", `the focus is on ${s.focus}`);
+  if (n > 1) v.check(/^Close the /.test(s.hit), `the button in the frame says "${s.hit}"`);
+  const open = OPEN[n] || (n === 5 && (v.phone ? "#mv:not(.sidehid) .mside" : "#mlist .li.on"));
+  if (open) v.check(await v.page.locator(open).count(), `${open} isn't open`);
+  if (n === 4) {
+    v.check(await v.page.locator('#bsheet .tchip.out[data-tchip="mensaHide:beef"]').count(), "beef isn't left out");
+    v.check(s.second[0] > 90 && s.second[1] > 70, `the frame around the dishes is only ${s.second}`);
+  }
+}
+
+/* ---- The parts ---- */
+const ALL = [1, 2, 3, 4, 5, 6, 7];
+// Every step by keyboard, there and back, and the end card
+async function keyboard(size) {
+  const name = size === PHONE ? "phone, keyboard" : "desktop, keyboard",
+    v = await visitor(name, { size }),
+    key = (k) => v.page.keyboard.press(k);
+  await v.open();
+  await v.start();
+  v.check((await v.page.evaluate(() => document.activeElement.dataset.a)) === "quick", "the focus isn't on the quick tour");
+  await v.shot("welcome");
+  await key("Tab");
+  await key("Enter"); // the full tour
+  for (const n of ALL) {
+    v.where = `${name}, step ${n}`;
+    await v.page.waitForTimeout(60);
+    await v.done();
+    v.check((await v.step()) === n, `it is step ${await v.step()}`);
+    await good(v, n, n, 7);
+    await v.shot(n);
+    if (n < 7) await key("ArrowRight");
+  }
+  // Tab goes round: Skip, Back, Next, the button in the frame, the bars
+  v.where = `${name}, tab`;
+  const seen = new Set();
+  for (let i = 0; i < 11; i++) {
+    await key("Tab");
+    seen.add(
+      await v.page.evaluate(() => {
+        const e = document.activeElement;
+        return e.closest("#tour") ? e.dataset.a + (e.dataset.n || "") : "outside";
+      }),
+    );
+  }
+  v.check(!seen.has("outside") && seen.size === 11, `it reaches ${[...seen]}`);
+  // a swipe on the text box: back, and on again
+  const swipe = async (by) => {
+    const b = await v.page.locator("#tour .t-card h2").boundingBox(),
+      x = b.x + 90,
+      y = b.y + 10;
+    await v.page.mouse.move(x, y);
+    await v.page.mouse.down();
+    await v.page.mouse.move(x + by / 2, y, { steps: 3 });
+    await v.page.mouse.move(x + by, y);
+    await v.page.mouse.up();
+    await v.page.waitForTimeout(60);
+    await v.done();
+  };
+  v.where = `${name}, swipe`;
+  await swipe(80);
+  v.check((await v.step()) === 6, `to the right it goes to ${await v.step()}`);
+  await swipe(-20);
+  v.check((await v.step()) === 6, "a short one changes the step");
+  await swipe(-80);
+  v.check((await v.step()) === 7, `to the left it goes to ${await v.step()}`);
+  v.where = `${name}, end`;
+  await v.page.evaluate(() => document.querySelector("#tour [data-a=next]").focus());
+  await key("Enter");
+  await v.page.waitForTimeout(60);
+  await v.done();
+  v.check((await v.step()) === 8, "no end card");
+  await v.shot("end");
+  await key("ArrowLeft");
+  await v.page.waitForTimeout(60);
+  await v.done();
+  v.check((await v.step()) === 7, "no way back from the end card");
+  await key("Escape");
+  await v.gone();
+  await v.end();
+}
+// The other sizes, without the 3D model (as in a browser that can't show it) and with Animations switched off in the settings.
+// The window changes its size in the middle, too
+async function sizes(name, list) {
+  const v = await visitor(name, { size: list[0], map: false, still: false });
+  for (const s of list) {
+    await v.size(s);
+    v.phone = s.width <= 760;
+    v.where = `${s.width}x${s.height}`;
+    await v.open("#home", { still: true });
+    await v.start();
+    await v.press("start");
+    for (const n of ALL) {
+      v.where = `${s.width}x${s.height}, step ${n}`;
+      await v.page.waitForTimeout(40);
+      await v.done();
+      await good(v, n, n, 7);
+      await v.shot(`${s.width}x${s.height}-${n}`);
+      if (n < 7) await v.press("next");
+    }
+  }
+  v.where = `${name}, turned`;
+  const [a] = list;
+  await v.size({ width: a.height, height: a.width });
+  await v.page.waitForTimeout(400);
+  v.phone = a.height <= 760;
+  await v.done();
+  await good(v, 7, 7, 7);
+  await v.end();
+}
+// With all the motion: the quick tour as it is, on the phone with the real map, where the two meet
+async function motion(size) {
+  const name = size === PHONE ? "phone, motion" : "desktop, motion",
+    map = size === PHONE,
+    v = await visitor(name, { size, still: false, map });
+  await v.open();
+  await v.start();
+  await v.press("quick");
+  let met = false;
+  for (const [i, n] of [1, 4, 5].entries()) {
+    v.where = `${name}, quick ${n}`;
+    await v.page.waitForTimeout(100);
+    v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
+    if (n === 5 && map)
+      met = await v.page.waitForSelector("html.tour-mate #tour .t-fx line", { state: "attached", timeout: 40000 }).then(
+        () => true,
+        () => false,
+      ); // the sparks of the high five
+    await v.done();
+    await v.page.waitForTimeout(500);
+    await good(v, n, i + 1, 3);
+    if (!map && !i)
+      v.check(
+        await v.page.waitForSelector("#tour .t-wig", { timeout: 7000 }).then(
+          () => true,
+          () => false,
+        ),
+        "no reminder after 5 seconds",
+      );
+    if (i < 2) await v.press("next");
+  }
+  if (map) {
+    v.check(met, "no high five");
+    v.check(!(await v.page.locator("html.tour-mate").count()), "the map's own figure is still hidden");
+    await v.press("skip");
+    await v.gone();
+    return v.end();
+  }
+  // the end card, the rest of the steps with Next pressed in the middle of everything, and back
+  v.where = `${name}, end`;
+  await v.press("next");
+  await v.page.waitForTimeout(1200);
+  v.check(await v.page.locator("#tour .t-party").count(), "no party");
+  v.check(/other 4 steps/.test(await v.page.textContent("#tour .t-modal")), "the other steps aren't offered");
+  await v.press("rest");
+  for (const [i, n] of [2, 3, 6, 7].entries()) {
+    v.where = `${name}, early ${n}`;
+    await v.page.waitForTimeout(150 + 420 * i);
+    v.check((await v.step()) === n, `it is step ${await v.step()}`);
+    await v.press("next");
+  }
+  v.where = `${name}, back`;
+  await v.page.waitForTimeout(300);
+  await v.press("start");
+  await v.page.waitForTimeout(700);
+  await v.press("next");
+  await v.page.waitForTimeout(300);
+  await v.press("back");
+  await v.done();
+  await v.page.waitForTimeout(500);
+  const s = await look(v);
+  v.check(s.text.endsWith("step 1 of 7") && !s.over, `after going back: ${s.text}`);
+  await v.page.keyboard.press("Escape");
+  await v.gone();
+  await v.end();
+}
+// Escape at every step, and the button in the frame that closes and opens again
+async function leaving(size) {
+  const name = size === PHONE ? "phone, escape" : "desktop, escape",
+    v = await visitor(name, { size, map: false });
+  await v.open("#mensa");
+  await v.page.evaluate(() => scrollTo(0, 700));
+  const state = () =>
+      v.page.evaluate(() =>
+        [
+          location.hash,
+          Math.round(scrollY),
+          document.querySelectorAll("dialog[open], #bsheet, #dmenu").length,
+          document.documentElement.className,
+          document.querySelectorAll("#main .dc").length,
+        ].join(" "),
+      ),
+    was = await state();
+  for (const n of [0, ...ALL, 8]) {
+    v.where = `${name} at ${n}`;
+    await v.start();
+    if (n) {
+      await v.press("start");
+      await v.page.waitForTimeout(30);
+      if (n > 1) await v.click(`#tour [data-a=go][data-n="${Math.min(n, 7)}"]`);
+      await v.page.waitForTimeout(40);
+      await v.done();
+      if (n === 8) {
+        await v.press("next");
+        await v.page.waitForTimeout(40);
+        await v.done();
+      }
+    }
+    if (n > 1 && n < 8) {
+      await v.press("hit");
+      await v.page.waitForTimeout(80);
+      v.check(/^Open/.test((await look(v)).hit), "the button in the frame doesn't close");
+      if (n % 2) {
+        await v.press("hit");
+        await v.page.waitForTimeout(80);
+        v.check(/^Close/.test((await look(v)).hit), "it doesn't open again");
+      }
+    }
+    await v.page.keyboard.press("Escape");
+    await v.gone();
+    await v.page.waitForTimeout(40);
+    v.check((await state()) === was, `it left ${await state()} instead of ${was}`);
+  }
+  // the browser's own Back ends it, on the page that was before
+  v.where = `${name}, back`;
+  await v.page.evaluate(() => {
+    location.hash = "#rooms";
+  });
+  await v.page.waitForTimeout(100);
+  await v.start();
+  await v.press("start");
+  await v.page.waitForTimeout(60);
+  await v.done();
+  await v.page.evaluate(() => history.back());
+  await v.gone();
+  v.check(/^#mensa 0/.test(await state()), `Back leads to ${await state()}`);
+  await v.end();
+}
+// Somebody with filters, another campus and another day: all of it is back afterwards, and nothing was written meanwhile
+async function untouched(size) {
+  const name = size === PHONE ? "phone, own settings" : "desktop, own settings",
+    v = await visitor(name, { size, map: false });
+  const mine = {
+    theme: "light",
+    uni: "eth",
+    spaceF: { calm: 1 },
+    mensaHide: { pork: -1, beef: 1 },
+    favs: ["space:mine"],
+    at: "CAB",
+    showTrucks: true,
+  };
+  await v.open("#study", mine);
+  await v.click("#todayBtn");
+  await v.click(".tdays [data-act=tdday]:nth-child(2)");
+  await v.click("#tdgo");
+  await v.click(".trh [data-act=campsheet]");
+  await v.click('#bsheet [data-act=pkarea][data-v="ez"]');
+  await v.click("#bsheet .pkx");
+  await v.page.waitForTimeout(700);
+  /* the site scrolls to its popups */ await v.page.evaluate(() => scrollTo(0, 300));
+  const kept = () =>
+    v.page.evaluate(() =>
+      JSON.stringify(
+        Object.entries(localStorage)
+          .filter(([k]) => !/^(tour|addApp)$/.test(k))
+          .sort(),
+      ),
+    );
+  const page = () =>
+    v.page.evaluate(() =>
+      [
+        location.hash,
+        Math.round(scrollY),
+        document.querySelector("#todayL").textContent,
+        document.querySelector(".trh .cmp").textContent,
+        document.querySelector(".fbtn3").textContent,
+        document.querySelector("#main .only")?.textContent.slice(0, 12),
+        document.querySelectorAll("#res .card").length,
+      ].join(" | "),
+    );
+  const stored = await kept(),
+    shown = await page();
+  await v.start();
+  await v.press("start");
+  await v.page.waitForTimeout(40);
+  await v.done();
+  v.check((await v.page.textContent("#todayL")) === "Today", "the tour doesn't show today");
+  v.check(!(await v.page.locator("#main .only").count()), "the tour shows only one university");
+  await v.press("next");
+  await v.page.waitForTimeout(40);
+  await v.done();
+  v.check(/All/.test(await v.page.textContent(".trh .cmp")), "the tour shows one campus");
+  await v.click('#tour [data-a=go][data-n="4"]');
+  await v.page.waitForTimeout(60);
+  await v.done();
+  await good(v, 4, 4, 7);
+  v.check((await kept()) === stored, "the tour wrote to the visitor's settings");
+  await v.press("skip");
+  await v.gone();
+  v.check((await kept()) === stored, "settings changed");
+  v.check((await page()) === shown, `it was "${shown}", now it is "${await page()}"`);
+  // the page closed in the middle of it
+  v.where = `${name}, closed`;
+  await v.start();
+  await v.press("start");
+  await v.page.waitForTimeout(40);
+  await v.click('#tour [data-a=go][data-n="4"]');
+  await v.page.waitForTimeout(60);
+  await v.done();
+  await v.page.goto(`${URL0}robots.txt`);
+  v.check((await kept()) === stored, "settings changed");
+  // the last button leads to the study places, with the visitor's own filters
+  v.where = `${name}, end`;
+  await v.page.goto(`${URL0}#mensa`);
+  await v.page.waitForTimeout(700);
+  await v.start();
+  await v.press("start");
+  await v.page.waitForTimeout(40);
+  await v.click('#tour [data-a=go][data-n="7"]');
+  await v.page.waitForTimeout(40);
+  await v.done();
+  await v.press("next");
+  await v.page.waitForTimeout(40);
+  await v.done();
+  await v.press("find");
+  await v.gone();
+  v.check(
+    /^#study/.test(await v.page.evaluate(() => location.hash)) && /1/.test(await v.page.textContent(".fbtn3")),
+    "the last button doesn't show the study places",
+  );
+  await v.end();
+}
+// When it comes by itself: without test mode, a visitor's real browser
+async function byItself(size) {
+  const name = size === PHONE ? "phone, new" : "desktop, new",
+    v = await visitor(name, { size, map: false, time: 0 }),
+    HALF = 31 * 60e3;
+  const come = async (hash, away) => {
+    // opens the site again, after being away that long
+    await v.page.goto(`${URL0}robots.txt`);
+    await v.page.evaluate((ms) => {
+      const s = JSON.parse(localStorage.getItem("tour") || "null");
+      if (s?.seen && ms) {
+        s.seen -= ms;
+        localStorage.setItem("tour", JSON.stringify(s));
+      }
+    }, away);
+    await v.page.goto(`${URL0}?n=${count}${hash}`);
+    await v.page.waitForFunction(() => document.querySelector("#main")?.firstChild);
+    await v.page.waitForTimeout(1500);
+    return v.page.evaluate(() => !!document.querySelector("#tour[data-step='0']"));
+  };
+  const fresh = async () => {
+    await v.page.goto(`${URL0}robots.txt`);
+    await v.page.evaluate(() => localStorage.clear());
+  };
+  await fresh();
+  v.check(!(await come("#place-3")), "it comes on a link to a place");
+  await fresh();
+  v.check(!(await come("#map-study-HG")), "it comes on a link to the map");
+  await fresh();
+  v.check(await come(""), "it doesn't come for a new visitor");
+  await v.press("done");
+  await v.gone();
+  v.check(!(await come("", 0)), "it comes again after a reload");
+  v.check(!(await come("", HALF)), "it comes on the second visit");
+  await v.page.evaluate(() => localStorage.setItem("addApp", '{"lastClosed":1}'));
+  v.check(await come("", HALF), "it doesn't come on the third visit");
+  v.check(!(await v.page.locator("#bsheet").count()), "the add to phone pop-up is open, too");
+  await v.press("done");
+  await v.gone();
+  v.check(!(await come("", HALF)), "it comes on the fourth visit");
+  v.where = `${name}, started`;
+  await fresh();
+  await come("");
+  await v.press("quick");
+  await v.page.waitForTimeout(60);
+  await v.done();
+  await v.press("skip");
+  await v.gone();
+  for (const i of [2, 3]) v.check(!(await come("", HALF)), `it comes on visit ${i} after it was left on the way`);
+  v.where = `${name}, known`;
+  await fresh();
+  await v.page.evaluate(() => localStorage.setItem("at", '"CAB"'));
+  for (const i of [1, 2, 3]) v.check(!(await come("", HALF)), `it comes on visit ${i} of somebody who knows the app`);
+  // the address: also when it was finished, and the address is clean afterwards
+  v.where = `${name}, #tour`;
+  await v.page.evaluate(() => localStorage.setItem("tour", '{"done":true}'));
+  v.check(await come("#tour", 0), "the address #tour doesn't open it");
+  v.check((await v.page.evaluate(() => location.hash)) === "#home", "the address isn't cleaned");
+  await v.press("done");
+  await v.gone();
+  await v.page.evaluate(() => {
+    location.hash = "#mensa";
+  });
+  await v.page.waitForTimeout(150);
+  await v.page.evaluate(() => {
+    location.hash = "#tour";
+  });
+  await v.page.waitForSelector("#tour .t-modal");
+  v.check((await v.page.evaluate(() => location.hash)) === "#mensa", "the address isn't the one of the page");
+  await v.page.keyboard.press("Escape");
+  await v.gone();
+  // from the settings, which close first
+  v.where = `${name}, settings`;
+  await v.click("#menuBtn");
+  await v.click('#dmenu [data-act="about"]');
+  await v.click('#prefs [data-act="tour"]');
+  await v.page.waitForSelector("#tour .t-modal");
+  v.check((await v.page.evaluate(() => document.querySelectorAll("dialog[open]").length)) === 1, "the settings are still open");
+  await v.page.keyboard.press("Escape");
+  await v.gone();
+  await v.end();
+}
+
+const PARTS = [
+  ["desktop motion", () => motion(DESKTOP)],
+  ["phone motion", () => motion(PHONE)],
+  ["desktop keyboard", () => keyboard(DESKTOP)],
+  ["phone keyboard", () => keyboard(PHONE)],
+  ["phone new", () => byItself(PHONE)],
+  ["desktop new", () => byItself(DESKTOP)],
+  [
+    "sizes small",
+    () =>
+      sizes("small", [
+        { width: 360, height: 640 },
+        { width: 390, height: 664 },
+      ]),
+  ],
+  [
+    "sizes big",
+    () =>
+      sizes("big", [
+        { width: 1024, height: 768 },
+        { width: 768, height: 1024 },
+        { width: 1920, height: 1080 },
+      ]),
+  ],
+  ["phone escape", () => leaving(PHONE)],
+  ["desktop escape", () => leaving(DESKTOP)],
+  ["phone own settings", () => untouched(PHONE)],
+  ["desktop own settings", () => untouched(DESKTOP)],
+].filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY));
+const t0 = Date.now();
+await Promise.all(
+  [0, 1, 2, 3].map(async () => {
+    for (let p; (p = PARTS.shift());) {
+      const t = Date.now();
+      await p[1]().catch((e) => problems.push(`${p[0]}: ${e.message.split("\n")[0]} ${e.stack.match(/test_tour\.mjs:\d+/)?.[0] || ""}`));
+      if (process.env.VERBOSE) console.log(`${p[0]}: ${Math.round((Date.now() - t) / 1000)} s`);
+    }
+  }),
+);
+server.close();
+console.log(problems.length ? [...new Set(problems)].join("\n") : `tour ok: ${count} checks in ${Math.round((Date.now() - t0) / 1000)} s, no errors`);
+process.exit(problems.length ? 1 : 0);

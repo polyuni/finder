@@ -70,6 +70,7 @@ export function initAddApp(ui) {
     if (on !== was) { document.body.classList.toggle("addapp-on", on); ui.changed(); }
   };
   const closed = () => { due = false; if (allowed()) keep({ lastClosed: nowMs() }); paint(); };
+  const later = () => { due = false; if (onPhone()) keep({ lastShown: nowMs() }); }; // something else is shown now: the pop-up waits an hour
   const installed = () => { due = false; keep({ installed: true }); ui.close(); paint(); };
   // The switch in Settings. On again: as on the first visit, so the banner is back at once and no pop-up follows it
   const remind = (on) => { due = false; keep(on ? { off: false, installed: false, lastClosed: 0, lastShown: nowMs() } : { off: true }); paint(); };
@@ -95,5 +96,5 @@ export function initAddApp(ui) {
   addEventListener("appinstalled", installed);
   addEventListener("beforeinstallprompt", () => { if (state().installed) { keep({ installed: false }); paint(); } }); // Chrome only offers it when it isn't installed (any more)
   paint();
-  return { actions, closed, start, reminds, inApp };
+  return { actions, closed, later, start, reminds, inApp };
 }

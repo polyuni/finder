@@ -26,6 +26,15 @@ function addToPhone(app, v) {
   app.ACT.addclose(); appSet("addApp", ADDAPP[v]());
   document.dispatchEvent(new Event("visibilitychange")); // the app looks again, as when it comes back to the front
 }
+// The guided tour keeps what it knows of the visitor; the start page then does what it does for such a visitor.
+// Without a choice here it never comes by itself in test mode (see boot.js)
+const TOUR = {
+  new: () => ({ visits: 1, seen: now(), asked: 0 }),
+  third: () => ({ visits: 3, seen: now(), asked: 1 }),
+  done: () => ({ done: true }),
+  "": () => ({ done: true }),
+};
+function tour(app, v) { appSet("tour", TOUR[v]()); history.replaceState(null, "", "#home"); return "reload"; }
 function saved(app, v) {
   const D = app.data(), KEYS = ["favs", "dishes", "dishesAt", "favsOps", "dishOps"], code = appGet("syncCode", "");
   if (code) raw.del(`test:sync:${code}`);
@@ -101,6 +110,11 @@ export const CONTROLS = [
   { id: "addapp", label: "State", options: [["", "Real"], ["first", "First visit"], ["hour", "Dismissed 1 hour ago"], ["day", "1 day away"], ["installed", "Installed"], ["off", "Reminders switched off"]], then: addToPhone, hint: "Sets the state once, the app goes on from there. Only shown up to 760 px wide." },
   { id: "phone", label: "Phone", options: [["", "Real"], ["iphone", "iPhone"], ["android", "Android"]], then: () => {} },
   { fire: "addnow", label: "Show now", run: (app) => app.ACT.addhow() },
+
+  { group: "Guided tour" },
+  { id: "tour", label: "Tour", options: [["", "Real"], ["new", "New visitor"], ["third", "Said no, third visit"], ["done", "Finished"]], then: tour, hint: "Sets the state once and opens the start page. Real: it doesn’t come by itself in test mode." },
+  { fire: "tournow", label: "Show now", run: (app) => app.ACT.tour() },
+  { fire: "tourreset", label: "Forget the choice", run: (app) => { appSet("tour", TOUR.new()); app.toast("Forgotten: it comes again when the start page opens"); } },
 ];
 
 /* ---- Things to fire ---- */

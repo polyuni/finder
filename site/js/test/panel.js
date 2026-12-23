@@ -52,7 +52,7 @@ const HTML = `<button type="button" id="testbtn" aria-controls="testpanel">TEST<
   </section>`;
 
 const clockText = () => new Date(now()).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const PRIVATE = new Set(["addApp", "recent", "dev", "syncedAt", "favsRev"]); // the app writes these by itself
+const PRIVATE = new Set(["addApp", "tour", "recent", "dev", "syncedAt", "favsRev"]); // the app writes these by itself
 function activeList() {
   const list = CONTROLS.filter((c) => c.id && fake(c.id) != null).map((c) => [c.id, `${c.label}: ${optionsOf(c).find(([v]) => v === valueOf(c))?.[1] || valueOf(c)}`]);
   if (fake("clock")) list.unshift(["clock", `Clock: ${clockText().slice(0, -3)}`]);

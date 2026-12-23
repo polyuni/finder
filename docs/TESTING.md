@@ -99,6 +99,13 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Nothing shown in the installed app | installed | Add to phone: Installed |
 | Reminder switched off | Settings, Phone app | Add to phone: Reminders switched off |
 | Steps for iPhone or Android | phone type | Phone, then Show now |
+| Guided tour: the welcome card comes by itself on the start page | first visit | Guided tour, Tour: New visitor (or Forget the choice, then open the start page) |
+| It comes once more after "Skip" | third visit; a visit is opening the app after 30 minutes away | Guided tour, Tour: Said no, third visit |
+| It never comes by itself again | started, or skipped twice | Guided tour, Tour: Finished |
+| The tour itself | ⋮ menu, Settings (About), or `#tour` in the address | Guided tour, Show now |
+| The tour with everything jumping instead of moving | "reduce motion" on the device, or Animations off | You and your device, Reduce motion |
+| The tour without the menu step, which is left out | no menus today | Data files: Missing, Applies to: Menus, then Guided tour, Show now |
+| Its map step without the high five | no WebGL | You and your device, 3D map: Can't be shown |
 | Every popup (date, location, building, menu, filters, sort, Settings, About, details, rating, heart, map) | a tap | Popups |
 | Short message at the bottom | many actions | Notifications: Short message |
 
@@ -108,7 +115,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - The browser's own questions (location permission, Chrome's install window) and the look of the really installed app.
 - Being offline is only faked for the message; the saved copy (`sw.js`) needs a real disconnect, e.g. airplane mode.
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
-- An open Settings or details window covers the panel: close it first.
+- An open Settings or details window covers the panel, and so does the guided tour: close it first.
 - `wifi-test.html`, the form for closures (`admin/closure.html`) and the workflows (updates with health check and emails, closures) are not part of it.
 
 ## Seasons
@@ -148,6 +155,12 @@ Check all controls for errors (needs Playwright and data in `site/data`):
 node scripts/test_testmode.mjs
 ```
 
+The guided tour has a check of its own: every step on phones, tablets and desktops, by keyboard and with reduced motion, that it leaves everything as it was, and when it comes by itself. About a minute, needs the same.
+
+```bash
+node scripts/test_tour.mjs              # ONLY=phone runs a part of it, a folder as argument gets screenshots
+```
+
 The weather can also be forced without test mode: `?weather=rain` (or `heavy_rain`, `snow`, `fog`, `cloudy`, `clear`) in the address, and [the season](#seasons) with `?season=`; both together work too.
 
 Everything that moves on the map, the street lights and the shelters are checked without a browser: nothing in a wall, in the water, under the ground, on a street it shouldn't be on, or in each other.
@@ -161,7 +174,7 @@ node scripts/check_paths.mjs            # all campuses, about 20 seconds; VERBOS
 The reminder "Test mode still included: remove before release" in the footer and the menu goes away with it.
 
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
-2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file. If you want to keep it, move "Seasons" to the README.
+2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`: delete the line with `js/test/load.js`.
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`.
 5. `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
