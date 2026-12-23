@@ -1925,6 +1925,8 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 .pset .psel select { appearance: none; width: 100%; max-width: none; height: 40px; padding: 0 32px 0 12px; font-weight: 700; }
 .psel .i { position: absolute; right: 10px; top: 12px; width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
 @media (max-width: 360px) {
+  .ask .two small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .week .ticks i:nth-last-child(2) { display: none; }
   .pset .srow { gap: 8px; padding-inline: 12px; }
   .psel { max-width: 45%; }
 }
