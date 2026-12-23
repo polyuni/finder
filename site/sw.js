@@ -16,10 +16,11 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-// Saves a copy, and drops older copies of the same file (code is stamped ?v=<commit>, so each deploy adds a new address)
+// Saves a copy, and drops older copies of the same file (code is stamped ?v=<commit>, so each deploy adds a new address).
+// Without what follows the # in the address: that can be the token of a study buddy's link
 async function save(req, res) {
   const c = await caches.open(CACHE), url = new URL(req.url);
-  await c.put(req, res);
+  await c.put(url.hash ? url.href.slice(0, -url.hash.length) : req, res);
   if (url.search) for (const k of await c.keys()) {
     const u = new URL(k.url);
     if (u.pathname === url.pathname && u.search !== url.search) await c.delete(k);
