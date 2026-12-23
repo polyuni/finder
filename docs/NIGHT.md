@@ -231,6 +231,40 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** `privacy.html`, or the footer, Privacy.
 
+## 10/11: Speed and accessibility
+
+Measured here with a CPU slowed down 4 times; first visits also with a 9 Mbit/s network.
+
+| | Before | After |
+|---|---|---|
+| Sent every minute while the site is open, when nothing is new | 53 KB | 2.4 KB |
+| Work for the device each minute: Home / Study places / Mensa | 624 / 350 / 350 ms | 110 / 126 / 121 ms |
+| Ratings asked from Cloudflare while the site is open | every minute | every 10 minutes |
+| First visit, content visible (Home, Study places) | 1.3 to 1.4 s | 1.1 to 1.3 s |
+| Map opened directly: its files have arrived | 2.7 s | 1.7 s |
+| 3D campus on Home, scrolled out of view | keeps drawing | stands still |
+| Popups and the ⋮ menu by keyboard | focus stays outside | focus goes in, stays in, and comes back |
+
+The first visit is not smaller (2 KB more code), and the map's frame rate while it moves is the same as before.
+
+**Also done**
+- Names for popups, chips and the menu, one main heading per page, a focus ring on the map, nothing too wide at 200 % zoom (map not checked).
+- "Reduce motion" on the device counts again: pages, counters and the map then stand still.
+
+**Decisions**
+- The reaction to "Reduce motion" had been removed on 16 Dec together with map fixes, without a reason in the commit. The plan asks for it, so it is back. Animations in Settings, Map, always wins once it is set by hand.
+
+**Not done, because it would be visible**
+- A smaller shadow map or fewer pixels on phones: probably the biggest gain for the map.
+- At most 60 frames per second on 120 Hz phones.
+
+**Not tested:** real phones, Safari, a real screen reader. The 2.4 KB come from a local server that answers like GitHub Pages should; after each publish the files are sent in full once.
+
+**Your to-dos**
+- If the map stands still on your phone or computer, "Reduce motion" is on there: Settings, Map, Animations turns it back on.
+
+**To check:** `#study`, Tab to Filters, Enter, Tab around, Escape: you are back on Filters.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
