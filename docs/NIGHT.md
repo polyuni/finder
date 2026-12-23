@@ -119,6 +119,34 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** `?season=winter#map`, then zoom in: Hönggerberg near HPT (this one looks at you), Irchel near Y17, Zentrum on the square near GLT.
 
+## 6/11: Guided tour
+
+**Done**
+- The tour from your reference runs over the real pages: all 7 steps, welcome and end card, on phone and desktop. The values in `V` and all texts are identical to the reference (checked by a program), and every step was compared with it side by side.
+- It clicks the real buttons and popups. Everything it changes is thrown away afterwards: filters, campus, day, page and scroll position are as before, even if the page is closed in the middle.
+- It comes by itself only for a new visitor on the start page. "Skip" brings it back once, on the third visit. After it was started, never again.
+- Restart: ⋮ menu, Settings (About), or `#tour` in the address. Escape skips; arrow keys, Tab and swiping work; with reduced motion everything jumps.
+- Nothing is sent anywhere. The tour (24 KB) loads only when it is needed.
+
+**Steps left out**
+- None because of a missing feature. Step 4 is left out on days without menus, steps 1, 2, 3 and 5 if the study places couldn't be loaded. The counts follow.
+- No high five without 3D graphics or with reduced motion.
+
+**Differs from the reference**
+- The map's menu now also has "Weather effects", which the text of step 6 doesn't mention. The text is unchanged.
+- On a desktop, step 5 opens the nearest other building, so that there is a way to show.
+
+**Decisions**
+- People who already use the app don't get the tour by itself, only through the menu.
+- During the tour the pages show all campuses, no filters and "now", so that the texts fit.
+- The add-to-phone pop-up waits an hour if the tour came first.
+
+**Not tested:** Safari, Firefox and real phones. The map is drawn in software here, so I can't say how smooth step 5 is.
+
+**Your to-dos:** try the full tour once on an iPhone and an Android phone, mainly steps 4 and 5.
+
+**To check:** `#tour` in the address. To see it come by itself: `?test=1`, Guided tour, Tour: New visitor (your own browser has saved data, so it won't come by itself there).
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.
