@@ -196,4 +196,42 @@ assert.equal(kv.all.size, 0); assert.equal(kv.cost(), "0+0");
   }
   for (const path of ["/", "/buddy", "/favs/new", "/nothing"]) assert.deepEqual((await call("GET", path)).json, { error: "unknown path or invalid code" });
 }
+
+/* ---- The site's side (site/js/buddy/service.js) with this same Worker, and the switch (site/buddy.js) ---- */
+{
+  const kept = new Map(), asked = []; let down = false;
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: (k) => { kept.delete(k); } };
+  globalThis.fetch = async (url, { method = "GET", headers = {}, body } = {}) => {
+    asked.push(url); if (down) throw new TypeError("Failed to fetch");
+    return worker.fetch(new Request(url, { method, headers: { ...headers, Origin: SITE }, body }), { FAVS: kv });
+  };
+  const at = (hash) => { globalThis.location = new URL(`${SITE}/finder/?x=1${hash}`); };
+  globalThis.history = { state: null, replaceState: (_, __, hash) => at(hash) };
+  let changed; globalThis.addEventListener = (what, f) => { if (what === "hashchange") changed = f; };
+
+  // switched off: the token goes out of the address, nothing is kept or asked
+  const T = "a1".repeat(16);
+  at(`#buddy=${T}`); const { startBuddy, buddyOn } = await import("../site/buddy.js"); assert.equal(location.hash, "#home");
+  if (!buddyOn()) assert.equal(await startBuddy({}), null);
+  at(`#buddy=${T}&x`); changed(); assert.equal(location.hash, "#home"); at("#study"); changed(); assert.equal(location.hash, "#study");
+  assert.equal(kept.size, 0); assert.equal(asked.length, 0);
+
+  const s = await import("../site/js/buddy/service.js"), gone = (p) => p.then(() => "fine", (e) => e.gone);
+  await s.create("Kim"); const { write, view } = s.me();
+  assert.equal(s.linkOf(view), `${SITE}/finder/#buddy=${view}`); assert.ok(!s.linkOf(view).includes(write)); assert.ok(s.phoneAddress("?left=hg").endsWith(`/buddy/${write}/place?left=hg`));
+  assert.equal((await s.place("hg")).zone, "hg"); assert.equal((await s.look(view)).zone, "hg");
+  await s.pause(true); assert.equal(s.me().pause, true); assert.equal((await s.look(view)).zone, null); await s.pause(false);
+  await s.rotate(); assert.equal(s.me().write, write); assert.equal(await gone(s.look(view)), true); assert.equal((await s.look(s.me().view)).name, "Kim");
+  // friends: named once their name is known, dropped alone
+  s.addFriend(view); s.addFriend(T); s.nameFriend(T, "Alex"); assert.deepEqual(s.friends().map((f) => f.name), ["", "Alex"]); s.dropFriend(view); assert.deepEqual(s.friends().map((f) => f.view), [T]);
+  // nothing is forgotten as long as the service may still have it
+  down = true; await assert.rejects(s.erase()); assert.ok(s.me()); down = false;
+  await s.erase(); assert.equal(s.me(), null); assert.equal(kv.ofBuddy().length, 0);
+  // "not found" for a brand-new link can mean "not yet": only later is it believed
+  await s.create("Kim"); kv.all.clear(); assert.equal(await gone(s.place("hg")), false); await assert.rejects(s.erase()); assert.ok(s.me());
+  later(6 * 60e3); assert.equal(await gone(s.place("hg")), true); await s.erase(); assert.equal(s.me(), null);
+  // a service from before these routes: its answer isn't taken for an erased link
+  globalThis.fetch = async () => new Response('{"error":"unknown path or invalid code"}', { status: 404 }); assert.equal(await gone(s.look(T)), false);
+  assert.ok(asked.every((u) => new URL(u).pathname.startsWith("/buddy/")));
+}
 console.log("buddy ok");
