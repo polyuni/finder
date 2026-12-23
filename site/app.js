@@ -14,6 +14,7 @@ import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 import { startBuddy } from "./buddy.js";
 import { keepFocus, moveInMenu, stayInside, trace } from "./focus.js";
+import { asItWas, loadAhead, openWay, photosIn, smaller, startPhotos } from "./photos.js";
 
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
@@ -92,7 +93,7 @@ const weekData = (days) => {
   const menus = days.map((date) => plan.menu(date));
   D.dishes = menus.flatMap(({ list, predicted }, k) => list.filter((d) => MI[d.m] != null).map((d) => ({
     id: dishNo(`${d.date}|${d.m}|${d.meal}|${d.line}|${d.name}`), i: k, m: MI[d.m], l: d.line || "", n: d.name,
-    d: (d.desc || "").replace(/\s*\|\s*/g, ", "), p: d.p, v: d.veg || 0, pic: d.img || "", w: d.per || "", meal: d.meal || "lunch",
+    d: (d.desc || "").replace(/\s*\|\s*/g, ", "), p: d.p, v: d.veg || 0, pic: smaller(d.img), w: d.per || "", meal: d.meal || "lunch",
     key: d.key, raw: d, tags: mensa.dietTags(d), pred: predicted,
   })));
   // for each day of the week: its hours, null while it is closed, the closure, and are the menus of that week out?
@@ -303,7 +304,7 @@ motion.addEventListener("change", () => {
 });
 const seen = new IntersectionObserver((L) => { for (const e of L) if (e.isIntersecting) { seen.unobserve(e.target); if (e.target.dataset.n) countUp(e.target); else e.target.classList.add("in"); } }, { threshold: .2 });
 const countUp = (e) => { const n = +e.dataset.n; if (calm.matches || n < 3) return; const t0 = performance.now(), f = (t) => { const k = Math.min(1, (t - t0) / 800); e.textContent = Math.round(n * (1 - (1 - k) ** 3)); if (k < 1 && e.isConnected) requestAnimationFrame(f); }; requestAnimationFrame(f); };
-const watch = (root, still) => { for (const m of $$(".meter", root)) still ? m.classList.add("in") : seen.observe(m); if (!still) $$("[data-n]:not(.stars)", root).forEach((e) => seen.observe(e)); };
+const watch = (root, still) => { photosIn(root); for (const m of $$(".meter", root)) still ? m.classList.add("in") : seen.observe(m); if (!still) $$("[data-n]:not(.stars)", root).forEach((e) => seen.observe(e)); };
 const glide = (q, fn) => { if (calm.matches) return fn(); const was = new Map($$(q).map((e) => [e.dataset.id, e.getBoundingClientRect()])); fn(); for (const e of $$(q)) { const a = was.get(e.dataset.id), b = e.getBoundingClientRect(); if (b.top > innerHeight + 300 || b.bottom < -300) continue; if (!a) e.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "cubic-bezier(.2,.8,.2,1)" }); else if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 1) e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" }); } };
 
 /* ---- Filters: a button that opens the choices; each tag is tapped once for "only these", twice for "not these" ---- */
@@ -1408,7 +1409,7 @@ const scopeBox = (raw, field, pick, v) => {
   const m = RAW.menus.mensas[raw.m] || {}, mine = mensa.mineFor(raw, RAW.menus), fav = field === "fav", kept = fav ? mine.fav : mine.r, off = !fav && !v;
   const loc = `${m.name || ""}${m.building ? `, ${(m.uni || uniOf(m.building)) === "uzh" ? "UZH" : "ETH"} ${m.building}` : ""}`;
   return `<div class="scin"><button class="schx" type="button" data-act="close" aria-label="Close">${ic("x")}</button>
-    <div class="sch"><span class="scp">${raw.img ? `<img src="${esc(raw.img)}" alt="" width="72" height="72">` : ic("fork")}</span><div class="st"><h2 id="scopeTitle">${esc(raw.name)}</h2><p class="scl">${esc(loc)}</p></div>${fav ? `<span class="sch1${pick ? " on" : ""}">${ic("heart")}</span>` : ""}</div>
+    <div class="sch"><span class="scp">${raw.img ? `<img src="${esc(smaller(raw.img))}" alt="" width="72" height="72">` : ic("fork")}</span><div class="st"><h2 id="scopeTitle">${esc(raw.name)}</h2><p class="scl">${esc(loc)}</p></div>${fav ? `<span class="sch1${pick ? " on" : ""}">${ic("heart")}</span>` : ""}</div>
     ${fav ? "" : scopeStars(v)}
     ${scopeOpt("here", "pin", `Only at ${esc(m.name || mine.at)}`, "This dish here, nowhere else", pick === "here", off)}${scopeOpt("all", fav ? "heart" : "star", "At every mensa", "Wherever it is on, also under a similar name", pick === "all", off)}
     ${kept || pick ? `<div class="scft">${kept ? `<button type="button" class="scrm" data-scope="remove">${ic("trash")}Remove</button>` : ""}<button type="button" class="scok" data-scope="save"${pick && !off ? "" : " disabled"}>Save</button></div>` : ""}</div>`;
@@ -1457,9 +1458,11 @@ $("#tabs").innerHTML = `<i class="pill"></i>` + TABS.map(([k, i, n, s]) => `<a h
 const pill = () => { const a = $("#tabs a[aria-current]"), p = $(".pill"); p.style.opacity = a ? 1 : 0; if (a) { p.style.width = `${a.offsetWidth}px`; p.style.transform = `translateX(${a.offsetLeft}px)`; } };
 const PICS = { home: "home", study: "study", rooms: "rooms", mensa: "mensa", trends: "study", predict: "home", lab: "rooms", saved: "home" };
 const pics = $("#pics"); pics.innerHTML = Object.keys(PICS).map((k) => `<img data-pic="${k}" alt="">`).join("");
-const loadPic = (k) => { const im = $(`[data-pic="${k}"]`); if (im && !im.src) im.src = `img/h/${PICS[k]}-s.webp`; };
-// the 3 plates at the top right: the meal being served now (lunch until 15:00, then dinner); a favourite dish served today comes first, with a small heart
-const bubbles = () => { const meal = NOW < 900 ? "lunch" : "dinner", F = RAW.menus ? D.dishes.filter((d) => d.i === S.md && d.pic && me(d).fav) : [], P = [...F, ...plates(S.md, meal)].filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 3); $("#plates").innerHTML = P.map((d) => `<span class="pl"><img src="${esc(d.pic)}" alt="" title="${esc(d.n)}">${me(d).fav ? `<i class="hf">${ic("heart")}</i>` : ""}</span>`).join(""); $("#plates").hidden = P.length < 3; };
+const heroPic = (name) => `img/h/${name}-s.webp`;
+const loadPic = (k) => { const im = $(`[data-pic="${k}"]`); if (im && !im.src) im.src = heroPic(PICS[k]); };
+// the 3 plates at the top right: the meal being served now (lunch until 15:00, then dinner); a favourite dish served today comes first, with a small heart.
+// Only a wide screen shows them, on Mensa: elsewhere "lazy" keeps their photos from being loaded
+const bubbles = () => { const meal = NOW < 900 ? "lunch" : "dinner", F = RAW.menus ? D.dishes.filter((d) => d.i === S.md && d.pic && me(d).fav) : [], P = [...F, ...plates(S.md, meal)].filter((d, i, A) => A.findIndex((x) => x.n === d.n) === i).slice(0, 3); $("#plates").innerHTML = P.map((d) => `<span class="pl"><img src="${esc(d.pic)}" alt="" title="${esc(d.n)}" loading="lazy">${me(d).fav ? `<i class="hf">${ic("heart")}</i>` : ""}</span>`).join(""); $("#plates").hidden = P.length < 3; };
 const closeMenu = () => {
   const m = $("#dmenu"), b = $("#menuBtn"); b?.setAttribute("aria-expanded", "false"); if (!m) return;
   if (m.contains(document.activeElement)) b.focus({ preventScroll: true });
@@ -1750,8 +1753,8 @@ document.addEventListener("change", (e) => {
 const atLabel = () => { $("#at b").textContent = bname(S.at); };
 const moveTo = (b, geo) => { S.at = b; atLabel(); if (!hits.hidden) showHits(); if (!geo) store.set("at", b); if (!geo) S.geo = null; head(); if (S.tab === "map") { S.mapc = D.b[b].c; S.mapb = null; } bubbles(); render(S.tab === "map" ? undefined : "-", `Walking times from ${bname(b)}`); };
 addEventListener("resize", () => { pill(); if (S.tab === "map") { sizeMap(); force3 = 1; } }); document.fonts.ready.then(pill);
-// a photo that doesn't load: its fallback (the model of the building), else nothing
-document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else if (t.closest(".dc .ph, .dp, .dd .xph")) t.outerHTML = noPic; else if (t.closest(".hits")) t.outerHTML = `<span class="ic">${ic("fork")}</span>`; else if (t.closest(".scp")) t.outerHTML = ic("fork"); else t.style.visibility = "hidden"; }, true);
+// a photo that doesn't load: a dish's as it was before it was made smaller, else its fallback (the model of the building), else nothing
+document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !== "IMG") return; if (asItWas(t.src)) t.src = asItWas(t.src); else if (t.dataset.fb) { t.src = t.dataset.fb; delete t.dataset.fb; } else if (t.closest(".osm2")) t.closest(".osm2").classList.add("off"); else if (t.closest(".dc .ph, .dp, .dd .xph")) t.outerHTML = noPic; else if (t.closest(".hits")) t.outerHTML = `<span class="ic">${ic("fork")}</span>`; else if (t.closest(".scp")) t.outerHTML = ic("fork"); else t.style.visibility = "hidden"; }, true);
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
 const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
@@ -1871,6 +1874,24 @@ const visitTour = () => {
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) lookAway(); else visitTour(); });
 
+/* ---- Photos (photos.js) ---- */
+// Loaded ahead: what Study places and Mensa show first, then the pictures at the top of the pages
+const firstPhotos = (tab) => {
+  const page = document.createElement("template");
+  page.innerHTML = R[tab](); // in a template nothing is loaded yet
+  return $$("img", page.content).slice(0, innerWidth < 760 ? 8 : 12).map((im) => im.getAttribute("src"));
+};
+const photosAhead = () => [
+  ...["study", "mensa"].filter((tab) => tab !== S.tab).flatMap(firstPhotos),
+  ...new Set(Object.values(PICS).map(heroPic)),
+];
+// The servers of the photos the page starts with
+const photoServers = () => {
+  const page = location.hash.slice(1);
+  if (/^(mensa|dish)/.test(page)) return ["https://idapps.ethz.ch", "https://app.food2050.ch"];
+  return /^(home|study|place|$)/.test(page) ? [ETH] : [];
+};
+
 /* ---- Start ---- */
 // The page opens on the map: its files come together with the data, not after it
 const mapFirst = () => {
@@ -1879,7 +1900,7 @@ const mapFirst = () => {
   Promise.all([script("vendor/three.min.js"), import("./map3d.js"), script(`img/model/${LAND[campus]}.js`)]).catch(() => { /* the map says so itself */ });
 };
 (async () => {
-  mapFirst();
+  mapFirst(); openWay(photoServers()); startPhotos();
   await load(); index(); if (!D.b[S.at]) S.at = "HG"; atLabel(); S.mapc = D.b[S.at]?.c || "Zentrum"; bubbles(); badge(); stale(); read(); visitTour(); addApp.start(); useBuddy().catch((e) => console.warn(e));
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
@@ -1888,6 +1909,7 @@ const mapFirst = () => {
   if (store.get("geoOk", false) && navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(true); }).catch(() => {});
   setInterval(() => { if (!document.hidden && !store.trial) refresh(); }, 60e3); // the tour isn't disturbed
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (await loadAhead(photosAhead)) Object.keys(PICS).forEach(loadPic);
 })();
 
 document.addEventListener("input", (e) => { if (e.target.id !== "pksearch") return; const q = e.target.value.trim().toLowerCase(); let n = 0; for (const x of $$("#pkgrid button")) { const ok = q ? x.dataset.q.includes(q) : x.dataset.here === "true"; x.hidden = !ok; n += ok; } const p = $("#pkn"); if (p) p.textContent = pkCount(n); });

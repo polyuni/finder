@@ -96,6 +96,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "Location not allowed", "can't share your location" | refused, or not supported | Location: Denied, Not supported |
 | Home base used instead | more than 700 m from any building | Location: Shared, far from campus |
 | Bell, "You're offline" | no connection | Connection: Offline |
+| Only the photos in view are loaded: nothing further down, nothing ahead for the other pages (to see in the browser's network tools) | data saver, a very slow connection | Connection: Data saver, Very slow |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
 | Study buddy (switched off, `BUDDY` in `site/buddy.js`): "Kim is at CAB or LFW" on Home and Study places, a violet label on the map | a friend's link was opened | Study buddy: On, a friend is at a library |
@@ -129,6 +130,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - The layout: phone or desktop follows the real window width, so the add-to-phone parts need a window up to 760 px wide.
 - The browser's own questions (location permission, Chrome's install window) and the look of the really installed app.
 - Being offline is only faked for the message; the saved copy (`sw.js`) needs a real disconnect, e.g. airplane mode.
+- The photos kept on the device (`sw.js`) follow the real month, whatever the clock here says. To see them load as on a first visit: "Delete everything on this device" on the privacy page.
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
 - The study buddy's automations on a real phone, and a link on another device: here everything is answered on this one.
 - An open Settings or details window covers the panel, and so does the guided tour: close it first.

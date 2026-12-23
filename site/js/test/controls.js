@@ -73,7 +73,7 @@ function studyBuddy(app, v) {
 // Refused: ask right away, so that the message shows. Anything else starts with the page.
 const located = (app, v) => { if (!["denied", "unsupported"].includes(v)) return "reload"; app.S.geo = null; app.ACT.locate(); };
 const trucks = (app, v) => { if (v) appSet("showTrucks", true); else appReal("showTrucks"); return "data"; };
-const connection = () => { dispatchEvent(new Event(navigator.onLine ? "online" : "offline")); };
+const connection = (app, v) => { if (["saver", "slow"].includes(v)) return "reload"; dispatchEvent(new Event(navigator.onLine ? "online" : "offline")); };
 const placesToBe = (app) => {
   const B = app.data().b, name = (b) => B[b].n ? `${b}, ${B[b].n}` : b;
   return [["", "Real"], ["denied", "Denied"], ["unsupported", "Not supported by the browser"], ["far", "Shared, far from campus"],
@@ -107,7 +107,7 @@ export const CONTROLS = [
 
   { group: "You and your device" },
   { id: "location", label: "Location", options: placesToBe, then: located },
-  { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"]], then: connection },
+  { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"], ["saver", "Data saver"], ["slow", "Very slow (2G)"]], then: connection },
   { id: "saved", label: "Saved (♥)", options: [["", "Real"], ["none", "Nothing saved"], ["some", "Some places and dishes"]], then: saved },
   { id: "sync", label: "Sync", options: [["", "Real"], ["off", "Not connected"], ["on", "Connected, with changes"], ["down", "Service can’t be reached"]], then: syncState },
   { id: "buddy", label: "Study buddy", options: [["", "Real"], ["on", "On"], ["friend", "On, a friend is at a library"], ["paused", "On, the friend has paused"]], then: studyBuddy, hint: "Real: switched off for now. Settings, Study buddy; links made here only work here." },

@@ -66,6 +66,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
+                      photos.js: the photos: smaller ones, what is in view first, at hand on the next page, loaded ahead
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       privacy.html (privacy.js, privacy.css): the privacy page
@@ -78,7 +79,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
 site/vendor/          MapLibre GL JS 4.7.1, CSP build (BSD-3-Clause, licenses/)
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_testmode.mjs, test_tour.mjs, check_paths.mjs
+scripts/              fetch_live.sh, fetch_uzh_live.py, fetch_menus.py, fetch_foodtrucks.py, fetch_weather.py, forecast.py, certainty.py, trends.py, periods.txt, special_days.txt, closures.txt, uzh_holidays.txt, closures.py, draft_closures.py, auto_closures.py, closure_issue.py, closure_pr.sh, exam_hours.txt, scrape_rooms.py, extra_rooms.txt, update.sh, test_logic.mjs, test_stats.py, test_uzh.py, test_forecast.py, test_certainty.py, test_closures.py, test_draft_closures.py, test_auto_closures.py, test_closure_workflows.py, test_menus.py, test_foodtrucks.py, test_weather.py, test_photos.mjs, test_testmode.mjs, test_tour.mjs, check_paths.mjs
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -175,12 +176,20 @@ What the page shows, from top to bottom:
 
 **Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data is always asked for, and only sent again when it has changed.
 
+**Photos** (`site/photos.js`, `site/sw.js`): the photos of study places and dishes come from ETH's and the mensas' servers.
+
+- **Small:** UZH's kitchens upload photos of up to 8 MB. The site asks FOOD2050's own image service (`app.food2050.ch/_next/image`) for them 750 px wide on a phone and 1080 px elsewhere, about 10 to 50 KB. If that service doesn't answer, the full photo is loaded. ETH's two servers have one size only.
+- **Order:** what is in view first, then what is just below, three at a time. When nothing else is loading, the first photos of Study places and Mensa and the pictures at the top of the pages come ahead: not with data saver, not on a very slow connection, and not after a photo that took more than 4 seconds.
+- **At hand:** the last 60 pictures stay in memory, so switching between the pages loads nothing again.
+- **Kept on the device:** `sw.js` keeps them in a copy of their own (`rf-photos-` and the month), which a new version of the site doesn't touch: at most 90 study places, 40 dishes of ETH, 40 of UZH and 10 in full size, the oldest go first. A photo from last month is shown once more while it is fetched again; older ones are deleted.
+- **Storage:** ETH's study places and FOOD2050 don't allow the site to read their answers (no CORS). Chrome counts 7 to 9 MB for each such photo against the site's limit (up to 60 % of the disk), WebKit, Safari's engine, only about 0.1 MB more than it has. If there is no room, the photos go first.
+
 ## Privacy page
 
 `site/privacy.html` (footer, and Settings, About) says what is kept, where, for how long and how to delete it: on the device, on the sync service, and which other servers a browser asks. Change it, and its date, together with the code:
 
 - **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and the offline copy.
-- **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". Nothing checks that.
+- **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". `scripts/test_photos.mjs` checks that for the photos `sw.js` keeps; nothing checks the rest.
 - The parts with `data-buddy` show only while the study buddy is switched on.
 - **Before release:** replace the placeholder under "Contact". People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace.
 
@@ -245,6 +254,7 @@ python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
+node scripts/test_photos.mjs             # smaller photos, and the photos kept on the device
 node scripts/check_paths.mjs             # 3D map: nothing drives or walks through walls, water, the ground or each other
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers

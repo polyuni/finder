@@ -32,7 +32,7 @@ From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with 
    ```
    Worked: `grep Content-Security deploy/docker-web/Caddyfile` shows four `sha256-…` and an address ending in `workers.dev`, and `git diff --summary` lists `mode change` for `scripts/*.sh`. (The installer makes these scripts executable. If git doesn't know that, the first `git pull` that touches one of them stops.) Commit and merge.
 
-   From then on: whoever changes an inline `<script>` or `on…="…"` in the pages also puts the new hash from `python3 -I deploy/csp.py site` into the Caddyfile. `deploy/build.sh` stops if one is missing. A new host for pictures goes into `img-src` and on `site/privacy.html`.
+   From then on: whoever changes an inline `<script>` or `on…="…"` in the pages also puts the new hash from `python3 -I deploy/csp.py site` into the Caddyfile. `deploy/build.sh` stops if one is missing. A new host for pictures goes into `img-src` and on `site/privacy.html`; if `site/sw.js` keeps its photos (`PHOTO_SITES`), into `connect-src` too.
 
 2. **The sync service accepts both addresses.**
    ```bash
@@ -291,10 +291,10 @@ index a9e00bb..2229d8d 100644
  		# everything is small: re-check on every visit so a deploy or new data shows immediately
  		header Cache-Control "no-cache"
 -		# connect-src: (the old 2D map that loaded OpenFreeMap tiles is gone)
-+		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json, spaces.json; connect-src: SYNC_URL in site/sync.js
++		# script-src: the hashes are deploy/csp.py's; img-src: menus.json, foodtrucks.json, spaces.json, site/photos.js; connect-src: SYNC_URL in site/sync.js, PHOTO_SITES in site/sw.js
  		header {
 -			Content-Security-Policy "default-src 'self'; img-src 'self' https://ethz.ch data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org"
-+			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL"
++			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com https://www.food-trucks-deutschland.de https://s3.eu-central-1.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-hashes' HASHES; connect-src 'self' SYNC_URL https://ethz.ch https://idapps.ethz.ch https://app.food2050.ch https://storage.googleapis.com"
  			X-Content-Type-Options nosniff
  			Referrer-Policy strict-origin-when-cross-origin
  			X-Frame-Options SAMEORIGIN
@@ -619,7 +619,7 @@ index 0000000..cfad93b
 +document.getElementById("sync").hidden = !code;
 +(async () => {
 +  // the offline copy of the old site goes; saved places stay in this browser
-+  try { await (await navigator.serviceWorker?.getRegistration())?.unregister(); await caches.delete("rf-v1"); } catch { /* none */ }
++  try { await (await navigator.serviceWorker?.getRegistration())?.unregister(); for (const name of await caches.keys()) if (name.startsWith("rf-")) await caches.delete(name); } catch { /* none */ }
 +  if (!code) location.replace(to);
 +})();
 +</script>
@@ -637,7 +637,7 @@ index d195185..dddf76a 100644
 +      <dt>This site’s own server</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. It runs on a rented machine at HOSTER, COUNTRY. It keeps no list of visits. Only when something fails, the error can stay in its log for a while, with the IP address.</dd>
        <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings, on every visit and every 10 minutes while it is open, and what you sync or rate. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
        <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
-       <dt>Google</dt><dd>Photos of dishes at other mensas <span>storage.googleapis.com</span></dd>
+       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
 @@ -127,7 +127,7 @@ setLook();
  
    <section class="panel">
