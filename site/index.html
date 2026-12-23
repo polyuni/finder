@@ -23,6 +23,19 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="style.css">
 <script src="js/test/load.js"></script><!-- TEST MODE: remove before release (docs/TESTING.md) -->
+<!-- what app.js imports, asked for at once instead of one after the other (scripts/test_logic.mjs compares) -->
+<link rel="modulepreload" href="logic.js">
+<link rel="modulepreload" href="clock.js">
+<link rel="modulepreload" href="seasons.js">
+<link rel="modulepreload" href="sun.js">
+<link rel="modulepreload" href="weather.js">
+<link rel="modulepreload" href="mensa.js">
+<link rel="modulepreload" href="sync.js">
+<link rel="modulepreload" href="profiles.js">
+<link rel="modulepreload" href="addapp.js">
+<link rel="modulepreload" href="tour-due.js">
+<link rel="modulepreload" href="buddy.js">
+<link rel="modulepreload" href="focus.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>

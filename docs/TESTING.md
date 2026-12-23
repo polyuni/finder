@@ -97,7 +97,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Weather effects switched off | Settings, Map; off by itself with "reduce motion" | 3D map, Weather effects |
 | Exam mode switched on or off by hand | Settings, Appearance | Exam mode: On, Off |
 | Season effects switched off: the normal green map | Settings, Map | 3D map, Season effects |
-| Season in colors only, nothing falling | "reduce motion" on the device | You and your device, Reduce motion |
+| Season in colors only, nothing falling; the pages and the map stand still | "reduce motion" on the device, Animations never set by hand | You and your device, Reduce motion |
 | The map without street lights, platforms and shelters, vehicles, people, boats, petals and leaves, or snowmen and Christmas trees, on every campus | | 3D map, Leave out |
 | Banner on Home, strip on Classrooms and Map | first visits, phone | Add to phone: First visit |
 | Pop-up an hour after closing it, after a day away | last visit, last closed | Add to phone: Dismissed 1 hour ago, 1 day away |
