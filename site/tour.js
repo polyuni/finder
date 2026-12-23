@@ -298,8 +298,10 @@ class Stage {
   stand(to) {
     const s = this.cs, b = this.box(to), tall = this.ph ? 56 : 74, t = s?.pop && to === s.s ? this.tp(s)[0] : null;
     if (s?.pre?.st && to === s.pre.s) return s.pre.st(b); if (s?.end && to === s.s) return s.end(b);
-    if (b[1] < tall) return [b[0] - 26, b[1] + b[3]];
-    return [b[2] < 100 ? b[0] + b[2] / 2 : t !== null && t > b[0] + b[2] / 2 ? b[0] + 34 : b[0] + b[2] - 34, b[1] + 2];
+    const c = this.ph && this.cb, under = c && c[1] < b[1] && b[1] - c[1] - c[3] < tall - 12; // no room above it, under the text box: on the lower line, inside
+    if (under) return [b[0] + b[2] - 34, b[1] + b[3] - 4];
+    if (b[1] < tall && b[0] > 40) return [b[0] - 26, b[1] + b[3]];
+    return [b[2] < 100 ? b[0] + b[2] / 2 : t !== null && t > b[0] + b[2] / 2 ? b[0] + 34 : b[0] + b[2] - 34, Math.max(b[1] + 2, tall)];
   }
   chip(a) { const b = this.box(spot(a.q, 0, 16)); return { b, p: [b[0] + b[2] * .54, b[1] + b[3] * .68] }; }
   beside(a) { const { b } = this.chip(a); return [b[0] + b[2] + (this.ph ? 26 : 34), b[1] + b[3] + 2]; }
@@ -449,7 +451,8 @@ class Stage {
   }
   popMs(s) { return V.popOpen * (s.drag ? 1.5 : s.pop.k === "pop" ? 1 : 1.2); }
   open(s) {
-    const was = s.drag && $(s.pop.q)?.getBoundingClientRect(); s.pop.q === "#sheet" ? this.ui.open($("a[href^='#']", find(s.b.q[0]))) : find(s.tp || s.b.q[0])?.click();
+    const was = s.drag && $(s.pop.q)?.getBoundingClientRect(), b = find(s.tp || s.b.q[0]);
+    if (s.pop.k === "expand") $("[data-pin]", b)?.click(); else if (s.pop.q === "#sheet") this.ui.open($("a[href^='#']", b)); else b?.click();
     this.raise(); const e = this.pe = $(s.pop.q); this.ps = s; this.down = 0; if (!e) return null; this.isOpen = true;
     const r = e.getBoundingClientRect(); this.far = s.drag ? was.top - r.top : s.pop.k === "side" ? r.width + 30 : r.height + 34;
     if (s.pop.half) this.down = this.halfway(s, r);
@@ -485,11 +488,16 @@ class Stage {
       this.tw(ms, (p) => p, (p) => { u.transform = `scaleX(${p})`; }); const g = $("svg", e).style; this.tw(420, (p) => p, (p) => { g.transform = `scale(${1 + .35 * arc(p)})`; });
     });
   }
+  // Step 4 on small phones: the page scrolls a little further, so that enough of the dishes shows between text box and sheet
+  dishesUp(s) {
+    const top = dishes()[0]?.getBoundingClientRect().top, low = this.cb[1] + this.cb[3], pop = this.box(s.s)[1]; if (!top) return null;
+    return this.scrollTo(clamp(scrollY + clamp(170 - (pop - 6 - top + 11), 0, Math.max(0, top - low - 17)), 0, this.maxY()));
+  }
   // The dishes that the filter changes: the first row, as far as the popup leaves it free
   listBox(s) {
     const L = dishes().map((e) => e.getBoundingClientRect()), a = L[0], pop = this.box(s.s); if (!a) return null; const pad = this.ph ? 11 : 10;
     if (this.ph) { const y = Math.max(a.top - pad, this.cb[1] + this.cb[3] + 6); return [8, y, this.W0 - 16, Math.max(40, pop[1] - 6 - y), s.list]; }
-    const row = L.filter((r) => Math.abs(r.top - a.top) < 4 && r.right + pad < pop[0]), right = Math.max(...row.map((r) => r.right), a.left + 60) + pad;
+    const row = L.filter((r) => Math.abs(r.top - a.top) < 4 && r.right + pad < pop[0]), right = row.length ? Math.max(...row.map((r) => r.right)) + pad : pop[0] - 8;
     return this.cut([a.left - pad, a.top - pad, right - a.left + pad, 322, s.list]);
   }
   async doActs(s) {
@@ -512,6 +520,11 @@ class Stage {
       L.forEach((l, i) => { const a = i * Math.PI / 5, r0 = (13 + 26 * p) * u, r1 = (19 + 38 * p) * u; l.setAttribute("x1", x + Math.cos(a) * r0); l.setAttribute("y1", y + Math.sin(a) * r0); l.setAttribute("x2", x + Math.cos(a) * r1); l.setAttribute("y2", y + Math.sin(a) * r1); });
       B.setAttribute("transform", `translate(${x} ${y}) scale(${(1.2 + .9 * p) * u * z}) rotate(${40 * p})`); g.setAttribute("opacity", 1 - p * p * p); if (p === 1) g.remove();
     });
+  }
+  // Waits until an element has stood still for a moment: the site's own movements take their time, also with reduced motion
+  async steady(q, tries = 15) {
+    const k = this.tok; let was = null;
+    for (let i = 0; i < tries && k === this.tok; i++) { const r = find(q)?.getBoundingClientRect(), now = r && [r.left, r.top, r.width, r.height]; if (now && was && near(now, was)) return; was = now; await sleep(100); }
   }
   // The map loads for some seconds, then its camera flies in. True once the figure on it stands still where the two can meet
   async mapReady() {
@@ -686,7 +699,7 @@ class Stage {
     if (s.scroll) {
       if (!this.measure(s.s) || find(s.s.q[0]) === find(pre.s.q[0])) { half(); return false; } // no place without a count today
       this.G = this.gs = null; this.paint(); half();
-      const y = this.yEnd(s.s); await Promise.all([this.scrollTo(y), this.frame(s.s)]); if (dead()) return false;
+      const y = Math.max(scrollY, this.yEnd(s.s)); await Promise.all([this.scrollTo(y), this.frame(s.s)]); if (dead()) return false;
       const seen = (g) => this.measure(g)?.[1] > 62, g = [s.g, spot(countAbove, [10, 9, 10, 9], 14)].find(seen); if (g) await this.gTo(this.box(g), g); // the whole card, or its line with the count
       return false;
     }
@@ -697,8 +710,9 @@ class Stage {
   async show(s) {
     const k = this.tok; this.mark(-1); if (!await this.press(this.tp(s), this.box(s.b), { pulse: 1 })) return;
     if (!s.solo) { this.G = [...this.box(s.b)]; this.gs = s.b; }
-    const o = this.open(s); if (!this.isOpen) return; this.hitbox(s); if (s.c0) this.card(this.n); else this.makeRoom(s.s);
-    await Promise.all([o, this.grow(s.s, s)]); if (k !== this.tok) return;
+    const o = this.open(s); if (!this.isOpen) { await this.grow(s.b, s); return; } this.hitbox(s); if (s.c0) this.card(this.n); else this.makeRoom(s.s);
+    await Promise.all([o, s.acts && this.ph && this.dishesUp(s), this.grow(s.s, s)]); if (k !== this.tok) return;
+    if (s.pop.k === "expand") await this.steady(s.pop.q); // it folds out, then the list scrolls
     if (s.acts) await this.doActs(s);
   }
   async toggle() {
