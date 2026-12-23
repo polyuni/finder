@@ -87,5 +87,14 @@ export function mensaPlan({ menus, history, today, closed, opening, normal }) {
     const list = [...(on[from] || []), ...again].filter((d) => mensas[d.m] && !isOut(d.m, date) && hours(d.m, date));
     return { list: list.map((d) => ({ ...d, date })), predicted: true };
   }
-  return { hours, until, shut, menu, isOut };
+  // The dates a mensa has a dish on its menu, past ones and published ones. same(key): is it that dish
+  function dates(id, same) {
+    const has = (L) => L.some((d) => d.m === id && same(d.key));
+    const known = [...Object.entries(before), ...Object.entries(on)].filter(([, L]) => has(L)).map(([date]) => date);
+    return [...new Set(known)].filter((date) => (date < today ? !closureOn(id, date) : hours(id, date))).sort();
+  }
+  // Does it serve this meal at all in the week of a Monday?
+  const opens = (id, week) => [0, 1, 2, 3, 4].some((i) => hours(id, plus(week, i)));
+  const since = Object.keys(before).sort()[0] || null; // the first day of the history
+  return { hours, until, shut, menu, isOut, dates, opens, since };
 }

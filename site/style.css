@@ -752,6 +752,13 @@ dialog.scope[open] { animation: mpop .22s var(--out); }
 .prc small{display:block;font-size:12px;font-weight:700;color:var(--text-muted)}.prc b{display:block;margin-top:4px;font-size:20px;font-weight:800}
 .prc .on{background:var(--selected);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}.prc .on small,.prc .on b{color:var(--on-selected)}
 .when{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.when small{display:block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted)}.when b{font-size:13.5px}
+/* under it: a fact from the published menu, or a prediction */
+.when b{display:block}.when .wsub{margin-top:2px;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none}
+.wtag{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 8px 2px 6px;border-radius:var(--pill);font-size:11px;font-weight:800;white-space:nowrap}
+.wtag .i{width:12px;height:12px}
+.wtag.fact{background:var(--selected);color:var(--on-selected)}
+.wtag.guess{background:var(--warn-bg);color:var(--warn)}
+#dwhen:empty{display:none}
 /* heart / rating popup: the X in the top right corner */
 /* no dishes: clear the filters, or go back to now */
 .nyb{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}

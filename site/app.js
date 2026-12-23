@@ -9,6 +9,7 @@ import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
 import * as mensa from "./mensa.js";
 import { ALLERGENS, TRACES, allergenNote, isAllergenKey, keyOf, leftOut } from "./allergens.js";
 import { mensaPlan } from "./mensa-plan.js";
+import { dishWhen } from "./dish-when.js";
 import * as sync from "./sync.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
@@ -73,6 +74,14 @@ const dishAt = (id) => D.dishes.find((d) => d.id === +id);
 // A line can open a building for some hours while the rest is closed: outside of them its classrooms aren't free
 const outside = (hours) => (hours ? [[OPEN, hours[0]], [hours[1], CLOSE]].filter(([a, b]) => b > a) : []);
 const normalDay = (date) => !closureOf(date, { uni: "eth" }) && !closureOf(date, { uni: "uzh" });
+// What the mensas serve and when; again once the history is there
+const makePlan = () => {
+  RAW.plan = mensaPlan({
+    menus: RAW.menus, history: RAW.hist, today: todayIso(), normal: normalDay,
+    closed: (place, date) => closureOf(date, { ...place, mensa: true }), opening: (place, date) => openingOn(RAW.mensaLines || [], date, place),
+  });
+  return RAW.plan;
+};
 const weekData = (days) => {
   D.days = days; const rooms = RAW.rooms || { rooms: [] }, have = new Set();
   for (const r of rooms.rooms || []) for (const [a] of r.busy || []) have.add(iso(new Date(a)));
@@ -86,11 +95,7 @@ const weekData = (days) => {
     const uni = r.uni || uniOf(r.building);
     return { i, b: r.building, f: r.floor, r: r.room, s: Number(r.seats) || 0, x: flat, type: r.type || "", flex: !!r.flex, uni, title: roomTitle({ ...r, uni }), key: `room:${roomTitle({ ...r, uni })}`, link: uni !== "uzh" ? `${ETH}/en/utils/location.html?${new URLSearchParams({ building: r.building, floor: r.floor, room: r.room })}` : "" };
   });
-  const MI = RAW.MI || {}, lines = RAW.mensaLines || [];
-  const plan = mensaPlan({
-    menus: RAW.menus, history: RAW.hist, today: todayIso(), normal: normalDay,
-    closed: (place, date) => closureOf(date, { ...place, mensa: true }), opening: (place, date) => openingOn(lines, date, place),
-  });
+  const MI = RAW.MI || {}, plan = makePlan();
   const menus = days.map((date) => plan.menu(date));
   D.dishes = menus.flatMap(({ list, predicted }, k) => list.filter((d) => MI[d.m] != null).map((d) => ({
     id: dishNo(`${d.date}|${d.m}|${d.meal}|${d.line}|${d.name}`), i: k, m: MI[d.m], l: d.line || "", n: d.name,
@@ -134,7 +139,7 @@ async function load() {
   const MI = {};
   for (const [id, m] of Object.entries(menus?.mensas || {})) { bset(m.building); if (!D.b[m.building]) continue; MI[id] = D.mensas.length; D.mensas.push({ id, n: m.name, b: m.building, meal: m.meal || "lunch", u: m.uni || uniOf(m.building), link: m.link, raw: m, hd: [], shut: [], h: [0, 0] }); }
   D.mensas.forEach((m, i) => { m.i = i; });
-  RAW.MI = MI; weekData(days); getJSON("data/menu_history.json").then((h) => { RAW.hist = h; if (D.days.some((d) => !RAW.menus?.dishes?.some((x) => x.date === d))) { weekData(D.days); index(); if (S.tab) quiet(); } }).catch(() => {});
+  RAW.MI = MI; weekData(days); getJSON("data/menu_history.json").then((h) => { RAW.hist = h; makePlan(); if (D.days.some((d) => !RAW.menus?.dishes?.some((x) => x.date === d))) { weekData(D.days); index(); if (S.tab) quiet(); } showDishWhen(); }).catch(() => {});
   META.run = run?.at ? new Date(run.at) : null; META.health = health; META.loaded = true;
 }
 // How full a study place is at minute t of a weekday: measured today, live now, otherwise the usual level (forecast).
@@ -1285,6 +1290,44 @@ const placesIn = (b, t, d) => {
   };
   return L.length ? `<h3 class="gkh">Study places in this building</h3><ul class="rlist">${L.map(li).join("")}</ul>` : "";
 };
+/* ---- "When it's on" in a dish's popup (dish-when.js): what the published menus say is a fact, the rest is marked as a prediction ---- */
+const dayText = (date, o = { weekday: "short", day: "numeric", month: "short" }) => new Date(`${date}T12:00`).toLocaleDateString("en-GB", o);
+const shortDay = (date) => dayText(date, { day: "numeric", month: "short" });
+const daysTo = (date) => Math.round((new Date(`${date}T12:00`) - new Date(`${todayIso()}T12:00`)) / 864e5);
+const agoText = (date) => {
+  const n = -daysTo(date);
+  return n <= 0 ? relDay(date) : n === 1 ? "Yesterday" : n < 14 ? `${n} days ago` : `${Math.round(n / 7)} weeks ago`;
+};
+const relDay = (date) => ({ 0: "Today", 1: "Tomorrow" })[daysTo(date)] || dayText(date);
+const everyText = ({ every, daily }) => (!every ? "Too early to say" : every > 1 ? `~${every} weeks` : daily ? "Week, most days" : "Week");
+// "Not again this or next week": the weeks from the day of the popup on whose menus are out and don't have it
+const notText = (m, date) => {
+  const day = (n) => iso(new Date(+new Date(`${todayIso()}T12:00`) + n * 864e5)), later = date && wkOf(date) > wkOf(todayIso());
+  const weeks = [["this", 0], ["next", 7]].filter(([w, n]) => RAW.plan.isOut(m.id, day(n)) && !(later && w === "this")).map(([w]) => w);
+  return weeks.length ? `Not ${date ? "again " : ""}${weeks.join(" or ")} week` : "Not known yet";
+};
+const wkOf = (date) => weekDates(date)[0];
+function nextHtml(w, m, date) {
+  if (w.next) return `<b>${relDay(w.next)}</b><span class="wtag fact">${ic("check")}On the menu</span>`;
+  if (w.due) return `<b>Week of ${shortDay(w.due)}</b><span class="wtag guess">${ic("spark")}Prediction</span>`;
+  return `<b>${notText(m, date)}</b>`;
+}
+function whenNote(w, m, date) {
+  if (w.next) return "";
+  const later = "Later menus aren’t out yet.";
+  if (!w.due) return `${later} ${w.every ? "It hasn’t come back as usual, so there is no prediction." : "Served too rarely so far for a prediction."}`;
+  return `${notText(m, date)}. ${later} The prediction is a guess from the ${plural(w.times, "day")} it’s been on the menu since ${shortDay(RAW.plan.since)}.`;
+}
+function dishWhenHtml(d) {
+  const m = D.mensas[d.m], { plan } = RAW; if (!RAW.hist || !plan.since) return "";
+  const date = d.pred ? null : D.days[d.i];
+  const w = dishWhen({ days: plan.dates(m.id, (key) => mensa.sameDish(key, d.key)), date, today: todayIso(), open: (week) => plan.opens(m.id, week), isOut: (week) => plan.isOut(m.id, week) });
+  const last = w.last ? `<b>${agoText(w.last)}</b><small class="wsub">${dayText(w.last)}</small>` : `<b>First time</b><small class="wsub">since ${shortDay(plan.since)}</small>`, note = whenNote(w, m, date);
+  return `<h3 class="gkh">When it’s on at ${esc(m.n)}</h3><div class="tcard"><div class="when"><div><small>Next</small>${nextHtml(w, m, date)}</div><div><small>Last</small>${last}</div><div><small>Every</small><b>${everyText(w)}</b></div></div>${note ? `<p class="xs">${note}</p>` : ""}</div>`;
+}
+// The history comes after the page: a popup that is already open gets its panel then
+const showDishWhen = () => { const el = $("#dwhen"), id = location.hash.match(/^#dish-(\d+)$/)?.[1], d = id && dishAt(id); if (el && d) el.innerHTML = dishWhenHtml(d); };
+
 const DETAIL = {
   place(i) {
     const s = D.spaces[i]; if (!s) return ""; const now = isNow(S.t), at = (o) => (now ? o.pct : full(o, S.t)), c = closedAt(s), p = at(s), was = now ? full(s, NS * 30 - 30) : null, T = []; for (let t = 420; t <= 1320; t += 30) T.push(t);
@@ -1323,7 +1366,6 @@ const DETAIL = {
       <h3 class="gkh">Classrooms</h3><ul class="rlist rl2">${L.map(([r, e]) => roomTile(r, e, t, d, c)).join("") || `<li class="none">No classrooms listed</li>`}</ul>
       ${placesIn(b, t, d)}</div>${pfoot(b, "", bname(b), "rooms")}`;
   },
-  // TODO(data): "When it’s on" (next / last / every) needs d.when = { next, last, every } from the menu history; the panel stays hidden until then
   dish(i) {
     const d = dishAt(i); if (!d) return ""; const m = D.mensas[d.m], h = m.hd[d.i], rest = closedLast(D.dishes.filter((o) => o !== d && o.i === d.i && o.m === d.m && o.meal === d.meal && fits(o)), unsure, () => 0).slice(0, 8), mine = me(d), id = d.id, sc = score(d);
     return `<div class="pd dd"><div class="xph">${d.pic ? `<img src="${esc(d.pic)}" alt="Photo of ${esc(d.n)}">` : `<span class="nopic">${ic("fork")}</span>`}<span class="wpill">${ic("walk")}${esc(near(m.b))}</span></div>
@@ -1335,7 +1377,7 @@ const DETAIL = {
       <div class="fo">${dprice(d)}${rate2(d)}</div>
       <div class="tcard"><div class="tch"><b>Your rating</b><small>${sc?.n ? `${sc.v.toFixed(1)} on average, ${plural(sc.n, "rating")}` : "Synced with your devices"}</small></div><div class="dstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-drate="${n}" data-dish="${esc(id)}" aria-pressed="${n <= mine.r}" aria-label="${n} star${n > 1 ? "s" : ""}">${ic("star")}</button>`).join("")}</div><p class="xs">${mine.r ? `${["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][mine.r]}, ${mine.rScope === "here" ? `only at ${esc(m.n)}` : "at every mensa"}${mine.from ? ` (from “${esc(mine.from)}”)` : ""}.` : "Tap a star, then choose: only at this mensa, or at every mensa."}</p></div>
       ${d.p?.some((x) => x != null) ? `<h3 class="gkh">Price in CHF${d.w ? ` per ${esc(d.w)}` : ""}</h3><div class="prc">${["Students", "Staff", "Guests"].map((g, j) => d.p[j] == null ? "" : `<div${j === S.pg ? ' class="on"' : ""}><small>${g}${j === S.pg ? " (you)" : ""}</small><b>${d.p[j].toFixed(2)}</b></div>`).join("")}</div>` : ""}
-      ${d.when ? `<h3 class="gkh">When it’s on</h3><div class="tcard"><div class="when">${[["Next", d.when.next], ["Last", d.when.last], ["Every", d.when.every]].map(([k, v]) => `<div><small>${k}</small><b>${esc(v || "–")}</b></div>`).join("")}</div></div>` : ""}
+      <div id="dwhen">${dishWhenHtml(d)}</div>
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", `${DAYNAMES[d.i]}, ${d.meal}`, h ? `${esc(m.n)} serves ${hm(h[0])} to ${hm(h[1])}` : "Closed that day")}${d.raw.orig ? gk("leaf", "Origin", esc(d.raw.orig)) : ""}${d.raw.allerg?.length ? gk("list", "Allergens", d.raw.allerg.map(esc).join(", ")) : ""}${m.link ? `<li><span class="sic gr">${ic("globe")}</span><div><b><a class="where" href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.n)}’s own page</a></b></div></li>` : ""}</ul>
       ${rest.length ? `<h3 class="gkh">More at ${esc(m.n)}</h3><ul class="rlist">${rest.map((o) => `<li><i class="dot" style="background:${MTAG[o.tags[0]]?.[1] || "var(--mu)"}"></i><a href="#dish-${o.id}">${esc(o.n)}</a><small>${algTag(o) || (o.l ? esc(o.l) : "")}</small><em>${price(o) ? `CHF ${price(o)}` : ""}</em></li>`).join("")}</ul>` : ""}
       </div><div class="pfoot"><a class="btn main" href="#map-mensa-${m.b}" data-mfirst="${m.i}" data-act="showmap" data-k="mensa" data-b="${m.b}">${ic("map")}Show on map</a><a class="btn dir" href="${mapsTo(m.b)}" target="_blank" rel="noopener">${ic("go")}Directions</a><button class="heart sq" type="button" data-dfav="${esc(id)}" aria-pressed="${mine.fav}" aria-label="Heart ${esc(d.n)}">${ic("heart")}</button></div>`;

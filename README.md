@@ -67,6 +67,7 @@ site/                 index.html, app.js (UI), logic.js (pure helpers + building
                       profiles.js: saved filter profiles, per page
                       allergens.js: the 14 allergens, every name the menus have for them, and what the filter says about a dish
                       mensa-plan.js: what the mensas serve on a day and when, predicted menus, closed until when
+                      dish-when.js: when a dish is on again (published menu, or a prediction), the last time, how often
                       clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events,
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map

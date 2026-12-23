@@ -91,6 +91,7 @@ export const CONTROLS = [
   { id: "rooms", label: "Classrooms", options: [["", "Real"], ["free", "All free"], ["booked", "All booked"], ["until", "Closed until a date"], ["reopen", "Closed, with reason and opening hours"]], then: "data" },
   { id: "mensas", label: "Mensas", options: [["", "Real"], ["open", "Menus every day"], ["nomenu", "Open, no menus"], ["closed", "Closed, no end date"], ["until", "Closed until a date"], ["reopen", "Closed, with reason and opening hours"]], then: "data" },
   { id: "allergens", label: "Allergens", options: [["", "Real"], ["none", "Not given"], ["new", "A name nobody knows"]], then: "data", hint: "Shows while an allergen is left out in the filters." },
+  { id: "dishwhen", label: "Dish: when it’s on", options: [["", "Real"], ["due", "Prediction (every 3 weeks)"], ["first", "First time, too early to say"]], then: "data", hint: "In the popup of a dish." },
   { id: "closures", label: "Closures", options: [["", "Real"], ["holiday", "Public holiday today"], ["except", "Holiday, HG open 10:00–16:00"], ["many", "Many places closed"], ["broken", "A source is broken"], ["none", "None"]], then: "data", hint: "Broken: the last good closures stay, Settings (About) says so." },
   { id: "trucks", label: "Food trucks", options: [["", "Real"], ["open", "Here now"], ["later", "Coming in an hour"], ["left", "Already left"], ["sold", "Sold out"], ["none", "None"]], then: trucks },
   { id: "forecast", label: "Forecast", options: [["", "Real"], ["none", "No usual levels"], ["fills", "Usually full 10:00–16:00"]], then: "data" },
