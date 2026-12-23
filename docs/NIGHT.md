@@ -32,7 +32,7 @@ All 11 tasks are done, each with its own pull request. Merge them in this order 
 5. If the map stands still for you, "Reduce motion" is on in that device: Settings, Map, Animations turns it back on.
 
 **By a date**
-- 17 January 2027: the ZB's normal hours change, check `scripts/fetch_uzh_live.py`.
+- 17 January 2027: the ZB's longer hours seem to end that day. Look at its page, then at `scripts/fetch_uzh_live.py`.
 - 25 January 2027: the exam session starts. Add the exam hours that are confirmed by then.
 - December 2027: add the 2028 periods to `scripts/periods.txt`.
 
