@@ -1429,6 +1429,7 @@ footer h3 { margin-bottom: 8px; font-size: 13px; font-weight: 800; letter-spacin
 footer nav a { display: block; padding: 3px 0; }
 footer a:hover { color: var(--text); }
 footer p+p { margin-top: 8px; }
+footer .fpriv { grid-column: 1 / -1; }
 footer p a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 760px) {

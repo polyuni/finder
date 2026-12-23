@@ -211,6 +211,26 @@ What happened overnight, task by task. The plan is in [NIGHT-PLAN.md](NIGHT-PLAN
 
 **To check:** `?test=1`, You and your device, Study buddy: "On, a friend is at a library". Look at Home, Study places, the map and Settings.
 
+## 9/11: Privacy page
+
+**Done**
+- `site/privacy.html`, linked in the footer and in Settings, About: what is kept, where, how long, who sees it, how to delete it. Written from the code.
+- A button "Delete everything on this device" that asks first and removes only this site's data and its offline copy.
+- The parts about the study buddy show only once it is switched on.
+- A test fails when the site keeps something in the browser that the page doesn't name.
+
+**What it says honestly**
+- What the sync service keeps under a code can't be deleted by the user today, it goes about 13 months after the last change. "Stop syncing" only makes the device forget the code.
+- Every visit asks Cloudflare for everyone's ratings, also for people who never sync.
+- `wifi-test.html` asks api.ipify.org for the IP address. The page itself now says so too.
+
+**Your to-dos**
+- Replace "[Contact address: to be added before release]" in `site/privacy.html`.
+- The page says people can write there to have a sync code deleted early. To do that: Cloudflare, KV namespace, delete `favs:<code>` and `hist:<code>`. If you don't want to offer that, change the sentence.
+- Optional: a delete route in the Worker with a button in Settings.
+
+**To check:** `privacy.html`, or the footer, Privacy.
+
 ## Where the code differs from the plan
 
 - `trends.json` is built and health-checked, but no page reads it: `site/trends.js` is from the old design and isn't loaded. The Trends page uses `forecast.json` only.

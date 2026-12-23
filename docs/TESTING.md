@@ -91,6 +91,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Study buddy (switched off, `BUDDY` in `site/buddy.js`): "Kim is at CAB or LFW" on Home and Study places, a violet label on the map | a friend's link was opened | Study buddy: On, a friend is at a library |
 | "Kim isn't at a library right now" | the friend is away or has paused | Study buddy: On, the friend has paused |
 | Settings, Study buddy: create a link, "I'm here now", pause, new link, erase; the page for the phone (`buddy-setup.html`) with its test button | your own link | Study buddy: On |
+| The parts about the study buddy on the privacy page (`privacy.html`) | the study buddy is switched on | Study buddy: On, then open the page |
 | "Can't tell where Kim is" | the sync service can't be reached | Study buddy: On, a friend is at a library, with Sync: Service can't be reached |
 | "The 3D model can't be shown" | no WebGL | You and your device, 3D map: Can't be shown |
 | Weather effects switched off | Settings, Map; off by itself with "reduce motion" | 3D map, Weather effects |
@@ -121,6 +122,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
 - The study buddy's automations on a real phone, and a link on another device: here everything is answered on this one.
 - An open Settings or details window covers the panel, and so does the guided tour: close it first.
+- "Delete everything on this device" on the privacy page only deletes what you changed while testing, and the offline copy; your real settings stay.
 - `wifi-test.html`, the form for closures (`admin/closure.html`) and the workflows (updates with health check and emails, closures) are not part of it.
 
 ## Seasons
@@ -180,7 +182,7 @@ The reminder "Test mode still included: remove before release" in the footer and
 
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
 2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
-3. `site/index.html` and `site/buddy-setup.html`: delete the line with `js/test/load.js`.
+3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`.
 5. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
 6. `site/seasons.js`: change `globalThis.testMode?.season() || seasonInAddress()` to `seasonInAddress()`, and drop the mentions of test mode in the comments. `scripts/test_logic.mjs`: delete the lines with `globalThis.testMode` under "Seasons".

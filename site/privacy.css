@@ -1,0 +1,35 @@
+/* The privacy page (privacy.html). Colors from css/tokens.css; boxes and buttons from style.css */
+.prv { width: min(720px, 100% - 32px); min-height: 100vh; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 0 calc(48px + env(safe-area-inset-bottom)); border-radius: 0; }
+.prv h1 { margin: 18px 0 8px; font-size: 32px; font-weight: 900; }
+.prv h2 { margin-bottom: 10px; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.prv h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 800; }
+.prv .panel { min-width: 0; margin: 0 0 16px; padding: 20px; }
+.prv .panel > p + p { margin-top: 10px; }
+.prv a:not(.btn) { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.prvsub { margin-bottom: 18px; color: var(--text-muted); }
+
+.prvdots li { margin-top: 8px; padding-left: 16px; text-indent: -16px; }
+.prvdots li::before { content: "·"; display: inline-block; width: 16px; font-weight: 900; text-indent: 0; }
+.prvlist { margin-top: 12px; }
+.prvlist li { padding: 11px 0; border-top: 1px solid var(--border); color: var(--text-muted); }
+.prvlist b { display: block; color: var(--text); font-weight: 800; }
+
+/* What, who, how long, delete */
+.prv dl { display: grid; grid-template-columns: 104px 1fr; }
+.prv :is(dt, dd) { min-width: 0; margin: 0; padding: 9px 0; border-top: 1px solid var(--border); }
+.prv dt { padding-right: 12px; font-weight: 800; }
+.prv dd { color: var(--text-muted); }
+.prv .prvhosts { margin: 14px 0; border-bottom: 1px solid var(--border); }
+.prvhosts span { display: block; font-size: 13.5px; overflow-wrap: anywhere; }
+
+.prv details { border-top: 1px solid var(--border); }
+.prv summary { min-height: 44px; font-size: 15px; font-weight: 800; line-height: 44px; cursor: pointer; }
+.prv details p { margin-bottom: 12px; font-size: 14px; line-height: 1.9; }
+.prv details b { display: block; line-height: 1.4; }
+.prv code { padding: 2px 7px; border-radius: 7px; background: var(--surface-2); color: var(--text); font: 600 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+
+.prv .prvdel { margin-top: 16px; background: var(--danger-bg); color: var(--danger); }
+.prvdel:disabled { opacity: .45; cursor: default; }
+.prvdone { font-weight: 700; }
+.prvdone:not(:empty) { margin-top: 12px; }
+.prvtodo { padding: 14px 16px; border: 2px dashed currentColor; border-radius: 13px; background: var(--warn-bg); color: var(--warn); font-weight: 800; }

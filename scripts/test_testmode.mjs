@@ -168,7 +168,15 @@ async function part(name, step) {
     await page.goto(`${URL0}#buddy=${"f".repeat(32)}`); await settled(); check(!page.url().includes("buddy"), `${where}: the token stays in the address`);
     await choose(""); if (off) check(!await page.locator("#buds").count(), `${where}: still something there`); await settings(); if (off) check(!(await text("#prefs")).includes("Study buddy"), `${where}: still in Settings`);
     await page.goto(`${URL0}buddy-setup.html`); await page.waitForTimeout(300); if (off) check(await text("#state") === "This isn’t available.", `${where}: the phone's page is there`);
-    check(!sent.length, `sent to a server: ${sent}`); check(await kept() === before, `${where}: real settings changed`); count += 4;
+    // the privacy page: its parts about the study buddy, and "Delete everything" (here only what test mode kept)
+    const parts = () => page.$$eval("[data-buddy]", (L) => L.map((e) => e.checkVisibility()).join());
+    await page.goto(`${URL0}privacy.html`); await page.waitForTimeout(300); if (off) check(/^false(,false)+$/.test(await parts()), `${where}: the privacy page has the study buddy`);
+    await page.goto(URL0); await settled(); await choose("on"); await page.evaluate(() => localStorage.setItem("theme", '"light"'));
+    await page.goto(`${URL0}privacy.html`); await page.waitForTimeout(300); await page.evaluate(() => { document.querySelector(".prv details").open = true; });
+    check(/^true(,true)+$/.test(await parts()), `${where}: the privacy page without the study buddy`); await shot("privacy");
+    page.once("dialog", (d) => d.accept()); await press("#delete"); await page.waitForTimeout(300);
+    check((await text("#deleted")).startsWith("Deleted.") && await page.evaluate(() => localStorage.getItem("theme")) === null, `${where}: "${await text("#deleted")}"`);
+    check(!sent.length, `sent to a server: ${sent}`); check(await kept() === before, `${where}: real settings changed`); count += 5;
   }
   if (step !== "safety") { console.log(`${name}-${step}: ${Math.round((Date.now() - t0) / 1000)} s`); return browser.close(); }
 
