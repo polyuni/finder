@@ -134,6 +134,34 @@ assert drafts.lines_of(got) == ["2026-12-22 2026-12-22 uzh:MathBib open=08:00-16
                                 "2027-07-05 2027-07-05 uzh:MathBib reason=renovation src=auto Construction work", "2027-12-30 2028-01-03 uzh:MathBib reason=holiday src=auto Christmas"], drafts.lines_of(got)
 assert [drafts.english_hours(x) for x in ("8.00 a.m. – 12.00 p.m.", "12.15 p.m. - 6.00 p.m.")] == ["08:00-12:00", "12:15-18:00"]
 
+# The Zentralbibliothek's list: whole closed days, other hours of the reading rooms, a range of weeks. Its other places don't count
+def occasion(title, *lines):
+    body = "".join(f'<div class="row">\n <h4 class="h5">{x}</h4> </div>' for x in lines)
+    return f'<div class="accordion-item"> <h3><button type="button"> <span>{title}</span> </button></h3> <div class="accordion-body">{body}</div> </div>'
+
+
+def zb_page(*occasions):
+    return f'<h2>Regulär</h2><p>Lesesäle P0 - P3</p><p>geschlossen</p><div class="specialhourlist"> <div class="accordion">{"".join(occasions)}</div></div>'
+
+
+rooms, desk = "Lesesäle P0 - P3", "Infotheke"
+exams = occasion("Prüfungsmonate 2027", "Mo., 12.04.2027 bis So., 04.07.2027<br /> <br /> Text", rooms, "Montag - Freitag", "08:00 - 22:00", "Samstag - Sonntag", "09:00 - 19:00", desk, "Sonntag", "geschlossen")
+got, said = drafts.zentralbibliothek(zb_page(
+    exams, occasion("Weihnachten 2026", "Do., 24.12.2026", "komplett geschlossen", "Fr., 25.12.2026", "komplett geschlossen", "Sa., 26.12.2026", desk, "geschlossen", rooms, "09:00 - 19:00", "Freihand-Magazine", "geschlossen"),
+    occasion("Pfingsten 2027", "Mo., 17.05.2027", desk, "08:00 - 17:00", rooms, "geschlossen"), occasion("Gründonnerstag 2027", "Do., 25.03.2027 - ZB ab 17 Uhr geschlossen."),
+    occasion("Gebäuderevision 2027", "Sa, 25.09.27 bis So, 03.10.27<br />Text", desk, "Montag - Freitag", "08:00 - 17:00", rooms, "Montag - Sonntag", "geschlossen"),
+    occasion("Umbau", "Mo, 01.11.27 bis So, 07.11.27", rooms, "Montag - Freitag", "08:00 - 20:00", "Samstag - Sonntag", "geschlossen"),
+    occasion("Druckfehler", "Mo., 18.05.2027", "komplett geschlossen"), occasion("Fest", "Do., 03.06.2027", desk, "geschlossen"), occasion("ZB, Bibliothek des Instituts", "Mo., 21.12.2026", "geschlossen")))
+ZB = "uzh:Zentralbibliothek"
+assert drafts.lines_of(got) == [f"2026-12-24 2026-12-25 {ZB} reason=holiday src=auto Christmas", f"2026-12-26 2026-12-26 {ZB} reason=holiday open=09:00-19:00 src=auto Christmas",
+                                f"2027-05-17 2027-05-17 {ZB} reason=holiday src=auto Whitsun", f"2027-09-25 2027-10-03 {ZB} reason=renovation src=auto Building maintenance",
+                                f"2027-11-06 2027-11-07 {ZB} reason=other src=auto"], drafts.lines_of(got)
+assert [str(h.day) for h in said] == ["2027-03-25", "2027-05-18", "2027-06-03"] and "ab 17 Uhr" in said[0].words, said  # half a day, a misprint, only the desk
+# its own list counts before the public holidays, which are for its building
+lines = closures.read("\n".join(drafts.lines_of([*got, *drafts.public(D(2026, 12, 23))[0]])))[0]
+is_shut = lambda day: bool(closures.closure_on(lines, D.fromisoformat(day), closures.Place(ZB, "ZB", "uzh")))  # noqa: E731
+assert [is_shut(d) for d in ("2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2027-05-06")] == [True, True, False, False, True]
+
 # Words nobody has checked: no line, only a hint. A closure without a known name: a line without a note
 new = {"entry-array": [entry("Labour day", "Buildings partly closed", "2027-05-01"), entry("Cleaning", "Buildings closed.", "2027-07-05"),
                        entry("Ascension day", "Thursday no classes, buildings closed; Friday: classes", ("2027-05-06", "2027-05-07")),
@@ -156,7 +184,8 @@ broken_uzh = ["", "<p>geschlossen</p>", page(good, head=HEAD.replace("Irchel", "
               page(good).replace("<td>geschlossen</td>\n\t<td>", "<td>", 1)]
 broken_table = ["<html>Sorry</html>", "{}", "[]", plate(["Closure", "from", "to"], ["Easter", "Fri, 26.03.2027", "-"]), plate(LIB, ["Easter", "Fri, 26.03.2027", "-"]), plate(LIB, ["Easter", "March 2027", "-", "All locations"])]
 broken_math = broken_table[:3] + [plate(MATH, ["Easter", "Easter week"]), plate(MATH, ["Easter", "30 February 2027"]), plate(MATH, ["Easter", "29 March 2027 – 26 March 2027"])]
-for key, texts in (("eth", broken_eth), ("uzh", broken_uzh), ("ethlib", broken_table), ("mathlib", broken_math)):
+broken_zb = ["", "<html>Sorry</html>", zb_page(), zb_page(occasion("Ostern", "Fr., 26.03.2027", "komplett geschlossen")), zb_page(exams).replace("specialhourlist", "hours"), zb_page(exams, occasion("X", "Mo., 45.13.2027", "komplett geschlossen"))]
+for key, texts in (("zb", broken_zb), ("eth", broken_eth), ("uzh", broken_uzh), ("ethlib", broken_table), ("mathlib", broken_math)):
     for text in texts:
         try:
             got = drafts.SOURCES[key].read(D(2026, 12, 23), *(text,) * len(drafts.SOURCES[key].urls))

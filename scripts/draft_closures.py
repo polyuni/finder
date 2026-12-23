@@ -10,6 +10,9 @@
     ETH Library excursion | Fri, 04.09.2026 | - | All locations except: Reading Room
   Mathematics Library: the tables "Closed" and "Reduced opening hours" of math.ethz.ch/library/opening-hours.html, the same way:
     Christmas/New Year | 23 December 2026 – 03 January 2027      22 December 2026 | 8.00 a.m. – 4.30 p.m.
+  Zentralbibliothek: "Abweichende Öffnungszeiten" on zb.uzh.ch/de/ueber-uns/kontakt, a folding list of occasions. Of its places only the
+    reading rooms count here ("Lesesäle P0 - P3"):
+    Weihnachten 2026 | Do., 24.12.2026 | komplett geschlossen | Sa., 26.12.2026 | Lesesäle P0 - P3 | 09:00 - 19:00 | Infotheke | geschlossen
   The public holidays of the canton of Zurich, worked out from the date of Easter: no page is needed
 A library's list says something about its own places only (Source.only).
 
@@ -47,7 +50,12 @@ LIBRARY_NAMES = {**ETH_NAMES, "christmas": "Christmas", "easter": "Easter", "whi
                  "sechseläuten": "Sechseläuten", "knabenschiessen": "Knabenschiessen", "renovation": "Renovation", "construction": "Construction work",
                  "maintenance": "Maintenance", "dies academicus": "ETH Day", "eth library excursion": "Staff excursion"}
 HOLIDAYS = {*ETH_NAMES.values(), *UZH_NAMES.values(), "Sechseläuten", "Knabenschiessen"} - {"ETH Day"}
-WORKS = {"Renovation", "Construction work", "Maintenance"}
+WORKS = {"Renovation", "Construction work", "Maintenance", "Building maintenance"}
+ZB_URL = "https://www.zb.uzh.ch/de/ueber-uns/kontakt"
+ZB_NAMES = {**UZH_NAMES, "Jahreswechsel": "New Year", "Sechseläuten": "Sechseläuten", "Knabenschiessen": "Knabenschiessen", "Sommermonate": "Summer",
+            "Gebäuderevision": "Building maintenance"}
+ZB_ROOMS, ZB_ID = "Lesesäle P0 - P3", "uzh:Zentralbibliothek"
+WEEK = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 # The study places of the libraries, by the names their pages give them
 ETH_LIBRARIES = {"Reading Room": "HGH30.1", "Architecture and Civil Engineering Library": "HILE2.1", "GESS Library": "IFWB35.1", "Green Library": "CHNH43"}
 MATH_LIBRARY = "uzh:MathBib"
@@ -303,6 +311,66 @@ def math_library(closed, reduced):
     return shut + [Shut(MATH_LIBRARY, "", d, english_hours(time)) for date, time in table_rows(reduced, "Date", "Time") for d in english_days(date)], []
 
 
+def zb_items(text):
+    """[[title, line, …]] of the occasions in the ZB's list of special hours, as plain texts"""
+    _, found, part = text.partition('<div class="specialhourlist">')
+    out = []
+    for item in re.split(r'<div class="accordion-item">', part)[1:]:
+        plain = re.sub(r"<[^>]*>", " ", re.sub(r"<br */?>|</(?:span|p|h\d|div)>", "\n", item))
+        lines = [tidy(html.unescape(x)) for x in plain.split("\n")]
+        out.append([x for x in lines if x])
+    if not found or not any(ZB_ROOMS in item for item in out):
+        raise ValueError("the list of special hours isn't there, or without the reading rooms")
+    return out
+
+
+def zb_day(text):
+    """"Do., 24.12.2026" or "Mo, 23.11.26" → its day. None for anything else, also if the day of the week is another one"""
+    m = re.fullmatch(r"(\w\w)\.?, (\d+)\.(\d+)\.(\d{4}|\d\d)", text)
+    if not m:
+        return None
+    day = dt.date(int(m[4]) + 2000 * (len(m[4]) == 2), int(m[3]), int(m[2]))
+    return day if WEEK[day.weekday()].startswith(m[1]) else None
+
+
+def zb_rows(lines):
+    """What the reading rooms do, of the lines after a date: [(weekdays, "geschlossen" or "09:00 - 19:00")]"""
+    if lines[:1] == ["komplett geschlossen"]:
+        return [(range(7), "geschlossen")]
+    if ZB_ROOMS not in lines:
+        return []
+    rest, out = lines[lines.index(ZB_ROOMS) + 1:], []
+    while len(rest) > 1 and rest[0].split(" - ")[0] in WEEK:  # over some weeks: a line for each group of weekdays
+        first, last = (WEEK.index(x) for x in (rest[0].split(" - ") * 2)[:2])
+        out.append((range(first, last + 1), rest[1]))
+        rest = rest[2:]
+    return out or [(range(7), rest[0] if rest else "")]
+
+
+def zentralbibliothek(text):
+    """([Shut], [Hint]) from the ZB's special hours. The longer hours of the exam months aren't taken over, they last for weeks"""
+    shut, hints = [], []
+    for title, *lines in zb_items(text):
+        if title.startswith("ZB, "):  # another library of the ZB
+            continue
+        starts = [i for i, line in enumerate(lines) if re.match(r"\w\w\.?, \d+\.\d+\.\d\d", line)]
+        for i, end in zip(starts, [*starts[1:], len(lines)]):
+            first, _, last = lines[i].partition(" bis ")
+            a, b, rows = zb_day(first), zb_day(last or first), zb_rows(lines[i + 1:end])
+            if not a or not b or not 0 <= (b - a).days < 200 or not rows:
+                date = re.search(r"(\d+)\.(\d+)\.(\d+)", lines[i])
+                day = dt.date(int(date[3]) % 100 + 2000, int(date[2]), int(date[1]))
+                hints.append(Hint(day, "Zentralbibliothek", " ".join([title, *lines[i:end]])))
+                continue
+            for day in (a + n * DAY for n in range((b - a).days + 1)):
+                hours = next((h for weekdays, h in rows if day.weekday() in weekdays), "").replace(" ", "")
+                if hours == "geschlossen":
+                    shut.append(Shut(ZB_ID, name_of(title, ZB_NAMES), day))
+                elif not last and closures.is_hours(hours):
+                    shut.append(Shut(ZB_ID, name_of(title, ZB_NAMES), day, hours))
+    return shut, hints
+
+
 def easter(year):
     """Easter Sunday (Gauss, in the form of Meeus, Jones and Butcher)"""
     a, b, c = year % 19, year // 100, year % 100
@@ -322,7 +390,8 @@ def public_holidays(year):
 
 
 def public(now):
-    """([Shut], []): they close both universities, and the Zentralbibliothek, which no line for a university closes"""
+    """([Shut], []): they close both universities, and the Zentralbibliothek, which no line for a university closes. Its own list counts
+    before that: a line for a place names it more closely than one for its building"""
     days = [x for year in (now.year, now.year + 1, now.year + 2) for x in public_holidays(year)]
     return [Shut(who, name, day) for day, name in days for who in ("ALL", "ZB")], []
 
@@ -340,6 +409,7 @@ SOURCES = {
     "public": Source("Public holidays in the canton of Zurich", (), public),
     "ethlib": Source("ETH Library, special opening hours", (ETH_LIBRARY_URL,), lambda now, text: eth_library(text), frozenset(ETH_LIBRARIES.values())),
     "mathlib": Source("Mathematics Library, opening hours", MATH_URLS, lambda now, closed, reduced: math_library(closed, reduced), frozenset({MATH_LIBRARY})),
+    "zb": Source("Zentralbibliothek, special opening hours", (ZB_URL,), lambda now, text: zentralbibliothek(text), frozenset({ZB_ID})),
 }
 
 
