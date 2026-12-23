@@ -72,7 +72,7 @@ function studyBuddy(app, v) {
 }
 // Refused: ask right away, so that the message shows. Anything else starts with the page.
 const located = (app, v) => { if (!["denied", "unsupported"].includes(v)) return "reload"; app.S.geo = null; app.ACT.locate(); };
-const trucks = (app, v) => { if (v) appSet("showTrucks", true); else appReal("showTrucks"); return "data"; };
+const trucks = (app, v) => { if (v) appSet("showTrucks", true); else if (!fake("trucks") && !fake("trucklook")) appReal("showTrucks"); return "data"; };
 const connection = (app, v) => { if (["saver", "slow"].includes(v)) return "reload"; dispatchEvent(new Event(navigator.onLine ? "online" : "offline")); };
 const placesToBe = (app) => {
   const B = app.data().b, name = (b) => B[b].n ? `${b}, ${B[b].n}` : b;
@@ -93,7 +93,8 @@ export const CONTROLS = [
   { id: "allergens", label: "Allergens", options: [["", "Real"], ["none", "Not given"], ["new", "A name nobody knows"]], then: "data", hint: "Shows while an allergen is left out in the filters." },
   { id: "dishwhen", label: "Dish: when it’s on", options: [["", "Real"], ["due", "Prediction (every 3 weeks)"], ["first", "First time, too early to say"]], then: "data", hint: "In the popup of a dish." },
   { id: "closures", label: "Closures", options: [["", "Real"], ["holiday", "Public holiday today"], ["except", "Holiday, HG open 10:00–16:00"], ["many", "Many places closed"], ["broken", "A source is broken"], ["none", "None"]], then: "data", hint: "Broken: the last good closures stay, Settings (About) says so." },
-  { id: "trucks", label: "Food trucks", options: [["", "Real"], ["open", "Here now"], ["later", "Coming in an hour"], ["left", "Already left"], ["sold", "Sold out"], ["none", "None"]], then: trucks },
+  { id: "trucks", label: "Food trucks", options: [["", "Real"], ["open", "Here now"], ["later", "Coming in an hour"], ["left", "Already left"], ["sold", "Sold out"], ["cancelled", "Cancelled"], ["unsure", "Not confirmed"], ["season", "Out of season (ETH)"], ["none", "None"]], then: trucks, hint: "Mensa page, map (Mensa) and search. Outside the week’s plan each day has the same trucks." },
+  { id: "trucklook", label: "Food trucks: what is known", options: [["", "Real"], ["menu", "With a menu"], ["oldmenu", "With a menu read 4 months ago"], ["nomenu", "Without a menu"], ["bare", "No photo, website or menu"]], then: trucks, hint: "In the popup of a truck. The menu is made up." },
   { id: "forecast", label: "Forecast", options: [["", "Real"], ["none", "No usual levels"], ["fills", "Usually full 10:00–16:00"]], then: "data" },
   { id: "certainty", label: "Certainty", options: [["", "Real"], ["high", "High"], ["early", "Early"], ["mixed", "Mixed"], ["none", "Not known"]], then: "data", hint: "Of the forecast, on the Trends page." },
   { id: "examhours", label: "Exam hours", options: [["", "Real"], ["longer", "Some places open longer"], ["none", "None"]], then: "data", hint: "Shown unless exam mode is off." },

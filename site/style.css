@@ -1914,3 +1914,47 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 @media (max-width: 760px) {
   .dc .algtag { gap: 4px; padding: 2px 7px 2px 5px; font-size: 11px; }
 }
+
+/* ---- Food trucks (trucks.js, .trk): the card, row and popup of a dish. Own are the state, the photos to swipe and the pin ---- */
+.wtag.plain { background: var(--track); color: var(--text); }
+.wtag.no { background: var(--danger-bg); color: var(--danger); }
+.trk .fo .wtag, .trk .dr .wtag, .trk .dmeta .wtag { margin-top: 0; min-height: 26px; padding: 3px 10px 3px 8px; font-size: 12.5px; }
+.trk .fo .wtag .i, .trk .dr .wtag .i, .trk .dmeta .wtag .i { width: 14px; height: 14px; }
+.tkh { font-size: 12px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dc.trk .fo { flex-wrap: wrap; justify-content: flex-start; }
+.dc.trk .hnote { margin: 0; }
+.dc.trk.off .ph>:is(img, .nopic) { opacity: .55; filter: grayscale(.6); }
+.trk img.logo { object-fit: contain; background: var(--paper); }
+.trk .nopic .i { width: 34%; height: 34%; max-width: 64px; max-height: 64px; }
+.drow.trk .dn p { overflow: hidden; }
+.drow.trk .dr { align-content: center; }
+.drow.trk .dn>p:first-of-type { display: block; text-overflow: ellipsis; white-space: nowrap; }
+.dn .tkw { font-weight: 700; }
+/* the photos of the popup, side by side */
+.swipe { display: flex; height: 100%; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.swipe::-webkit-scrollbar { display: none; }
+.pd .swipe>* { flex: 0 0 100%; width: 100%; scroll-snap-align: center; }
+.pd .swipe>.nopic { position: static; }
+.swb { position: absolute; z-index: 2; top: 50%; left: 10px; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: var(--photo-veil); color: var(--on-photo); }
+.swb.flip { left: auto; right: 10px; }
+.swb.flip .i { transform: scaleX(-1); }
+.swb .i { width: 20px; height: 20px; }
+.xph:has(.swipe>:only-child) .swb { display: none; }
+.trk .rlist small { font-variant-numeric: tabular-nums; }
+.trk .rlist .g { color: var(--accent); }
+.trk .xs a { color: var(--link); font-weight: 700; }
+.pin.tk.far .b::after { display: none; } /* two trucks at one spot: no line through the lower one */
+/* the pin: a blue sign with a truck, where a mensa has a round label with a price */
+#pins .pin.tk { --c: var(--link); color: var(--link); }
+#pins .pin.tk .b { gap: 5px; border-radius: 9px !important; background: var(--link-bg) !important; color: var(--link) !important; box-shadow: inset 0 0 0 2px var(--link), 0 6px 16px var(--shadow) !important; }
+#pins .pin.tk.maybe { --c: var(--warn); color: var(--warn); }
+#pins .pin.tk.maybe .b { background: var(--warn-bg) !important; color: var(--warn) !important; box-shadow: inset 0 0 0 2px var(--warn), 0 6px 16px var(--shadow) !important; }
+#pins .pin.tk .b .i { flex: none; width: 17px; height: 17px; }
+#pins .pin.tk.mini:not(:hover) .b { display: grid; place-items: center; width: 26px; height: 22px !important; border-width: 2px !important; border-radius: 7px !important; }
+#pins .pin.tk.mini:not(:hover) .b span { display: none; }
+@media (max-width: 760px) {
+  .dc.trk .ds { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; font-size: 12px; line-height: 1.35; }
+  .trk .fo .wtag { min-height: 24px; padding: 3px 8px 3px 6px; font-size: 11.5px; }
+  .drow.trk .dn>p:first-of-type { white-space: normal; }
+  .drow.trk .dr { grid-column: 2 / -1; grid-row: 2; justify-content: start; justify-items: start; display: flex; align-items: center; margin-top: -4px; }
+}

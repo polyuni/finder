@@ -85,6 +85,7 @@ async function part(name, step) {
       return { on: on.length, off: off.length, noteOn: note(on), noteOff: note(off), text: document.querySelector("#res").textContent };
     }, thing);
   };
+  const TRUCKS = { open: [/Open until/, true], later: [/Opens at/, true], left: [/Was here until/, true], sold: [/Sold out/, true], cancelled: [/Cancelled/, true], unsure: [/Not confirmed/, true], season: [/^Food trucks \S+No food trucks at ETH until \d+ \w+\.$/, false], none: [/No food trucks today\./, false] };
   const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
 
   if (step === "safety") {
@@ -103,7 +104,7 @@ async function part(name, step) {
   for (const id of share(await page.$$eval("[data-tset]", (L) => L.map((e) => [e.dataset.tset, e.options.length])))) {
     const values = await page.$eval(`[data-tset="${id}"]`, (e) => [...e.options].map((o) => o.value).filter(Boolean));
     // its checks need a weekday at noon: "except" opens HG from 10:00 to 16:00, "holiday" is only today, and at the weekend the pages show Monday
-    if (id === "closures") { where = `${name}, clock for Closures`; await setClock("noon"); }
+    if (["closures", "trucks", "trucklook"].includes(id)) { where = `${name}, clock for ${id}`; await setClock("noon"); }
     for (const v of [...(id === "location" ? values.slice(0, 5) : values), ""]) {
       where = `${name}, ${await page.$eval(`[data-tset="${id}"]`, (e) => e.closest("label").querySelector("span").textContent)} = ${v || "real"}`;
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
@@ -127,6 +128,18 @@ async function part(name, step) {
         check(/Something is missing: UZH's list of holidays/.test(said) === (v === "broken"), `${where}: Settings, About doesn't say what it should`);
         await goTo("#study", 100);
       }
+      if (id === "trucks" && v) {
+        await goTo("#mensa", 200);
+        const [text, n, open] = await page.evaluate(() => { const L = [...document.querySelectorAll("#res .trk")]; return [document.querySelector("#trucks").textContent + L.map((e) => e.textContent).join(" "), L.length, L.filter((e) => !e.classList.contains("off")).length]; });
+        const [say, some] = TRUCKS[v];
+        check(say.test(text) && !!n === some && !!open === ["open", "later", "unsure"].includes(v), `${where}: ${n} trucks, ${open} of them there: "${text.slice(0, 160)}"`);
+      }
+      if (id === "trucklook" && v) {
+        const truck = await page.evaluate(async () => Object.keys((await (await fetch("data/foodtrucks.json")).json()).trucks)[0]); await goTo(`#truck-${truck}`, 300);
+        const [text, menu, links] = await page.$eval("#sheet", (e) => [e.textContent, [...e.querySelectorAll(".gkh")].some((h) => h.textContent === "Menu"), [...e.querySelectorAll("a[target]")].every((a) => a.href.startsWith("https:") && a.rel === "noopener")]);
+        check(links && menu === (v === "menu" || v === "oldmenu") && /Test bowl/.test(text) === (v === "menu") && /checked on/.test(text) === (v === "menu"), `${where}: the popup says "${text.slice(0, 200)}"`);
+        await page.evaluate(() => document.querySelector("#sheet [data-act=close]").click()); await goTo("#study", 100);
+      }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
         check(text === (v === "on" ? "Exam session: quiet places first" : ""), `${where}: under the title "${text}"`);
@@ -144,7 +157,7 @@ async function part(name, step) {
       }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
     }
-    if (id === "closures") await setClock("now");
+    if (["closures", "trucks", "trucklook"].includes(id)) await setClock("now");
   }
   }
   if (step === "clock") {

@@ -66,7 +66,14 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "No bookings yet for Tuesday" | no bookings and no normal day to go by, as in the Christmas week | Clock: 27 Dec 2026, then a day in January picked, with data of that week |
 | "No menu", "No menus are published for that day" | no dishes, no hours | Mensas |
 | Menus on a day that has none (e.g. at Christmas) | | Mensas: Menus every day |
-| Food trucks: open until, times, "was here", "sold out", none | plan and time | Food trucks (also turns their switch on) |
+| Food trucks: "Open until", "Opens at", "Was here", "Sold out", "Cancelled", none: cards (Dishes), rows (Mensas), popup, pins on the map (Mensa), search | plan and time | Food trucks (also turns their switch on) |
+| Food trucks "Not confirmed" | Irchel in the lecture-free time, a new semester while ETH's page has the old dates (`scripts/truck_season.py`) | Food trucks: Not confirmed |
+| "No food trucks at ETH until …" | outside the season on ETH's street food page | Food trucks: Out of season (ETH); or Clock: 23 Dec 2026 with real data: "The season at ETH ended on 18 Dec." |
+| Menu of a truck with prices, "Menu from their website, checked on …, can differ"; only the link once it was read over 3 months ago | `scripts/truck_info.json` | Food trucks: what is known: With a menu, With a menu read 4 months ago, Without a menu; then tap a truck |
+| A truck without a photo, logo, website or menu | `foodtrucks.json` | Food trucks: what is known: No photo, website or menu |
+| A truck's photo doesn't load: its logo, then a plain tile | the photo's server | Connection: Offline, after a visit without photos of trucks |
+| A hearted truck comes first on days it is there, and is under Saved | your hearts | Tap the heart of a truck |
+| "Allergens not known" on trucks | an allergen chosen in the filters | Filters, Allergens |
 | "Usually full", "Fills up today", no usual level | forecast | Forecast |
 | "Certainty 88%" and "From 12 past days" on the Trends page (big number, calmest day) | how many past days the forecast has and how alike they are (`scripts/certainty.py`) | Certainty: High |
 | "including non-exam days" | an exam day shown whose level still needs Lernphase and semester days | Clock: Exam session day |

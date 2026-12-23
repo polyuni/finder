@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { distance, roomStatus, dayTimeline, occupancyLevel, vsUsual, campusOf, campusLabel, campusLabelHtml, HOME_ICON, formatDistance, openingStatus, openSpan, shortStay, daySchedule, uniOf, ofUniversity, roomTitle, placeOrder, withExtra, parseClosures, closureOn, openingOn, hoursMayDiffer, MANY_CLOSED, closureWord, allClosed, closedText, opensText, untilText, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst } from "../site/logic.js";
-import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, truckVisits, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
+import { dayNotes, searchEntries, sectionHtml, popupHtml, pinsHtml, sorted, startTrucks, thereAt, truckState, truckVisits } from "../site/trucks.js";
+import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, setFor, scopeHtml, hiddenDish, hideCount, mealsFor, meatOf, dietTags, filtered, priceRange, favsAt, mensaOpen, occHtml, hoursOn, dishesAt, miniCard } from "../site/mensa.js";
 import { mensaPlan } from "../site/mensa-plan.js";
 import { dishWhen } from "../site/dish-when.js";
 import { popupDue } from "../site/addapp.js";
@@ -138,7 +139,7 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
       { m: "a", date: isoToday, meal: "lunch", line: "Buffet", key: "salad", name: "Salad", p: null, veg: 2 },
     ],
   };
-  const ctx = { group: 0, pos: null, home: "Hönggerberg", uni: "both", campuses: [], vegi: false, vegan: false, q: "", history: {}, trucks: null };
+  const ctx = { group: 0, pos: null, home: "Hönggerberg", uni: "both", campuses: [], vegi: false, vegan: false, q: "", history: {} };
   assert.deepEqual(sortDishes(data.dishes, data, { sort: "price" }, ctx).map((d) => d.key), ["curry", "burger", "salad"]);
   assert.deepEqual(sortDishes(data.dishes, data, { sort: "price_desc" }, ctx).map((d) => d.key), ["burger", "curry", "salad"]);
   setMine("burger", "Beef Burger", { r: 5, fav: true });
@@ -222,11 +223,75 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
   assert.ok(day.every((d) => data.mensas[d.m].name === "Mensa B"));
   if (day[0]) assert.ok(miniCard(day[0], data, 0).includes(`href="./#dish=`));
   assert.ok(occHtml({ pct: 30 }).includes("30% · quiet") && occHtml({ pct: 90 }).includes("full") && occHtml({ pct: null }) === "");
-  const ft = { places: { p: { uni: "eth", campus: "Zentrum" } }, trucks: { a: { name: "A", tags: ["vegan"] }, b: { name: "B", tags: [] } },
-    visits: [{ t: "a", place: "p" }, { t: "b", place: "p" }] };
-  const tv = (h) => truckVisits(ft, {}, { uni: "both", campuses: [], hide: h }).map((v) => v.t).join("");
-  assert.deepEqual([tv({}), tv({ vegan: 1 }), tv({ beef: 1 }), tv({ trucks: -1 }), tv({ soup: 1 }), tv({ trucks: 1 })], ["ab", "a", "ab", "", "", "ab"]);
   delete globalThis.localStorage;
+}
+{ // food trucks (trucks.js)
+  const place = (uni, campus, building = null) => ({ name: campus, uni, campus, building, addr: "", link: "https://plan.ch/" });
+  const visit = (t, p, date, from, to, more) => ({ t, place: p, date, from, to, where: "", pos: [47.4, 8.5], ...more });
+  const DAY = "2026-12-23", ft = {
+    generated: `${DAY}T06:00:00+01:00`, season: { spans: { Zentrum: [["2026-09-14", "2026-12-18"]], "Hönggerberg": [["2026-08-03", "2026-12-18"]] } },
+    places: { p: place("eth", "Zentrum", "HG"), z: place("both", "Zentrum"), i: place("uzh", "Irchel", "Y14") },
+    trucks: {
+      a: { name: "A <b>", what: "Kaffee", tags: ["vegan"], web: "javascript:alert(1)", photos: ["http://x.ch/1.jpg", "https://x.ch/2.jpg"], logo: "https://x.ch/l.jpg" },
+      b: { name: "B", tags: [], menu: { source: "https://b.ch/menu", checked: "2026-12-01", dishes: [{ name: "Momo", price: "12.50", veg: "vegetarian" }, { name: "Curry", price: "ab 15.-" }] } },
+      c: { name: "C", web: "https://c.ch/", pay: ["cash"] },
+    },
+    visits: [visit("a", "p", DAY, "08:00", "17:00"), visit("b", "z", DAY, "11:00", "14:00"), visit("c", "i", DAY, "11:30", "13:30", { unsure: "lectures" })],
+  };
+  const who = (f) => truckVisits(ft, f).map((v) => v.t).join("");
+  assert.deepEqual([{}, { vegan: 1 }, { vegi: 1 }, { beef: 1 }, { soup: 1 }, { words: "kaffee" }, { mx: { "Mensa A": 1 } }].map((hide) => who({ hide })), ["abc", "a", "ab", "abc", "", "bc", ""]);
+  assert.deepEqual([who({ uni: "eth" }), who({ uni: "uzh" }), who({ inPlace: (p) => p.campus === "Irchel" })], ["ab", "bc", "c"]); // the library belongs to both
+
+  const at = (h, m = 0, date = DAY) => ({ date, t: h * 60 + m }), [coffee, lunch, maybe] = ft.visits;
+  const text = (v, now, closed) => { const s = truckState(v, now, closed); return `${s.text}${s.here ? "" : " (off)"}`; };
+  assert.deepEqual([at(10), at(11), at(13, 59), at(14)].map((now) => text(lunch, now)), ["Opens at 11:00", "Open until 14:00", "Open until 14:00", "Was here until 14:00 (off)"]);
+  assert.deepEqual([at(12, 0, "2026-12-21"), at(12, 0, "2026-12-24")].map((now) => text(lunch, now)), ["11:00–14:00", "11:00–14:00 (off)"]);
+  assert.deepEqual([{ sold: true }, { cancelled: true }, { off: "season" }].map((x) => text({ ...lunch, ...x }, at(12))), ["Sold out (off)", "Cancelled (off)", "Closed (off)"]);
+  assert.deepEqual([text(maybe, at(12)), text(maybe, at(14)), text(maybe, at(12), { to: "2027-01-03" })], ["Not confirmed", "Not confirmed (off)", "Closed (off)"]);
+  // lunch and dinner, or open right now
+  assert.deepEqual([thereAt(coffee, "lunch", at(7)), thereAt(coffee, "dinner", at(12, 0, "2026-12-22")), thereAt(coffee, "dinner", at(15, 30)), thereAt(lunch, "dinner", at(18))], [true, false, true, false]);
+  assert.equal(thereAt(visit("a", "p", DAY, "10:00", "18:00"), "dinner", at(9)), true);
+  // hearts first, but not one that left; then open, opens later, not confirmed
+  const order = (now, saved) => sorted(ft.visits, (v) => truckState(v, now), (v) => v.t === saved, () => 0).map((v) => v.t).join("");
+  assert.deepEqual([order(at(10), ""), order(at(10), "c"), order(at(15), "b")], ["abc", "cab", "acb"]);
+
+  // why there are none: the season, a closure, and the next day if it is known
+  const shut = (from, to, uni) => (u, date) => (u === uni && from <= date && date <= to ? { to } : null), never = () => null;
+  const notes = (date, f = {}, closed = never, list = [], season = ft.season) => dayNotes({ ...ft, season }, date, f, closed, list).join(" ");
+  assert.equal(notes("2026-12-18"), "");
+  assert.equal(notes(DAY), "The season at ETH ended on 18 Dec.");
+  assert.equal(notes(DAY, { uni: "uzh" }), ""); // ETH's season doesn't count at Irchel
+  assert.equal(notes(DAY, { area: "ir" }, never, [maybe]), "At Irchel not all come in the lecture-free time.");
+  assert.equal(notes("2026-08-10"), "No food trucks at ETH Zentrum until 14 Sept.".replace("Sept", new Date("2026-09-14T12:00").toLocaleDateString("en-GB", { month: "short" })));
+  assert.equal(notes("2026-08-10", { area: "hb" }), "");
+  const next = { spans: { Zentrum: [["2026-09-14", "2026-12-18"], ["2027-02-22", "2027-06-04"]], "Hönggerberg": [["2027-02-22", "2027-06-04"]] } };
+  assert.equal(notes(DAY, {}, never, [], next), "No food trucks at ETH until 22 Feb.");
+  assert.equal(notes("2026-12-28", {}, shut("2026-12-24", "2027-01-03", "uzh"), [], next), "No food trucks at ETH until 22 Feb. Irchel is closed until 3 Jan.");
+  assert.equal(notes("2027-03-26", {}, shut("2027-03-26", "2027-03-29", "eth"), [], next), "No food trucks at ETH until 30 Mar."); // a holiday inside the season
+
+  // the page: escaped, https only, a menu with its source and date, one line when nothing is there
+  let now = at(12), meal = "lunch", on = true, hide = {}, saved = "", today = DAY;
+  startTrucks({
+    data: () => ft, on: () => on, date: () => now.date, today: () => today, meal: () => meal, moment: () => now, filters: () => ({ uni: "", hide, area: "", inPlace: () => true }),
+    closure: never, closedUni: never, closedTag: () => "", holiday: () => "", heart: (key) => `<button data-save="${key}"></button>`, isSaved: (key) => key === saved,
+    away: () => ({ m: 1, text: "8 min", long: "8 min walk" }), allergens: () => "[allergens]", scrolling: () => "auto",
+  });
+  const page = (as = "cards") => sectionHtml(as, "today"), names = (html) => [...html.matchAll(/href="#truck-(\w)"/g)].map((m) => m[1]).join("");
+  assert.equal(names(page()), "abc"); assert.equal(names(page("rows")), "abc"); saved = "truck:c"; assert.equal(names(page()), "cab");
+  assert.ok(page().includes("A &#60;b&#62;") && !page().includes("A <b>") && page().includes("[allergens]") && page().includes("8 min"));
+  assert.ok(page().includes('src="https://x.ch/2.jpg" data-logo="https://x.ch/l.jpg"') && !page().includes("http://") && page().includes("#truck\"/>")); // photo, logo, tile
+  const [a, b, c] = ["a", "b", "c"].map(popupHtml);
+  assert.ok(!a.includes("javascript:") && !a.includes("Their website") && !a.includes(">Menu<"));
+  assert.ok(b.includes("CHF 12.50") && b.includes("ab 15.-") && b.includes("vegetarian") && b.includes('href="https://b.ch/menu" target="_blank" rel="noopener"') && b.includes('>their website</a>, checked on 1 Dec 2026, can differ'));
+  assert.ok(c.includes("Their website") && c.includes("cash") && c.includes("Not confirmed") && c.includes("destination=47.4,8.5"));
+  today = "2027-04-01"; assert.ok(!popupHtml("b").includes("Momo") && popupHtml("b").includes("The menu on their website")); today = DAY; // over 3 months old
+  assert.equal(popupHtml("unknown"), "");
+  assert.equal([...pinsHtml("Zentrum").matchAll(/data-spot="47.4,8.5"/g)].length, 2); assert.equal(names(pinsHtml("Hönggerberg")), "");
+  assert.ok(searchEntries(String).find((x) => x.truck === "b").w.includes("Momo"));
+  hide = { soup: 1 }; assert.match(page(), /<p>The season at ETH ended on 18 Dec\.|<p>No food truck fits your filters today\./); assert.equal(names(page()), ""); hide = {};
+  meal = "dinner"; now = at(19); assert.match(page(), /No food trucks for dinner today\./); assert.ok(!page().includes("drows") && !page().includes("dgrid"));
+  meal = "lunch"; now = at(12, 0, "2027-01-20"); assert.match(page(), /The plan goes up to Tue,? 29 Dec\./);
+  now = at(12); on = false; assert.equal(page(), ""); assert.equal(pinsHtml("Zentrum"), ""); assert.deepEqual(searchEntries(String), []);
 }
 { // closures: the same cases as in test_closures.py, plus what the site shows
   const cases = JSON.parse(readFileSync(new URL("closure_cases.json", import.meta.url)));

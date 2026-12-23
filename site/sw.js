@@ -2,7 +2,8 @@
 // connection (e.g. in a basement lecture hall) and shows the numbers it had last, marked as old by the page.
 //   - pages and data/*.json: from the network first (always fresh when online), the saved copy only when offline
 //   - code, styles, icons: the saved copy at once, refreshed in the background (each deploy has new ?v= addresses)
-//   - photos of the study places and dishes, from ETH's and the mensas' servers: the saved copy at once, see "Photos"
+//   - photos of the study places, dishes and food trucks, from ETH's, the mensas' and Craftplaces' servers: the saved copy
+//     at once, see "Photos"
 // Nothing else of other sites: the sync service is left alone.
 const CACHE = "rf-v1";
 
@@ -58,6 +59,9 @@ const PHOTO_SITES = [
   { from: "https://app.food2050.ch/_next/image", most: 40 },
   { from: "https://idapps.ethz.ch/cookpit-pub-services/v1/images/", most: 40, cors: true },
   { from: "https://storage.googleapis.com/dish-images-prod/", most: 10, cors: true },
+  // the food trucks: about 25 trucks, a photo or a logo each, and the photos of the popups that were opened
+  { from: "https://www.food-trucks-deutschland.de/media/", most: 15 },
+  { from: "https://s3.eu-central-1.amazonaws.com/food-truck-data-eu-central-1/", most: 15 },
 ];
 const ANY = { ignoreVary: true }; // ETH's answers say "Vary: cookie", and there is only one photo for everybody
 const saving = new Map(); // address → while it is being saved

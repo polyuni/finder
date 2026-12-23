@@ -19,7 +19,7 @@ Not on this list on purpose, although they are switched off or rarely run: the s
 
 About 22 of its 44 KB. `app.js` draws the page itself and takes only the names, tags, hearts, ratings and hidden dishes from here. Every visit loads the file, so this is the one part that would make the site smaller.
 
-The food trucks in this file are not on the list, and neither is what they need: `mensaDist`, `dayName`, `dateLabel`, `whenLabel`, `WEEKDAYS`, and `walkMinutes` from `logic.js`.
+The food trucks are in `trucks.js` now. What they needed here (`mensaDist`, `dayName`, `dateLabel`, `whenLabel`, `WEEKDAYS`, and `walkMinutes` from `logic.js`) is only used by the rows below, so it goes with them.
 
 | What | Safe to remove |
 |---|---|
@@ -59,7 +59,7 @@ The food trucks in this file are not on the list, and neither is what they need:
 
 ## `site/style.css`
 
-Rules for names that no page makes any more. They change nothing on the site, they only take room (about 19 of 194 KB). Names that the food trucks use are not on this list.
+Rules for names that no page makes any more. They change nothing on the site, they only take room (about 19 of 194 KB).
 
 | Names | Why it looks unused | Safe to remove |
 |---|---|---|
