@@ -100,10 +100,15 @@ export function startPanel(app) {
 }
 // Settings were opened: what do friends see right now?
 export async function opened() {
-  const me = service.me();
+  const me = service.me(), was = seen;
   if (!me) return;
-  try { seen = await service.look(me.view); note = ""; } catch (e) {
+  try {
+    const answer = await service.look(me.view);
+    if (seen === was) seen = answer; // else something was tapped meanwhile, and that is newer
+    note = "";
+  } catch (e) {
     // the token on this device may still be good, so it stays: a new link brings it back
+    if (e.gone && service.isNew(me.made)) return;
     note = e.gone ? "Your link doesn’t work any more. “New link” makes one that does." : ended(e);
   }
   paint(true);

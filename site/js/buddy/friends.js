@@ -21,7 +21,7 @@ async function askOne(f) {
     if (!f.name) ui.toast(`You now see when ${name} is at a library`);
     return true;
   } catch (e) {
-    if (!e.gone || (!f.name && ago(f.added) < service.NEW)) return false;
+    if (!e.gone || (!f.name && service.isNew(f.added))) return false;
     service.dropFriend(f.view); answers.delete(f.view); // erased, or replaced by a new link
     ui.toast(f.name ? `${f.name}’s link has ended` : "That link doesn’t work any more");
     return true;

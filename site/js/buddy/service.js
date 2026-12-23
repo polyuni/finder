@@ -6,7 +6,8 @@ import { nowMs } from "../../clock.js";
 import { SYNC_URL } from "../../sync.js";
 
 export const MAX_FRIENDS = 10;
-export const NEW = 5 * 60e3; // so long a new link may not be known everywhere: "not found" then only means "not yet"
+// For 5 minutes a new link may not be known everywhere: "not found" then only means "not yet"
+export const isNew = (made) => Math.abs(nowMs() - made) < 5 * 60e3;
 const read = (key, none) => { try { return JSON.parse(localStorage.getItem(key)) ?? none; } catch { return none; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: not kept */ } };
 
@@ -30,7 +31,7 @@ async function call(method, path, body) {
 async function own(method, what = "", body) {
   const { write: token, made } = me();
   try { return await call(method, `${token}${what}`, body); } catch (e) {
-    if (Math.abs(nowMs() - made) < NEW) e.gone = false;
+    if (isNew(made)) e.gone = false;
     throw e;
   }
 }
