@@ -21,6 +21,9 @@ const URL0 = `http://localhost:${server.address().port}/`;
 const PHONE = { width: 390, height: 844 }, DESKTOP = { width: 1440, height: 900 };
 const problems = []; let count = 0;
 
+// Another time for the page: its clock goes on from there
+const clock = (t) => `{ const Real = Date, ahead = ${t} - Real.now(); globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } }; }`;
+const NOMAP = "HTMLCanvasElement.prototype.getContext = ((real) => function (kind, ...more) { return /webgl/.test(kind) ? null : real.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext);";
 // The map is drawn in software here: a weaker graphics card, as in test_testmode.mjs, keeps that short
 const WEAK = `{
   const look = HTMLCanvasElement.prototype.getContext, ask = WebGL2RenderingContext.prototype.getParameter;
@@ -29,20 +32,18 @@ const WEAK = `{
 }`;
 
 /* ---- One page, with what a visitor and this test do on it ---- */
-async function visitor(name, { size = PHONE, still = true, map = true } = {}) {
+async function visitor(name, { size = PHONE, still = true, map = true, time = noon } = {}) {
   const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }), phone = size.width <= 760; // a dead proxy: other sites stay out of it
   const ctx = await browser.newContext({ viewport: size, serviceWorkers: "block", isMobile: phone, hasTouch: phone, deviceScaleFactor: SHOTS ? 1 : .5, reducedMotion: still ? "reduce" : "no-preference" });
-  await ctx.addInitScript(WEAK); const page = await ctx.newPage(), v = { page, phone, where: name };
+  await ctx.addInitScript(map ? WEAK : NOMAP); if (time) await ctx.addInitScript(clock(time)); const page = await ctx.newPage(), v = { page, phone, where: name };
   v.check = (ok, what) => { count++; if (!ok) problems.push(`${v.where}: ${what}`); };
   page.on("pageerror", (e) => problems.push(`${v.where}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR|WebGL/i.test(m.text())) problems.push(`${v.where}: ${m.text()}`); });
   v.size = async (s) => { await page.setViewportSize(s); };
-  // Test mode gives the time: the next weekday at noon, so that there are counts and menus. what: its fakes
-  v.open = async (hash = "#home", { store = {}, what = {} } = {}) => {
-    await page.goto(`${URL0}robots.txt`); await page.evaluate(([s, f, t]) => {
-      localStorage.clear(); localStorage.setItem("test:on", "1"); localStorage.setItem("test:open", ""); localStorage.setItem("test:state", JSON.stringify({ ...f, clock: { at: t, since: Date.now() } })); for (const [k, x] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(x));
-    }, [store, { ...(map ? {} : { map3d: "1" }), ...what }, noon]);
-    await page.goto(`${URL0}?n=${count}${hash}`); await page.waitForFunction(() => document.querySelector("#main")?.firstChild && document.querySelector('[data-tset="season"]')?.options.length > 1);
+  // Somebody who knows the app (at is kept), with these settings
+  v.open = async (hash = "#home", store = {}) => {
+    await page.goto(`${URL0}robots.txt`); await page.evaluate((s) => { localStorage.clear(); for (const [k, x] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(x)); }, { at: "HG", ...store });
+    await page.goto(`${URL0}?n=${count}${hash}`); await page.waitForFunction(() => document.querySelector("#main")?.firstChild); await page.waitForTimeout(100);
   };
   const click = (q) => page.evaluate((x) => { const e = document.querySelector(x); if (!e) throw new Error(`nothing to click: ${x}`); e.click(); }, q);
   v.press = (a) => click(`#tour [data-a="${a}"]`); v.click = click;
@@ -54,7 +55,7 @@ async function visitor(name, { size = PHONE, still = true, map = true } = {}) {
   v.end = () => browser.close();
   return v;
 }
-// The next weekday at noon that is no holiday (the same as test mode's "Weekday noon")
+// The next weekday at noon that is no holiday, so that there are counts and menus
 const shut = [...(await readFile(join(SITE, "data/closures.txt"), "utf8").catch(() => "")).matchAll(/^(\S+)\s+(?:(\S+)\s+)?(?:ETH|ALL)\b/gm)].map(([, a, b = a]) => [a, b]);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const noon = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); while (d.getDay() % 6 === 0 || shut.some(([a, b]) => a <= iso(d) && iso(d) <= b)) d.setDate(d.getDate() + 1); return +d; })();
@@ -88,6 +89,9 @@ async function keyboard(size) {
   // Tab goes round: Skip, Back, Next, the button in the frame, the bars
   v.where = `${name}, tab`; const seen = new Set(); for (let i = 0; i < 11; i++) { await key("Tab"); seen.add(await v.page.evaluate(() => { const e = document.activeElement; return e.closest("#tour") ? e.dataset.a + (e.dataset.n || "") : "outside"; })); }
   v.check(!seen.has("outside") && seen.size === 11, `it reaches ${[...seen]}`);
+  // a swipe on the text box: back, and on again
+  const swipe = async (by) => { const b = await v.page.locator("#tour .t-card h2").boundingBox(), x = b.x + 90, y = b.y + 10; await v.page.mouse.move(x, y); await v.page.mouse.down(); await v.page.mouse.move(x + by / 2, y, { steps: 3 }); await v.page.mouse.move(x + by, y); await v.page.mouse.up(); await v.page.waitForTimeout(60); await v.done(); };
+  v.where = `${name}, swipe`; await swipe(80); v.check(await v.step() === 6, `to the right it goes to ${await v.step()}`); await swipe(-20); v.check(await v.step() === 6, "a short one changes the step"); await swipe(-80); v.check(await v.step() === 7, `to the left it goes to ${await v.step()}`);
   v.where = `${name}, end`; await v.page.evaluate(() => document.querySelector("#tour [data-a=next]").focus()); await key("Enter"); await v.page.waitForTimeout(60); await v.done(); v.check(await v.step() === 8, "no end card"); await v.shot("end");
   await key("ArrowLeft"); await v.page.waitForTimeout(60); await v.done(); v.check(await v.step() === 7, "no way back from the end card"); await key("Escape"); await v.gone(); await v.end();
 }
@@ -96,7 +100,7 @@ async function keyboard(size) {
 async function sizes(name, list) {
   const v = await visitor(name, { size: list[0], map: false, still: false });
   for (const s of list) {
-    await v.size(s); v.phone = s.width <= 760; v.where = `${s.width}x${s.height}`; await v.open("#home", { store: { still: true } }); await v.start(); await v.press("start");
+    await v.size(s); v.phone = s.width <= 760; v.where = `${s.width}x${s.height}`; await v.open("#home", { still: true }); await v.start(); await v.press("start");
     for (const n of ALL) { v.where = `${s.width}x${s.height}, step ${n}`; await v.page.waitForTimeout(40); await v.done(); await good(v, n, n, 7); await v.shot(`${s.width}x${s.height}-${n}`); if (n < 7) await v.press("next"); }
   }
   v.where = `${name}, turned`; const [a] = list; await v.size({ width: a.height, height: a.width }); await v.page.waitForTimeout(400); v.phone = a.height <= 760; await v.done(); await good(v, 7, 7, 7); await v.end();
@@ -107,7 +111,9 @@ async function motion(size) {
   for (const [i, n] of [1, 4, 5].entries()) {
     v.where = `${name}, quick ${n}`; await v.page.waitForTimeout(100); v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
     if (n === 5 && map) met = await v.page.waitForSelector("html.tour-mate #tour .t-fx line", { state: "attached", timeout: 40000 }).then(() => true, () => false); // the sparks of the high five
-    await v.done(); await v.page.waitForTimeout(500); await good(v, n, i + 1, 3); if (i < 2) await v.press("next");
+    await v.done(); await v.page.waitForTimeout(500); await good(v, n, i + 1, 3);
+    if (!map && !i) v.check(await v.page.waitForSelector("#tour .t-wig", { timeout: 7000 }).then(() => true, () => false), "no reminder after 5 seconds");
+    if (i < 2) await v.press("next");
   }
   if (map) { v.check(met, "no high five"); v.check(!await v.page.locator("html.tour-mate").count(), "the map's own figure is still hidden"); await v.press("skip"); await v.gone(); return v.end(); }
   // the end card, the rest of the steps with Next pressed in the middle of everything, and back
@@ -125,14 +131,16 @@ async function leaving(size) {
     if (n > 1 && n < 8) { await v.press("hit"); await v.page.waitForTimeout(80); v.check(/^Open/.test((await look(v)).hit), "the button in the frame doesn't close"); if (n % 2) { await v.press("hit"); await v.page.waitForTimeout(80); v.check(/^Close/.test((await look(v)).hit), "it doesn't open again"); } }
     await v.page.keyboard.press("Escape"); await v.gone(); await v.page.waitForTimeout(40); v.check(await state() === was, `it left ${await state()} instead of ${was}`);
   }
-  await v.end();
+  // the browser's own Back ends it, on the page that was before
+  v.where = `${name}, back`; await v.page.evaluate(() => { location.hash = "#rooms"; }); await v.page.waitForTimeout(100); await v.start(); await v.press("start"); await v.page.waitForTimeout(60); await v.done(); await v.page.evaluate(() => history.back()); await v.gone();
+  v.check(/^#mensa 0/.test(await state()), `Back leads to ${await state()}`); await v.end();
 }
 // Somebody with filters, another campus and another day: all of it is back afterwards, and nothing was written meanwhile
 async function untouched(size) {
   const name = size === PHONE ? "phone, own settings" : "desktop, own settings", v = await visitor(name, { size, map: false });
   const mine = { theme: "light", uni: "eth", spaceF: { calm: 1 }, mensaHide: { pork: -1, beef: 1 }, favs: ["space:mine"], at: "CAB", showTrucks: true };
-  await v.open("#study", { store: mine }); await v.click("#todayBtn"); await v.click(".tdays [data-act=tdday]:nth-child(2)"); await v.click("#tdgo"); await v.click(".trh [data-act=campsheet]"); await v.click('#bsheet [data-act=pkarea][data-v="ez"]'); await v.click("#bsheet .pkx"); await v.page.evaluate(() => scrollTo(0, 300));
-  const kept = () => v.page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !/^test:(state|on|open)$|(tour|addApp)$/.test(k)).sort()));
+  await v.open("#study", mine); await v.click("#todayBtn"); await v.click(".tdays [data-act=tdday]:nth-child(2)"); await v.click("#tdgo"); await v.click(".trh [data-act=campsheet]"); await v.click('#bsheet [data-act=pkarea][data-v="ez"]'); await v.click("#bsheet .pkx"); await v.page.evaluate(() => scrollTo(0, 300));
+  const kept = () => v.page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !/^(tour|addApp)$/.test(k)).sort()));
   const page = () => v.page.evaluate(() => [location.hash, Math.round(scrollY), document.querySelector("#todayL").textContent, document.querySelector(".trh .cmp").textContent, document.querySelector(".fbtn3").textContent, document.querySelector("#main .only")?.textContent.slice(0, 12), document.querySelectorAll("#res .card").length].join(" | "));
   const stored = await kept(), shown = await page(); await v.start(); await v.press("start"); await v.page.waitForTimeout(40); await v.done();
   v.check(await v.page.textContent("#todayL") === "Today", "the tour doesn't show today"); v.check(!await v.page.locator("#main .only").count(), "the tour shows only one university"); await v.press("next"); await v.page.waitForTimeout(40); await v.done(); v.check(/All/.test(await v.page.textContent(".trh .cmp")), "the tour shows one campus");
@@ -146,14 +154,15 @@ async function untouched(size) {
 }
 // When it comes by itself: without test mode, a visitor's real browser
 async function byItself(size) {
-  const name = size === PHONE ? "phone, new" : "desktop, new", v = await visitor(name, { size, map: false }), HALF = 31 * 60e3;
+  const name = size === PHONE ? "phone, new" : "desktop, new", v = await visitor(name, { size, map: false, time: 0 }), HALF = 31 * 60e3;
   const come = async (hash, away) => { // opens the site again, after being away that long
     await v.page.goto(`${URL0}robots.txt`); await v.page.evaluate((ms) => { const s = JSON.parse(localStorage.getItem("tour") || "null"); if (s?.seen && ms) { s.seen -= ms; localStorage.setItem("tour", JSON.stringify(s)); } }, away); await v.page.goto(`${URL0}?n=${count}${hash}`);
     await v.page.waitForFunction(() => document.querySelector("#main")?.firstChild); await v.page.waitForTimeout(1500); return v.page.evaluate(() => !!document.querySelector("#tour[data-step='0']"));
   };
   const fresh = async () => { await v.page.goto(`${URL0}robots.txt`); await v.page.evaluate(() => localStorage.clear()); };
   await fresh(); v.check(!await come("#place-3"), "it comes on a link to a place"); await fresh(); v.check(!await come("#map-study-HG"), "it comes on a link to the map"); await fresh(); v.check(await come(""), "it doesn't come for a new visitor");
-  await v.press("done"); await v.gone(); v.check(!await come("", 0), "it comes again after a reload"); v.check(!await come("", HALF), "it comes on the second visit"); v.check(await come("", HALF), "it doesn't come on the third visit"); await v.press("done"); await v.gone(); v.check(!await come("", HALF), "it comes on the fourth visit");
+  await v.press("done"); await v.gone(); v.check(!await come("", 0), "it comes again after a reload"); v.check(!await come("", HALF), "it comes on the second visit"); 
+  await v.page.evaluate(() => localStorage.setItem("addApp", '{"lastClosed":1}')); v.check(await come("", HALF), "it doesn't come on the third visit"); v.check(!await v.page.locator("#bsheet").count(), "the add to phone pop-up is open, too"); await v.press("done"); await v.gone(); v.check(!await come("", HALF), "it comes on the fourth visit");
   v.where = `${name}, started`; await fresh(); await come(""); await v.press("quick"); await v.page.waitForTimeout(60); await v.done(); await v.press("skip"); await v.gone(); for (const i of [2, 3]) v.check(!await come("", HALF), `it comes on visit ${i} after it was left on the way`);
   v.where = `${name}, known`; await fresh(); await v.page.evaluate(() => localStorage.setItem("at", '"CAB"')); for (const i of [1, 2, 3]) v.check(!await come("", HALF), `it comes on visit ${i} of somebody who knows the app`);
   // the address: also when it was finished, and the address is clean afterwards

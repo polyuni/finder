@@ -121,6 +121,12 @@
 .tour .t-modal :is(.t-go, .t-full) { width: 100%; height: 52px; font-size: 17px; }
 .tour .t-modal .t-full { margin-top: 10px; background: var(--t-btn); }
 .tour .t-modal .t-no { margin-top: 6px; background: none; color: var(--t-soft); }
+/* a low window, e.g. a phone held sideways: only what is needed */
+@media (max-height: 520px) {
+  .tour .t-modal { padding-top: 22px; padding-bottom: 12px; }
+  .t-modal > svg, .t-modal ul { display: none; }
+  .tour .t-modal h2 { margin-top: 0; }
+}
 .t-lens { fill: none; stroke: var(--logo-lens); stroke-linecap: round; }
 
 /* ---- the page below while the tour is on: nothing of its own moves or dims, the tour does that ---- */

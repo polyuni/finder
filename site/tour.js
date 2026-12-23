@@ -70,8 +70,13 @@ const countAbove = () => { const e = liveAbove(); return e && $(".occ", e); };
 // when he sets out (choose); from then on it stays that one
 const listCard = (home) => {
   let id = "";
-  const best = () => { const L = $$("#mlist .li:not(.off)").filter((e) => e.dataset.li !== home()); return L.slice(0, 6).find((e) => $("img", e)?.naturalWidth) || L[0] || $("#mlist .li"); };
+  const best = () => { const L = $$("#mlist .li:not(.off)").filter((e) => e.dataset.li !== home()); return L.slice(0, 4).find((e) => $("img", e)?.naturalWidth) || L[0] || $("#mlist .li"); };
   return Object.assign(() => (id && $(`#mlist [data-li="${id}"]`)) || best(), { choose() { id = ""; id = best()?.dataset.li || ""; } });
+};
+// It has folded out, and the list has scrolled until all of it shows (or its top, if it is too high)
+const cardShown = () => {
+  const c = $("#mlist .li.on")?.getBoundingClientRect(), list = $("#mv .msin")?.getBoundingClientRect();
+  return !!c && c.height > 120 && (c.bottom <= list.bottom + 2 || c.top <= list.top + 14);
 };
 const dishes = () => $$("#res .card.dc").filter(shown);
 
@@ -299,9 +304,9 @@ class Stage {
   tp(s) { if (s.tp) return this.mid(s.tp); const b = this.box(s.b); return [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
   stand(to) {
     const s = this.cs, b = this.box(to), tall = this.ph ? 56 : 74, t = s?.pop && to === s.s ? this.tp(s)[0] : null;
+    const c = this.ph && this.cb, under = c && c[1] < b[1] && b[1] - c[1] - c[3] < tall - 12;
+    if (under && b[1] > tall) return [b[0] + b[2] - 34, b[1] + b[3] - 4]; // no room for him between the text box and the frame: on its lower line, inside
     if (s?.pre?.st && to === s.pre.s) return s.pre.st(b); if (s?.end && to === s.s) return s.end(b);
-    const c = this.ph && this.cb, under = c && c[1] < b[1] && b[1] - c[1] - c[3] < tall - 12; // no room above it, under the text box: on the lower line, inside
-    if (under) return [b[0] + b[2] - 34, b[1] + b[3] - 4];
     if (b[1] < tall && b[0] > 40) return [b[0] - 26, b[1] + b[3]];
     return [b[2] < 100 ? b[0] + b[2] / 2 : t !== null && t > b[0] + b[2] / 2 ? b[0] + 34 : b[0] + b[2] - 34, Math.max(b[1] + 2, tall)];
   }
@@ -495,12 +500,13 @@ class Stage {
     const top = dishes()[0]?.getBoundingClientRect().top, low = this.cb[1] + this.cb[3], pop = this.box(s.s)[1]; if (!top) return null;
     return this.scrollTo(clamp(scrollY + clamp(170 - (pop - 6 - top + 11), 0, Math.max(0, top - low - 17)), 0, this.maxY()));
   }
-  // The dishes that the filter changes: the first row, as far as the popup leaves it free
+  // The dishes that the filter changes: the first row, as far as the popup and the text box leave it free. Nothing if there is no room
   listBox(s) {
     const L = dishes().map((e) => e.getBoundingClientRect()), a = L[0], pop = this.box(s.s); if (!a) return null; const pad = this.ph ? 11 : 10;
-    if (this.ph) { const y = Math.max(a.top - pad, this.cb[1] + this.cb[3] + 6); return [8, y, this.W0 - 16, Math.max(40, pop[1] - 6 - y), s.list]; }
-    const row = L.filter((r) => Math.abs(r.top - a.top) < 4 && r.right + pad < pop[0]), right = row.length ? Math.max(...row.map((r) => r.right)) + pad : pop[0] - 8;
-    return this.cut([a.left - pad, a.top - pad, right - a.left + pad, 322, s.list]);
+    if (this.ph) { const y = Math.max(a.top - pad, this.cb[1] + this.cb[3] + 6), h = pop[1] - 6 - y; return h < 60 ? null : [8, y, this.W0 - 16, h, s.list]; }
+    const row = L.filter((r) => Math.abs(r.top - a.top) < 4 && r.right + pad < pop[0]), right = row.length ? row.at(-1).right + pad : pop[0] - 8;
+    const b = this.cut([a.left - pad, a.top - pad, right - a.left + pad, 322, s.list]), whole = row.filter((r) => r.right + pad <= b[0] + b[2] + 1).at(-1);
+    if (whole) b[2] = whole.right + pad - b[0]; return b; // it ends with a whole card
   }
   async doActs(s) {
     const k = this.tok, dead = () => k !== this.tok, list = this.listBox(s);
@@ -523,10 +529,10 @@ class Stage {
       B.setAttribute("transform", `translate(${x} ${y}) scale(${(1.2 + .9 * p) * u * z}) rotate(${40 * p})`); g.setAttribute("opacity", 1 - p * p * p); if (p === 1) g.remove();
     });
   }
-  // Waits until an element has stood still for a moment: the site's own movements take their time, also with reduced motion
-  async steady(q, tries = 15) {
+  // Waits until an element has arrived (ok) and stood still for a moment: the site's own movements take their time, also with reduced motion
+  async steady(q, ok) {
     const k = this.tok; let was = null;
-    for (let i = 0; i < tries && k === this.tok; i++) { const r = find(q)?.getBoundingClientRect(), now = r && [r.left, r.top, r.width, r.height]; if (now && was && near(now, was)) return; was = now; await sleep(100); }
+    for (let i = 0; i < 18 && k === this.tok; i++) { const r = find(q)?.getBoundingClientRect(), now = r && [r.left, r.top, r.width, r.height]; if (now && was && near(now, was) && ok()) return; was = now; await sleep(100); }
   }
   // The map loads for some seconds, then its camera flies in. True once the figure on it stands still where the two can meet
   async mapReady() {
@@ -561,7 +567,7 @@ class Stage {
   /* --- the text box --- */
   cardHtml(n) {
     const s = this.steps[n], route = this.app.route, no = route.indexOf(n) + 1;
-    const bars = route.map((i, j) => `<button type="button" class="t-bb" data-a="go" data-n="${i}" aria-label="Step ${j + 1}: ${this.steps[i].h}"><s>${j < no ? "<u></u>" : ""}</s></button>`).join("");
+    const bars = route.map((i, j) => `<button type="button" class="t-bb" data-a="go" data-n="${i}" aria-label="Step ${j + 1}: ${this.steps[i].h}"${i === n ? ' aria-current="step"' : ""}><s>${j < no ? "<u></u>" : ""}</s></button>`).join("");
     return `<div class="t-in"><div class="t-bars">${bars}</div><p class="t-k">${s.p}, step ${no} of ${route.length}</p><h2 id="tour-h">${s.h}</h2><p class="t-t" id="tour-t">${s.t}</p>${s.x2 || ""}
       <div class="t-row"><button type="button" class="t-no" data-a="skip">Skip</button><span></span>${n !== route[0] ? '<button type="button" data-a="back">Back</button>' : ""}<button type="button" class="t-go" data-a="next"><b>${n === route.at(-1) ? "Finish" : "Next"}</b></button></div></div>`;
   }
@@ -570,7 +576,7 @@ class Stage {
     const c = e.style;
     if (!this.ph) c.cssText = `width:${width}px;bottom:24px;border-radius:26px;left:${key === "bl" ? 24 : key === "mid" ? this.midX() : this.W0 - 24 - width}px`;
     else if (key === "sheet") c.cssText = "left:0;right:0;bottom:0;border-radius:28px 28px 0 0;border-width:1px 0 0";
-    else { c.cssText = `left:12px;right:12px;top:${key}px;border-radius:24px`; e.classList.add("fl"); }
+    else { c.cssText = `left:12px;right:12px;top:calc(${key}px + env(safe-area-inset-top, 0px));border-radius:24px`; e.classList.add("fl"); }
   }
   // Step 4: left of the filters, which hang under their button at the right edge of the page
   midX() { return clamp((this.W0 + Math.min(1280, this.W0 - 48)) / 2 - 882, 24, this.W0 - 404); }
@@ -714,7 +720,7 @@ class Stage {
     if (!s.solo) { this.G = [...this.box(s.b)]; this.gs = s.b; }
     const o = this.open(s); if (!this.isOpen) { await this.grow(s.b, s); return; } this.hitbox(s); if (s.c0) this.card(this.n); else this.makeRoom(s.s);
     await Promise.all([o, s.acts && this.ph && this.dishesUp(s), this.grow(s.s, s)]); if (k !== this.tok) return;
-    if (s.pop.k === "expand") await this.steady(s.pop.q); // it folds out, then the list scrolls
+    if (s.pop.k === "expand") await this.steady(s.pop.q, cardShown);
     if (s.acts) await this.doActs(s);
   }
   async toggle() {

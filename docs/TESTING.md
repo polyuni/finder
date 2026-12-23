@@ -174,7 +174,7 @@ node scripts/check_paths.mjs            # all campuses, about 20 seconds; VERBOS
 The reminder "Test mode still included: remove before release" in the footer and the menu goes away with it.
 
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
-2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs`, `scripts/test_tour.mjs` (it sets the clock with test mode) and this file. If you want to keep it, move "Seasons" to the README.
+2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`: delete the line with `js/test/load.js`.
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`.
 5. `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
