@@ -424,6 +424,8 @@ const popInView = () => {
   if (by > 0) scrollBy({ top: by, behavior: calm.matches ? "auto" : "smooth" });
 };
 addEventListener("resize", () => { if (!popAt) return; if (innerWidth > 760) placePop(); else sheetClose(); });
+// After a page change the photo at the top still shrinks or grows for a moment: the popup goes along with its button
+new ResizeObserver(() => { if (popAt) placePop(); }).observe($("#hero"));
 const sheetClose = () => { const add = $("#bsheet.addhow"); popAt = null; for (const id of ["bsheet", "bsback"]) { const e = $(`#${id}`); if (e) e.outerHTML = ""; } if (add) addApp.closed(); };
 /* ---- Filter popup: profiles, then a section per filter, Clear filters at the bottom right ---- */
 const fsec = (title, body, hint = "") => `<section><small class="cap">${title}${hint ? ` <em>${hint}</em>` : ""}</small>${body}</section>`;
