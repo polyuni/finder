@@ -26,7 +26,9 @@ data they render is in the page as React server component records (rsc.py reads 
   still has no photo).
 
 Writes {"v", "generated", "weeks": [monday, …], "mensas": {id: {"name", "campus", "building", "meal", "hours", "link",
-"uni", "days": {date: "11:15–14:00"} (the days of the two weeks it serves this meal; a missing date: closed)}}, "dishes": [{"m": mensa id, "date", "meal": "lunch"|"dinner", "line", "name", "desc", "p": [student, staff,
+"uni", "days": {date: "11:15–14:00"} (the days of the two weeks it serves this meal; a missing date: closed), "official": [the dates
+with a menu or hours published for that very day: only they keep a mensa open while its university is closed], "off": [[from, to]] (UZH:
+when it doesn't serve this meal in the coming year, e.g. no dinner between the semesters)}}, "dishes": [{"m": mensa id, "date", "meal": "lunch"|"dinner", "line", "name", "desc", "p": [student, staff,
 external] (CHF, null where not sold to that group), "per": "100 g" for a buffet priced by weight | null, "veg": 0 | 1
 vegetarian | 2 vegan, "img": url|null, "key": dish key, and where known "allerg": [allergen], "trace": [may contain],
 "ingr": ingredients (when not the same as desc), "orig": the meat and fish declaration ("Schwein CH"), "nutri": {"g", "kcal", "protein", "carbs", "fat", "sugar", "salt",
@@ -57,7 +59,7 @@ API = ("https://idapps.ethz.ch/cookpit-pub-services/v1/weeklyrotas?client-id=eth
        "&valid-after={monday}")
 HISTORY_DAYS = 400
 HISTORY_VERSION = 2  # raise when dish_key changes
-FORMAT = 4  # menus.json's "v": raise when the output changes, and fetch_live.sh's check with it, to fetch again at once
+FORMAT = 5  # menus.json's "v": raise when the output changes, and fetch_live.sh's check with it, to fetch again at once
 ETH_PAGE = "https://ethz.ch/de/campus/erleben/gastronomie-und-einkaufen/gastronomie/restaurants-und-cafeterias/"
 UA = "Mozilla/5.0 (compatible; eth-room-finder; +https://polyuni.github.io/finder/)"
 
@@ -113,6 +115,21 @@ def uzh_hours(outlet, meal, day):
     if outlet == "obere-mensa" or (outlet == "untere-mensa" and meal == "dinner"):
         return UZH[next(k for k in UZH if k[1] == outlet and k[2] == meal)][3] if lectures else None
     return UZH[next(k for k in UZH if k[1] == outlet and k[2] == meal)][3]
+
+
+def uzh_off(outlet, meal, today, days=365):
+    """When a UZH mensa doesn't serve this meal in the coming year, [[first day, last day]]. Weekends on their own aren't in it."""
+    out = []
+    for i in range(days):
+        day = today + dt.timedelta(i)
+        if day.weekday() >= 5 or uzh_hours(outlet, meal, day):
+            continue
+        before = str(day - dt.timedelta(3 if day.weekday() == 0 else 1))
+        if out and out[-1][1] == before:
+            out[-1][1] = str(day)
+        else:
+            out.append([str(day)] * 2)
+    return out
 
 
 UZH_CACHE = DATA / "uzh_dishes.json"
@@ -244,16 +261,20 @@ def eth_origin(m):
     return ", ".join(dict.fromkeys(parts))
 
 
-def parse_eth(root, monday, hours=None):
+def parse_eth(root, monday, hours=None, official=None):
     """One week's answer → [dish]. Days of rotas that don't cover this week, unknown mensas, and "closed" lines are skipped.
-    hours: filled with each mensa's serving times per day, {mensa id: {date: "11:15–14:00"}} (the meal's time-from/to)."""
+    hours: filled with each mensa's serving times per day, {mensa id: {date: "11:15–14:00"}} (the meal's time-from/to).
+    official: filled with (mensa id, date) of the hours and dishes in a plan made for this week. A standing plan (Rice Up!'s goes from
+    June to June) says nothing about a holiday."""
     out = []
     for rota in root.get("weekly-rota-array") or []:
         try:
-            if not dt.date.fromisoformat(rota["valid-from"]) <= monday <= dt.date.fromisoformat(rota["valid-to"]):
-                continue
+            first, last = (dt.date.fromisoformat(rota[k]) for k in ("valid-from", "valid-to"))
         except (KeyError, ValueError):
             continue
+        if not first <= monday <= last:
+            continue
+        own = (last - first).days < 7
         fid = rota.get("facility-id")
         for day in rota.get("day-of-week-array") or []:
             code = day.get("day-of-week-code")
@@ -267,6 +288,8 @@ def parse_eth(root, monday, hours=None):
                         continue
                     if hours is not None and mt.get("time-from") and mt.get("time-to"):
                         hours.setdefault(f"eth:{fid}:{meal}", {})[date] = f"{mt['time-from']}–{mt['time-to']}"
+                        if official is not None and own:
+                            official.add((f"eth:{fid}:{meal}", date))
                     for line in mt.get("line-array") or []:
                         m = line.get("meal")
                         if not m or not (m.get("name") or "").strip():
@@ -290,6 +313,8 @@ def parse_eth(root, monday, hours=None):
                         if eth_origin(m):
                             dish["orig"] = eth_origin(m)
                         out.append(dish)
+                        if official is not None and own:
+                            official.add((dish["m"], date))
     return out
 
 
@@ -523,19 +548,36 @@ def mensas(weeks=(), eth_hours=None, previous=None, today=None):
                                        "days": {d.isoformat(): x for d in dates if (x := uzh_hours(outlet, meal, d))}}
                 for (loc, outlet, meal), (n, c, b, h) in UZH.items()})
     if today:
+        for loc, outlet, meal in UZH:
+            if off := uzh_off(outlet, meal, today):
+                out[uzh_id(outlet, meal)]["off"] = off
         for m in out.values():
             nxt = next((h for d, h in sorted(m["days"].items()) if d >= today.isoformat()), None)
             m["hours"] = nxt or m["hours"]
     return out
 
 
+def add_official(found, dishes, eth_official, previous, failed):
+    """Gives every mensa its "official" days: ETH's from the plans made for a week (the last file's for a week that didn't load),
+    UZH's are the days with dishes, which are published week by week."""
+    lost = {mon for src, mon in failed if src == "eth"}
+    for mid, m in found.items():
+        if m["uni"] == "eth":
+            kept = (previous.get(mid) or {}).get("official") or []
+            days = {d for i, d in eth_official if i == mid} | {d for d in kept if mondays(dt.date.fromisoformat(d))[0] in lost}
+        else:
+            days = {d["date"] for d in dishes if d["m"] == mid}
+        m["official"] = sorted(days)
+    return found
+
+
 def main():
     now = dt.datetime.now(ZH)
     today = now.date()
-    weeks, dishes, failed, eth_hours = mondays(today), [], [], {}
+    weeks, dishes, failed, eth_hours, eth_official = mondays(today), [], [], {}, set()
     for mon in weeks:
         try:
-            dishes += parse_eth(fetch(API.format(monday=mon)), mon, eth_hours)
+            dishes += parse_eth(fetch(API.format(monday=mon)), mon, eth_hours, eth_official)
         except Exception as e:  # one week or source failing keeps the rest
             print(f"ETH menus for the week of {mon}: {e}", file=sys.stderr)
             failed.append(("eth", mon))
@@ -550,7 +592,8 @@ def main():
     dishes += carried_over(previous, failed)
     if not dishes:
         sys.exit("no menus answered, keeping the previous file")
-    out = {"v": FORMAT, "generated": now.isoformat(), "weeks": [m.isoformat() for m in weeks], "mensas": mensas(weeks, eth_hours, prev_mensas, today),
+    found = add_official(mensas(weeks, eth_hours, prev_mensas, today), dishes, eth_official, prev_mensas, failed)
+    out = {"v": FORMAT, "generated": now.isoformat(), "weeks": [m.isoformat() for m in weeks], "mensas": found,
            "dishes": sorted(dishes, key=lambda d: (d["date"], d["m"], d["line"]))}
     tmp = DATA / "menus.json.tmp"
     tmp.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
