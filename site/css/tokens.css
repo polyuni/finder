@@ -3,7 +3,8 @@
    Every colored background has a paired text color:
    --accent/--on-accent, --selected/--on-selected, --tick/--on-tick, --link-bg/--link,
    --fav-bg/--fav, --fav/--on-fav, --here-bg/--here, --here/--on-here (a dish at one mensa only), --warn-bg/--warn, --danger-bg/--danger,
-   --h1..2/--on-h-lo, --h3..5/--on-h-hi */
+   --h1..2/--on-h-lo, --h3..5/--on-h-hi. Each pair has a contrast of at least 4.5:1; for that --danger, --fav, --text-muted
+   and --h3 are a touch darker in light mode than in the design */
 
 :root {
   --gap: 16px;
@@ -19,7 +20,7 @@
   --surface-2: #e8eeea;
   --track: #dde5e0;
   --text: #14201a;
-  --text-muted: #5a6a62;
+  --text-muted: #596961;
   --border: #d5dfd9;
   --accent: #237a4b;
   --on-accent: #fff;
@@ -29,11 +30,11 @@
   --on-tick: #fff;
   --link: #2457b8;
   --link-bg: #e3ecfb;
-  --danger: #c63a2e;
+  --danger: #be382c;
   --danger-bg: #fbe3e0;
   --warn: #a65508;
   --warn-bg: #fbe9d2;
-  --fav: #c2306b;
+  --fav: #bd2f68;
   --fav-bg: #fbe1ea;
   --on-fav: #fff;
   --here: #5b45c0;
@@ -44,7 +45,7 @@
   --overlay: rgba(4, 7, 6, .55);
   --h1: #96cdaa;
   --h2: #60af80;
-  --h3: #27905a;
+  --h3: #248654;
   --h4: #036d3f;
   --h5: #004a28;
   --on-h-lo: #14201a;
@@ -61,7 +62,7 @@
   /* QR codes stay black on white in both modes so they scan */
   --paper: #fff;
   /* the phone's own blue button, as drawn in the add-to-phone steps */
-  --tapkey: #2f7df6;
+  --tapkey: #196ff5;
   --on-tapkey: #fff;
   /* building tints on the 3D campus (same values as the WebGL scene in app.js) */
   --map-free: #1fb573;
