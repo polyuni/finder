@@ -1,0 +1,27 @@
+# Can GitHub read the lists of closures (UZH's holidays, ETH's calendar, the libraries)? Reads them right now, although the
+# data update only does so once a day, and prints them on the run's page. Changes nothing: no data saved, nothing published.
+# By hand: Actions > "Read the closure lists now" > Run workflow. Also when a pull request changes this file.
+name: Read the closure lists now
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/read-lists.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read the lists
+        shell: bash # stops on an error although the output goes through tee
+        run: |
+          python3 scripts/auto_closures.py --show | tee lists.txt
+          { echo '```'; cat lists.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -364,6 +364,7 @@ and writes the closures of the next 400 days to `closures_auto.txt` on the `data
 - **“Closed except HG 10:00-16:00”** in one of the lists keeps that building open with these hours.
 - **An automatic closure is wrong?** Say in `scripts/closures.txt` that it is open: `2027-05-01 UZH open=yes`, or `2027-05-01 HG open=10:00-17:00` for a building with hours. A line written by hand always counts before an automatic one.
 - `python3 scripts/auto_closures.py --show` prints what the lists close in the next 12 months, and what can't be read. It changes nothing.
+- The same on GitHub, to see whether GitHub can reach the lists: Actions > "Read the closure lists now" > Run workflow.
 
 A library's page only ever closes that library. The Infozentrum has its closures in running text, which can't be read reliably, and the page of UZH's libraries (ub.uzh.ch) couldn't be looked at so far: what goes beyond the holidays above needs a line there. Mensas close by their own menu plans, see below.
 
