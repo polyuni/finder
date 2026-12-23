@@ -33,6 +33,11 @@ fi
 if [ ! -f "$DIR/foodtrucks.json" ] || [ -n "$(find "$DIR/foodtrucks.json" -mmin +180)" ] || ! grep -q '"v":3,' "$DIR/foodtrucks.json"; then
   python3 "$(dirname "$0")/fetch_foodtrucks.py" || echo "food truck fetch failed" >&2
 fi
+# Velo parking and fountains around the campuses: once a week at most, also after a failure (the file is written again either way,
+# with what it had)
+if [ ! -f "$DIR/outdoor.json" ] || [ -n "$(find "$DIR/outdoor.json" -mtime +6)" ] || ! grep -q '"v":1,' "$DIR/outdoor.json"; then
+  python3 "$(dirname "$0")/fetch_outdoor.py" || echo "velo parking or fountains fetch failed" >&2
+fi
 # Public holidays, the holidays of ETH and UZH: it asks for the lists once a day at most and keeps what it found in the data (before the
 # forecast, which leaves these days out)
 python3 "$(dirname "$0")/auto_closures.py" || echo "closures by themselves failed" >&2
