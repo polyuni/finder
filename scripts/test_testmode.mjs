@@ -102,6 +102,10 @@ async function part(name, step) {
     before: /22 to 26 February 2027.*Your first lesson is on Monday 22 February/, week: /12 to 16 April 2027.*Now, 14:05/, free: /29 March to 2 April 2027.*No lessons this week.*Next lessons: 5 Apr/,
     saturday: /19 to 24 April 2027.*Excursion to the Cheese Cellar/, ended: /Your last lesson was on Friday 4 June.*Last lessons: 4 Jun/, none: /Bring your timetable/, "": /Bring your timetable/,
   };
+  const PLAN = {
+    day: /Tuesday 13 April 2027.*08:15 ?Now.*Study here.*Forecast.*Lunch.*Serves until.*If you want to stay on/i, over: /12:00 12:45 ?Now.*Lunch/i, short: /Stay here.*15 min are too short.*Walk to CAB G 61/, campus: /Go to Hönggerberg.*This doesn’t fit: you need about 30 min, but there are only 15.*Go to Zentrum/,
+    noroom: /Which room is it in\?.*The room before this isn’t known. Planned from CAB/, nomenu: /No menu for this day/, closed: /ETH: Closed until.*No mensa and no food truck is open near lunchtime/, far: /18 May 2027.*room bookings of this day aren’t out yet.*menus of this day aren’t out yet/, none: /Bring your timetable first/, "": /Bring your timetable first/,
+  };
   const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
 
   if (step === "safety") {
@@ -213,6 +217,10 @@ async function part(name, step) {
       if (id === "timetable") {
         const text = () => page.evaluate(() => document.querySelector("#tt")?.textContent.replace(/\s+/g, " ")); await page.waitForFunction((like) => new RegExp(like).test(document.querySelector("#tt")?.textContent.replace(/\s+/g, " ")), (name === "phone" && v === "saturday" ? /19 to 24 April 2027.*Excursion/ : name === "phone" && v === "free" ? /29 March to 2 April 2027.*No lessons on this day.*Next lessons: 5 Apr/ : TABLE[v]).source, { timeout: 15000 }).catch(() => { /* said below */ });
         check((name === "phone" && v === "free" ? /No lessons on this day.*Next lessons: 5 Apr/ : TABLE[v]).test(await text()), `${where}: the page says "${(await text())?.slice(0, 300)}"`); await goTo("#study", 100);
+      }
+      if (id === "dayplan") {
+        await page.waitForFunction((like) => new RegExp(like, "i").test(document.querySelector("#dp")?.innerText.replace(/\s+/g, " ")), PLAN[v].source, { timeout: 15000 }).catch(() => {});
+        const text = await page.evaluate(() => document.querySelector("#dp")?.innerText.replace(/\s+/g, " ")); check(new RegExp(PLAN[v].source, "i").test(text), `${where}: the page says "${text?.slice(0, 300)}"`); await goTo("#study", 100);
       }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");

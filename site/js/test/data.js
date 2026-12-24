@@ -1,7 +1,9 @@
 // Faked data: what data/*.json would say. The files themselves are never touched, only the answer the app gets.
 import { fake, setFake, now, iso, hhmm } from "./state.js";
 import { fakeWeather } from "./map.js";
+import { WORLD } from "./dayplan.js";
 
+const asIf = (id) => fake(id) || WORLD[fake("dayplan")]?.[id]; // what is chosen, else what the day plan's control needs
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LEVEL = { full: 98, almost: 85, half: 55, empty: 4 };
 
@@ -67,6 +69,7 @@ const EDIT = {
   "eth_extra.json"(data) { if (fake("places")) data.places = {}; },
   "forecast.json"(data) {
     const f = fake("forecast");
+    if (fake("dayplan")) for (const s of Object.values(data.spaces)) s.basis_phase = Array(7).fill("semester"); // else the levels are only those of the holidays
     if (f === "none") Object.assign(data, { spaces: {}, ahead: [], today: {}, past: {} });
     const all = [data, ...(data.ahead || [])].flatMap((x) => Object.values(x.spaces)); // the levels of the next period too
     if (f === "fills") for (const s of all) s.full = Array.from({ length: 7 }, () => ({ by: "10:00", until: "16:00", days: 5, of: 5 }));
@@ -76,14 +79,14 @@ const EDIT = {
 
   /* ---- Classrooms: one booking late at night keeps a day known, else the site predicts it ---- */
   "rooms.json"(data) {
-    const r = fake("rooms"); if (!["free", "booked"].includes(r)) return;
+    const r = asIf("rooms"); if (!["free", "booked"].includes(r)) return;
     const from = r === "free" ? "23:00" : "00:00", busy = window3().map((d) => [`${d}T${from}:00`, `${d}T23:59:00`]);
     for (const room of data.rooms) room.busy = busy;
   },
 
   /* ---- Mensas ---- */
   "menus.json"(data) {
-    const a = fake("allergens"), m = fake("mensas");
+    const a = fake("allergens"), m = asIf("mensas");
     if (["due", "first"].includes(fake("dishwhen"))) data.dishes = onlyOnce(data.dishes);
     if (a === "none") for (const d of data.dishes) { delete d.allerg; delete d.trace; }
     if (a === "new") for (const d of data.dishes) d.allerg = [...(d.allerg || []), "New name"];
@@ -100,7 +103,7 @@ const EDIT = {
     data.dishes = days.flatMap((date) => best.map((d) => ({ ...d, date })));
   },
   "menu_history.json"(data) {
-    if (fake("mensas") && fake("mensas") !== "open") for (const k of Object.keys(data)) delete data[k];
+    if (asIf("mensas") && asIf("mensas") !== "open") for (const k of Object.keys(data)) delete data[k];
     const w = fake("dishwhen"); if (!w) return;
     const ago = { due: [42, 21], first: [] }[w], old = { 42: dayFrom(-42), 21: dayFrom(-21) };
     for (const [k, seen] of Object.entries(data)) if (Array.isArray(seen)) data[k] = ago.flatMap((n) => seen.slice(0, 1).map(([, m, name]) => [old[n], m, name]));
@@ -184,7 +187,7 @@ async function manyClosed(days, fetchReal) {
   return [...new Set(who)].map((x) => `${days} ${x} reason=renovation`);
 }
 async function closures(text, fetchReal) {
-  const lines = [], days = `${dayFrom(-1)} ${lastDay(text)}`, c = fake("closures");
+  const lines = [], days = `${dayFrom(-1)} ${lastDay(text)}`, c = asIf("closures");
   if (c === "holiday") lines.push(`${iso(new Date(now()))} ALL uni=all reason=holiday src=auto Test holiday`);
   if (c === "except") lines.push(`${days} ALL reason=holiday Test holiday`, `${days} HG open=10:00-16:00`);
   if (c === "many") lines.push(...await manyClosed(days, fetchReal));
@@ -215,9 +218,9 @@ const brokenSource = () => {
 
 // Is anything about this file faked? If not, the app gets the real answer as it is.
 const touched = (file) => fake("clock") || (fake("age") && covers(file)) || (fake("closing") && CLOSING[file]) || {
-  "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty"),
-  "rooms.json": fake("rooms"), "menus.json": fake("mensas") || fake("dishwhen"), "menu_history.json": fake("mensas") || fake("dishwhen"), "foodtrucks.json": fake("trucks") || fake("trucklook"),
-  "closures.txt": dated("places") || dated("rooms") || dated("mensas") || (fake("closures") && fake("closures") !== "broken"),
+  "availability.json": fake("places"), "uzh_spaces.json": fake("places"), "eth_extra.json": fake("places"), "forecast.json": fake("forecast") || fake("certainty") || fake("dayplan"),
+  "rooms.json": asIf("rooms"), "menus.json": asIf("mensas") || fake("dishwhen"), "menu_history.json": asIf("mensas") || fake("dishwhen"), "foodtrucks.json": fake("trucks") || fake("trucklook"),
+  "closures.txt": dated("places") || dated("rooms") || dated("mensas") || (asIf("closures") && asIf("closures") !== "broken"),
 }[file];
 
 export async function fakeFile(file, res, fetchReal) {

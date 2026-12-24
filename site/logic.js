@@ -461,7 +461,7 @@ export function closingText(left, at, serves = false) {
   };
 }
 // Is it worth going there? 0: yes, 1: less than half an hour is left after the walk, 2: it closes before you get there
-const STAY = 30;
+export const STAY = 30;
 export const tooLate = (left, walk) => (left == null || left - walk >= STAY ? 0 : walk > left ? 2 : 1);
 
 // Study places in one building: occupancy-tracked first, then libraries, then the rest; bigger first within each.

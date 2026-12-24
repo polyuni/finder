@@ -3,12 +3,12 @@
 import { appGone, appReal, setClock } from "./state.js";
 import { exampleFile, harmfulText } from "./timetable-example.js";
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const find = async (target) => { for (let i = 0; i < 60; i++) { const el = document.querySelector(target); if (el) return el; await wait(50); } return null; };
-const again = () => dispatchEvent(new StorageEvent("storage", { key: "lessons" })); // the page reads anew what is kept
+export const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+export const find = async (target) => { for (let i = 0; i < 60; i++) { const el = document.querySelector(target); if (el) return el; await wait(50); } return null; };
+export const again = () => dispatchEvent(new StorageEvent("storage", { key: "lessons" })); // the page reads anew what is kept
 
 // Opens a text as a file on the page of the timetable
-async function openFile(app, text) {
+export async function openFile(app, text) {
   app.go("#timetable"); await find("#tt");
   document.querySelector("#tt [data-act=ttdone]")?.click(); // it was still asking for the exercise times
   const box = await find("#tt input[type=file]"); if (!box) return;

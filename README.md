@@ -110,6 +110,8 @@ site/                 index.html: the page with the header, the search, the icon
                       js/timetable/, timetable.css: the timetable (#timetable, opened in Settings), loaded only then. ics.js (reads a calendar file), rules.js
                       (its repetitions), days.js, slots.js (weekly slots, an older and a newer file), data.js (what is kept in this browser, and what
                       other pages may ask), week.js (what stands where), view.js, popup.js, texts.js (every text), main.js (the page)
+                      js/dayplan/, dayplan.css: the day plan (#dayplan, opened in Settings), loaded only then. plan.js (the rules: study, lunch, ways, without a
+                      page), world.js (what the site knows of a date, for the rules), view.js, texts.js (every text), main.js (the page)
                       js/hits/: counting visits. data.js (what may be said of an error or a request), main.js (collects, sends when the site is left)
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
@@ -371,6 +373,17 @@ Settings, Timetable opens a page of its own, `#timetable`; it isn't in the menu 
 - **Colors:** 8 pairs, `--tt1-bg`/`--tt1` to `--tt8-bg`/`--tt8` in `css/tokens.css`.
 - For other pages (the day plan) the top of `site/js/timetable/data.js` says what there is: `slotsKept()`, `lessonsOn(date)`, `setRoom(key, room)` and so on.
 
+## Day plan
+
+Settings, Day plan opens `#dayplan`: for a day, where to go after each lesson of the [timetable](#timetable). It uses only the lessons somebody kept, and like the timetable it stays in the browser: nothing is sent, the page isn't counted.
+
+The rules are in `site/js/dayplan/plan.js` (plain functions, tested on invented days), what the site knows of a date in `world.js`. In short:
+- **A study place** near the last and the next room: open the whole time, at least 30 minutes at the table (`STAY`), not full (80 %) if there is another one. How full it gets at most weighs as much as 3 minutes of walking per 10 %. A free classroom is among the others.
+- **Lunch** once a day, as close to noon as the lessons allow, only what fits the dish and allergen filters; what isn't sure comes later and says so. A mensa has to serve for 15 more minutes.
+- **Ways** on foot as everywhere on the site. Between the campuses `RIDES`, minutes from door to door, plus `MARGIN`: the one between Zentrum and Hönggerberg is ETH's own 15 minutes for its shuttle and 10 for the stop, the others are estimates.
+- **What isn't known isn't guessed**: menus, bookings and levels of a day that is too far away are left out, and the page says so. A level from another period (holidays, semester) doesn't count.
+- **A room that is missing** is asked for once (`setRoom()`, `setNoRoom()` in `js/timetable/data.js`). Without it the plan starts from the last known place and says so.
+
 Never put a real timetable into this public repository, also not in a test or a picture: `site/js/test/timetable-example.js` makes an invented one.
 
 ## Email login (off)
@@ -431,6 +444,7 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 - **Location**: live location, or a home base for the walking times.
 - **Map**: falling snow, animations, weather effects, season effects.
 - **Timetable**: opens [its page](#timetable).
+- **Day plan**: opens [its page](#day-plan).
 - **Feedback**: the [form for messages](#feedback), only while the service takes them.
 - **Share** (a QR code) and **About** (the tour, the [privacy page](#privacy-page), credits, how old the data is, Update now).
 
@@ -459,6 +473,8 @@ node scripts/test_dashboard_browser.mjs  # a visit and the owner's page in the b
 node scripts/test_login.mjs              # login by email: the sync service with a pretend sender, KV and D1, and the site's side of it on several devices
 node scripts/test_login_browser.mjs      # the login in the browser: switched off, and the whole way switched on (needs Playwright and data)
 node scripts/test_timetable.mjs          # the timetable: calendar files, slots, a newer file, what is kept
+node scripts/test_dayplan.mjs            # the day plan: every rule, with invented days
+node scripts/test_dayplan_browser.mjs    # its page in the browser (needs Playwright and data)
 node scripts/test_timetable_browser.mjs  # its page in the browser: phones and desktop, fingers, keyboard, harmful files, nothing is sent (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
