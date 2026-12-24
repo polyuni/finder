@@ -1833,8 +1833,11 @@ async function openTour(real) {
     for (const e of $$("#main .view, #mv .mside")) e.style.animation = "none";
     $(".lead")?.classList.remove("swap");
     document.documentElement.classList.remove("tour-on", "tour-mate");
+    const keys = dlg.classList.contains("t-keys");
     if (dlg.open) dlg.close();
     dlg.remove();
+    // Whoever uses the keyboard goes on at the ⋮ button, where the tour is started. A frame later: under the pictures it was hidden
+    if (keys) requestAnimationFrame(() => document.activeElement === document.body && $("#menuBtn")?.focus({ preventScroll: true }));
   };
   const leave = () => app.end();
   const nav = (d) => {

@@ -270,6 +270,8 @@ async function keyboard(size, iphone) {
   v.check((await v.step()) === 7, "no way back from the end card");
   await key("Escape");
   await v.gone();
+  await v.page.waitForTimeout(80);
+  v.check((await v.page.evaluate(() => document.activeElement.id)) === "menuBtn", "after the tour the keyboard is nowhere");
   await v.end();
 }
 // The other sizes, without the 3D model (as in a browser that can't show it) and with Animations switched off in the settings.
