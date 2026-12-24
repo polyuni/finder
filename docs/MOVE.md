@@ -231,7 +231,7 @@ new file mode 100644
 index 0000000..529bba8
 --- /dev/null
 +++ b/deploy/build.sh
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,34 @@
 +#!/bin/bash
 +# The site as visitors get it: site/ without its data, into _site/, every code file stamped with the commit (?v=).
 +# The offline copy (site/sw.js) needs the stamps, or it mixes a new page with old code. The sed lines are those of
@@ -245,9 +245,11 @@ index 0000000..529bba8
 +chmod 755 "$new"
 +(
 +  cd "$new"
-+  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
++  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|js/start\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
 +  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js js/timetable/*.js js/dayplan/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
++  sed -i -E "s#\"\.\./app\.js\"#\"../app.js?v=$v\"#" js/start.js
++  sed -i -E "s#\"i18n/\"\+l\+\"\.json\"#\"i18n/\"+l+\".json?v=$v\"#; s#stamp:\"\"#stamp:\"?v=$v\"#" index.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
 +  sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" buddy.js
 +  sed -i -E "s#\"\./js/(outdoor|places|feedback|login|timetable|dayplan)/main\.js\"#\"./js/\1/main.js?v=$v\"#" app.js

@@ -2,6 +2,7 @@
 // The login by email: the routes of the Worker (sync/worker.js) on the real tables (sync/schema.sql), with a pretend sending service.
 // Then the site's side (site/js/login/data.js, site/sync.js) with this same Worker, on several devices. Nothing goes over the network, and no
 // mail is sent. Without the SQLite of Node (before 22.5) only the parts without the database run.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fakeD1, fakeKv } from "./fake_cloudflare.mjs";

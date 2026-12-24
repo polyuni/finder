@@ -4,6 +4,7 @@
 // (localStorage "dishes": {dish key: {r: 1–5, fav: true, name}}) or only at one ("dishesAt": {"key@Mensa name":
 // {r, fav, name, at}}); "dishSplit": ["keyA|keyB"] for "Not the same". The tab's hide filters are app.js's
 // "mensaHide" (TAGS each 1 = only these, -1 = hide them; words, min, max; allergens, see allergens.js), passed in as ctx.hide.
+import { t as tx } from "./js/i18n.js";
 import { allergenNote } from "./allergens.js";
 import { esc, iso, distance, walkMinutes, BUILDINGS, occupancyLevel } from "./logic.js";
 import { nowDate } from "./clock.js";
@@ -131,8 +132,8 @@ export function meatOf(d) {
   meatCache.set(d, m);
   return m;
 }
-export const TAG_LABEL = { vegan: "Vegan", vegi: "Vegetarian", beef: "Beef", pork: "Pork", poultry: "Poultry", game: "Lamb & game", fish: "Fish",
-  soup: "Soups", dessert: "Desserts", buffet: "Buffets (per 100 g)", trucks: "Food trucks" };
+export const TAG_LABEL = { vegan: tx("diet.vegan"), vegi: tx("diet.vegi"), beef: tx("diet.beef"), pork: tx("diet.pork"), poultry: tx("diet.poultry"), game: tx("diet.game"), fish: tx("diet.fish"),
+  soup: tx("diet.soup"), dessert: tx("diet.dessert"), buffet: tx("diet.buffet"), trucks: tx("diet.trucks") };
 const SHORT = { vegi: "Vegi", game: "Lamb/game" };
 // the coloured labels on a dish: Vegan / Vegi, or its meats
 export const dietTags = (d) => (d.veg === 2 ? ["vegan"] : d.veg === 1 ? ["vegi"] : meatOf(d));

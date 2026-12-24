@@ -1,5 +1,6 @@
 // Pure helpers, no DOM. Tested by scripts/test_logic.mjs.
 import { nowMs, nowDate } from "./clock.js";
+import { dateText, lang, listText, t as tx, weekdayName } from "./js/i18n.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // An icon: a <symbol> of index.html by its name
@@ -93,7 +94,7 @@ export function openingOn(list, date, place) {
 }
 
 // Why it is closed, short enough for a card: the note ("closed over Christmas": "Christmas"), else a word for the reason
-const NOTE_MAX = 24, REASONS = { holiday: "Holiday", renovation: "Renovation", exam: "Exams" };
+const NOTE_MAX = 24, REASONS = { holiday: tx("closed.reasonHoliday"), renovation: tx("closed.reasonRenovation"), exam: tx("closed.reasonExam") };
 export const closureWord = ({ note, reason }) => {
   const s = note.replace(/^closed\b\s*/i, "").replace(/^(over|for|during|due to|because of)\s+(the\s+)?/i, "");
   return s && s.length <= NOTE_MAX ? s[0].toUpperCase() + s.slice(1) : REASONS[reason] || "";
@@ -127,7 +128,7 @@ export function allClosed(list) {
 
 /* ---- "Holiday: opening hours may differ", on places that are shown as open ---- */
 export const MANY_CLOSED = 0.3; // from this share of all places of a kind on, the hours of the others may be wrong too
-export const HOLIDAY_NOTE = "Holiday: opening hours may differ";
+export const HOLIDAY_NOTE = tx("closed.mayDiffer");
 // Is it a public holiday or a closure of the whole university for a place of uni ("eth", "uzh"), or do the lines close many places of
 // this kind? places: all of them { id, b, uni, own }, not only the ones that fit the filters
 export function hoursMayDiffer(list, date, uni, places) {
@@ -137,10 +138,10 @@ export function hoursMayDiffer(list, date, uni, places) {
 }
 
 // What the site says: "until 3 Jan", "Closed until 3 Jan · Christmas", "Opens 4 Jan, 08:00 to 20:00"
-export const dayMonth = (date) => new Date(`${date}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-export const untilText = (c) => (c.to ? `until ${dayMonth(c.to)}` : "");
-export const closedText = (c) => [c.word || "Closed", untilText(c)].filter(Boolean).join(" ") + (c.why ? ` · ${c.why}` : "");
-export const opensText = (c) => (c.reopen ? `Opens ${dayMonth(c.opens)}, ${c.reopen.join(" to ")}` : "");
+export const dayMonth = (date) => dateText(new Date(`${date}T12:00`), { day: "numeric", month: "short" });
+export const untilText = (c) => (c.to ? tx("closed.until", { day: dayMonth(c.to) }) : "");
+export const closedText = (c) => [c.word || tx("closed.word"), untilText(c)].filter(Boolean).join(" ") + (c.why ? ` · ${c.why}` : "");
+export const opensText = (c) => (c.reopen ? tx("closed.opens", { day: dayMonth(c.opens), hours: tx("time.span", { from: c.reopen[0], to: c.reopen[1] }) }) : "");
 
 /* ---- Exam hours (data/exam_hours.txt), one per line: first and last day, who, hours, days of the week, a note:
    "2027-01-09 2027-02-14 uzh:MathBib 09:00-17:00 days=sat-sun math.ethz.ch"
@@ -174,13 +175,13 @@ export const examLines = (list, date, place) => list
   .sort((a, b) => closeness(b, place) - closeness(a, place) || daysLong(a) - daysLong(b));
 // The one that counts on a date, or null: then the normal hours do
 export const examHoursOn = (list, date, place) => examLines(list, date, place).find((x) => x.days.includes(weekdayOf(date))) || null;
-const spanText = ([a, b]) => `${fmtMin(a)} to ${fmtMin(b)}`;
-export const examHoursText = (x) => `Exam hours ${spanText(x.hours)}`; // on a card
+const spanText = ([a, b]) => tx("time.span", { from: fmtMin(a), to: fmtMin(b) });
+export const examHoursText = (x) => tx("hours.exam", { hours: spanText(x.hours) }); // on a card
 // "Exam hours until 14 Feb, Sat - Sun: 09:00 to 17:00", for the list of opening hours
 export function examLineText({ to, days, hours }) {
-  const name = (d) => DAYS[(d + 1) % 7], row = days.every((d, i) => d === days[0] + i);
+  const name = (d) => weekdayName(d, "short"), row = days.every((d, i) => d === days[0] + i);
   const when = days.length === 7 ? "" : `, ${row && days.length > 1 ? `${name(days[0])} - ${name(days.at(-1))}` : days.map(name).join(", ")}`;
-  return `Exam hours until ${dayMonth(to)}${when}: ${spanText(hours)}`;
+  return tx("hours.examUntil", { day: dayMonth(to), days: when, hours: spanText(hours) });
 }
 
 /* ---- Periods (data/forecast.json, from scripts/periods.txt) and exam mode ---- */
@@ -267,10 +268,10 @@ export const BUILDING_NAMES = {
   AFL: "Affolternstrasse 56", ZB: "Zentralbibliothek", TFA: "Tierspital", C1R: "Careum",
 };
 // "HG" plus "· Main building" that only wide screens show (CSS .bname); esc'd by the caller's template
-export const buildingName = (b) => BUILDING_NAMES[b] ?? (/^Y\d\d$/.test(b) ? "Irchel campus" : "");
+export const buildingName = (b) => BUILDING_NAMES[b] ?? (/^Y\d\d$/.test(b) ? tx("place.irchel") : "");
 export const buildingLabel = (b) => buildingName(b) ? `${b}<span class="bname"> · ${buildingName(b)}</span>` : b;
 // the name alone, before the campus on a card: "Main building · " (wide screens only)
-export const bnamePrefix = (b) => buildingName(b) && !/^Irchel/.test(buildingName(b)) ? `<span class="bname">${buildingName(b)} · </span>` : "";
+export const bnamePrefix = (b) => buildingName(b) && buildingName(b) !== tx("place.irchel") ? `<span class="bname">${buildingName(b)} · </span>` : "";
 
 // North of the city centre: Hönggerberg (west), Oerlikon, Irchel (incl. the Tierspital).
 export const campusOf = (building) => {
@@ -401,6 +402,12 @@ function linesOn(hours, day) {
   }
   return { today, meals };
 }
+// Such a line in the language of the site. In English as it comes; a line that says something else stays as it is
+export function hoursText(line) {
+  if (lang === "en" || !hoursLine(line)) return line;
+  return line.replace(/^Meal times?:/, `${tx("hours.mealTime")}:`).replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, (day) => weekdayName((DAYS.indexOf(day) + 6) % 7, "short"))
+    .replace(/Closed$/, tx("closed.word")).replace(/ and /g, ` ${tx("common.and")} `).replace(/(\d)\.(\d\d)/g, "$1:$2");
+}
 const inSpan = (s, m) => Array.isArray(s) && m >= s[0] && m < s[1];
 
 // Returns {open: true|false|null (unknown), today: "08:00–17:00"|"Closed"|null, mealNow, mealText: "11:15–14:00, 17:30–19:30"|null,
@@ -412,7 +419,7 @@ export function openingStatus(hours, has24h, at = nowDate()) {
   const open = meal ? false : has24h || night ? true : today === undefined ? null : inSpan(today, now);
   return {
     open, mealNow: !!meal,
-    today: Array.isArray(today) ? fmtSpan(today) : today === "closed" ? "Closed" : null,
+    today: Array.isArray(today) ? fmtSpan(today) : today === "closed" ? tx("closed.word") : null,
     mealText: meals.length ? meals.map(fmtSpan).join(", ") : null,
     mealUntil: meal ? fmtMin(meal[1]) : null,
   };
@@ -452,12 +459,10 @@ export function minutesLeft(today, before, at) {
 // it is tight; more: the time, in a popup; say: the whole sentence, for screen readers; tone: the color of the label (.wtag)
 export function closingText(left, at, serves = false) {
   if (left == null || left > SOON) return null;
-  const end = hhmm(new Date(+at + left * 6e4)), min = left === 1 ? "minute" : "minutes";
-  const more = serves ? `, until ${end}` : `, at ${end}`;
+  const time = hhmm(new Date(+at + left * 6e4)), is = serves ? "serves" : "closes";
   return {
-    tone: left <= LAST_CALL ? "no" : "guess", short: `${left} min left`, more,
-    text: serves ? `Serves for ${left} more min` : `Closes in ${left} min`,
-    say: (serves ? `Serves for ${left} more ${min}` : `Closes in ${left} ${min}`) + more,
+    tone: left <= LAST_CALL ? "no" : "guess", short: tx("closing.short", { n: left }), more: tx(`closing.${is}More`, { time }),
+    text: tx(`closing.${is}`, { n: left }), say: tx(`closing.${is}Say`, { n: left, time }),
   };
 }
 // Is it worth going there? 0: yes, 1: less than half an hour is left after the walk, 2: it closes before you get there
@@ -483,14 +488,14 @@ export function madeOf(forecasts, wd) {
   const F = forecasts.filter((f) => f?.n?.[wd]), most = (is) => F.filter(is).length > F.length / 2;
   if (!F.length) return null;
   const others = [
-    most((f) => f.mixed?.[wd]) && (most((f) => f.basis_phase?.[wd] === "exam") ? "non-exam days" : "normal-period days"),
-    most((f) => f.basis?.[wd] === "days") && "other weekdays",
-    most((f) => f.basis?.[wd] === "any") && "days of other periods",
+    most((f) => f.mixed?.[wd]) && (most((f) => f.basis_phase?.[wd] === "exam") ? tx("basis.nonExam") : tx("basis.normal")),
+    most((f) => f.basis?.[wd] === "days") && tx("basis.otherDays"),
+    most((f) => f.basis?.[wd] === "any") && tx("basis.otherPeriods"),
   ].filter(Boolean);
   const early = most((f) => f.neff?.[wd] < EARLY);
   return {
     days: Math.round(F.reduce((sum, f) => sum + f.n[wd], 0) / F.length),
-    marks: (others.length ? `, including ${others.join(" and ")}` : "") + (early ? ", early" : ""),
+    marks: (others.length ? tx("basis.including", { what: listText(others) }) : "") + (early ? tx("basis.early") : ""),
   };
 }
 

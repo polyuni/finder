@@ -1,6 +1,7 @@
 // The allergen filter: every name in the menus is known, and a dish that doesn't say enough never passes as safe.
 //   node scripts/test_allergens.mjs
 // With data in site/data it also reads the current menus: a new name there fails it. Add the name in site/allergens.js.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { ALLERGENS, TRACES, allergenNote, keyOf, leftOut, readNames } from "../site/allergens.js";

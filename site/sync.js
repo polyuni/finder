@@ -12,6 +12,7 @@
 // them (its answer has "likes"): an older service gets the saved places alone, as before.
 
 import { realMs } from "./clock.js";
+import { t } from "./js/i18n.js";
 
 // Address of the sync service (a Cloudflare Worker, see README "Favourites sync"). Empty: sync is off and hidden.
 export const SYNC_URL = "https://polyuni-sync.lolhalolha131.workers.dev";
@@ -57,7 +58,7 @@ const sameList = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...
 const LOG_MAX = 20;
 function log(entry) { write("syncLog", [{ t: realMs(), ...entry }, ...read("syncLog", [])].slice(0, LOG_MAX)); }
 export const history = () => read("syncLog", []);
-const count = (n = read("favs", []).length) => `${n} favourite${n === 1 ? "" : "s"}`;
+const count = (n = read("favs", []).length) => t("sync.count", { n });
 
 // Fetch the shared list, apply this device's queued changes on top, upload if anything was queued.
 // Returns true if this device's favourites changed (then the caller re-reads "favs"). One at a time.
@@ -101,7 +102,7 @@ function sync(force = false) { // force: upload even with nothing queued (a new 
     if (likesOn) {
       const was = dishSnapshot(), now = applyLikes(likes, read("dishOps", []));
       likesChanged = JSON.stringify(was) !== JSON.stringify(now);
-      if (likesChanged) { write("dishes", now.d); write("dishesAt", now.at); if (!initial) log({ from: "other", note: "♥ or ratings of dishes changed" }); }
+      if (likesChanged) { write("dishes", now.d); write("dishesAt", now.at); if (!initial) log({ from: "other", note: t("sync.dishesChanged") }); }
     }
     const before = read("favs", []);
     // the shared list, plus any change tapped while this round was running (sent in the next round)
@@ -130,7 +131,7 @@ export function dishesChanged(before, name = "") {
     if (JSON.stringify(before[st][k]) !== JSON.stringify(now[st][k])) ops.push([st, k, now[st][k] || null]);
   if (!ops.length || !syncOn()) return Promise.resolve(false);
   write("dishOps", [...read("dishOps", []), ...ops]);
-  log({ from: "here", note: `♥ or rating: ${name}` });
+  log({ from: "here", note: t("sync.dish", { name }) });
   return sync();
 }
 
@@ -156,7 +157,7 @@ export async function create(code = newCode()) {
   write("favsOps", read("favs", []).map((k) => [k, true]));
   initial = true;
   try { await sync(true); } catch (e) { disconnect(); throw e; }
-  log({ from: "sync", note: `Created the sync code on this device (${count()})` });
+  log({ from: "sync", note: t("sync.created", { count: count() }) });
   return code;
 }
 
@@ -170,7 +171,7 @@ export async function connect(code) {
   write("favsOps", read("favs", []).map((k) => [k, true]));
   initial = true;
   try { await sync(); } catch (e) { disconnect(); throw e; }
-  log({ from: "sync", note: `Connected this device (${count()} now)` });
+  log({ from: "sync", note: t("sync.joined", { count: count() }) });
 }
 
 // Earlier lists, shared by every device with this code (newest first): [{favs, updated}], or null when the sync
@@ -188,7 +189,7 @@ export function restore(favs, when) {
   if (!syncOn()) return Promise.resolve(false);
   write("favsOps", [...read("favsOps", []), ["=", favs]]);
   write("favs", [...favs]);
-  log({ from: "here", note: `Brought back the list from ${when} (${count(favs.length)})` });
+  log({ from: "here", note: t("sync.restored", { when, count: count(favs.length) }) });
   return sync();
 }
 

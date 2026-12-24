@@ -4,7 +4,7 @@ const [file, from = 1, to = 1e9] = process.argv.slice(2), src = readFileSync(fil
 const seen = new Map();
 const add = (p, text, how) => { const l = lineOf(p); if (l < +from || l > +to) return; const k = `${how}${text}`; if (seen.has(k)) seen.get(k).lines.push(l); else seen.set(k, { lines: [l], text, how }); };
 for (const x of lex(src)) {
-  if (x.kind === "string") { const s = x.text; if (/^t\($/.test(src.slice(x.s - 2, x.s))) continue; if (/[A-Za-zÀ-ü]{2}/.test(s) && (/^[A-Z“]/.test(s) || / /.test(s)) && !/^[.#[]/.test(s)) add(x.s, s, '"'); }
+  if (x.kind === "string") { const s = x.text; if (/(^|\W)tx?\($/.test(src.slice(x.s - 4, x.s))) continue; if (/[A-Za-zÀ-ü]{2}/.test(s) && (/^[A-Z“]/.test(s) || / /.test(s)) && !/^[.#[]/.test(s)) add(x.s, s, '"'); }
   if (x.kind === "template") {
     let html = "", at = []; x.parts.forEach((p, k) => { if (k) { html += "\u0001"; at.push(p.s); } for (let q = p.s; q < p.e; q++) { html += src[q]; at.push(q); } });
     const holes = (s) => s.replace(/\u0001/g, "${}");

@@ -1,4 +1,5 @@
 // node scripts/test_outdoor.mjs: "Outside" on the map (site/js/outdoor/): reading each source, old data, joining the pins
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BUILDINGS, campusOf, distance } from "../site/logic.js";

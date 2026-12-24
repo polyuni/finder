@@ -1,6 +1,7 @@
 // What the guided tour shows (site/js/tour/content.json): a normal Wednesday at 11:00, always the same one. It takes the places, rooms
 // and mensas from the data of the site, so run it again when a building or a mensa is new. The counts, bookings and most of the menu
 // are invented.   Needs the files of the data branch in site/data:   node scripts/make_tour_content.mjs
+import "./words.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { BUILDINGS, distance } from "../site/logic.js";
 

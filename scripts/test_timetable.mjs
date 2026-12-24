@@ -1,5 +1,6 @@
 // The timetable (site/js/timetable/): reading calendar files, weekly slots, an older and a newer file, what is kept, what is said. No page needed.
 // Every course, lecturer and number here is invented.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { BYTES_MOST, cleanText, readCalendar, readLine, textOf, linesOf } from "../site/js/timetable/ics.js";

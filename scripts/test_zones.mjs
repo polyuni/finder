@@ -1,5 +1,6 @@
 // node scripts/test_zones.mjs
 // The study buddy's circles (site/zones.js, made by scripts/make_zones.mjs). Without site/data the list in that script counts.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BUILDINGS, distance } from "../site/logic.js";

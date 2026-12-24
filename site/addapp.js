@@ -1,11 +1,12 @@
 // "Add the app to your phone": the banner on Home, the strip above the tab bar (Classrooms, Map) and the how-to sheet.
 // Phone only: style.css shows none of it above 760px. app.js opens the sheet and says when it would be in the way.
 import { realMs } from "./clock.js";
+import { t } from "./js/i18n.js";
 import { ic } from "./logic.js";
 
 const KEY = "addApp", HOUR = 60 * 60e3, DAY = 24 * HOUR;
 const TILE = `<span class="apptile"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></span>`;
-const X = `<button class="addx" type="button" data-act="addclose" aria-label="Close">${ic("x")}</button>`;
+const X = `<button class="addx" type="button" data-act="addclose" aria-label="${t("common.close")}">${ic("x")}</button>`;
 
 /* ---- What is kept on the device: { installed, off, lastClosed, lastSeen, lastShown }, times in ms ---- */
 let kept = {};
@@ -19,41 +20,41 @@ export const popupDue = (s, now) => {
 };
 
 /* ---- Banner, strip and sheet ---- */
-export const addBanner = `<section class="addbanner" aria-label="Add the app to your phone">
-  <div class="addtop">${TILE}<div><h2>For the best experience, add the app to your phone</h2><p>Full screen and one tap to open. Free, no app store.</p></div>${X}</div>
-  <button class="btn main" type="button" data-act="addhow">Show me how</button></section>`;
-const STRIP = `<section class="addstrip" id="addstrip" aria-label="Add the app to your phone"><button class="addgo" type="button" data-act="addhow">${ic("phone")}<span>Add the app to your phone</span>${ic("left")}</button>${X}</section>`;
+export const addBanner = `<section class="addbanner" aria-label="${t("settings.addTitle")}">
+  <div class="addtop">${TILE}<div><h2>${t("addapp.why")}</h2><p>${t("addapp.whyText")}</p></div>${X}</div>
+  <button class="btn main" type="button" data-act="addhow">${t("addapp.show")}</button></section>`;
+const STRIP = `<section class="addstrip" id="addstrip" aria-label="${t("settings.addTitle")}"><button class="addgo" type="button" data-act="addhow">${ic("phone")}<span>${t("settings.addTitle")}</span>${ic("left")}</button>${X}</section>`;
 
 // [what to tap, where it is, how it looks]
 const HOW = {
   iphone: {
-    taps: "4 taps, no app store",
+    taps: t("addapp.taps", { n: 4 }),
     steps: [
-      ["Tap the three dots", "Next to Safari’s address bar", `<span class="tapkey round">${ic("dots")}</span>`],
-      ["Tap Share", "In the menu that opens", `<span class="tapkey">${ic("share")}Share</span>`],
-      ["Tap Add to Home Screen", "Scroll down, or tap View More first", `<span class="tapkey sq">${ic("addbox")}</span>`],
-      ["Tap Add", "At the top right. Done!", `<span class="tapkey ok">Add</span>`],
+      [t("addapp.dots"), t("addapp.dotsSafari"), `<span class="tapkey round">${ic("dots")}</span>`],
+      [t("addapp.share"), t("addapp.shareWhere"), `<span class="tapkey">${ic("share")}${t("addapp.shareKey")}</span>`],
+      [t("addapp.home"), t("addapp.homeWhere"), `<span class="tapkey sq">${ic("addbox")}</span>`],
+      [t("addapp.add"), t("addapp.addWhere"), `<span class="tapkey ok">${t("addapp.addKey")}</span>`],
     ],
-    tip: "<b>No three dots?</b> On older iPhones, tap the Share button in Safari, then go on with step 3.",
+    tip: t("addapp.tipIphone"),
     // Safari doesn't tell a page that it was added
-    end: `<button class="btn added" type="button" data-act="added">I’ve added it</button>`,
+    end: `<button class="btn added" type="button" data-act="added">${t("addapp.added")}</button>`,
   },
   android: {
-    taps: "3 taps, no app store",
+    taps: t("addapp.taps", { n: 3 }),
     steps: [
-      ["Tap the three dots", "At the top right of Chrome", `<span class="tapkey round">${ic("vdots")}</span>`],
-      ["Tap Add to Home screen", "It is in the menu that opens", `<span class="tapkey sq">${ic("addbox")}</span>`],
-      ["Tap Install", "Confirm once more. Done!", `<span class="tapkey ok">Install</span>`],
+      [t("addapp.dots"), t("addapp.dotsChrome"), `<span class="tapkey round">${ic("vdots")}</span>`],
+      [t("addapp.homeAndroid"), t("addapp.homeAndroidWhere"), `<span class="tapkey sq">${ic("addbox")}</span>`],
+      [t("addapp.install"), t("addapp.installWhere"), `<span class="tapkey ok">${t("addapp.installKey")}</span>`],
     ],
-    tip: "<b>Another browser?</b> Look for “Add to Home screen” or “Install” in its menu.",
+    tip: t("addapp.tipAndroid"),
     end: "",
   },
 };
 const myPhone = () => /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const tabBtn = (v, t, on) => `<button type="button" data-act="addtab" data-v="${v}" aria-pressed="${v === on}">${t}</button>`;
 const step = ([what, where, look]) => `<li><span class="st"><b>${what}</b><small>${where}</small></span><span aria-hidden="true">${look}</span></li>`;
-const howHtml = (v) => `<div class="addtop">${TILE}<div><h2>Add to your phone</h2><p>${HOW[v].taps}</p></div></div>
-  <div class="addtabs" role="group" aria-label="Your phone">${tabBtn("iphone", "iPhone", v)}${tabBtn("android", "Android", v)}</div>
+const howHtml = (v) => `<div class="addtop">${TILE}<div><h2>${t("addapp.title")}</h2><p>${HOW[v].taps}</p></div></div>
+  <div class="addtabs" role="group" aria-label="${t("addapp.yourPhone")}">${tabBtn("iphone", "iPhone", v)}${tabBtn("android", "Android", v)}</div>
   <div class="addbody"><ol>${HOW[v].steps.map(step).join("")}</ol><p class="addtip">${HOW[v].tip}</p>${HOW[v].end}</div>`;
 
 /* ---- When it shows ---- */

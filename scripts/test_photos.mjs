@@ -1,4 +1,5 @@
 // node scripts/test_photos.mjs: smaller photos (site/photos.js) and the photos kept on the device (site/sw.js)
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";

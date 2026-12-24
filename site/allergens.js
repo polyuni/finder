@@ -3,27 +3,29 @@
 // A name that isn't here is never left out silently: the dish counts as not sure, and scripts/test_allergens.mjs fails.
 // No DOM, no storage. The choice is part of the Mensa filters ("mensaHide"): "no-milk": -1, and "no-traces": -1.
 
+import { inText, t } from "./js/i18n.js";
+
 // [id, name on the site, names in the menus]. Capitals, accents and the order of a list ("Milch, Laktose") don't matter
 export const ALLERGENS = [
-  ["gluten", "Gluten", ["Gluten", "Gluten wheat", "Glutenhaltiges Getreide", "Cereals containing gluten", "Weizen", "Wheat", "Dinkel", "Spelt",
+  ["gluten", t("allergen.gluten"), ["Gluten", "Gluten wheat", "Glutenhaltiges Getreide", "Cereals containing gluten", "Weizen", "Wheat", "Dinkel", "Spelt",
     "Roggen", "Rye", "Gerste", "Barley", "Hafer", "Oat", "Oats", "Kamut", "Khorasan", "Emmer", "Einkorn", "Grünkern", "Triticale"]],
-  ["milk", "Milk", ["Milch", "Milk", "Laktose", "Lactose", "Milchprodukte", "Milcheiweiss"]],
-  ["eggs", "Eggs", ["Ei", "Eier", "Egg", "Eggs", "Hühnerei", "Hühnereier"]],
-  ["nuts", "Nuts", ["Schalenfrüchte", "Schalenfrucht", "Hartschalenobst", "Nüsse", "Nuss", "Nuts", "Tree nuts", "Mandel", "Mandeln", "Almond", "Almonds",
+  ["milk", t("allergen.milk"), ["Milch", "Milk", "Laktose", "Lactose", "Milchprodukte", "Milcheiweiss"]],
+  ["eggs", t("allergen.eggs"), ["Ei", "Eier", "Egg", "Eggs", "Hühnerei", "Hühnereier"]],
+  ["nuts", t("allergen.nuts"), ["Schalenfrüchte", "Schalenfrucht", "Hartschalenobst", "Nüsse", "Nuss", "Nuts", "Tree nuts", "Mandel", "Mandeln", "Almond", "Almonds",
     "Haselnuss", "Haselnüsse", "Hazel", "Hazelnut", "Hazelnuts", "Baumnuss", "Baumnüsse", "Walnuss", "Walnüsse", "Walnut", "Walnuts",
     "Cashew", "Cashewnuss", "Cashewnüsse", "Cashews", "Cashew nuts", "Pekannuss", "Pekannüsse", "Pecan", "Pecan nuts", "Pecans",
     "Paranuss", "Paranüsse", "Brazil nut", "Brazil nuts", "Pistazie", "Pistazien", "Pistachio", "Pistachio nuts", "Pistachios",
     "Macadamia", "Macadamianuss", "Macadamianüsse", "Macadamia nuts"]],
-  ["peanuts", "Peanuts", ["Erdnuss", "Erdnüsse", "Peanut", "Peanuts"]],
-  ["soy", "Soy", ["Soja", "Sojabohne", "Sojabohnen", "Soy", "Soya", "Soybeans"]],
-  ["sesame", "Sesame", ["Sesam", "Sesamsamen", "Sesame", "Sesame seeds"]],
-  ["celery", "Celery", ["Sellerie", "Celery"]],
-  ["mustard", "Mustard", ["Senf", "Mustard"]],
-  ["fish", "Fish", ["Fisch", "Fische", "Fish"]],
-  ["crustaceans", "Crustaceans", ["Krebstiere", "Krebstier", "Krustentiere", "Crustaceans"]],
-  ["molluscs", "Molluscs", ["Weichtiere", "Weichtier", "Molluscs"]],
-  ["sulphites", "Sulphites", ["Sulfite", "Sulfit", "Schwefeldioxid", "Sulphites", "Sulfites", "Sulphur dioxide"]],
-  ["lupin", "Lupin", ["Lupinen", "Lupine", "Lupin"]],
+  ["peanuts", t("allergen.peanuts"), ["Erdnuss", "Erdnüsse", "Peanut", "Peanuts"]],
+  ["soy", t("allergen.soy"), ["Soja", "Sojabohne", "Sojabohnen", "Soy", "Soya", "Soybeans"]],
+  ["sesame", t("allergen.sesame"), ["Sesam", "Sesamsamen", "Sesame", "Sesame seeds"]],
+  ["celery", t("allergen.celery"), ["Sellerie", "Celery"]],
+  ["mustard", t("allergen.mustard"), ["Senf", "Mustard"]],
+  ["fish", t("allergen.fish"), ["Fisch", "Fische", "Fish"]],
+  ["crustaceans", t("allergen.crustaceans"), ["Krebstiere", "Krebstier", "Krustentiere", "Crustaceans"]],
+  ["molluscs", t("allergen.molluscs"), ["Weichtiere", "Weichtier", "Molluscs"]],
+  ["sulphites", t("allergen.sulphites"), ["Sulfite", "Sulfit", "Schwefeldioxid", "Sulphites", "Sulfites", "Sulphur dioxide"]],
+  ["lupin", t("allergen.lupin"), ["Lupinen", "Lupine", "Lupin"]],
 ];
 
 const plain = (name) => String(name ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim();
@@ -57,10 +59,10 @@ const isSure = (names, { unknown }) => names?.length > 0 && !unknown.length;
 export function allergenNote(dish, hide, predicted = false) {
   const wanted = leftOut(hide); if (!wanted.length) return null;
   const own = readNames(dish.allerg), traces = readNames(dish.trace), strict = !!hide[TRACES];
-  const found = ({ ids }) => wanted.filter(([id]) => ids.has(id)).map(([, name]) => name.toLowerCase()).join(", ");
-  if (found(own)) return { out: true, text: `Contains ${found(own)}` };
-  if (strict && found(traces)) return { out: true, text: `May contain traces of ${found(traces)}` };
-  if (predicted || !isSure(dish.allerg, own)) return { out: false, text: "Allergens not known" };
-  if (strict && !isSure(dish.trace, traces)) return { out: false, text: "Traces not known" };
+  const found = ({ ids }) => wanted.filter(([id]) => ids.has(id)).map(([, name]) => inText(name)).join(", ");
+  if (found(own)) return { out: true, text: t("allergen.contains", { what: found(own) }) };
+  if (strict && found(traces)) return { out: true, text: t("allergen.traces", { what: found(traces) }) };
+  if (predicted || !isSure(dish.allerg, own)) return { out: false, text: t("allergen.unknown") };
+  if (strict && !isSure(dish.trace, traces)) return { out: false, text: t("allergen.tracesUnknown") };
   return null;
 }

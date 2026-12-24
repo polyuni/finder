@@ -1,5 +1,6 @@
 // The rules of the day plan (site/js/dayplan/plan.js) with invented days: lessons, places, mensas and trucks are made up, only the buildings are
 // real ones, for their distances. No page, no clock:  node scripts/test_dayplan.mjs
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { BUILDINGS, distance } from "../site/logic.js";
 import { MARGIN, dayPlan, wayBetween } from "../site/js/dayplan/plan.js";

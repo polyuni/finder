@@ -2115,3 +2115,8 @@ dialog.low .scin .schx { top: 4px; right: 4px; box-shadow: none; }
   .ttpage .hero { height: calc(206px + env(safe-area-inset-top)); }
   .ttpage .hero .lead { bottom: 46px; }
 }
+
+/* Another language than English: nothing is seen until its texts are there (js/i18n.js), so that no English flashes up. After 4 seconds it is
+   shown all the same */
+[data-words] body { visibility: hidden; animation: words 0s 4s forwards; }
+@keyframes words { to { visibility: visible; } }

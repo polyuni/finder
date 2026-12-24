@@ -3,6 +3,7 @@
 // The plan goes on through the holidays. What isn't true of it is marked in the file ("off", "unsure", see
 // scripts/truck_season.py); closures come on top here, as for everything else.
 // Hearts: "truck:<id>" in the saved places ("favs"), so they are synced with them.
+import { dateText, t as tx } from "./js/i18n.js";
 import { esc, ic, iso } from "./logic.js";
 import { DIET, KIND, TAG_LABEL, hideWords, tri } from "./mensa.js";
 
@@ -15,11 +16,11 @@ export const truckKey = (id) => `truck:${id}`;
 const mins = (time) => { const [h, m] = String(time).split(":").map(Number); return h * 60 + m; };
 const hours = (v) => `${v.from}–${v.to}`;
 const noon = (date) => new Date(`${date}T12:00`);
-const day = (date, how = { day: "numeric", month: "short" }) => noon(date).toLocaleDateString("en-GB", how);
+const day = (date, how = { day: "numeric", month: "short" }) => dateText(noon(date), how);
 const dayAndDate = (date) => day(date, { weekday: "short", day: "numeric", month: "short" });
 const safe = (url) => (/^https:\/\//.test(url || "") ? url : "");
 const outLink = (url, text, cls = ' class="where"') => `<a${cls} href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
-const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "their website"; } };
+const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return tx("trucks.theirSite"); } };
 
 /* ---- Which ones ---- */
 const saysVegan = (t) => !!t.tags?.includes("vegan") || !!t.menu?.dishes.some((d) => d.veg === "vegan");
@@ -58,14 +59,14 @@ export function thereAt(v, meal, now) {
 // → { k, text, icon, tone (as .wtag has them), here: it comes that day and hasn't left, times: the text leaves out the hours }
 const state = (k, text, icon, tone, more = {}) => ({ k, text, icon, tone, here: false, times: true, ...more });
 export function truckState(v, now, closed = null) {
-  if (closed || v.off) return state("closed", "Closed", "x", "no", { times: false });
-  if (v.cancelled) return state("cancelled", "Cancelled", "x", "no");
-  if (v.sold) return state("sold", "Sold out", "x", "no");
-  if (v.unsure) return state("unsure", "Not confirmed", "alert", "guess", { here: v.date !== now.date || now.t < mins(v.to) });
+  if (closed || v.off) return state("closed", tx("closed.word"), "x", "no", { times: false });
+  if (v.cancelled) return state("cancelled", tx("trucks.cancelled"), "x", "no");
+  if (v.sold) return state("sold", tx("trucks.sold"), "x", "no");
+  if (v.unsure) return state("unsure", tx("trucks.unsure"), "alert", "guess", { here: v.date !== now.date || now.t < mins(v.to) });
   if (v.date !== now.date) return state("later", hours(v), "clock", "plain", { here: v.date > now.date, times: false });
-  if (now.t >= mins(v.to)) return state("gone", `Was here until ${v.to}`, "clock", "plain", { times: false });
-  if (now.t >= mins(v.from)) return state("open", `Open until ${v.to}`, "check", "fact", { here: true, times: false });
-  return state("soon", `Opens at ${v.from}`, "clock", "plain", { here: true, times: false });
+  if (now.t >= mins(v.to)) return state("gone", tx("trucks.gone", { time: v.to }), "clock", "plain", { times: false });
+  if (now.t >= mins(v.from)) return state("open", tx("mensa.openUntil", { time: v.to }), "check", "fact", { here: true, times: false });
+  return state("soon", tx("trucks.opensAt", { time: v.from }), "clock", "plain", { here: true, times: false });
 }
 const stateOf = (v) => truckState(v, app.moment(), app.closure(v));
 export const isThere = (v) => stateOf(v).k === "open", span = (v) => [mins(v.from), mins(v.to)];
@@ -97,24 +98,25 @@ function nextDay(spans, date, closed) {
     if (d.getDay() % 6 && inSpan(spans, next) && !closed(next)) return next;
   }
 }
-// One campus of ETH on a day: "" if trucks come, else what to say about it
+// One campus of ETH on a day: null if trucks come, else what to say about it. isNone: it says that there are none
 function ethNote(spans, date, closed, where) {
   const shut = closed(date);
-  if (!shut && inSpan(spans, date)) return "";
-  const next = nextDay(spans, date, closed); if (next) return `No food trucks at ${where} until ${day(next)}.`;
+  if (!shut && inSpan(spans, date)) return null;
+  const next = nextDay(spans, date, closed); if (next) return { isNone: true, text: tx("trucks.noneUntil", { where, day: day(next) }) };
   const ended = (spans || []).map((s) => s[1]).filter((last) => last < date).sort().at(-1);
-  return ended ? `The season at ${where} ended on ${day(ended)}.` : `No food trucks at ${where} now.`;
+  return ended ? { isNone: false, text: tx("trucks.seasonEnded", { where, day: day(ended) }) } : { isNone: true, text: tx("trucks.noneNow", { where }) };
 }
 // closed: (uni, date) → the closure of that university or null; list: the visits shown
-export function dayNotes(ft, date, { uni = "", area = "" }, closed, list = []) {
+export const dayNotes = (...a) => notesOf(...a).map(({ text }) => text);
+function notesOf(ft, date, { uni = "", area = "" }, closed, list = []) {
   const notes = [], campuses = uni === "uzh" ? [] : Object.keys(ETH_AREAS).filter((c) => !area || ETH_AREAS[c] === area);
   const spans = ft.season?.spans || {}, eth = (where) => campuses.map((c) => ethNote(spans[c], date, (d) => closed("eth", d), where || `ETH ${c}`));
-  const same = new Set(eth("ETH")).size === 1 && !area;
+  const same = new Set(eth("ETH").map((note) => note?.text)).size === 1 && !area;
   if (campuses.length && ft.season) notes.push(...(same ? eth("ETH").slice(0, 1) : eth("")));
   if (uni !== "eth" && (!area || area === "ir")) {
     const shut = closed("uzh", date);
-    if (shut) notes.push(`Irchel is closed${shut.to ? ` until ${day(shut.to)}` : ""}.`);
-    else if (list.some((v) => v.unsure === "lectures")) notes.push("At Irchel not all come in the lecture-free time.");
+    if (shut) notes.push({ text: shut.to ? tx("trucks.irchelUntil", { day: day(shut.to) }) : tx("trucks.irchelClosed") });
+    else if (list.some((v) => v.unsure === "lectures")) notes.push({ text: tx("trucks.irchelLectures") });
   }
   return notes.filter(Boolean);
 }
@@ -140,7 +142,7 @@ export function picGone(im) {
 const dietTag = (t, cls) => {
   if (!saysVegi(t)) return "";
   const [emo, name] = saysVegan(t) ? ["🌱", TAG_LABEL.vegan] : ["🥦", TAG_LABEL.vegi];
-  return `<span class="${cls}"><span class="emo">${emo}</span>${name} options</span>`;
+  return `<span class="${cls}"><span class="emo">${emo}</span>${tx("trucks.options", { name })}</span>`;
 };
 const placeLink = (v, p) => `<a class="ml" href="#map" data-act="truckmap" data-v="${esc(v.t)}" data-date="${v.date}">${ic("pin")}<span>${esc(p.name)}</span></a>`;
 const walkTag = (v) => { const far = app.away(v.pos); return `<span class="wk" aria-label="${esc(far.long)}">${ic("walk")}${esc(far.text)}</span>`; };
@@ -152,16 +154,16 @@ function card(v) {
     <div class="db">
       <h3><a href="#truck-${esc(v.t)}">${esc(t.name)}</a></h3>
       <div class="r1"><span class="loc">${placeLink(v, ft.places[v.place])}<i class="sep"></i>${walkTag(v)}</span></div>
-      <p class="ds">${esc(t.what || "Food truck")}</p>
+      <p class="ds">${esc(t.what || tx("trucks.word"))}</p>
       ${app.allergens()}${s.here ? app.holiday(ft.places[v.place].uni, v.date) : ""}
       <div class="fo">${c ? app.closedTag(c) : chip(s, v)}</div>
     </div></article>`;
 }
 function row(v, withDay = false) {
   const ft = app.data(), t = ft.trucks[v.t], p = ft.places[v.place], s = stateOf(v), c = app.closure(v);
-  const saved = app.isSaved(truckKey(v.t)), when = withDay ? `${v.date === app.today() ? "Today" : dayAndDate(v.date)}, ` : "";
+  const saved = app.isSaved(truckKey(v.t)), when = withDay ? `${v.date === app.today() ? tx("day.todayTitle") : dayAndDate(v.date)}, ` : "";
   return `<li class="drow trk${saved ? " fav" : ""}${s.here ? "" : " off"}" data-truck="${esc(v.t)}"><span class="dp">${pic(t, 80, 68)}${app.heart(truckKey(v.t), t.name, "mini")}</span>
-    <div class="dn"><a href="#truck-${esc(v.t)}">${esc(t.name)}</a><p>${esc(t.what || "Food truck")}</p>
+    <div class="dn"><a href="#truck-${esc(v.t)}">${esc(t.name)}</a><p>${esc(t.what || tx("trucks.word"))}</p>
       <p class="tkw">${esc(when)}${esc(p.name)} · ${esc(app.away(v.pos).text)}</p>${app.allergens()}${s.here ? app.holiday(p.uni, v.date) : ""}</div>
     <div class="dr">${c ? app.closedTag(c) : chip(s, v)}</div></li>`;
 }
@@ -174,21 +176,21 @@ const inOrder = (list) => sorted(list, stateOf, (v) => app.isSaved(truckKey(v.t)
 const planEnds = (ft) => { const d = new Date(ft.generated); d.setDate(d.getDate() + 6); return iso(d); };
 // Nothing that day, in one line
 function noneText(ft, date, word) {
-  if (date < app.today()) return "The plan has only today and the days ahead.";
-  if (date > planEnds(ft)) return `The plan goes up to ${dayAndDate(planEnds(ft))}.`;
+  if (date < app.today()) return tx("trucks.planAhead");
+  if (date > planEnds(ft)) return tx("trucks.planUpTo", { day: dayAndDate(planEnds(ft)) });
   const all = truckVisits(ft, { ...app.filters(), hide: {} }).filter((v) => v.date === date && thereAt(v, app.meal(), app.moment()));
-  return all.some((v) => stateOf(v).here) ? `No food truck fits your filters ${word}.` : `No food trucks ${app.meal() === "dinner" ? "for dinner " : ""}${word}.`;
+  return tx(all.some((v) => stateOf(v).here) ? "trucks.noneFit" : app.meal() === "dinner" ? "trucks.noneDinner" : "trucks.none", { when: word });
 }
 const dayVisits = () => shownVisits().filter((v) => v.date === app.date() && thereAt(v, app.meal(), app.moment()));
 export const anyThere = () => !!app.on() && dayVisits().some((v) => stateOf(v).k !== "closed");
 // as: "cards" or "rows"; word: "today", "on Monday". Those that are closed only show below others that aren't
 export function sectionHtml(as, word) {
   const ft = app.data(), date = app.date(); if (!app.on() || !ft?.visits) return "";
-  const there = anyThere(), list = there ? inOrder(dayVisits()) : [], notes = dayNotes(ft, date, app.filters(), app.closedUni, list);
-  if (!there && !notes[0]?.startsWith("No food trucks")) notes.unshift(noneText(ft, date, word));
+  const there = anyThere(), list = there ? inOrder(dayVisits()) : [], notes = notesOf(ft, date, app.filters(), app.closedUni, list);
+  if (!there && !notes[0]?.isNone) notes.unshift({ text: noneText(ft, date, word) });
   const html = !there ? "" : as === "cards" ? `<div class="grid dgrid">${list.map(card).join("")}</div>`
     : `<section class="mbox on"><ul class="drows">${list.map((v) => row(v)).join("")}</ul></section>`;
-  return `<div class="head sec0" id="trucks"><h2>Food trucks ${word}</h2>${notes.length ? `<p>${esc(notes.join(" "))}</p>` : ""}</div>${html}`;
+  return `<div class="head sec0" id="trucks"><h2>${tx("trucks.title", { when: word })}</h2>${notes.length ? `<p>${esc(notes.map(({ text }) => text).join(" "))}</p>` : ""}</div>${html}`;
 }
 
 /* ---- Saved ---- */
@@ -201,7 +203,7 @@ const nextVisit = (id) => {
 const restRow = (id) => {
   const t = app.data().trucks[id];
   return `<li class="drow trk fav" data-truck="${esc(id)}"><span class="dp">${pic(t, 80, 68)}${app.heart(truckKey(id), t.name, "mini")}</span>
-    <div class="dn"><a href="#truck-${esc(id)}">${esc(t.name)}</a><p>${esc(t.what || "Food truck")}</p><p class="tkw">Not on campus in the next days</p></div><div class="dr"></div></li>`;
+    <div class="dn"><a href="#truck-${esc(id)}">${esc(t.name)}</a><p>${esc(t.what || tx("trucks.word"))}</p><p class="tkw">${tx("trucks.notNextDays")}</p></div><div class="dr"></div></li>`;
 };
 export function savedHtml() {
   const rows = savedTrucks().map((id) => [id, nextVisit(id)]).sort(([, a], [, b]) => !a - !b || (a && b ? a.date.localeCompare(b.date) : 0));
@@ -213,17 +215,17 @@ const OLD = 92; // days: a menu that was read longer ago is only linked
 const isOld = (checked) => (noon(app.today()) - noon(checked)) / 864e5 > OLD;
 function menuHtml(t) {
   const m = t.menu, page = safe(t.menuPage) || safe(m?.source); if (!page) return "";
-  if (!m || isOld(m.checked)) return `<h3 class="gkh">Menu</h3><p class="xs">${outLink(page, "The menu on their website", "")}</p>`;
+  if (!m || isOld(m.checked)) return `<h3 class="gkh">${tx("trucks.menu")}</h3><p class="xs">${outLink(page, tx("trucks.menuOnSite"), "")}</p>`;
   const price = (p) => (/^\d+([.,]\d\d)?$/.test(p || "") ? `CHF ${p}` : p || "");
-  const dishes = m.dishes.map((d) => `<li><i class="dot${d.veg ? " g" : ""}"></i><span>${esc(d.name)}</span><small>${d.veg ? esc(d.veg) : ""}</small><em>${esc(price(d.price))}</em></li>`).join("");
-  return `<h3 class="gkh">Menu</h3><ul class="rlist">${dishes}</ul>
-    <p class="xs">Menu from ${outLink(safe(m.source), "their website", "")}, checked on ${esc(day(m.checked, { day: "numeric", month: "short", year: "numeric" }))}, can differ.</p>`;
+  const dishes = m.dishes.map((d) => `<li><i class="dot${d.veg ? " g" : ""}"></i><span>${esc(d.name)}</span><small>${d.veg === "vegan" ? tx("diet.veganLow") : d.veg === "vegetarian" ? tx("diet.vegiLow") : esc(d.veg || "")}</small><em>${esc(price(d.price))}</em></li>`).join("");
+  return `<h3 class="gkh">${tx("trucks.menu")}</h3><ul class="rlist">${dishes}</ul>
+    <p class="xs">${tx("trucks.menuFrom", { site: outLink(safe(m.source), tx("trucks.theirSite"), ""), day: esc(day(m.checked, { day: "numeric", month: "short", year: "numeric" })) })}</p>`;
 }
 function photosHtml(t, v) {
   const L = photosOf(t), logo = logoOf(t), n = L.length;
-  const all = n ? L.map((u, i) => `<img src="${esc(u)}"${logo ? ` data-logo="${esc(logo)}"` : ""} alt="Photo ${i + 1} of ${esc(t.name)}"${i ? ' loading="lazy"' : ""} decoding="async">`).join("") : pic(t, 480, 360);
+  const all = n ? L.map((u, i) => `<img src="${esc(u)}"${logo ? ` data-logo="${esc(logo)}"` : ""} alt="${tx("trucks.photoOf", { n: i + 1, name: esc(t.name) })}"${i ? ' loading="lazy"' : ""} decoding="async">`).join("") : pic(t, 480, 360);
   const turn = (step, label) => `<button type="button" class="swb${step > 0 ? " flip" : ""}" data-act="truckphoto" data-v="${step}" aria-label="${label}">${ic("left")}</button>`;
-  return `<div class="xph"><div class="swipe"${n > 1 ? ` tabindex="0" role="group" aria-label="${n} photos"` : ""}>${all}</div>${n > 1 ? turn(-1, "Photo before") + turn(1, "Next photo") : ""}${v ? `<span class="wpill">${ic("walk")}${esc(app.away(v.pos).long)}</span>` : ""}</div>`;
+  return `<div class="xph"><div class="swipe"${n > 1 ? ` tabindex="0" role="group" aria-label="${tx("trucks.photos", { n })}"` : ""}>${all}</div>${n > 1 ? turn(-1, tx("trucks.photoBefore")) + turn(1, tx("trucks.photoNext")) : ""}${v ? `<span class="wpill">${ic("walk")}${esc(app.away(v.pos).long)}</span>` : ""}</div>`;
 }
 // After the last photo comes the first
 export const turnPhoto = (button) => {
@@ -234,16 +236,16 @@ export const turnPhoto = (button) => {
 const DOT = { fact: "g", guess: "a", no: "r", plain: "" };
 const weekLine = (v) => {
   const s = stateOf(v), p = app.data().places[v.place], word = ["later", "soon"].includes(s.k) ? "" : s.text;
-  return `<li><i class="dot ${DOT[s.tone]}"></i><span>${v.date === app.today() ? "Today" : dayAndDate(v.date)}, ${esc(p.name)}</span><small>${esc(hours(v))}</small><em class="${{ no: "r", guess: "a", fact: "g" }[s.tone] || "n"}">${esc(word)}</em></li>`;
+  return `<li><i class="dot ${DOT[s.tone]}"></i><span>${v.date === app.today() ? tx("day.todayTitle") : dayAndDate(v.date)}, ${esc(p.name)}</span><small>${esc(hours(v))}</small><em class="${{ no: "r", guess: "a", fact: "g" }[s.tone] || "n"}">${esc(word)}</em></li>`;
 };
 const fact = (icon, title, text) => `<li><span class="sic gr">${ic(icon)}</span><div><b>${title}</b>${text ? `<small>${text}</small>` : ""}</div></li>`;
 function factsHtml(t, p) {
   const web = safe(t.web), from = safe(t.photosFrom), plan = safe(p?.link), L = [];
-  if (t.pay?.length) L.push(fact("coin", "Pay with", esc(t.pay.join(", "))));
-  if (web) L.push(fact("globe", outLink(web, "Their website"), esc(hostOf(web))));
-  if (plan) L.push(fact("cal", outLink(plan, "The plan"), esc(hostOf(plan))));
-  if (from) L.push(fact("spark", outLink(from, "Photos"), `from ${esc(hostOf(from))}`));
-  return L.length ? `<h3 class="gkh">Good to know</h3><ul class="gk">${L.join("")}</ul>` : "";
+  if (t.pay?.length) L.push(fact("coin", tx("trucks.pay"), esc(t.pay.join(", "))));
+  if (web) L.push(fact("globe", outLink(web, tx("trucks.theirSiteTitle")), esc(hostOf(web))));
+  if (plan) L.push(fact("cal", outLink(plan, tx("trucks.plan")), esc(hostOf(plan))));
+  if (from) L.push(fact("spark", outLink(from, tx("trucks.photosTitle")), tx("trucks.from", { name: esc(hostOf(from)) })));
+  return L.length ? `<h3 class="gkh">${tx("place.goodToKnow")}</h3><ul class="gk">${L.join("")}</ul>` : "";
 }
 // The visit the popup is about: on the day the page shows, else the next one
 const visitOf = (id, date = app.date()) => {
@@ -252,8 +254,8 @@ const visitOf = (id, date = app.date()) => {
 };
 // Why it isn't there or not confirmed, in a sentence
 const REASON = {
-  holiday: "The university is closed that day.", lectures: "At Irchel not all trucks come in the lecture-free time.",
-  coffee: "ETH’s list of vendors doesn’t have this truck, so it may come outside of the season too.",
+  holiday: tx("trucks.uniClosed"), lectures: tx("trucks.irchelSome"),
+  coffee: tx("trucks.coffee"),
 };
 const reason = (v) => {
   if (app.closure(v)) return "";
@@ -262,15 +264,15 @@ const reason = (v) => {
 };
 function whenHtml(v) {
   const ft = app.data(), p = ft.places[v.place], c = app.closure(v), s = stateOf(v), why = reason(v), t = ft.trucks[v.t];
-  const time = `${v.date === app.today() ? "Today" : dayAndDate(v.date)}, ${hours(v)}`;
+  const time = `${v.date === app.today() ? tx("day.todayTitle") : dayAndDate(v.date)}, ${hours(v)}`;
   return `<div class="dmeta">${dietTag(t, "chip tag")}${placeLink(v, p)}${c ? app.closedTag(c) : chip({ ...s, times: false }, v, "both")}${app.allergens()}</div>
     <p class="xs">${esc(time)} · ${esc(v.where || p.addr)}${v.note ? ` (${esc(v.note)})` : ""}</p>${why ? `<p class="xs">${esc(why)}</p>` : ""}`;
 }
 // The buttons: to the truck on days it comes, else to its website
 const footHtml = (id, t, v) => {
   const web = safe(t.web), there = v && stateOf(v).here;
-  const way = there ? `<a class="btn main" href="#map" data-act="truckmap" data-v="${esc(id)}" data-date="${v.date}">${ic("map")}Show on map</a><a class="btn dir" href="${esc(directions(v.pos))}" target="_blank" rel="noopener">${ic("go")}Directions</a>`
-    : web ? `<a class="btn main" href="${esc(web)}" target="_blank" rel="noopener">${ic("globe")}Website</a>` : "";
+  const way = there ? `<a class="btn main" href="#map" data-act="truckmap" data-v="${esc(id)}" data-date="${v.date}">${ic("map")}${tx("common.onMap")}</a><a class="btn dir" href="${esc(directions(v.pos))}" target="_blank" rel="noopener">${ic("go")}${tx("map.directions")}</a>`
+    : web ? `<a class="btn main" href="${esc(web)}" target="_blank" rel="noopener">${ic("globe")}${tx("common.website")}</a>` : "";
   return `<div class="pfoot">${way}${app.heart(truckKey(id), t.name, "sq")}</div>`;
 };
 const directions = (pos) => `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${pos.join(",")}`;
@@ -281,8 +283,8 @@ export function popupHtml(id) {
   return `<div class="pd dd trk">${photosHtml(t, v)}
     <div class="pdh"><h2 id="st" tabindex="-1">${esc(t.name)}</h2></div>
     ${v ? whenHtml(v) : `<div class="dmeta">${dietTag(t, "chip tag")}${app.allergens()}</div>`}
-    <p class="ddesc"><b>${esc(t.what || "Food truck")}</b>${t.about ? `<br>${esc(t.about)}` : ""}</p>
-    <h3 class="gkh">This week</h3>${week.length ? `<ul class="rlist">${week.map(weekLine).join("")}</ul>` : `<p class="xs">Not on campus in the next 7 days.</p>`}
+    <p class="ddesc"><b>${esc(t.what || tx("trucks.word"))}</b>${t.about ? `<br>${esc(t.about)}` : ""}</p>
+    <h3 class="gkh">${tx("day.thisWeek")}</h3>${week.length ? `<ul class="rlist">${week.map(weekLine).join("")}</ul>` : `<p class="xs">${tx("trucks.not7Days")}</p>`}
     ${menuHtml(t)}${factsHtml(t, v && ft.places[v.place])}</div>
     ${footHtml(id, t, v)}`;
 }
@@ -299,7 +301,7 @@ export function pinsHtml(campus) {
   const now = app.moment(), list = shownVisits().filter((v) => v.date === app.date() && ft.places[v.place].campus === campus && thereAt(v, app.meal(), now));
   return inOrder(list).map((v) => [v, stateOf(v)]).filter(([, s]) => s.here).map(([v, s]) => {
     const name = ft.trucks[v.t].name;
-    return `<button class="pin tk${s.k === "unsure" ? " maybe" : ""}" type="button" data-truck="${esc(v.t)}" data-spot="${v.pos.join(",")}" aria-label="${esc(`Food truck ${name}: ${s.text}`)}"><span class="b">${ic("truck")}<span>${esc(name)}</span></span></button>`;
+    return `<button class="pin tk${s.k === "unsure" ? " maybe" : ""}" type="button" data-truck="${esc(v.t)}" data-spot="${v.pos.join(",")}" aria-label="${esc(tx("trucks.pin", { name, state: s.text }))}"><span class="b">${ic("truck")}<span>${esc(name)}</span></span></button>`;
   }).join("");
 }
 // All trucks the plan had in the last months: found by name, by what they serve and by the dishes of their menu
@@ -309,7 +311,7 @@ export function searchEntries(end) {
     const v = nextVisit(id), p = v && ft.places[v.place];
     const unis = new Set(ft.visits.filter((x) => x.t === id).map((x) => ft.places[x.place].uni));
     return {
-      h: `#truck-${id}`, truck: id, n: t.name, s: `Food truck${t.what ? `, ${t.what}` : ""}`,
+      h: `#truck-${id}`, truck: id, n: t.name, s: `${tx("trucks.word")}${t.what ? `, ${t.what}` : ""}`,
       e: () => { const next = nextVisit(id), s = next && stateOf(next); if (s?.k === "open") return `<em class="g">${orClosing(s, next, esc(s.text))}</em>`; return end(!s ? "" : next.date === app.today() ? s.text : dayAndDate(next.date), s && DOT[s.tone]); },
       img: photosOf(t)[0] || logoOf(t), ic: "truck", b: p?.building || (p ? "ZB" : ""), u: unis.size === 1 ? [...unis][0] : "both", r: 2,
       w: `${t.name} ${t.what || ""} ${t.about || ""} ${(t.menu?.dishes || []).map((d) => d.name).join(" ")} ${saysVegan(t) ? "vegan" : ""} ${saysVegi(t) ? "vegetarian" : ""} food truck foodtruck`,

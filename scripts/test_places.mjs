@@ -2,6 +2,7 @@
 // Ratings and reports of places: the routes of the Worker (sync/worker.js) on the real tables (sync/schema.sql). Nothing goes over the
 // network. Then the site's side (site/js/places/data.js, site/js/service.js) with this same Worker.
 // Without the SQLite of Node (before 22.5) the parts with the database are left out, and the last line says so.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { fakeD1, fakeKv, SCHEMA } from "./fake_cloudflare.mjs";
 

@@ -1,5 +1,6 @@
 // node scripts/test_buddy.mjs
 // The Worker's study buddy routes (sync/worker.js) with a pretend KV that also lets entries expire. Nothing goes over the network.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import worker from "../sync/worker.js";
 

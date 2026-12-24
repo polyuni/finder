@@ -127,10 +127,12 @@ jobs:
           # Stamp the code files with this commit, so a phone never mixes a new page with an old cached stylesheet
           # or script (GitHub Pages lets browsers keep files for 10 minutes).
           v=${GITHUB_SHA::7}
-          sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" _site/*.html _site/admin/*.html
+          sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|js/start\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" _site/*.html _site/admin/*.html
           sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" _site/*.js _site/js/map/*.js _site/js/buddy/*.js _site/js/outdoor/*.js _site/js/tour/*.js _site/js/*.js _site/js/places/*.js _site/js/feedback/*.js _site/js/hits/*.js _site/js/login/*.js _site/js/timetable/*.js _site/js/dayplan/*.js _site/admin/*.js
           # what the page asks for ahead of time: the same addresses as in the imports
           sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" _site/index.html
+          sed -i -E "s#\"\.\./app\.js\"#\"../app.js?v=$v\"#" _site/js/start.js
+          sed -i -E "s#\"i18n/\"\+l\+\"\.json\"#\"i18n/\"+l+\".json?v=$v\"#; s#stamp:\"\"#stamp:\"?v=$v\"#" _site/index.html
           # loaded later, when they are needed (tour.js gives its ?v= to tour.css)
           sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" _site/app.js
           sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" _site/buddy.js
