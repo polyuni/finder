@@ -43,7 +43,14 @@ const stageOf = (Stage) => class extends Stage {
     this.page0 = this.pop = null;
     this.lay();
   }
-  sized() { this.lay(); }
+  // The window got a little higher or lower (Safari's bars): only what hangs at the top or the bottom moves. What is open stays open
+  sized() {
+    if (!this.pages) return;
+    this.H = this.H0 / this.z;
+    for (const page of Object.values(this.pages)) { for (const f of page.fixed) this.hang(f); this.hangFoot(page.foot); }
+    for (const pop of Object.values(this.pops)) this.hangPop(pop);
+    if (this.page0 && this.y > this.maxY()) this.scrollNow(this.maxY());
+  }
 
   // Puts everything in its place for this window. Again when its height changes
   lay() {
@@ -64,6 +71,12 @@ const stageOf = (Stage) => class extends Stage {
   }
   // [a, b] → px from the top. What hangs at the top or the bottom keeps clear of the notch and the line
   from([a, b]) { return (a + b * this.H) * this.z + (b < .05 ? this.sat : b > .95 ? -this.sab : 0); }
+  hang(f) { const y = this.from(f.top); f.e.style.top = `${y}px`; f.last = f.top[1] > .95 && y + f.h * this.z; }
+  hangFoot(e) { if (e) e.style.top = `${this.H0 - this.sab}px`; }
+  hangPop({ e, p }) {
+    const top = this.from(p.top), bottom = p.bottom ? this.from(p.bottom) : Infinity;
+    Object.assign(e.style, { top: `${top}px`, height: `${Math.min(p.h * this.z, bottom - top, this.H0 - top)}px` });
+  }
   put(e, [x, y, w, h]) { Object.assign(e.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }); return e; }
   img(name, box, parent) {
     const im = this.images.get(name), mine = this.used.has(name) ? im.cloneNode() : im; this.used.add(name); // some are on several pages
@@ -81,18 +94,17 @@ const stageOf = (Stage) => class extends Stage {
     for (const { src, box } of p.slices) this.img(src, box, long);
     const marks = this.spots(p.marks, long), changed = this.changes(p.changes, long);
     const fixed = p.fixed.map(({ key, src, x, top, w, h, marks: m }) => {
-      const y = this.from(top), f = this.put(el("div", "t-fixed", e), [x * this.z, y, w * this.z, h * this.z]);
-      if (src) this.img(src, [0, 0, w, h], f);
-      Object.assign(marks, this.spots(m, f));
-      return { key, e: f, last: top[1] > .95 && y + h * this.z };
+      const f = { key, top, h, e: this.put(el("div", "t-fixed", e), [x * this.z, 0, w * this.z, h * this.z]) };
+      if (src) this.img(src, [0, 0, w, h], f.e);
+      Object.assign(marks, this.spots(m, f.e)); this.hang(f);
+      return f;
     });
     // below the bar at the bottom: the space for the line, in the color of the bar
-    if (this.sab) this.put(el("div", "t-foot", e), [0, this.H0 - this.sab, this.W0, this.sab]);
-    return { e, long, marks, changed, fixed, p };
+    const foot = this.sab ? this.put(el("div", "t-foot", e), [0, 0, this.W0, this.sab]) : null; this.hangFoot(foot);
+    return { e, long, marks, changed, fixed, foot, p };
   }
   layPop(p) {
-    const top = this.from(p.top), bottom = p.bottom ? this.from(p.bottom) : Infinity, h = Math.min(p.h * this.z, bottom - top, this.H0 - top);
-    const e = this.put(el("div", `t-pop ${p.kind}`, this.over), [p.x * this.z, top, p.w * this.z, h]), inner = el("div", "t-popin", e);
+    const e = this.put(el("div", `t-pop ${p.kind}`, this.over), [p.x * this.z, 0, p.w * this.z, 0]), inner = el("div", "t-popin", e); this.hangPop({ e, p });
     e.style.borderRadius = inner.style.borderRadius = p.round.map((r) => `${r * this.z}px`).join(" ");
     for (const { src, box } of p.slices) this.img(src, box, inner);
     // what sticks out of it: the handle of the map's panel
@@ -125,6 +137,12 @@ const stageOf = (Stage) => class extends Stage {
   shut() { this.pop?.e.classList.remove("on"); for (const im of this.pop?.changed || []) im.style.opacity = 0; this.pop = null; this.dock(true); }
   // While the map's panel is up, what is left of it at the bottom isn't there
   dock(on) { for (const f of this.page0?.fixed || []) if (f.key === "dock") f.e.style.visibility = on ? "" : "hidden"; }
+
+  // Safari keeps at most 128 MB of decoded pictures, the tour's are a little more: those of the next step are made ready again
+  rested(n) {
+    const s = this.steps[n + 1]; if (!s) return;
+    for (const x of [this.pages?.[s.page], this.pops?.[n + 1]]) for (const im of x?.e.querySelectorAll("img") || []) im.decode().catch(() => { /* then it is decoded when it is painted */ });
+  }
 
   /* ---- Stage's "the page below" ---- */
   find(q) {

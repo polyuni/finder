@@ -306,6 +306,8 @@ class Stage {
   ground() {}
   // The window got a little higher or lower
   sized() {}
+  // Step n is done and is being read
+  rested() {}
   find(q) {
     return find(q);
   }
@@ -346,8 +348,8 @@ class Stage {
   /* --- one clock for everything, so pressing Next early can finish every running movement at once --- */
   beat(now) {
     this.raf = requestAnimationFrame(this.beat);
-    if (this.live.size) for (const o of [...this.live]) o.step?.(now);
-    else if (!(this.beats = ((this.beats || 0) + 1) % 6)) this.follow(); // ten times a second is enough while he stands still
+    for (const o of [...this.live]) o.step?.(now);
+    if ((!this.live.size || this.waits) && !(this.beats = ((this.beats || 0) + 1) % 6)) this.follow(); // ten times a second is enough while he stands still
     if (this.stale) this.drawDim();
   }
   tw(ms, ease, fn, delay = 0) {
@@ -902,10 +904,11 @@ class Stage {
   /* --- the reminder: he waves and Next wiggles --- */
   async nudge(k) {
     for (let i = 0; i < 4; i++) {
+      this.waits = true; // only the reminder waits: he stands still
       await this.wait(V.remindAfter);
+      this.waits = false;
       if (k !== this.tok || this.still || !this.X || this.X[0] === undefined) return;
-      const b = this.cd && $(".t-go", this.cd.e),
-        x = [...this.X];
+      const b = this.cd && $(".t-go", this.cd.e);
       if (b) {
         b.classList.remove("t-wig");
         void b.offsetWidth;
@@ -913,9 +916,10 @@ class Stage {
       }
       await this.tw(1500, even, (p) => {
         const a = io(part(p, 0, 0.15)) * (1 - io(part(p, 0.85, 1)));
+        const [x, y] = this.X;
         this.w.set({
-          x: x[0],
-          y: x[1],
+          x,
+          y,
           hop: Math.abs(Math.sin(p * Math.PI * 3)) * 14 * this.u * a,
           ra: (150 + 24 * Math.sin(p * 30)) * a,
           la: (150 - 24 * Math.sin(p * 30)) * a,
@@ -1490,6 +1494,7 @@ class Stage {
     await this.run(n);
     if (k !== this.tok) return false;
     this.setDone();
+    this.rested(n);
     if (n > 0 && n <= N && !this.quiet) this.nudge(k);
     return true;
   }
@@ -1967,6 +1972,7 @@ async function openTour(real) {
       s.H0 = H;
       s.sized();
       if (s.cd) s.cb = [s.cd.e.offsetLeft, s.cd.e.offsetTop, s.cd.e.offsetWidth, s.cd.e.offsetHeight];
+      if (!dlg.classList.contains("busy")) s.follow();
       return;
     }
     clearTimeout(turn);
