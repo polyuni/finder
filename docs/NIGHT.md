@@ -2,21 +2,17 @@
 
 All 8 tasks of [the plan](NIGHT-PLAN-2.md) are built. Every pull request has passed all tests.
 
-## 1. Merge, in this order
+## 1. Merge
 
-Tasks 1 to 3 (65, 66, 68) are merged already. Each of the others contains the ones before it, so keep the order, and use "Create a merge commit" as so far (not "Squash": the next one would then have conflicts).
+Tasks 1 to 7 are merged already: 65, 66, 68, 69, 70, 71, 72. One is left:
 
-| | Pull request | What you get |
-|---|---|---|
-| 1 | [69](https://github.com/polyuni/finder/pull/69) Owner dashboard | your page with visitors, errors, reports and the messages |
-| 2 | [70](https://github.com/polyuni/finder/pull/70) Email code login | built, switched off: nobody sees it |
-| 3 | [71](https://github.com/polyuni/finder/pull/71) Timetable | Settings, Timetable: open your .ics |
-| 4 | [72](https://github.com/polyuni/finder/pull/72) Day plan | Settings, Day plan |
-| 5 | [73](https://github.com/polyuni/finder/pull/73) Languages | German, French, Italian and Chinese beside English |
+- [73](https://github.com/polyuni/finder/pull/73) **Languages:** German, French, Italian and Chinese beside English. It also has this summary, and a fix for the publishing step (files with a digit in their name got no version).
+
+Afterwards look at the published site once: from the machine I worked on it can't be reached, so I have only seen a local copy built with the same steps.
 
 ## 2. Deploy steps, all in one place (Cloudflare)
 
-Do them once, with the files from after the last merge. The site works without them too: what needs the Worker stays hidden.
+Do them once, with the files from after the merge of 73. The site works without them too: what needs the Worker stays hidden.
 
 1. Storage & Databases > D1 > Create database, name `polyuni` (skip it if you have made it already).
 2. The database > Console: paste all of `sync/schema.sql`, Execute. It can be done again at any time, nothing is lost.
