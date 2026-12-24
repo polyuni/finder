@@ -2118,16 +2118,21 @@ document.addEventListener("scroll", (e) => {
 }, true);
 // Your location: the nearest building becomes "I'm at", and on the map the figure stands where you are
 const BLIST = () => [...new Set([...D.spaces, ...D.rooms, ...D.mensas].map((x) => x.b))].filter((b) => D.b[b]);
+const youAre = ({ coords }, quiet) => {
+  S.geo = [coords.latitude, coords.longitude];
+  store.set("geoOk", true);
+  const k = Math.PI / 180,
+    d = (b) => Math.hypot((D.b[b].y - S.geo[0]) * k, (D.b[b].x - S.geo[1]) * k * Math.cos(S.geo[0] * k)) * 6371000,
+    b = BLIST().sort((a, c) => d(a) - d(c))[0];
+  if (b && d(b) < 700) { if (!quiet) toast(`You’re near ${bname(b)}`); moveTo(b, true); }
+  else { const h = store.get("at", "HG") || "HG"; if (S.at !== h && D.b[h]) moveTo(h); else render(); }
+};
+let foundLate = null; // where you are, if that was only known during the tour: it counts afterwards
 const locate = (quiet) => {
   if (!navigator.geolocation) return toast("This browser can’t share your location");
   navigator.geolocation.getCurrentPosition((p) => {
-    S.geo = [p.coords.latitude, p.coords.longitude];
-    store.set("geoOk", true);
-    const k = Math.PI / 180,
-      d = (b) => Math.hypot((D.b[b].y - S.geo[0]) * k, (D.b[b].x - S.geo[1]) * k * Math.cos(S.geo[0] * k)) * 6371000,
-      b = BLIST().sort((a, c) => d(a) - d(c))[0];
-    if (b && d(b) < 700) { if (!quiet) toast(`You’re near ${bname(b)}`); moveTo(b, true); }
-    else { const h = store.get("at", "HG") || "HG"; if (S.at !== h && D.b[h]) moveTo(h); else render(); }
+    if (store.trial) foundLate = () => youAre(p, quiet);
+    else youAre(p, quiet);
   }, () => { if (!quiet) toast("Location not allowed. You can pick your building in “I’m at”."); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 };
 
@@ -3371,12 +3376,17 @@ const isIOS = () => /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/
 const tourPictures = () => { const kind = globalThis.testMode?.tour(); return kind ? kind === "pictures" : isIOS() && smallMap(); };
 // The pages stay as they are under the pictures: nothing of them is updated or drawn meanwhile
 let paused = false;
+// What came while the tour was running: newer data, and where you are
+const catchUp = () => {
+  const late = foundLate; foundLate = null; late?.();
+  if (dropped) { dropped = false; refresh(); }
+};
 const tourPause = () => {
   tourUndo = ({ to, left } = {}) => {
-    tourUndo = null; store.trial = null; paused = false; E3?.still(false);
+    tourUndo = null; store.trial = null; paused = false; favs = new Set(store.get("favs", [])); badge(); E3?.still(false);
     if (to) { history.replaceState(null, "", `#${to}`); show(to); scrollTo({ top: 0, behavior: "instant" }); }
     if (left) showWhen(); // the browser's Back drew another page under them
-    if (dropped) { dropped = false; refresh(); }
+    catchUp();
   };
   store.trial = new Map(); paused = true; loads++; E3?.still(true);
   return tourUndo;
@@ -3407,7 +3417,7 @@ const tourEnd = (was, live, { tab, hash, top, side, view }, { to, drawn, left })
   const { date, t, day, md, tday } = S; // following the clock: now, not the time the tour began
   Object.assign(S, was, was.auto ? { date, t, day, md, tday } : {});
   index(); bubbles(); badge(); stale(); atLabel(); // the plates at the top by your own filters again
-  if (dropped) { dropped = false; refresh(); } // an update that came during the tour
+  catchUp();
   if (left) return showWhen();
   if (!drawn) return null;
   history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);

@@ -76,7 +76,11 @@ async function open(page, name) {
   }, [name, PAGES[name]]);
   await settled(page);
 }
-const popup = (page, n) => page.evaluate((k) => { const { stage } = window; stage.open(stage.steps[k]); stage.pe.style.translate = ""; }, n).then(() => settled(page));
+const popup = (page, n) => page.evaluate((k) => {
+  const { stage } = window; stage.open(stage.steps[k]); stage.pe.style.translate = "";
+  // Nothing moves here, so the menu has these two switched off. On the picture they are as nearly everybody has them: on
+  for (const e of document.querySelectorAll('#dmenu [data-act="wx"], #dmenu [data-act="still"]')) e.setAttribute("aria-checked", "true");
+}, n).then(() => settled(page));
 const tap = (page, n, i) => page.evaluate(([k, j]) => { const { stage } = window; stage.tap(stage.steps[k].acts[j], j); }, [n, i]).then(() => settled(page));
 
 // What stays where it is while the page scrolls

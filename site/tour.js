@@ -287,15 +287,19 @@ class Stage {
   }
   /* --- what has to be drawn at each step is drawn on canvases: that costs the page below nothing --- */
   canvas(cls, parent, w, h) {
-    const c = el("canvas", cls, parent),
+    const c = el("canvas", cls, parent);
+    return this.sizeOf({ c, g: c.getContext("2d") }, w, h);
+  }
+  // A canvas of this size. It is empty afterwards
+  sizeOf(q, w, h) {
+    const { c, g } = q,
       k = Math.min(devicePixelRatio || 1, 2);
     c.width = Math.round(w * k);
     c.height = Math.round(h * k);
     Object.assign(c.style, { width: `${w}px`, height: `${h}px` });
-    const g = c.getContext("2d");
     g.scale(k, k);
     g.lineCap = "round";
-    return { c, g, w, h };
+    return Object.assign(q, { w, h });
   }
   get still() {
     return this.ui.still();
@@ -306,6 +310,8 @@ class Stage {
   ground() {}
   // The window got a little higher or lower
   sized() {}
+  // Step n is done and is being read
+  rested() {}
   find(q) {
     return find(q);
   }
@@ -346,8 +352,8 @@ class Stage {
   /* --- one clock for everything, so pressing Next early can finish every running movement at once --- */
   beat(now) {
     this.raf = requestAnimationFrame(this.beat);
-    if (this.live.size) for (const o of [...this.live]) o.step?.(now);
-    else if (!(this.beats = ((this.beats || 0) + 1) % 6)) this.follow(); // ten times a second is enough while he stands still
+    for (const o of [...this.live]) o.step?.(now);
+    if ((!this.live.size || this.waits) && !(this.beats = ((this.beats || 0) + 1) % 6)) this.follow(); // ten times a second is enough while he stands still
     if (this.stale) this.drawDim();
   }
   tw(ms, ease, fn, delay = 0) {
@@ -378,7 +384,7 @@ class Stage {
   glide(e, frames, ms, easing = IO, delay = 0) {
     if (this.still || this.quiet || ms + delay <= 0) return Promise.resolve();
     return new Promise((res) => {
-      const a = e.animate(frames, { duration: ms, easing, delay, fill: "backwards" }),
+      const a = e.animate(frames, { duration: ms, easing, delay, fill: "both" }),
         o = {
           end: () => {
             if (!this.live.delete(o)) return;
@@ -390,9 +396,8 @@ class Stage {
       a.onfinish = o.end;
     });
   }
-  // An element that goes: it fades out and is removed
+  // An element that goes, the way its frames say, and is removed
   async leave(e, frames, ms, easing) {
-    e.style.opacity = 0;
     await this.glide(e, frames, ms, easing);
     e.remove();
   }
@@ -903,10 +908,11 @@ class Stage {
   /* --- the reminder: he waves and Next wiggles --- */
   async nudge(k) {
     for (let i = 0; i < 4; i++) {
+      this.waits = true; // only the reminder waits: he stands still
       await this.wait(V.remindAfter);
+      this.waits = false;
       if (k !== this.tok || this.still || !this.X || this.X[0] === undefined) return;
-      const b = this.cd && $(".t-go", this.cd.e),
-        x = [...this.X];
+      const b = this.cd && $(".t-go", this.cd.e);
       if (b) {
         b.classList.remove("t-wig");
         void b.offsetWidth;
@@ -914,9 +920,10 @@ class Stage {
       }
       await this.tw(1500, even, (p) => {
         const a = io(part(p, 0, 0.15)) * (1 - io(part(p, 0.85, 1)));
+        const [x, y] = this.X;
         this.w.set({
-          x: x[0],
-          y: x[1],
+          x,
+          y,
           hop: Math.abs(Math.sin(p * Math.PI * 3)) * 14 * this.u * a,
           ra: (150 + 24 * Math.sin(p * 30)) * a,
           la: (150 - 24 * Math.sin(p * 30)) * a,
@@ -1491,6 +1498,7 @@ class Stage {
     await this.run(n);
     if (k !== this.tok) return false;
     this.setDone();
+    this.rested(n);
     if (n > 0 && n <= N && !this.quiet) this.nudge(k);
     return true;
   }
@@ -1769,7 +1777,7 @@ async function openTour(real) {
         // Started before the pictures were there: the welcome card stays until they are
         const k = (app.asked = (app.asked || 0) + 1);
         dlg.classList.add("t-loads");
-        await app.wait;
+        while (app.wait) await app.wait;
         dlg.classList.remove("t-loads");
         if (app.n === SHUT || k !== app.asked) return null;
       }
@@ -1966,15 +1974,21 @@ async function openTour(real) {
       H = dlg.clientHeight;
     if (W === s.W0 && Math.abs(H - s.H0) < 120) {
       s.H0 = H;
+      if (H > s.dim.h) {
+        s.sizeOf(s.dim, W, H); // or the lowest part would stay bright
+        s.drawDim();
+      }
       s.sized();
       if (s.cd) s.cb = [s.cd.e.offsetLeft, s.cd.e.offsetTop, s.cd.e.offsetWidth, s.cd.e.offsetHeight];
+      if (!dlg.classList.contains("busy")) s.follow();
       return;
     }
     clearTimeout(turn);
     turn = setTimeout(() => {
       if (app.n === SHUT) return;
-      if (set && !pictures.fits()) live();
-      else build(app.n);
+      if (!set || pictures.fits()) return build(app.n);
+      const there = live();
+      if (app.wait) waitFor(there); // turned while the pictures were still coming: they aren't needed any more
     }, 200);
   });
   // The real pages after all: the pictures couldn't be loaded, or the phone was turned
@@ -1987,13 +2001,24 @@ async function openTour(real) {
     await build(app.n);
     ui.ahead();
   };
+  // Quick tour and Full tour wait for this
+  const waitFor = (work) => {
+    const mine = (app.wait = work
+      .catch((e) => console.warn(e))
+      .then(() => {
+        if (app.wait === mine) app.wait = null;
+      }));
+  };
   build();
-  if (set)
-    app.wait = set.ready.then(async (ok) => {
-      if (app.n === SHUT) return;
-      if (ok) app.stage.lay();
-      else await live();
-      app.wait = null;
-    });
+  if (set) {
+    const mine = set;
+    waitFor(
+      set.ready.then(async (ok) => {
+        if (app.n === SHUT || set !== mine) return; // closed, or turned: then the live tour is there already
+        if (ok) app.stage.lay();
+        else await live();
+      }),
+    );
+  }
   app.go(0)?.then(() => app.n !== SHUT && ui.ahead());
 }
