@@ -8,7 +8,7 @@ Work in progress, the plan is in [NIGHT-PLAN-2.md](NIGHT-PLAN-2.md).
 
 New: study places can be rated with 1 to 5 stars (popup, average on the card). "Report" in the popup of study places and classrooms: closed, full, no Wi-Fi, no power, too noisy, something else, for classrooms "Room was locked". From 2 people on others see "3 people reported: closed today", until midnight. It changes nothing else on the site. All of it stays hidden until you have done these steps.
 
-**Deploy steps** (Cloudflare dashboard, about 5 minutes; the site and the Worker may be updated in any order)
+**Deploy steps** (Cloudflare dashboard; the site and the Worker may be updated in any order)
 1. Storage & Databases > D1 SQL database > Create database. Name: `polyuni`. Location: Automatic. Create.
 2. Open the database, tab Console. Paste everything from `sync/schema.sql`, Execute. The tab Tables must then list `day_counts`, `place_votes`, `place_totals`, `place_reports`, `place_report_totals`.
 3. Workers & Pages > polyuni-sync > Settings > Bindings > Add > D1 database. Variable name: `DB` (capital letters), database: `polyuni`. Deploy. Leave `FAVS` as it is.
