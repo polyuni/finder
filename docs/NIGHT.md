@@ -188,7 +188,7 @@ New: Settings, Timetable, "Your timetable" (or `#timetable` at the end of the ad
 - Your own file on your phone: "Choose a file" must offer it in the Files app, also when it came by mail. Swiping from day to day.
 - Your exercise times: several are in the file twice at the same time, with and without a room. Tick the one that is yours.
 
-**Not tested:** Safari and real phones, a real screen reader, a newer file from ETH (only an invented one).
+**Not tested:** Safari and real phones, a real screen reader, a newer file from ETH (only an invented one). In WebKitGTK, the same engine on Linux, the page and its popups were looked at once: fine.
 
 **Assumptions**
 - Practicals that are offered at several times are asked for together with the exercises.
