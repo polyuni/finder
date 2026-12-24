@@ -21,6 +21,7 @@ async function person(more = {}, at = "") {
   v.blocks = () => page.$$eval(`${TT} .ttcol .ttb`, (L) => L.map((e) => e.getAttribute("aria-label")));
   v.day = (n) => v.press(`${TT} .ttdays button:nth-child(${n})`);
   v.looks = async (what, low = `${TT} :is(button, select, .ttopt, label.btn), ${POPUP} :is(button, input:not([type=radio]), select, .ttcolors label)`) => {
+    if (at) await v.wait(700); // with a clock of its own the page has only just come in, and it is still moving
     const [thin, wide, small] = [await lowContrast(page, `${TT} *, ${POPUP} *`), await tooWide(page, BOXES), await tooLow(page, low)];
     check(!thin.length, `${what}: contrast ${JSON.stringify(thin)}`); check(!wide.length, `${what}: too wide ${wide}`); check(!small.length, `${what}: too low to tap ${small}`); await v.shot(`${test.where.replace(/\W+/g, "-")}-${what.replace(/\W+/g, "-")}`);
   };
