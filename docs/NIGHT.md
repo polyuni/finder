@@ -37,7 +37,12 @@ Median / 95 % / worst frame in ms, measured in Chromium with a slower processor 
 - One long frame is left (620 to 780 ms here): the ground of the map is painted in one piece while the figure stands still, and somebody taps in the middle of it. A graphics card should do that much faster; not measured.
 - All steps: [night2/measure-1.md](night2/measure-1.md).
 
-**Not tested:** real phones, a real graphics card, Safari itself (only WebKitGTK, the same engine on Linux). No deploy steps.
+**Not tested:** real phones, a real graphics card, Safari itself. The tour ran in WebKitGTK, the same engine on Linux: all steps, six phone sizes. No deploy steps.
+
+**Left as it is** (all 17 findings of the review: [night2/review-1.md](night2/review-1.md))
+- On a desktop 1024 px wide some words in the open building of the map's list are cut off ("Free se…"). It was so before.
+- The limit of 60 pictures a second is uneven on a 90 Hz phone. 60 and 120 Hz are even.
+- Who presses Skip on an iPhone has loaded the 1.4 MB of pictures anyway: they have to be ready before the start.
 
 ## 2/8: Place ratings and reports
 

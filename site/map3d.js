@@ -53,6 +53,8 @@ const MAP3D = (() => {
     constructor(canvas, o = {}) {
       this.o = o; this.cv = canvas; this.S = {}; this.making = {}; this.want = ""; this.N = { value: o.night || 0 }; this.night = this.N.value; this.L = { value: 0 }; this.lights = 0; this.snow = { value: 0 }; this.gsnow = { value: 0 }; this.T = { value: 0 }; this.snowy = 0; this.up = { value: o.still ? 1 : 0 }; this.cam = new THREE.PerspectiveCamera(28, 1, 20, 24000); this.c = { x: 0, y: 0, d: 1600, az: 20, tilt: 46 }; this.g = { ...this.c }; this.shift = [0, 0]; this.dirty = true; this.clock = 0; this.air = new Atmosphere(); this.wear(o.season || {});
       const r = this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; this.rest = !!o.rest;
+      // The graphics card was taken away (the phone was in another app) and is back: everything is drawn again, the shadows too
+      canvas.addEventListener("webglcontextrestored", () => { r.shadowMap.needsUpdate = true; this.dirty = true; });
       this.ray = new THREE.Raycaster(); this.v = new THREE.Vector3();
     }
     paint(M, px, cx, cy, w, h) { // the ground, drawn flat: parks, water, streets, names
