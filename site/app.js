@@ -1025,7 +1025,10 @@ const RAT = {};
 // Asked for on every visit, then every 10 minutes at most while the site is open
 let ratingsAt = 0;
 const ratingsOld = () => Math.abs(nowMs() - ratingsAt) >= 10 * 60e3;
-const loadRatings = async () => { const had = feedbackOn(); await askRatings(); serviceAnswered(had); };
+const loadRatings = async () => {
+  const hadForm = feedbackOn();
+  await askRatings(); serviceAnswered(hadForm);
+};
 const askRatings = async () => {
   if (!sync.SYNC_URL) return;
   ratingsAt = nowMs();
@@ -3340,13 +3343,15 @@ const usePlaces = async (now) => {
 let messageForm = null, serviceSaid = false, linkWaits = false; // serviceSaid: it has answered, or can't be reached
 const feedbackOn = () => !!features().feedback;
 const feedbackRow = () => srow("msg", "vi", "Write a message", ic("go"), "feedback", store.get("feedback", null) ? "You have one that isn’t sent yet" : "Feedback, a request or a problem");
+const pageName = (tab) => ({ predict: "Prediction", saved: "Saved" })[tab] || TABS.find(([k]) => k === tab)?.[2] || "Home";
 const feedbackUi = {
   esc, ic, toast: (t) => toast(t), changed: () => reprefs(),
-  page: () => ({ id: S.tab, name: S.tab === "home" ? "Home" : S.tab === "predict" ? "Prediction" : S.tab === "saved" ? "Saved" : TABS.find(([k]) => k === S.tab)?.[2] || "Home", phone: smallMap() }),
+  page: () => ({ id: S.tab, name: pageName(S.tab), phone: smallMap() }),
 };
 ACT.feedback = async () => {
   try {
-    messageForm ??= (await import("./js/feedback/main.js")).start(feedbackUi); Object.assign(ACT, messageForm.actions); messageForm.open();
+    messageForm ??= (await import("./js/feedback/main.js")).start(feedbackUi);
+    Object.assign(ACT, messageForm.actions); messageForm.open();
   } catch (e) { console.warn(e); toast("The form couldn’t be loaded. Check your connection"); }
 };
 // The link may be opened before the service has said what it has

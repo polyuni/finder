@@ -95,7 +95,7 @@ Nobody is told when a message comes: look now and then. Treat every text and lin
 
 **Check by hand:** the form on a real iPhone and Android phone with the keyboard open ("Send" must stay visible above it), and one message all the way into the Console.
 
-**Not tested:** the real Worker and the real D1, Safari, a real phone's keyboard, a real screen reader.
+**Not tested:** the real Worker and the real D1 (it ran against the real `worker.js` and `schema.sql` with a pretend KV and D1), a real phone's keyboard, a real screen reader, Safari itself. The form was tried once in WebKitGTK, the same engine on Linux: fine.
 
 **Assumptions**
 - The page somebody is on, and "phone" or "computer", are only sent if they switch that on.

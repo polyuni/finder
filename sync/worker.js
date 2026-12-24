@@ -380,6 +380,7 @@ async function feedback(req, env, json) {
 }
 
 // For the owner alone. No route uses this yet: whatever calls it must ask for the admin key first
+const changed = async (statement) => (await statement.all()).results.length;
 const inbox = {
   // The newest first. before: the id of the last one that is known already, for the ones after it. null: every state, every kind
   async list(db, { state = null, kind = null, before = null, most = 50 } = {}) {
@@ -388,10 +389,10 @@ const inbox = {
       WHERE (?1 IS NULL OR state = ?1) AND (?2 IS NULL OR kind = ?2) AND (?3 IS NULL OR id < ?3) ORDER BY id DESC LIMIT ?4`).bind(state, kind, before, most).all();
     return found.results;
   },
-  // These say how many messages it was
-  mark: async (db, id, state) => (["new", "done"].includes(state) ? (await db.prepare("UPDATE feedback SET state = ? WHERE id = ? RETURNING id").bind(state, id).all()).results.length : 0),
-  remove: async (db, id) => (await db.prepare("DELETE FROM feedback WHERE id = ? RETURNING id").bind(id).all()).results.length,
-  removeFrom: async (db, email) => (await db.prepare("DELETE FROM feedback WHERE email = ? RETURNING id").bind(email).all()).results.length, // in capitals or not
+  // These say how many messages it was. state: "new" or "done"; an email address is found in capitals or not
+  mark: (db, id, state) => (["new", "done"].includes(state) ? changed(db.prepare("UPDATE feedback SET state = ? WHERE id = ? RETURNING id").bind(state, id)) : Promise.resolve(0)),
+  remove: (db, id) => changed(db.prepare("DELETE FROM feedback WHERE id = ? RETURNING id").bind(id)),
+  removeFrom: (db, email) => changed(db.prepare("DELETE FROM feedback WHERE email = ? RETURNING id").bind(email)),
 };
 
 // Goes out with GET /ratings: what is on, and its data, so that the site has to ask only once
