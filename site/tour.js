@@ -1827,6 +1827,13 @@ async function openTour(real) {
       finish();
     },
   };
+  // Whoever uses the keyboard goes on at the ⋮ button, where the tour is started. Under the pictures it was hidden, and with Animations
+  // off it takes a few frames until it can have the focus again
+  const backToMenu = (tries) => {
+    if (!tries || document.activeElement !== document.body) return;
+    $("#menuBtn")?.focus({ preventScroll: true });
+    requestAnimationFrame(() => backToMenu(tries - 1));
+  };
   const finish = () => {
     app.stage.stop();
     // the page doesn't come in once more now that its own animations are allowed again
@@ -1836,8 +1843,7 @@ async function openTour(real) {
     const keys = dlg.classList.contains("t-keys");
     if (dlg.open) dlg.close();
     dlg.remove();
-    // Whoever uses the keyboard goes on at the ⋮ button, where the tour is started. A frame later: under the pictures it was hidden
-    if (keys) requestAnimationFrame(() => document.activeElement === document.body && $("#menuBtn")?.focus({ preventScroll: true }));
+    if (keys) backToMenu(20);
   };
   const leave = () => app.end();
   const nav = (d) => {
