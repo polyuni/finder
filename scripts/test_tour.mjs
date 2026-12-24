@@ -305,16 +305,17 @@ async function sizes(name, list, iphone) {
 }
 // The welcome card has to be seen while it goes: from the tap on, "seen" is how clear it was in the frames in which it had moved
 const watchCard = (v) =>
-  v.page.evaluate(() => {
+  v.page.evaluate(async () => {
     const card = document.querySelector("#tour .t-modal");
+    await Promise.allSettled(card.getAnimations().map((x) => x.finished)); // it is still coming in
     window.seen = 0;
     const look = () => {
       if (!card.isConnected) return;
       const c = getComputedStyle(card);
-      if (new DOMMatrix(c.transform === "none" ? "" : c.transform).isIdentity === false) window.seen = Math.max(window.seen, +c.opacity);
+      if (c.transform !== "none" && !new DOMMatrix(c.transform).isIdentity) window.seen = Math.max(window.seen, +c.opacity);
       requestAnimationFrame(look);
     };
-    card.addEventListener("click", look, true);
+    window.addEventListener("click", look, { capture: true, once: true }); // the tour itself stops the tap on its way to the card
   });
 // With all the motion: the quick tour as it is, on the phone with the real map, where the two meet
 async function motion(size, iphone) {
