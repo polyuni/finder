@@ -36,7 +36,7 @@ const percent = (share) => `${(Math.floor(share * 100) / 100).toLocaleString("en
 const STATES = { good: "Up", slow: "Up, but slow", failed: "Down" };
 function lastCheck({ at, state }, now) {
   const ago = Math.max(0, Math.round((now - at) / 60e3)), old = ago > 30;
-  return `<p class="note ${old || state === "failed" ? "bad" : ""}">${old ? `${ic("alert")}No check for ${minutes(ago)}` : `${state === "failed" ? ic("alert") : ic("check")}${name(STATES, state)}, checked ${minutes(ago)} ago`}</p>`;
+  return `<p class="note state ${old || state === "failed" ? "bad" : ""}">${old ? `${ic("alert")}No check for ${minutes(ago)}` : `${state === "failed" ? ic("alert") : ic("check")}${name(STATES, state)}, checked ${ago ? `${minutes(ago)} ago` : "just now"}`}</p>`;
 }
 function uptimeTile(check, days, now) {
   if (!check || check.share === null) return tile("Uptime", figure("–") + empty(NO_CHECKS));
@@ -48,7 +48,7 @@ function ageTile(check, days) {
   if (!check || check.age.average === null) return tile("Age of the data", figure("–") + empty(NO_CHECKS));
   const { average, most, list, change } = check.age, now = check.last?.age ?? null, known = list.filter((x) => x !== null);
   return tile("Age of the data", `${figure(minutes(now))}${delta(change, "down", days)}${spark(list, `Age of the data per day, on average ${minutes(Math.min(...known))} to ${minutes(Math.max(...known))}`)}
-    ${now > 60 ? `<p class="note bad">${ic("alert")}The data stands still</p>` : ""}<p class="note">On average ${minutes(average)}, at most ${minutes(most)}</p>`);
+    ${now > 60 ? `<p class="note state bad">${ic("alert")}The data stands still</p>` : ""}<p class="note">On average ${minutes(average)}, at most ${minutes(most)}</p>`);
 }
 const stars = (what, x) => (x ? `<span class="avg">${ic("star")}<b>${x.stars.toFixed(1)}</b> ${what} (${whole(x.votes)})</span>` : "");
 
@@ -64,7 +64,7 @@ function devicesTile(d) {
   if (!d) return tile("Devices", empty(NOT_SET_UP));
   if (!d.all) return tile("Devices", empty(NO_NUMBERS));
   const part = (n) => `${Math.round(n / d.all * 100)}%`, list = d.kinds.map(([kind, n], i) => [DEVICE_NAMES[kind], n, `c${[1, 3, 4][i]}`]);
-  return tile("Devices", `${ring(list, list.map(([k, n]) => `${k}: ${part(n)}`).join(", "), [whole(d.all), "visitors"])}
+  return tile("Devices", `${ring(list, list.map(([k, n]) => `${k}: ${part(n)}`).join(", "), [whole(d.all), d.all === 1 ? "visitor" : "visitors"])}
     <ul class="legend">${list.map(([k, n, cls]) => `<li><i class="${cls}"></i>${k}<b>${part(n)}</b></li>`).join("")}</ul><p class="note">${part(d.app)} used the app on the home screen</p>`);
 }
 const pagesTile = (list) => tile("Pages", list?.length ? bars(list.map(([k, n]) => [PAGE_NAMES[k] ?? k, n])) : empty(list ? NO_NUMBERS : NOT_SET_UP), "wide2");

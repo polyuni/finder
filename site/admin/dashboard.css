@@ -41,6 +41,7 @@
 .delta > .bad { background: var(--danger-bg); color: var(--danger); }
 .delta small, .note, .empty { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 8px; }
+.note.state { flex-wrap: nowrap; }
 .note .i { width: 16px; height: 16px; color: var(--accent); }
 .note.bad, .note.bad .i { color: var(--danger); }
 .spark + .note { margin-top: auto; padding-top: 10px; }
@@ -73,6 +74,7 @@
 .tip { position: absolute; top: 4px; left: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); box-shadow: var(--sh); font-size: 13px; color: var(--text); white-space: nowrap; pointer-events: none; }
 .tip small { display: block; color: var(--text-muted); }
 .tip span { display: flex; align-items: center; gap: 7px; }
+.tip b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .db details { margin-top: 10px; font-size: 14px; }
 .db summary { width: fit-content; padding: 11px 0; font-weight: 700; color: var(--text-muted); cursor: pointer; }
 .scroll { max-height: 280px; overflow: auto; }
@@ -126,7 +128,7 @@
 .msgs small, .nobody { font-size: 13px; color: var(--text-muted); }
 .msgs .mail { max-width: 220px; overflow-wrap: anywhere; font-size: 14px; }
 .msgs .mact { padding-right: 0; }
-.msgs .mact .btn { margin: 0 4px 6px 0; }
+.msgs .mact .btn { margin: 0 4px 6px 0; vertical-align: top; }
 .sure { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 800; }
 .db .btn.danger { background: var(--danger-bg); color: var(--danger); }
 .db .btn.answer { background: var(--link-bg); color: var(--link); }

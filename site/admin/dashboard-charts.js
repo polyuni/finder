@@ -66,7 +66,7 @@ export function followLines(box, said, data) {
     const cross = box.querySelector(".cross"), tip = box.querySelector(".tip"), px = map.x(at); cross.setAttribute("visibility", "visible");
     const line = cross.querySelector("line"); line.setAttribute("x1", px); line.setAttribute("x2", px);
     cross.querySelectorAll("circle").forEach((c, k) => { c.setAttribute("cx", px); c.setAttribute("cy", map.y(lines[k].list[at])); });
-    tip.innerHTML = `<small>${dayText(days[at])}</small>${lines.map((l) => `<span><i class="${l.cls}"></i><b>${whole(l.list[at])}</b> ${esc(l.name)}</span>`).join("")}`; tip.hidden = false;
+    tip.innerHTML = `<small>${dayText(days[at])}</small>${lines.map((l) => `<span><i class="${l.cls}"></i>${esc(l.name)} <b>${whole(l.list[at])}</b></span>`).join("")}`; tip.hidden = false;
     tip.style.left = `${Math.min(map.W - tip.offsetWidth, Math.max(0, px + (px > map.W / 2 ? -tip.offsetWidth - 12 : 12)))}px`;
   };
   const hide = () => { at = -1; box.querySelector(".cross")?.setAttribute("visibility", "hidden"); const tip = box.querySelector(".tip"); if (tip) tip.hidden = true; };
@@ -75,7 +75,7 @@ export function followLines(box, said, data) {
   box.onkeydown = (e) => {
     const to = { ArrowLeft: at < 0 ? days.length - 1 : at - 1, ArrowRight: at < 0 ? 0 : at + 1, Home: 0, End: days.length - 1 }[e.key];
     if (e.key === "Escape") hide(); if (to === undefined) return;
-    e.preventDefault(); show(to); said.textContent = `${dayText(days[at])}: ${lines.map((l) => `${whole(l.list[at])} ${l.name}`).join(", ")}`;
+    e.preventDefault(); show(to); said.textContent = `${dayText(days[at])}: ${lines.map((l) => `${l.name} ${whole(l.list[at])}`).join(", ")}`;
   };
   return () => { hide(); map = drawLines(box, data); };
 }

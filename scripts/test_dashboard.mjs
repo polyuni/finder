@@ -61,8 +61,27 @@ const D = await import("../site/js/hits/data.js");
 
   // which request: a name, never an address
   for (const [address, want] of [["data/menus.json", "menus.json"], [`${BASE}data/closures.txt?x=1`, "closures.txt"], [`${BASE}js/tour/content.json?v=abc`, "content.json"], [`${SERVICE}/favs/blue-tiger-4821`, "favs"], [`${SERVICE}/buddy/${"a".repeat(32)}`, "buddy"], [`${SERVICE}/ratings`, "ratings"], [`${SERVICE}/places/rate`, "places"], [`${SERVICE}/hits`, null], [`${SERVICE}/admin/summary`, null],
-    ["https://api.sharedmobility.ch/v1/x?geometry=8.5,47.3", "sharedmobility"], ["https://ethz.ch/photo.jpg", null], ["https://polyuni.github.io/other/data/menus.json", null], ["http://[", null], [undefined, null]]) assert.equal(D.fileName(address, BASE, SERVICE), want, String(address));
+    ["https://api.sharedmobility.ch/v1/x?geometry=8.5,47.3", "sharedmobility"], ["https://ethz.ch/photo.jpg", null], ["https://other.example/finder/data/menus.json", null], ["http://[", null], [undefined, null]]) assert.equal(D.fileName(address, BASE, SERVICE), want, String(address));
   assert.deepEqual([D.isFailure(404, "menus.json"), D.isFailure(200, "menus.json"), D.isFailure(404, "favs"), D.isFailure(429, "places"), D.isFailure(503, "ratings"), D.isFailure(304, "menus.json")], [true, false, false, false, true, false]);
+}
+
+/* ---- The page (site/admin/dashboard.html): what its address, its policy and the publishing need ---- */
+{
+  const { readdirSync, readFileSync } = await import("node:fs"), root = new URL("../", import.meta.url), read = (file) => readFileSync(new URL(file, root), "utf8"), page = read("site/admin/dashboard.html");
+  const [, address] = read("site/sync.js").match(/export const SYNC_URL = "([^"]+)"/), [, policy] = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  assert.equal(policy.match(/connect-src ([^;]+)/)[1], address, "site/admin/dashboard.html: connect-src must be SYNC_URL of site/sync.js"); assert.match(policy, /^default-src 'none'; script-src 'self'; style-src 'self';/); assert.ok(!/unsafe|\*|data: *;.*script/.test(policy));
+  assert.match(page, /<meta name="robots" content="noindex, nofollow">/); assert.ok(!/ style=|<script>|<style| on[a-z]+=/.test(page), "the policy lets nothing inside the page run");
+  const files = readdirSync(new URL("site/", root), { recursive: true }).filter((f) => /\.(html|js|css|webmanifest|txt)$/.test(f) && !f.startsWith("data/")); assert.ok(files.length > 60);
+  // nothing leads there
+  assert.deepEqual(files.filter((f) => !f.startsWith("admin/dashboard") && /["'`][./]*(finder\/)?admin\//.test(read(`site/${f}`))), [], "links to it");
+  for (const f of files.filter((x) => x.startsWith("admin/dashboard") && x.endsWith(".js"))) assert.ok(!/ style=|\bon[a-z]+="/.test(read(`site/${f}`)), `${f}: no style and no code in the HTML`);
+  // published: every file with the ?v= of its version
+  const steps = read(".github/workflows/update.yml"), move = read("docs/MOVE.md"); for (const where of [steps, move]) for (const what of ["dashboard\\.css", "dashboard\\.js", "js/hits/*.js"]) assert.ok(where.includes(what), `${what} isn't stamped`);
+  for (const [, from] of page.matchAll(/(?:href|src)="([^"]+\.(?:css|js))"/g)) assert.ok(steps.includes(from.replace("../", "").replaceAll(".", "\\.")), `${from} isn't stamped`);
+
+  const { answerLink } = await import("../site/admin/dashboard-inbox.js"), { ticks, dayText } = await import("../site/admin/dashboard-charts.js"), mail = (more) => new URL(answerLink({ email: "kim@example.ch", text: "Hello\nyou", day: "2026-12-03", ...more }));
+  assert.equal(mail().pathname, "kim@example.ch"); assert.equal(mail().searchParams.get("body"), "\r\n\r\n\r\nOn 3 Dec you wrote:\r\n> Hello\r\n> you"); assert.deepEqual([...mail({ email: "a?bcc=x@example.ch&b", text: "&cc=y@example.ch" }).searchParams.keys()], ["subject", "body"]); assert.ok(answerLink({ email: "a@b.ch", text: "🙂".repeat(2000), day: "2026-12-03" }).length < 8000);
+  for (const [most, want] of [[0, "0,1"], [1, "0,1"], [3, "0,1,2,3"], [7, "0,2,4,6,8"], [100, "0,50,100"], [101, "0,50,100,150"], [980, "0,500,1000"], [12345, "0,5000,10000,15000"]]) assert.equal(ticks(most).join(), want, String(most)); assert.equal(dayText("2026-12-03"), "3 Dec"); assert.equal(dayText("<b>"), "");
 }
 
 const db = await fakeD1();

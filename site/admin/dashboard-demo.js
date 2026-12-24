@@ -5,7 +5,15 @@ import { dayBefore } from "./dashboard-numbers.js";
 
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(Date.now());
 // "Random" numbers from 0 to 1 that are always the same
-function dice(seed) { let a = seed * 2654435761 % 4294967296; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; }
+function dice(seed) {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 const PAGES = { study: .31, home: .26, mensa: .18, rooms: .12, map: .07, trends: .03, predict: .02, saved: .01 };
 const DEVICES = { phone: .52, "phone app": .17, desktop: .26, tablet: .04, "tablet app": .01 };
@@ -19,7 +27,7 @@ function perDay(days) {
     const visitors = Math.round((190 + (180 - ago) * .9) * quiet * (.8 + .4 * roll()) * (ago ? 1 : .45)), some = (chance, most) => (roll() < chance ? Math.ceil(roll() * most) : 0);
     const add = (list, what, n) => { if (n) list.push({ day, what, n }); };
     add(rows, "first", visitors); add(rows, "view", Math.round(visitors * (2.4 + roll() * .5))); add(rows, "error", some(.25, 3)); add(rows, "failed", some(.3, 5));
-    add(counts, "dish-rate", Math.round(visitors * .04 * roll() * 2)); add(counts, "place-rate", some(.6, 4)); add(counts, "place-report", some(.5, 6));
+    add(counts, "dish-rate", Math.round(visitors * .04 * roll() * 2)); add(counts, "place-rate", some(.6, 4)); add(counts, "place-report", ago ? some(.5, 6) : 7);
     const all = ago ? 144 : 61, failed = ago === 9 ? 5 : ago === 2 * days - 3 ? 9 : 0, slow = some(.3, 4);
     checks.push({ day, good: all - failed - slow, slow, failed, aged: all - failed, age_sum: Math.round((all - failed) * (6 + roll() * 3)), age_most: ago === 9 ? 74 : 12 + Math.round(roll() * 9), old: ago === 9 ? 2 : 0 });
   }

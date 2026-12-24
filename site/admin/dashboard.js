@@ -10,7 +10,7 @@ import { demo } from "./dashboard-demo.js";
 
 const $ = (id) => document.getElementById(id);
 const isDemo = new URLSearchParams(location.search).get("demo") === "1";
-let ask = null, days = 30, loads = 0, resize = null; // ask(path, body): the service with the key, or the demo
+let ask = null, days = 30, loads = 0, resize = null, mail = null; // ask(path, body): the service with the key, or the demo; mail: how many messages
 
 // Dark unless the site is set to light, like its pages (the script in index.html)
 try { if (JSON.parse(localStorage.getItem("theme")) === "light") document.documentElement.dataset.mode = "light"; } catch { /* dark */ }
@@ -42,9 +42,9 @@ async function lost(got) { if (isLost(got.status)) { forgetKey(); signedOut(awai
 function draw(summary) {
   const n = numbersOf(summary), now = Date.now();
   $("board").innerHTML = board(n, now); paint($("board")); show("board", true);
-  resize = $("lines") && n.visitors ? followLines($("lines"), $("said"), { days: n.days, label: `Visitors and views per day, ${n.span} days. All numbers are in the table below.`, lines: [{ name: "visitors", list: n.visitors.list, cls: "c1" }, { name: "views", list: n.views.list, cls: "c2" }] }) : null;
+  resize = $("lines") && n.visitors ? followLines($("lines"), $("said"), { days: n.days, label: `Visitors and views per day, ${n.span} days. All numbers are in the table below.`, lines: [{ name: "Visitors", list: n.visitors.list, cls: "c1" }, { name: "Views", list: n.views.list, cls: "c2" }] }) : null;
   $("when").textContent = `${isDemo ? "Invented numbers" : "Numbers"} until ${new Date(now).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. The changes compare full days, without today.${n.isFull ? " Today’s limit is reached: visits are counted again tomorrow." : ""}`;
-  showNew(n.messages);
+  mail = n.messages; showNew(mail);
 }
 // False if the numbers couldn't be had. What is there stays meanwhile, only paler
 async function load(how = ask) {
@@ -58,7 +58,7 @@ async function load(how = ask) {
 async function open(how) {
   if (!await load(how)) { show("signin", !ask); return false; }
   ask = how; show("signin", false); show("controls", true); show("leave", !isDemo); show("inbox", true);
-  startInbox({ el: $("inbox"), ask, say, lost, changed: countNew });
+  startInbox({ el: $("inbox"), ask, say, lost, changed: countNew }); showNew(mail);
   return true;
 }
 // After a message was marked or deleted: how many are new now
