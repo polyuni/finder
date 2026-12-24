@@ -85,7 +85,7 @@ site/                 index.html: the page with the header, the search, the icon
                       mensa-plan.js: what the mensas serve on a day and when, predicted menus, closed until when
                       dish-when.js: when a dish is on again (published menu, or a prediction), the last time, how often
                       sync.js: hearts and ratings on several devices, by a sync code
-                      js/service.js: requests to the sync service, and which of its newer parts are on (features())
+                      js/service.js: requests to the sync service, and which of its newer parts are on (features()); LOGIN, the switch of the login by email
                       clock.js: the one clock, every time read goes through it (realMs: for what is remembered, also right during the tour); seasons.js: the seasons and events,
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
@@ -105,6 +105,8 @@ site/                 index.html: the page with the header, the search, the icon
                       own, sending), main.js (fills the spots app.js leaves for it in cards and popups: saidSpot())
                       js/feedback/: the form for messages, loaded when somebody opens it. data.js (what a message may be, the one that isn't sent
                       yet, sending), main.js (the popup)
+                      js/login/: the login by email, switched off (LOGIN in js/service.js). data.js (what the device keeps, what the service is
+                      asked), main.js (its part of Settings, Sync), login.css
                       js/hits/: counting visits. data.js (what may be said of an error or a request), main.js (collects, sends when the site is left)
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
@@ -122,7 +124,7 @@ site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share),
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
 sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings, the reports, the messages, the counted visits, the owner's
-                      page and the study buddy
+                      page, the login by email and the study buddy
 sync/schema.sql       the tables of its database (D1)
 scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fetch_uzh_live.py, fetch_eth_extra.py, fetch_menus.py (with
                       rsc.py), fetch_foodtrucks.py (with truck_season.py), fetch_weather.py, fetch_outdoor.py, auto_closures.py (with draft_closures.py), forecast.py and
@@ -272,7 +274,7 @@ What the page shows, from top to bottom:
 
 - **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and the offline copy.
 - **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". `scripts/test_photos.mjs` checks that for the photos `sw.js` keeps; nothing checks the rest.
-- The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages, those with `data-hits` only while it counts visits (the page asks it).
+- The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages, those with `data-hits` only while it counts visits (the page asks it), those with `data-login` only while the login by email is switched on.
 - **Contact** is the [form for messages](#feedback). People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace, then the message with the code.
 
 ## Favourites sync
@@ -307,7 +309,7 @@ Study places can be rated with 1 to 5 stars, like the dishes. In the popup of a 
 Setup once, after the [sync service](#favourites-sync) (Cloudflare dashboard, free plan):
 
 1. **Storage & Databases → D1 SQL database → Create**, e.g. `polyuni`.
-2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 8 tables. It can be run again after a change of the file.
+2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 11 tables (`login_…` stay empty while the [login](#email-login-off) is off). It can be run again after a change of the file.
 3. In the Worker: **Settings → Bindings → Add → D1 database**, variable name **`DB`**, that database. Save.
 4. **Edit code**, replace everything with `sync/worker.js`, **Deploy**.
 
@@ -354,12 +356,58 @@ Setup: the steps of [Place ratings and reports](#place-ratings-and-reports) with
 
 To switch it on: deploy `sync/worker.js` (see above; the same `FAVS` namespace), keep **Workers Logs** off in the Worker's settings (the addresses contain the tokens), try it with [test mode](docs/TESTING.md), then set `BUDDY = true`. Every arrival is one KV write of the free plan's 1,000 a day, which the favourites share.
 
+## Email login (off)
+
+Type an email address, get a code of 6 digits, type it: logged in, without a password. **It is switched off**, and two things must be on before anything of it shows: `LOGIN` in `site/js/service.js`, and the Worker (the secret `LOGIN_SECRET`, a sending service and the tables). While `LOGIN` is `false` nothing of it is loaded, shown or asked.
+
+- **What it is for:** an account only knows which sync code is its own. Logging in connects a device to that code, the rest stays with [the sync](#favourites-sync), and sync codes go on working without any account. The first device's code becomes the account's, or a new one is made. A later device with another code is asked before it switches, and the favorites of both are kept.
+- **What the service keeps** (`login_…` in `sync/schema.sql`): no email address. Only an HMAC-SHA-256 of it with `LOGIN_SECRET`, the sync code, and two days (made, last used). Of a code only an HMAC, of a login only the SHA-256 of its random number. The address is used for the one mail and never logged. Codes are deleted on the next day, a login after 12 months, an account 400 days after it was last used.
+- **What a device keeps** (localStorage): `login`, the secret number and the sync code; `loginAsk`, the address and what belongs to a code, for 10 minutes at most.
+- **A code** works for 10 minutes, once, 5 tries, and only in the browser that asked for it. A new one makes the old one void. Tries are counted in the database before the code is looked at, so guessing from many places at once doesn't help.
+- **Limits:** one code a minute and 5 a day per mailbox (`kim+1@` counts as `kim@`), 10 per network in 10 minutes (only in the Worker's memory), 90 a day for everybody (`DAY_MOST["login-code"]`).
+- **Log out everywhere** ends every login and gives the account a new sync code; the old one is blocked (`410`), so a lost device can't sync any more. **Delete my account** asks whether what is saved under the sync code goes too. Then that code is blocked as well, or another device would put its copy back.
+- **The answers don't tell** whether an address has an account: that is only looked up once its code was right.
+
+What is left, on purpose or because it can't be helped without a captcha:
+
+- Somebody can ask for codes for an address that isn't theirs: at most 5 mails a day arrive there, and its owner may have to wait until the next day to log in anew. With many addresses somebody can use up the 90 of a day: then nobody can log in anew until midnight. Who is logged in, and sync codes, aren't affected.
+- 5 codes with 5 tries are 25 guesses a day per mailbox: a chance of 1 in 40,000 a day.
+- A lost and unlocked phone shows the sync code, and its mail app gets new codes. "Log out everywhere" helps against the first, not against the second.
+- The sync code is still a key by itself, as before: whoever knows it can use it, also as the code of their own account, and block it from there. The favorites on the devices stay.
+- KV can answer with an older value for about a minute, so a blocked code can work that long somewhere else.
+- Whoever has both the secret and the database can check whether a certain address has an account.
+- The sending service sees the address and the code.
+
+**The sending service** is one entry in `SENDERS` in `sync/worker.js` (between the two lines with `====`), and its name in the variable `LOGIN_SENDER`. There is only `test`, for the tests. For most services it is one request, so add for example:
+
+```js
+  mail: async (env, { to, subject, text }) => {
+    const res = await fetch("https://api.example.com/emails", {
+      method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${env.MAIL_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env.MAIL_FROM, to, subject, text }),
+    });
+    if (!res.ok) throw new Error("not sent"); // without the answer: the address can be in it
+  },
+```
+
+| Service | Address | The key goes in | Body |
+|---|---|---|---|
+| Resend | `https://api.resend.com/emails` | `Authorization: Bearer …` | as above |
+| Brevo | `https://api.brevo.com/v3/smtp/email` | `api-key: …` | `{ sender: { email }, to: [{ email }], subject, textContent }` |
+| Mailjet | `https://api.mailjet.com/v3.1/send` | `Authorization: Basic …` (key and secret) | `{ Messages: [{ From: { Email }, To: [{ Email }], Subject, TextPart }] }` |
+
+These are written from memory and weren't tried, the order says nothing: check them in the service's own documentation. Look up there too: how many mails a day are free (set `DAY_MOST["login-code"]` below that), where the data is kept and for how long, and that opening and clicks aren't tracked. Every service wants to know that the sender's address is yours, usually by entries in the DNS of **your own domain**: nothing can be sent in the name of `github.io`.
+
+Steps to switch it on: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LOGIN_SECRET` afterwards:** every account hangs on it.
+
 ## Settings
 
 In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync, your stars (for the average), your reports (for a day) and the messages you send.
 
 - **Sync**: the code that connects your devices, the last changes, undo.
 - **Study buddy**: only when it is [switched on](#study-buddy-off).
+- **Email login** (under Sync): only when it is [switched on](#email-login-off).
 - **Appearance**: the look (Default: every page dark, only the map light, whatever the system says; Light or Dark: all of them), one or both
   universities, exam mode, the price group for the mensas, food trucks, and your favorites.
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
@@ -390,6 +438,8 @@ node scripts/test_feedback.mjs           # messages: the sync service with a pre
 node scripts/test_feedback_browser.mjs   # the form in the browser: phones and desktop, keyboard, failures (needs Playwright and data)
 node scripts/test_dashboard.mjs          # counting visits, the check of the site, the owner's routes: what is kept, limits, the key
 node scripts/test_dashboard_browser.mjs  # a visit and the owner's page in the browser (needs Playwright and data)
+node scripts/test_login.mjs              # login by email: the sync service with a pretend sender, KV and D1, and the site's side of it on several devices
+node scripts/test_login_browser.mjs      # the login in the browser: switched off, and the whole way switched on (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
 node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known

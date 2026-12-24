@@ -80,7 +80,7 @@ New: Settings has a form for feedback, requests and problems (10 to 2,000 charac
 - The steps of 2/8 aren't done yet: do them with the files of this branch or a later one, and you are finished. The database then has one table more, `feedback`.
 - They are done: (1) Storage & Databases > D1 > `polyuni` > Console: paste all of `sync/schema.sql` again, Execute. What is there stays. The tab Tables must list `feedback`. (2) Workers & Pages > polyuni-sync > Edit code: replace everything with `sync/worker.js`, Deploy.
 
-**Check that it works:** open the site, Settings, Feedback, write a message. It must be in the Console (next point). The line for the browser's console from 2/8 must say `{places: true, feedback: true, hits: true}`.
+**Check that it works:** open the site, Settings, Feedback, write a message. It must be in the Console (next point). The line for the browser's console from 2/8 must say `places`, `feedback` and `hits`: `true` (`login: false` is right).
 
 **Read the messages** on the [dashboard](#48-owner-dashboard), or in D1 > `polyuni` > Console, one line at a time.
 - New ones, the newest first: `SELECT id, day, kind, text, email, page, device FROM feedback WHERE state = 'new' ORDER BY id DESC LIMIT 50;`
@@ -120,7 +120,7 @@ The site now counts its visits, and the privacy page says so. No cookies, no IP 
 **Change the key:** steps 2 and 3 again with the same name. The old one stops working at once. **Switch the page off:** delete the secret. **Stop counting:** in the D1 Console `DROP TABLE hits;`
 
 **Check that it works**
-- The line for the browser's console from 2/8 says `{places: true, feedback: true, hits: true}`.
+- The line for the browser's console from 2/8 says `places`, `feedback` and `hits`: `true` (`login: false` is right).
 - Open the site on your phone, two pages, go to another app. Reload the dashboard: 1 visitor, 2 views.
 - After 10 minutes Uptime shows 100%. Every run is listed at Cloudflare too: the Worker > Settings > Trigger Events > the trigger.
 - Write a message in the form, mark it as done, delete it.
@@ -139,6 +139,40 @@ The site now counts its visits, and the privacy page says so. No cookies, no IP 
 - Top 5: the most rated study places, because all pages have their own bars already.
 - The change in % compares full days, without today, and only once the time before was counted too.
 - An error or a failed file counts once per visit. Dish ratings are counted per day from now on, for the tile "Ratings".
+
+## 5/8: Email code login (switched off)
+
+New, but nobody sees anything of it: log in with an email address and a code of 6 digits, no password, in Settings under Sync. The account only knows a sync code, so sync codes work as before. The Worker keeps no email address, only a hash that is made with a secret. **Look at it now:** `?test=1` at the end of the address, then in the panel "Email login": every state, with pretend answers.
+
+You don't have to do anything. Pasting the new `sync/worker.js` and `sync/schema.sql` (as in 2/8) doesn't switch it on.
+
+**To switch it on, only when you want it**
+1. Choose a sending service (README, "Email login (off)": three examples, and what to look up). You need **a domain of your own** for the sender's address: it doesn't work with github.io. This is the step that takes time.
+2. In `sync/worker.js`, between the two lines with `====`, add your service to `SENDERS`, for example with the name `mail`. Set `"login-code": 90` (in `DAY_MOST`) below its free limit per day.
+3. In `site/privacy.html` search for `WHEN THE LOGIN IS SWITCHED ON` and name the service there.
+4. Cloudflare > D1 > `polyuni` > Console: paste all of `sync/schema.sql`, Execute. The tab Tables must list `login_codes`, `login_accounts`, `login_sessions`.
+5. Make a secret. In any browser: F12, Console, paste this line, and save the 64 characters in your password manager:
+   `[...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("")`
+6. polyuni-sync > Settings > Variables and Secrets > Add: type **Secret**, name `LOGIN_SECRET`, the 64 characters. Type **Secret**, name `MAIL_KEY`, the key of your sending service. Type **Text**, `MAIL_FROM`, the sender's address. Type **Text**, `LOGIN_SENDER`, value `mail`. **Never change `LOGIN_SECRET` later:** nobody would find their account any more.
+7. The same Worker > Edit code: replace everything with your `sync/worker.js`, Deploy. Settings > Observability: Workers Logs stay off.
+8. The line for the browser's console from 2/8 must now say `login: true`. `false`: the secret has less than 32 characters, `LOGIN_SENDER` isn't the name from step 2, or a table is missing.
+9. In `site/js/service.js` set `LOGIN = true` and publish the site. (`scripts/test_login.mjs` fails if step 3 was forgotten.)
+10. Try it with two devices: log in, save a place, see it on the other one, "Log out everywhere", "Delete my account".
+
+**To switch it off again:** `LOGIN = false` and publish. Or at once: delete the variable `LOGIN_SENDER`. Devices go on with their sync codes.
+
+**What somebody could still do** (details in the README): have up to 5 mails a day sent to somebody else's address, or use up the 90 codes of a day, so that nobody can log in anew until midnight. More would need a captcha, and that is an outside service. A lost phone that isn't locked also gets new codes in its mail app.
+
+**Check by hand, once it is on:** whether the mail arrives and isn't in the spam folder; whether an iPhone and an Android phone offer the code above the keyboard; the app on the home screen: go to the mail app and back, the field for the code must still be there.
+
+**Not tested:** any real mail or sending service, the real Worker, D1 and KV (it ran against the real `worker.js` and `schema.sql` with pretend ones), Safari, real phones, a real screen reader.
+
+**Assumptions**
+- "Log out" also stops the sync on this device; the favorites stay on it. "Log out everywhere" also changes the sync code, otherwise a lost device would go on syncing.
+- A login ends after 12 months, also if it is used every day. The device then goes on with its sync code.
+- The email address isn't shown after logging in, because it isn't kept anywhere.
+- A sync code that was deleted this way stays blocked for 13 months. This is the only change for people who don't log in.
+- The mail is in English and in `sync/worker.js` (`MAIL`), not with the site's texts.
 
 # Open points
 
@@ -178,7 +212,7 @@ What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, a
 - UZH's places have no noise information, so they come last in "Quiet first".
 - Study places in building BSS stay hidden: it has no coordinates, and it seems to be ETH's building in Basel.
 - The 14 hour columns in Trends, Classrooms, are 20 px wide on a phone. More would be a redesign.
-- What the sync service keeps under a code can't be deleted by the user, only by you when they write a message. Else it goes about 13 months after the last change. Optional: a delete route in the Worker with a button in Settings.
+- What the sync service keeps under a code can't be deleted by the user, only by you when they write a message. Else it goes about 13 months after the last change. The login of 5/8 has a button for it, once it is switched on.
 - The map's frame rate: a smaller shadow map, fewer pixels on phones and at most 60 frames per second on 120 Hz phones would help, but the first two would be visible.
 - `trends.json` is built and health-checked, but no page reads it. The Trends page uses `forecast.json` only ([UNUSED.md](UNUSED.md)).
 - The README says the "out of date" notice comes after 40 minutes, the site uses 60. It also says the installer installs jq and goaccess, it doesn't.

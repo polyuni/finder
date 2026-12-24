@@ -3,6 +3,7 @@
 // Then the site's side (site/js/login/data.js, site/sync.js) with this same Worker, on several devices. Nothing goes over the network, and no
 // mail is sent. Without the SQLite of Node (before 22.5) only the parts without the database run.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fakeD1, fakeKv } from "./fake_cloudflare.mjs";
 
 const SITE = "https://polyuni.github.io", MINUTE = 60e3, DAY = 24 * 3600e3, BEGIN = Date.parse("2026-12-23T10:00:00Z");
@@ -354,9 +355,10 @@ const online = async (sync) => { const r = await call("GET", `/favs/${sync}`); r
 async function newCode() { at += 2 * MINUTE; assert.equal(await L.askCode(` ${KIM} `), "ok"); return lastCode(); }
 async function login(on) { here = on; assert.deepEqual(await L.typeCode(await newCode()), { how: "ok" }); if (L.where() === "apart") assert.equal(await L.join(), "ok"); }
 
-// Off in the repo, whatever the service says. Both must be on
+// Off in the repo, whatever the service says. Both must be on. Once LOGIN is on, the privacy page must name the mail service
 async function theSwitch() {
-  assert.equal(S.LOGIN, false, "LOGIN must stay off"); S.learnFeatures({ features: { login: true } }); assert.equal(S.loginOn(), false);
+  assert.ok(!S.LOGIN || !readFileSync(new URL("../site/privacy.html", import.meta.url), "utf8").includes("WHEN THE LOGIN IS SWITCHED ON"), "LOGIN is on: docs/NIGHT.md, 5/8, all steps");
+  S.learnFeatures({ features: { login: true } }); assert.equal(S.loginOn(), S.LOGIN);
   globalThis.testMode = { login: () => true }; assert.equal(S.loginOn(), true);
   for (const odd of [undefined, {}, { features: {} }, { features: { login: "yes" } }]) { S.learnFeatures(odd); assert.equal(S.loginOn(), false); }
   delete globalThis.testMode;
