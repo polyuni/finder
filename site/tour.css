@@ -20,7 +20,7 @@
   --t-wait: color-mix(in srgb, var(--t-go) 38%, var(--surface));
   --t-shadow: 0 24px 60px rgba(0, 0, 0, .45);
 
-  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden;
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; overflow: clip; /* clip: Safari would scroll the dialog to the button that is still coming in */
   border: 0; outline: 0; background: none; color: var(--text); font: 600 16px/1.4 var(--font);
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none;
 }

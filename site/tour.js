@@ -378,7 +378,7 @@ class Stage {
   glide(e, frames, ms, easing = IO, delay = 0) {
     if (this.still || this.quiet || ms + delay <= 0) return Promise.resolve();
     return new Promise((res) => {
-      const a = e.animate(frames, { duration: ms, easing, delay, fill: "backwards" }),
+      const a = e.animate(frames, { duration: ms, easing, delay, fill: "both" }),
         o = {
           end: () => {
             if (!this.live.delete(o)) return;
@@ -390,9 +390,8 @@ class Stage {
       a.onfinish = o.end;
     });
   }
-  // An element that goes: it fades out and is removed
+  // An element that goes, the way its frames say, and is removed
   async leave(e, frames, ms, easing) {
-    e.style.opacity = 0;
     await this.glide(e, frames, ms, easing);
     e.remove();
   }

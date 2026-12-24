@@ -303,6 +303,31 @@ async function sizes(name, list, iphone) {
   await good(v, 7, 7, 7);
   await v.end();
 }
+// Step 4: the boxes "Tap once" and "Tap twice" light up one after the other
+const watchTaps = (v) =>
+  v.page.evaluate(() => {
+    window.taps = [];
+    const look = () => {
+      const on = [...document.querySelectorAll("#tour .t-tp")].findIndex((e) => e.classList.contains("on"));
+      if (on >= 0 && window.taps.at(-1) !== on) window.taps.push(on);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+// The welcome card has to be seen while it goes: from the tap on, "seen" is how clear it was in the frames in which it had moved
+const watchCard = (v) =>
+  v.page.evaluate(async () => {
+    const card = document.querySelector("#tour .t-modal");
+    await Promise.allSettled(card.getAnimations().map((x) => x.finished)); // it is still coming in
+    window.seen = 0;
+    const look = () => {
+      if (!card.isConnected) return;
+      const c = getComputedStyle(card);
+      if (c.transform !== "none" && !new DOMMatrix(c.transform).isIdentity) window.seen = Math.max(window.seen, +c.opacity);
+      requestAnimationFrame(look);
+    };
+    window.addEventListener("click", look, { capture: true, once: true }); // the tour itself stops the tap on its way to the card
+  });
 // With all the motion: the quick tour as it is, on the phone with the real map, where the two meet
 async function motion(size, iphone) {
   const name = iphone ? "iphone, motion" : size === PHONE ? "phone, motion" : "desktop, motion",
@@ -310,12 +335,15 @@ async function motion(size, iphone) {
     v = await visitor(name, { size, still: false, map, iphone });
   await v.open();
   await v.start();
+  await watchCard(v);
+  await watchTaps(v);
   await v.press("quick");
   let met = false;
   for (const [i, n] of [1, 4, 5].entries()) {
     v.where = `${name}, quick ${n}`;
     await v.page.waitForTimeout(100);
     v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
+    if (!i) v.check((await v.page.evaluate(() => window.seen)) > 0.3, "the welcome card vanishes instead of moving away");
     if (n === 5 && map)
       met = await v.page.waitForSelector("#tour .t-mate.busy ~ .t-fx .t-spark", { state: "attached", timeout: 40000 }).then(
         () => true,
@@ -324,6 +352,7 @@ async function motion(size, iphone) {
     await v.done();
     await v.page.waitForTimeout(500);
     await good(v, n, i + 1, 3);
+    if (n === 4) v.check((await v.page.evaluate(() => String(window.taps))) === "0,1", "the boxes Tap once, Tap twice don't light up");
     if (!map && !i)
       v.check(
         await v.page.waitForSelector("#tour .t-wig", { timeout: 7000 }).then(
