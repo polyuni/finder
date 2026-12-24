@@ -664,7 +664,8 @@ dialog.scope[open] { animation: mpop .22s var(--out); }
 .dc .cnt{flex:0 1 auto;min-width:0;padding:0 8px}.dc .cnt span{overflow:hidden;text-overflow:ellipsis}
 .dc .ds{margin:0;font-size:13px;font-weight:600;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc .fo,.pd .fo{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dc .fo{margin-top:auto;padding-top:12px;border-top:1px solid var(--track)}
+.dc .fo{flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px solid var(--track)}
+.dc .fo .price{margin-left:auto;white-space:nowrap}
 .price{min-width:0;font-size:20px;font-weight:800}.price small{font-size:12px;color:var(--text-muted)}
 /* rating: blue stars, empty ones on the track color; "Rate" in blue */
 .fo .rt,.fo .rt.none{flex:none;gap:6px;margin:0;padding:0;color:var(--link);font-size:15px;font-weight:800}
@@ -1678,7 +1679,7 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 .dc.b2 .lo>span { flex: none; }
 .dc.b2 .ml { display: block; font-size: inherit; font-weight: inherit; text-overflow: ellipsis; }
 .dc.b2 .ml .i { display: none; }
-.dc.b2 .fo { height: 18px; margin-top: 5px; padding: 0; border: 0; }
+.dc.b2 .fo { flex-wrap: nowrap; height: 18px; margin-top: 5px; padding: 0; border: 0; }
 .dc.b2 .price { font-size: 14px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc.b2 .price small { font-size: 10.5px; }
 .dc.b2 .rt, .dc.b2 .stars, .dc.b2 .rt.mine .stars .i { color: var(--star); }
@@ -1771,9 +1772,10 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
   .pgh .long .cmp { padding: 0 12px; font-size: 14px; }
   .pgh .long .cmp .i:first-child { display: none; }
   .pgh .tr2 { flex: none; gap: 10px; }
-  .pgh .sortpill { flex: 1; height: 48px; border-radius: 18px; }
+  .pgh .sortpill { flex: 1; min-width: 0; height: 48px; border-radius: 18px; }
   .pgh .sortpill .fh { width: 38px; height: 38px; }
   .pgh .sortpill .sm { flex: 1; min-width: 0; height: 42px; }
+  .pgh .sortpill .sm > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pgh .sm .i:last-child { margin-left: auto; }
   .pgh .fbtn3 { height: 48px; padding: 0; border-radius: 18px; }
   .pgh .tr2>.vsw { order: 3; flex: 1 1 100%; margin-bottom: -19px; padding: 0; border: 0; border-radius: 0; background: none; }
@@ -2120,3 +2122,8 @@ dialog.low .scin .schx { top: 4px; right: 4px; box-shadow: none; }
    shown all the same */
 [data-words] body { visibility: hidden; animation: words 0s 4s forwards; }
 @keyframes words { to { visibility: visible; } }
+/* Their words are longer: on a phone the sort control says only what it sorts by, "Sort" itself stays for screen readers */
+@media (max-width: 430px) {
+  html:not([lang=en]) .pgh .sortpill .sm > small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 350px) { html:not([lang=en]) .pgh .sortpill .sm > .i:first-of-type { display: none; } }

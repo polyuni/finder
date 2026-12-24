@@ -924,7 +924,8 @@
       "menu": "关闭菜单",
       "when": "关闭日期和时间"
     },
-    "title": "导览"
+    "title": "导览",
+    "lunch": "午餐"
   },
   "diet": {
     "vegan": "纯素",
@@ -1003,7 +1004,26 @@
     "contains": "含有{what}",
     "traces": "可能含微量{what}",
     "unknown": "过敏原未知",
-    "tracesUnknown": "微量成分未知"
+    "tracesUnknown": "微量成分未知",
+    "wheat": "小麦",
+    "spelt": "斯佩尔特小麦",
+    "rye": "黑麦",
+    "barley": "大麦",
+    "oats": "燕麦",
+    "kamut": "卡姆小麦",
+    "emmer": "二粒小麦",
+    "einkorn": "一粒小麦",
+    "greenSpelt": "青斯佩尔特小麦",
+    "triticale": "黑小麦",
+    "lactose": "乳糖",
+    "almonds": "杏仁",
+    "hazelnuts": "榛子",
+    "walnuts": "核桃",
+    "cashews": "腰果",
+    "pecans": "碧根果",
+    "brazilNuts": "巴西坚果",
+    "pistachios": "开心果",
+    "macadamias": "夏威夷果"
   },
   "weather": {
     "clear": "晴",

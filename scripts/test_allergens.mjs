@@ -4,7 +4,7 @@
 import "./words.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { ALLERGENS, TRACES, allergenNote, keyOf, leftOut, readNames } from "../site/allergens.js";
+import { ALLERGENS, TRACES, allergenNote, keyOf, leftOut, readNames, sayNames } from "../site/allergens.js";
 import { hiddenDish } from "../site/mensa.js";
 import { keptBy, lacksAllergens, profileOn, sameFilters, saveProfile } from "../site/profiles.js";
 
@@ -80,4 +80,7 @@ const ids = (name) => { const { ids: known, unknown } = readNames([name]); retur
   assert.ok(!sameFilters({ vegan: 1, ...MILK }, { vegan: 1, ...MILK, [TRACES]: -1 }));
   delete globalThis.localStorage;
 }
+// The list of a dish, in the language of the site: as exact as the menu, each once, and never without a name that nobody knows
+assert.deepEqual(sayNames(["Weizen", "Milch, Laktose", "Hartschalenobst (Nüsse)", "Schwefeldioxid und Sulfite", "Haselnuss", "Milk"]), ["Wheat", "Milk", "Lactose", "Nuts", "Sulphites", "Hazelnuts"]);
+assert.deepEqual(sayNames(["Quux", "Soja (Quux)"]), ["Quux", "Soja (Quux)"]); assert.deepEqual(sayNames(), []);
 console.log("allergens ok");

@@ -52,8 +52,8 @@
   },
   "mensa": {
     "noMenuOn": "Pas de menu {when}",
-    "lunch": "Repas de midi",
-    "dinner": "Repas du soir",
+    "lunch": "Midi",
+    "dinner": "Soir",
     "per": "pour {amount}",
     "priceCounter": "Prix au comptoir",
     "heart": "{name} : mettre un cœur",
@@ -1026,7 +1026,8 @@
       "menu": "Fermer le menu",
       "when": "Fermer la date et l’heure"
     },
-    "title": "Visite guidée"
+    "title": "Visite guidée",
+    "lunch": "Un repas"
   },
   "diet": {
     "vegan": "Végane",
@@ -1111,7 +1112,26 @@
     "contains": "Contient : {what}",
     "traces": "Peut contenir des traces : {what}",
     "unknown": "Allergènes inconnus",
-    "tracesUnknown": "Traces inconnues"
+    "tracesUnknown": "Traces inconnues",
+    "wheat": "Blé",
+    "spelt": "Épeautre",
+    "rye": "Seigle",
+    "barley": "Orge",
+    "oats": "Avoine",
+    "kamut": "Kamut",
+    "emmer": "Amidonnier",
+    "einkorn": "Engrain",
+    "greenSpelt": "Épeautre vert",
+    "triticale": "Triticale",
+    "lactose": "Lactose",
+    "almonds": "Amandes",
+    "hazelnuts": "Noisettes",
+    "walnuts": "Noix",
+    "cashews": "Noix de cajou",
+    "pecans": "Noix de pécan",
+    "brazilNuts": "Noix du Brésil",
+    "pistachios": "Pistaches",
+    "macadamias": "Noix de macadamia"
   },
   "weather": {
     "clear": "Dégagé",

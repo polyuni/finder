@@ -1026,7 +1026,8 @@
       "menu": "Close the menu",
       "when": "Close the date and time"
     },
-    "title": "Guided tour"
+    "title": "Guided tour",
+    "lunch": "Lunch"
   },
   "diet": {
     "vegan": "Vegan",
@@ -1111,7 +1112,26 @@
     "contains": "Contains {what}",
     "traces": "May contain traces of {what}",
     "unknown": "Allergens not known",
-    "tracesUnknown": "Traces not known"
+    "tracesUnknown": "Traces not known",
+    "wheat": "Wheat",
+    "spelt": "Spelt",
+    "rye": "Rye",
+    "barley": "Barley",
+    "oats": "Oats",
+    "kamut": "Kamut",
+    "emmer": "Emmer",
+    "einkorn": "Einkorn",
+    "greenSpelt": "Green spelt",
+    "triticale": "Triticale",
+    "lactose": "Lactose",
+    "almonds": "Almonds",
+    "hazelnuts": "Hazelnuts",
+    "walnuts": "Walnuts",
+    "cashews": "Cashews",
+    "pecans": "Pecans",
+    "brazilNuts": "Brazil nuts",
+    "pistachios": "Pistachios",
+    "macadamias": "Macadamia nuts"
   },
   "weather": {
     "clear": "Clear",
