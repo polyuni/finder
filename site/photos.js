@@ -146,6 +146,10 @@ export async function loadAhead(list) {
   return true;
 }
 
+// These now, and ready to be painted: for the guided tour, which soon shows them
+export const fetchPhotos = (urls) => Promise.all([...new Set(urls)].filter((url) => url && !atHand.has(new URL(url, location.href).href))
+  .map((url) => load(url).then(() => atHand.get(new URL(url, location.href).href)?.decode().catch(() => { /* painted a moment later */ }))));
+
 /* ---- The first visit ---- */
 
 // Until the photos are on the device, the way to their servers is opened while the page's data is still coming

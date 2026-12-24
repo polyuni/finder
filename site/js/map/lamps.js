@@ -1,6 +1,7 @@
 // Street lights, all year round: where they stand, the lamps themselves, and the light they throw on the ground.
 import { dist, FOOTPATH, heading, line, Lines, onPlate, path, pointAt, RAIL, ROAD_WIDTH } from "./geometry.js";
 import { many, put } from "./mesh.js";
+import { atOnce } from "./pieces.js";
 
 // Metres between two lamps for each class of street, from the big ones to the small ones; the last are footpaths,
 // which only have lamps on campus
@@ -12,7 +13,8 @@ const HEIGHT = 8;
 const POOL = 15; // the radius of the light on the ground
 
 // Every lamp as [x, y, direction to the street], checked against everything it could stand in or on
-export function lampSpots(M, { houses, water, rails }) {
+export const lampSpots = (M, around) => atOnce(findLamps(M, around));
+export function* findLamps(M, { houses, water, rails }) {
   const streets = new Lines(4), all = [], lamps = [], cells = new Map(), spots = Object.values(M.spots || {});
   M.roads.forEach((list, k) => { if (k !== RAIL) for (const s of list) { const p = line(s); all.push({ p, k, id: all.length }); streets.add(p, ROAD_WIDTH[k] / 2, all.length - 1); } });
   const key = ([x, y], i = 0, j = 0) => (Math.floor(x / 48) + i) * 4096 + Math.floor(y / 48) + j;
@@ -23,6 +25,7 @@ export function lampSpots(M, { houses, water, rails }) {
   for (const tight of [false, true]) for (const { p, k, id } of wanted) {
     const w = path(p), space = SPACING[k], n = Math.max(1, Math.round(w.n / space));
     if (w.n < 8 || tight && k === FOOTPATH) continue;
+    yield;
     const apart = tight || w.n < 18 ? space * .75 : Math.min(28, space * .55), off = ROAD_WIDTH[k] / 2 + (tight ? .6 : BESIDE);
     for (let i = 0; i < n; i++) {
       const spot = beside(w, (i + .5) * w.n / n, i % 2 ? 1 : -1, off, w.n / n / (tight ? 2 : 3), (q) => fits(q, id, apart, tight ? .3 : CLEAR));
@@ -59,8 +62,9 @@ function pools(M, lamps, scale) {
 }
 
 export class Lamps {
-  constructor(scene, M, high, around, small) {
-    this.spots = lampSpots(M, around);
+  // spots: from findLamps
+  constructor(scene, M, high, spots, small) {
+    this.spots = spots;
     this.pools = pools(M, this.spots, (small ? .5 : .75) * Math.min(1, 2400 / M.w));
     this.lit = { value: 1 }; this.meshes = [];
     const n = this.spots.length;

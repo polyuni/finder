@@ -143,28 +143,27 @@ const noon = (() => {
 const OPEN = { 2: "#bsheet.pk", 3: "#sheet[open]", 4: "#bsheet.fs", 6: "#dmenu", 7: "#bsheet.td" };
 const look = (v) =>
   v.page.evaluate(() => {
-    const n = (e, k) => +e.getAttribute(k),
-      [r, r2] = document.querySelectorAll("#tour .t-ring"),
+    const { stage } = document.querySelector("#tour"),
       c = document.querySelector("#tour .t-card")?.getBoundingClientRect(),
       m = document
         .querySelector("#tour .t-world > .t-ptr")
         .style.transform.match(/-?[\d.]+/g)
         .map(Number);
-    const f = [n(r, "x"), n(r, "y"), n(r, "width"), n(r, "height")],
+    const f = stage.F.slice(0, 4),
       hit = document.querySelector("#tour .t-hit"),
       over = c && Math.min(c.right, f[0] + f[2]) - Math.max(c.left, f[0]) > 1 && Math.min(c.bottom, f[1] + f[3]) - Math.max(c.top, f[1]) > 1;
     return {
       f,
       over,
-      second: +r2.getAttribute("opacity") && [n(r2, "width"), n(r2, "height")],
-      ring: r.getAttribute("opacity"),
+      second: stage.G && stage.G.slice(2, 4),
+      ring: stage.draw * stage.ring1,
       man: m,
       text: document.querySelector("#tour .t-k")?.textContent,
       focus: document.activeElement?.dataset.a,
       W: innerWidth,
       H: innerHeight,
       hit: !hit.hidden && hit.getAttribute("aria-label"),
-      dim: +document.querySelector("#tour .t-shade").getAttribute("opacity"),
+      dim: stage.dimA,
       card: c && [c.left, c.top, c.right, c.bottom],
     };
   });
@@ -301,7 +300,7 @@ async function motion(size) {
     await v.page.waitForTimeout(100);
     v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
     if (n === 5 && map)
-      met = await v.page.waitForSelector("html.tour-mate #tour .t-fx line", { state: "attached", timeout: 40000 }).then(
+      met = await v.page.waitForSelector("html.tour-mate #tour .t-spark", { state: "attached", timeout: 40000 }).then(
         () => true,
         () => false,
       ); // the sparks of the high five

@@ -17,7 +17,7 @@ import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 import { startBuddy } from "./buddy.js";
 import { keepFocus, moveInMenu, stayInside, trace } from "./focus.js";
-import { asItWas, loadAhead, openWay, photosIn, smaller, startPhotos } from "./photos.js";
+import { asItWas, fetchPhotos, loadAhead, openWay, photosIn, smaller, startPhotos, thrifty } from "./photos.js";
 
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
@@ -516,7 +516,7 @@ const HOURT = () => {
   return L;
 };
 const calm = { get matches() { return !!S.still; } }; document.documentElement.classList.toggle("still", !!S.still);
-const scrolling = () => (calm.matches ? "auto" : "smooth");
+const scrolling = () => (calm.matches || store.trial ? "auto" : "smooth"); // in the tour at once: it measures where things are
 // Until Animations is set by hand, it follows the device
 motion.addEventListener("change", () => {
   if (store.get("still", null) != null) return;
@@ -534,6 +534,7 @@ const countUp = (e) => {
   requestAnimationFrame(f);
 };
 const watch = (root, still) => {
+  still ||= !!store.trial; // in the tour nothing fills up or counts up
   photosIn(root); paintClosing(root);
   for (const m of $$(".meter", root)) still ? m.classList.add("in") : seen.observe(m);
   if (!still) $$("[data-n]:not(.stars)", root).forEach((e) => seen.observe(e));
@@ -1665,11 +1666,9 @@ const fit = (L) => {
 // The view on one spot, for a food truck
 const closeTo = (pos) => { const [x, y] = edgeAt(...pos); return { x, y, d: 800, az: 20, tilt: 46 }; };
 let cardH = 92;
-const sizeMap = () => {
-  const el = $("#gl");
+const sizeMap = (el = $("#gl")) => {
   if (!el || !E3) return;
-  const s = smallMap();
-  E3.size(el.clientWidth, el.clientHeight, s ? [0, Math.round((170 - 206 - cardH) / 2)] : [el.clientWidth > 900 ? 195 : 0, -24]);
+  E3.size(el.clientWidth, el.clientHeight, smallMap() ? [0, Math.round((170 - 206 - cardH) / 2)] : [el.clientWidth > 900 ? 195 : 0, -24]);
 };
 const paintMap = (fresh) => {
   const t = {};
@@ -1700,6 +1699,19 @@ const drawPins = () => {
 let wide3 = null, door3 = null;
 // where a label may go when its own spot is taken: a little up or sideways first, then further
 const NUDGE = [[0, 0], [0, -16], [-.3, 0], [.3, 0], [-.3, -16], [.3, -16], [0, -32], [-.6, 0], [.6, 0], [-.6, -32], [.6, -32], [0, -56]];
+// The figure of yourself: at your building, or on its way. Gives where it stands on the screen
+const placeMe = (el = $("#pins")) => {
+  const me = el && $(".me", el); if (!me || !door3) return null;
+  const walker = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(walker ? walker.at : door3));
+  if (walker) {
+    me.classList.toggle("go", walker.k < 1);
+    me.classList.toggle("there", walker.k >= 1);
+    const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * walker.k))} min`, label = $("b", me);
+    if (label.textContent !== v) label.textContent = v;
+  } else me.className = "me";
+  me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  return { me, x, y };
+};
 const placePins = () => {
   const el = $("#pins");
   if (!el || !E3?.q) return;
@@ -1710,16 +1722,9 @@ const placePins = () => {
   if (wx?.offsetWidth) used.push([wx.offsetLeft - 4, -99, wx.offsetLeft + wx.offsetWidth + 24, wx.offsetTop + wx.offsetHeight]); // labels keep clear of the weather box, and don't move up behind the header
   const ob = $(".outbtn");
   if (ob?.offsetWidth) used.push([ob.offsetLeft - 4, ob.offsetTop - 4, ob.offsetLeft + ob.offsetWidth + 24, ob.offsetTop + ob.offsetHeight + 4]);
-  const me = $(".me", el);
-  if (me && door3) {
-    const walker = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(walker ? walker.at : door3));
-    if (walker) {
-      me.classList.toggle("go", walker.k < 1);
-      me.classList.toggle("there", walker.k >= 1);
-      const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * walker.k))} min`, label = $("b", me);
-      if (label.textContent !== v) label.textContent = v;
-    } else me.className = "me";
-    me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  const mine = placeMe(el);
+  if (mine) {
+    const { me, x, y } = mine;
     for (const r of $$(".rl", el)) {
       const q = E3.point(door3[0] + +r.dataset.r * .707, door3[1] - +r.dataset.r * .707);
       r.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;
@@ -1757,7 +1762,7 @@ const placePins = () => {
 };
 const loop3 = () => {
   cancelAnimationFrame(raf3);
-  let t0 = performance.now();
+  let t0 = performance.now(), walked = false;
   const f = () => {
     if (S.tab !== "map" || !$("#gl")) return;
     raf3 = requestAnimationFrame(f);
@@ -1767,10 +1772,11 @@ const loop3 = () => {
     const c = { ...E3.c };
     if (E3.step(dt)) {
       const n = E3.c;
-      if (Math.abs(c.x - n.x) + Math.abs(c.y - n.y) + Math.abs(c.d - n.d) + Math.abs(c.az - n.az) + Math.abs(c.tilt - n.tilt) > .02 || force3 || E3.walking) {
+      if (Math.abs(c.x - n.x) + Math.abs(c.y - n.y) + Math.abs(c.d - n.d) + Math.abs(c.az - n.az) + Math.abs(c.tilt - n.tilt) > .02 || force3 || (E3.walking && !store.trial)) {
         placePins();
         force3 = 0;
-      }
+      } else if (E3.walking || walked) placeMe(); // in the tour the labels stay while he walks
+      walked = E3.walking;
     }
   };
   raf3 = requestAnimationFrame(f);
@@ -1825,17 +1831,20 @@ const bandLoop = () => {
   bandRaf = requestAnimationFrame(f);
 };
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
+// One canvas for the map and the start page: the 3D model stays on it
+const newMap = () => {
+  if (E3) return;
+  cv3 = document.createElement("canvas");
+  cv3.setAttribute("tabindex", "0");
+  cv3.setAttribute("role", "img");
+  cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.");
+  E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3(), rest: !!store.trial });
+};
 const bandStart = async () => {
   const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
   try {
     await loadMap3("zentrum"); if (S.tab !== "home" || !$("#band3")) return;
-    if (!E3) {
-      cv3 = document.createElement("canvas");
-      cv3.setAttribute("tabindex", "0");
-      cv3.setAttribute("role", "img");
-      cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.");
-      E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3() });
-    }
+    newMap();
     if (smallMap()) Object.keys(E3.S).forEach((k) => k !== "zentrum" && E3.free(k));
     await E3.load("zentrum", window.MODEL.zentrum);
     const b2 = $("#band3");
@@ -1858,7 +1867,7 @@ const bandStart = async () => {
 };
 const bandWatch = () => {
   const box = $("#band3");
-  if (!box) return;
+  if (!box || store.trial) return; // in the tour it would only take time from it
   bandSeen?.disconnect();
   if (!("IntersectionObserver" in window)) { bandStart(); return; }
   bandSeen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { bandSeen.disconnect(); bandStart(); } }, { rootMargin: "300px" });
@@ -1878,13 +1887,7 @@ const startMap = async () => {
   const run = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
     await Promise.all([loadMap3(key), document.fonts.load("800 20px Nunito")]); if (run !== seq3) return;
-    if (!E3) {
-      cv3 = document.createElement("canvas");
-      cv3.setAttribute("tabindex", "0");
-      cv3.setAttribute("role", "img");
-      cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.");
-      E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3() });
-    }
+    newMap();
     const first = !E3.S[key];
     $("#gl").append(cv3);
     cv3.tabIndex = 0;
@@ -1936,6 +1939,7 @@ const showCard = (b) => {
 // Runs fn when the card's fold-out animation is over (or after a second, if there is none)
 const whenOpen = (el, fn) => {
   const fold = $(".in", el); let t = 0;
+  if (getComputedStyle(fold).transitionDuration === "0s") return fn();
   const end = (e) => { if (e && e.propertyName !== "grid-template-rows") return; clearTimeout(t); fold.removeEventListener("transitionend", end); fn(); };
   fold.addEventListener("transitionend", end); t = setTimeout(end, 1000);
 };
@@ -3340,7 +3344,7 @@ const tourBegin = async () => {
   const was = Object.fromEntries(TRIED.map((k) => [k, S[k]])), live = { D, RAW, meta: { ...META } };
   const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid"), view: S.tab === "map" && E3?.q ? { ...E3.g } : null };
   tourUndo = (how) => { tourUndo = null; tourEnd(was, live, page, how); };
-  store.trial = new Map([["showTrucks", !shows]]); favs = new Set();
+  store.trial = new Map([["showTrucks", !shows]]); favs = new Set(); E3?.still(true);
   Object.assign(S, NEWCOMER, { wx: !lessMotion() });
   if (shows) { showMoment(shows.moment); files = shows; RAW = {}; await load(); }
   pickWhen();
@@ -3352,10 +3356,10 @@ const tourBegin = async () => {
 };
 // Everything as it was. drawn: the tour showed pages; to: another page than the old one; left: the browser's Back was used
 const tourEnd = (was, live, { tab, hash, top, side, view }, { to, drawn, left }) => {
-  store.trial = null; favs = new Set(store.get("favs", []));
+  store.trial = null; favs = new Set(store.get("favs", [])); warming = null;
   showMoment(null); files = SITE_FILES; loads++;
   ({ D, RAW } = live); Object.assign(META, live.meta);
-  document.documentElement.classList.remove("tour-shows");
+  document.documentElement.classList.remove("tour-shows"); E3?.still(false);
   if (was.auto) pickWhen(); else { tick(); putWhen(was.date, was.t); }
   const { date, t, day, md, tday } = S; // following the clock: now, not the time the tour began
   Object.assign(S, was, was.auto ? { date, t, day, md, tday } : {});
@@ -3373,12 +3377,34 @@ const tourEnd = (was, live, { tab, hash, top, side, view }, { to, drawn, left })
 };
 // Shows a page or a popup without a new entry in the browser's history
 const visit = (hash) => { history.replaceState(null, "", hash); read(); };
+// The map is built and drawn once at its real size before anybody sees it, so that nothing is left to do when it opens
+let warming = null;
+// What takes longer than a picture on the screen is done while the tour stands still
+const tourStands = async () => { while ($("#tour.busy") && S.tab !== "map") await new Promise((ok) => setTimeout(ok, 100)); };
+const warmMap = async () => {
+  const key = LAND[S.mapc], late = () => !store.trial || S.tab === "map";
+  await Promise.all([loadMap3(key), document.fonts.load("800 20px Nunito")]);
+  if (late()) return;
+  newMap(); E3.o.wait = tourStands;
+  await E3.load(key, window.MODEL[key]); await tourStands();
+  if (late() || cv3.isConnected) return; // the start page shows it already
+  sizeMap(document.documentElement); door3 = homeDoor();
+  E3.up.value = 1; E3.fly(fit(spots()), true); E3.way(); E3.rings(door3, [307, 615]); paintMap(true);
+  E3.N.value = E3.night; E3.L.value = E3.lights; E3.step(0);
+};
 // From its first page on: what the page behind the welcome card doesn't need yet
 const tourShows = () => { document.documentElement.classList.add("tour-shows"); atLabel(); badge(); stale(); };
 const tourUi = {
   S,
   minutes: (b) => walk(S.at, b),
   begin: tourBegin,
+  // While the welcome card is read
+  ahead() {
+    if (thrifty()) return;
+    fetchPhotos([...firstPhotos("study"), ...["study", "mensa", "home"].map(heroPic), ...firstPhotos("mensa")]);
+    tourUi.warm();
+  },
+  warm() { warming ??= warmMap().catch((e) => { warming = null; console.warn(e); }); },
   started: tourStarted,
   still: () => S.still || lessMotion(),
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
@@ -3392,9 +3418,6 @@ const tourUi = {
     if (!Object.keys(mh()).length) return;
     store.set("mensaHide", {});
     if (S.tab === "mensa") render("-");
-  },
-  warm() {
-    loadMap3(LAND[S.mapc]).catch(() => { /* the map says so itself */ });
   },
 };
 const openTour = async () => {
