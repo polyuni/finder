@@ -203,7 +203,7 @@ async function check() {
   const was = where(), how = await look(); if (busy) return;
   if (how === "ended") { bad = TEXT.ended; question = ""; } else if (how === "ok" && where() === "apart") await join();
   if (where() === was) return;
-  ui.synced(); if (!ui.typing()) ui.changed();
+  ui.synced(false); if (!ui.typing()) ui.changed();
 }
 
 // Its look, with the same ?v= as this file (the deploy step stamps it)
@@ -211,7 +211,8 @@ const css = () => new Promise((ok, no) => {
   const href = new URL(`../../login.css${new URL(import.meta.url).search}`, import.meta.url).href;
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: ok, onerror: () => no(new Error("login.css")) }));
 });
-// app: esc, ic, toast(text), typing(), changed(): draw Settings again, synced(): the favorites on this device may be others now
+// app: esc, ic, toast(text), typing(), changed(): draw Settings again, synced(done): the favorites on this device may be
+// others now; done: because somebody did something here, not by itself, so what was said about the sync before is over
 export async function start(app) {
   ui = app; await css();
   sentTo = asked()?.email ?? ""; nextAt = asked()?.again ?? 0;
