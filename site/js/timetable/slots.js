@@ -84,7 +84,8 @@ export function compare(was, now) {
     for (const [a, b] of found) {
       pairs.set(a.key, b.key);
       const same = common(a, b), plus = b.dates.length - same, minus = a.dates.length - same;
-      if (kind) changes.push({ kind, was: short(a), now: short(b) }); else if (plus || minus) changes.push({ kind: "dates", was: short(a), now: short(b), plus, minus });
+      if (kind) changes.push({ kind, was: short(a), now: short(b) });
+      if (kind !== "moved" && (plus || minus)) changes.push({ kind: "dates", was: short(a), now: short(b), plus, minus }); // at another time every date is another one
     }
     left = left.filter((s) => !pairs.has(s.key)); const known = new Set(pairs.values()); fresh = fresh.filter((s) => !known.has(s.key));
   };

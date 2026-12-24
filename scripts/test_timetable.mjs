@@ -167,6 +167,8 @@ const file = exampleFile(), whole = readCalendar(textOf(bytes(file)), TODAY), sl
   const two = compare([slot(0, "", D), slot(0, "A", D)], [slot(0, "A", D), slot(0, "B", D)]); assert.deepEqual([...two.pairs], [["0|555|A", "0|555|A"], ["0|555|", "0|555|B"]]);
   // two that both could be it: the one with more lessons on the same days
   const near = compare([slot(0, "", D)], [slot(0, "A", ["2027-05-03"]), slot(0, "B", D)]); assert.deepEqual([...near.pairs], [["0|555|", "0|555|B"]]);
+  // another room and a lesson less: both are said
+  const both = compare([slot(0, "", D)], [slot(0, "A", D.slice(1))]).changes; assert.deepEqual(both.map((c) => [c.kind, c.plus, c.minus]), [["room", undefined, undefined], ["dates", 0, 1]]);
   // several times left on both sides: no guess which one became which
   const many = compare([slot(0, "", D), slot(1, "", D)], [slot(2, "", D), slot(3, "", D)]); assert.equal(many.pairs.size, 0); assert.deepEqual(many.changes.map((c) => c.kind), ["new", "new", "gone", "gone"]); assert.equal(compare([slot(0, "", D), slot(1, "", D)], [slot(2, "", D)]).pairs.size, 0); assert.equal(compare([slot(2, "", D)], [slot(0, "", D), slot(1, "", D)]).pairs.size, 0);
   // a part of the lessons gets another room: it is like the time it was taken from
