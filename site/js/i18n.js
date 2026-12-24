@@ -7,7 +7,7 @@
 // How to change a text or add a language: README, "Languages". scripts/test_languages.mjs finds what is missing.
 
 export const LANGUAGES = { en: "English", de: "Deutsch", fr: "Français", it: "Italiano", zh: "中文" }; // each in its own words
-export const READY = ["en"]; // complete, so it can be chosen: the script in index.html has the same list
+export const READY = ["en", "de", "fr", "it", "zh"]; // complete, so it can be chosen: the script in index.html has the same list
 const LOCALES = { en: "en-GB", de: "de-CH", fr: "fr-CH", it: "it-CH", zh: "zh-CN" }; // for numbers, dates and the choice between one and many
 
 const isText = (value) => typeof value === "string" || (typeof value.other === "string" && Object.keys(value).every((form) => ["one", "two", "few", "many", "other"].includes(form)));

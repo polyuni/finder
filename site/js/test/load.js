@@ -11,8 +11,9 @@
   if (on) {
     // written into the page, so that it runs before app.js; the same ?v= as this file
     const here = document.currentScript.src, at = (file) => new URL(file, here).pathname + new URL(here).search;
+    const first = /(privacy|buddy-setup)\.html$/.test(location.pathname) ? "boot.js" : "begin.js"; // begin.js: waits for the texts, then boot.js
     try { const mine = JSON.parse(localStorage.getItem("test:app:lang")); if (mine) window.pickWords?.(mine); } catch { /* the real one */ }
-    document.write(`<link rel="stylesheet" href="${at("test.css")}"><script type="module" src="${at("boot.js")}"><\/script>`);
+    document.write(`<link rel="stylesheet" href="${at("test.css")}"><script type="module" src="${at(first)}"><\/script>`);
   }
 
   const note = (tag) => Object.assign(document.createElement(tag), { className: "testnote", textContent: REMINDER });

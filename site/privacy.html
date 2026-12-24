@@ -13,7 +13,7 @@ window.setLook = () => {
 };
 setLook();
 </script>
-<script>/* the language, as in index.html. The texts of this page are in i18n/privacy/; English is in the page itself */{const all=["en","de","fr","it","zh"],ready=["en"],r=document.documentElement,stamp=r.dataset.stamp||"";window.pickWords=(own,from="i18n/privacy/")=>{let k=own||"";try{k=k||JSON.parse(localStorage.getItem("lang"))||""}catch(e){}const l=all.includes(k)?k:[...(navigator.languages||[])].map((x)=>x.slice(0,2).toLowerCase()).find((x)=>ready.includes(x))||"en";r.lang=l==="zh"?"zh-Hans":l;if(l!=="en")r.dataset.words="";const file=l==="en"?Promise.resolve({}):fetch(from+l+".json"+stamp).then((x)=>{if(!x.ok)throw new Error(l+".json: "+x.status);return x.json()});file.catch(()=>{});window.pickedWords={lang:l,file,stamp}};pickWords()}</script>
+<script>/* the language, as in index.html. The texts of this page are in i18n/privacy/; English is in the page itself */{const all=["en","de","fr","it","zh"],ready=["en","de","fr","it","zh"],r=document.documentElement,stamp=r.dataset.stamp||"";window.pickWords=(own,from="i18n/privacy/")=>{let k=own||"";try{k=k||JSON.parse(localStorage.getItem("lang"))||""}catch(e){}const l=all.includes(k)?k:[...(navigator.languages||[])].map((x)=>x.slice(0,2).toLowerCase()).find((x)=>ready.includes(x))||"en";r.lang=l==="zh"?"zh-Hans":l;if(l!=="en")r.dataset.words="";const file=l==="en"?Promise.resolve({}):fetch(from+l+".json"+stamp).then((x)=>{if(!x.ok)throw new Error(l+".json: "+x.status);return x.json()});file.catch(()=>{});window.pickedWords={lang:l,file,stamp}};pickWords()}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="style.css">

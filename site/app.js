@@ -1694,7 +1694,7 @@ const paintMap = (fresh) => {
   light3(isNow(S.t), S.date || todayIso(), S.t, mapWeather(), fresh);
   E3.snowy = snowOn() ? 1 : 0;
   wxBox();
-  if (E3.q.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240);
+  if (E3.q?.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240);
   if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }
 };
 let truckPins = ""; // as they were drawn last

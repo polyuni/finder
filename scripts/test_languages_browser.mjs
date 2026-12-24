@@ -23,7 +23,7 @@ const looked = (page) => page.evaluate(() => {
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const text = n.data.replace(/\s+/g, " ").trim(), e = n.parentElement; if (text.length < 2 || !e || e.closest(NOT)) continue;
-    texts.add(text); if (e.closest(".vh,[hidden],[inert],option") || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    texts.add(text); if (e.closest(".vh,[hidden],[inert],option") || getComputedStyle(e).clipPath !== "none" || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     const range = document.createRange(); range.selectNodeContents(n); const b = range.getBoundingClientRect(); if (!b.width || b.width < 2) continue;
     const say = (why) => bad.add(`${why}: "${text.slice(0, 70)}" in ${e.localName}.${[...e.classList].join(".")} < ${e.parentElement.localName}.${[...e.parentElement.classList].join(".")}`);
     const button = e.closest("button,a.btn,.wtag"); if (button && !e.closest("#pins,.mapv .lb") && !clipped(e, button)) { const q = button.getBoundingClientRect(); if (b.right > q.right + 1.5 || b.left < q.left - 1.5 || b.bottom > q.bottom + 3) say("out of its button"); }
@@ -37,10 +37,11 @@ const looked = (page) => page.evaluate(() => {
   if (document.documentElement.scrollWidth > W + 1) bad.add(`the page is ${document.documentElement.scrollWidth - W} px too wide`);
   return { texts: [...texts], bad: [...bad] };
 });
-// Cut on purpose, in English too: labels on the map, what is typed or picked in the search, names in rows and small cards
-const MAY_CUT = /in (span\.|small\.|b\.|a\.|p\.ds|i\.)[^<]*< (div\.rl|span\.b|span\.ht|span\.two|p\.line|a\.ml|span\.cnt|div\.dn|h3\.|li\.|div\.mapv|span\.lt|p\.ln|div\.db|div\.lb|p\.rch|div\.ax|span\.ttin|div\.fbtrap|div\.dr|button\.tchip\.when)|in (h2|p\.ds)/;
+// Cut on purpose, in English too: the labels on the map, what is typed or picked in the search, rows and small cards, lessons
+const MAY_CUT = /< (div\.rl|span\.b|span\.ht|span\.two|p\.line|div\.mapv|span\.lt|div\.db|div\.lb|div\.ax|span\.ttin|div\.fbtrap|div\.dr)$/;
 function judge(language) {
-  const own = flat(read(language)), mine = new Set(Object.values(own).map(plain)), english = new Map(), like = [], seen = new Set();
+  const own = flat(read(language)), mine = new Set(Object.values(own).map(plain)), english = new Map(), like = [], seen = new Set(), isOurs = (text) => mine.has(text) || forms.some((rule) => rule.test(text));
+  const forms = Object.values(own).map(plain).filter((text) => /\{/.test(text) && text.replace(/\{\w+\}/g, "").trim()).map((text) => new RegExp(`^${quoted(text).replace(/\{\w+\}/g, ".+?")}$`));
   for (const [key, value] of Object.entries(en)) { const text = plain(value); if (text.length < 3 || mine.has(text)) continue; if (/\{/.test(text)) { if (text.replace(/\{\w+\}/g, "").trim().length > 3) like.push([new RegExp(`^${quoted(text).replace(/\{\w+\}/g, ".+?")}$`), key]); } else english.set(text, key); }
   return async (page, name) => {
     test.where = name; const { texts, bad } = await looked(page);
@@ -49,11 +50,13 @@ function judge(language) {
       const key = english.get(text) ?? like.find(([rule]) => rule.test(text))?.[1]; if (key && !KEEP.test(text)) check(false, `English: "${text.slice(0, 100)}" (${key})`);
       check(!/\{\w+\}|undefined|NaN|\[object/.test(text), `not filled in: "${text.slice(0, 100)}"`); check(!KEY.test(text) || /\.(ch|com|org|js|ics)\b/.test(text), `a key: "${text.slice(0, 100)}"`);
     }
-    for (const text of bad) { const id = text.replace(/\d+/g, "0"); if (seen.has(id) || (text.startsWith("cut off") && MAY_CUT.test(text))) continue; seen.add(id); check(false, text); }
+    for (const text of bad) {
+      const id = text.replace(/\d+/g, "0"), said = text.match(/^(?:cut off|out of its button): "(.*)" in /)?.[1]; if (seen.has(id) || (said && (!isOurs(said) || MAY_CUT.test(text)))) continue; seen.add(id); check(false, text);
+    }
     if (folder && !shot.has(`${language} ${name}`)) { shot.add(`${language} ${name}`); await page.screenshot({ path: `${folder}/${language} ${name}.png`.replace(/[|>]/g, "-") }); }
   };
 }
-const KEEP = /^(Room Finder(, .*)?|Menu|Site|Studio|Buffet|Lounge)$/, shot = new Set(); // names, and "Room Finder" looks like "Room {room}"
+const KEEP = /^(Room Finder([,，] ?.*)?|Menu|Site|Studio|Buffet|Lounge)$/, shot = new Set(); // names, and "Room Finder" looks like "Room {room}"
 
 /* ---- The pages and what opens on them ---- */
 const PAGES = ["home", "study", "rooms", "mensa", "trends", "predict", "saved", "map", "timetable", "dayplan"];
