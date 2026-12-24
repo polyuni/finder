@@ -86,3 +86,36 @@ CREATE TABLE IF NOT EXISTS checks (
   last_state TEXT NOT NULL,
   last_age INTEGER
 );
+
+/* The login by email (switched off until the Worker has its secret and a sending service). No email address is kept anywhere: who is a
+   keyed hash of it (HMAC-SHA-256 with the secret LOGIN_SECRET), box the same of the mailbox, without what follows a plus.
+   One row per mailbox for the last code that was sent: code is a keyed hash too, ask the hash of a random number that only the browser
+   that asked for the code has. until and sent_at in ms, tries: how many codes were typed, sent: how many mails went there on that day.
+   Deleted on the next day */
+CREATE TABLE IF NOT EXISTS login_codes (
+  box TEXT NOT NULL PRIMARY KEY,
+  who TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  code TEXT NOT NULL,
+  until INTEGER NOT NULL,
+  tries INTEGER NOT NULL,
+  sent_at INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  sent INTEGER NOT NULL
+);
+
+/* An account: who it is, its sync code, the day it was made and the last day it was used. Deleted 400 days after that */
+CREATE TABLE IF NOT EXISTS login_accounts (
+  who TEXT NOT NULL PRIMARY KEY,
+  sync TEXT NOT NULL,
+  made TEXT NOT NULL,
+  used TEXT NOT NULL
+);
+
+/* Where an account is logged in: the hash of a random number that only this browser has, and the day until which it counts */
+CREATE TABLE IF NOT EXISTS login_sessions (
+  session TEXT NOT NULL PRIMARY KEY,
+  who TEXT NOT NULL,
+  until TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS login_sessions_who ON login_sessions (who);

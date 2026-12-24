@@ -90,7 +90,7 @@ if (db) { await counting(); await siteCheck(); await ownersPage(); }
 async function counting() {
   /* ---- A database without the table, or one that fails: off, the rest goes on ---- */
   const before = SCHEMA.slice(0, SCHEMA.indexOf("/* How often something was counted")); assert.ok(before.includes("feedback_day") && !/EXISTS hits/.test(before));
-  for (const [broken, features] of [[await fakeD1(before), { places: true, feedback: true, hits: false }], [Object.assign(await fakeD1(), { broken: true }), { places: false, feedback: false, hits: false }]]) {
+  for (const [broken, features] of [[await fakeD1(before), { places: true, feedback: true, hits: false, login: false }], [Object.assign(await fakeD1(), { broken: true }), { places: false, feedback: false, hits: false, login: false }]]) {
     env.DB = broken; worker = await freshWorker(); assert.deepEqual((await call("GET", "/ratings")).json.features, features); assert.equal((await send([view("home")])).status, 503);
   }
   env.DB = db; worker = await freshWorker(); assert.equal((await call("GET", "/ratings")).json.features.hits, true);
