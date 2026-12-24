@@ -314,6 +314,39 @@ const watchTaps = (v) =>
     };
     look();
   });
+// Safari's and Chrome's bars come and go: at every finished step the window gets lower and higher. What is open stays open, the page
+// stays where it is, and the frames are where they belong a moment later, also while the reminder waits
+async function bars(iphone) {
+  const name = iphone ? "iphone, bars" : "phone, bars",
+    high = { width: 390, height: 746 },
+    v = await visitor(name, { size: high, still: false, map: false, iphone });
+  const state = () =>
+    v.page.evaluate(() => {
+      const { stage } = document.querySelector("#tour"),
+        off = (s, f) => (s ? Math.max(...stage.box(s).slice(0, 4).map((x, i) => Math.abs(x - f[i]))) : 0);
+      return { off: Math.max(off(stage.fs, stage.F), off(stage.gs, stage.G)), y: Math.round(stage.top()), pop: !!stage.pe?.isConnected && stage.pe.getBoundingClientRect().height > 100 };
+    });
+  await v.open();
+  await v.start();
+  await v.press("start");
+  for (const n of ALL) {
+    v.where = `${name}, step ${n}`;
+    await v.page.waitForTimeout(60);
+    await v.done();
+    const was = await state();
+    for (const height of [664, 746]) {
+      await v.size({ width: 390, height });
+      await v.page.waitForTimeout(350);
+      const is = await state();
+      v.check(is.off < 2, `${height} high: a frame is ${Math.round(is.off)} px off`);
+      v.check(is.pop === was.pop && (!is.pop || n > 1), `${height} high: the popup was ${was.pop ? "open" : "closed"}, it isn't any more`);
+      v.check(Math.abs(is.y - was.y) < 90, `${height} high: the page went from ${was.y} to ${is.y}`);
+      await good(v, n, n, 7);
+    }
+    if (n < 7) await v.press("next");
+  }
+  await v.end();
+}
 // The welcome card has to be seen while it goes: from the tap on, "seen" is how clear it was in the frames in which it had moved
 const watchCard = (v) =>
   v.page.evaluate(async () => {
@@ -840,6 +873,8 @@ const PARTS = [
         { width: 1920, height: 1080 },
       ]),
   ],
+  ["phone bars", () => bars(false)],
+  ["iphone bars", () => bars(true)],
   ["phone escape", () => leaving(PHONE)],
   ["desktop escape", () => leaving(DESKTOP)],
   ["phone own settings", () => untouched(PHONE)],
