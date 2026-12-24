@@ -1760,15 +1760,22 @@ const placePins = () => {
   }
   outLayer?.draw($("#gl"), used);
 };
+// Phones with 120 pictures a second: 60 are enough for the map, and half the work. Says whether one is due
+const sixty = () => {
+  let next = 0;
+  return (t) => { if (!smallMap()) return true; if (t < next - 2) return false; next = Math.max(next + 1000 / 60, t); return true; };
+};
 const loop3 = () => {
   cancelAnimationFrame(raf3);
   let t0 = performance.now(), walked = false;
+  const due = sixty();
   const f = () => {
     if (S.tab !== "map" || !$("#gl")) return;
     raf3 = requestAnimationFrame(f);
-    const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
+    const t = performance.now(); if (!due(t)) return;
+    const dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
     t0 = t;
-    if (document.hidden || !E3) return;
+    if (document.hidden || !E3 || (smallMap() && (sheet.open || prefs.open))) return; // on a phone these cover it
     const c = { ...E3.c };
     if (E3.step(dt)) {
       const n = E3.c;
@@ -1819,12 +1826,13 @@ const bandPaint = (fresh) => {
   E3.tint(tint, fresh); E3.way(); E3.rings(null); light3(t === bandT0() && !WEEKEND(), day, t, null, fresh); };
 const bandLoop = () => {
   cancelAnimationFrame(bandRaf);
-  let t0 = performance.now();
+  let t0 = performance.now(); const due = sixty();
   const f = () => {
     const box = $("#band3");
     if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return;
     bandRaf = requestAnimationFrame(f);
-    const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
+    const t = performance.now(); if (!due(t)) return;
+    const dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
     t0 = t;
     if (!document.hidden && E3 && bandShown) E3.step(dt);
   };

@@ -107,7 +107,7 @@ const MAP3D = (() => {
       // soft shadow under the plate
       const q = document.createElement("canvas"); q.width = q.height = 256; const k = q.getContext("2d"), gr = k.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, "rgba(24,28,40,.36)"); gr.addColorStop(1, "rgba(24,28,40,0)"); k.fillStyle = gr; k.fillRect(0, 0, 256, 256); const pl = new THREE.Mesh(new THREE.PlaneGeometry(M.w * 1.7, M.d * 1.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(q), transparent: true, depthWrite: false, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.y = low - 2; S.add(pl);
       // light
-      const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), far = big ? (this.o.still ? 420 : 980) : Math.max(M.w, M.d) * .62, sc = big ? [120, 280] : [0, 0]; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far, near: 100, far: 7000 }); const ms = Math.min(this.R.capabilities.maxTextureSize, small ? 4096 : 8192); sun.shadow.mapSize.set(ms, ms); sun.shadow.normalBias = 1; sun.shadow.bias = -.0004; sun.shadow.radius = 4; S.add(hemi, sun, sun.target);
+      const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), far = big ? (this.o.still ? 420 : 980) : Math.max(M.w, M.d) * .62, sc = big ? [120, 280] : [0, 0]; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far, near: 100, far: 7000 }); const ms = Math.min(this.R.capabilities.maxTextureSize, small ? 2048 : 8192); sun.shadow.mapSize.set(ms, ms); sun.shadow.normalBias = 1; sun.shadow.bias = -.0004; sun.shadow.radius = 4; S.add(hemi, sun, sun.target);
       const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, fog: false }), 900), ghost = new THREE.InstancedMesh(dots.geometry, new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, opacity: .28, depthTest: false, fog: false }), 400); dots.frustumCulled = ghost.frustumCulled = false; dots.count = ghost.count = 0; dots.renderOrder = 2; ghost.renderOrder = 3; S.add(dots, ghost);
       const life = around && await this.alive(S, M, high, around); await breathe();
       this.S[key] = { S, M, high, uni, hit, land, hemi, sun, sc, sideM, trees, xt, dots, ghost, way: null, ring: null, far, life, around, lamps }; this.dress(this.S[key]); this.sunAt(this.S[key], sc);
@@ -192,9 +192,9 @@ const MAP3D = (() => {
     }
     fly(o, now) { Object.assign(this.g, o); this.clamp(); if (now || this.o.calm) Object.assign(this.c, this.g); this.dirty = true; }
     clamp() { const M = this.q.M, g = this.g; g.x = Math.max(-M.w / 2 + 120, Math.min(M.w / 2 - 120, g.x)); g.y = Math.max(-M.d / 2 + 120, Math.min(M.d / 2 - 120, g.y)); g.d = Math.max(260, Math.min(this.o.still ? 9e3 : 4200, g.d)); g.tilt = Math.max(20, Math.min(78, g.tilt)); }
-    // Its canvas is only made anew when it has another size. In the tour it has fewer pixels
+    // Its canvas is only made anew when it has another size. On phones, and in the tour, it has fewer pixels
     size(w, h, shift = [0, 0]) {
-      const ratio = Math.min(devicePixelRatio, this.rest ? 1.5 : 2);
+      const ratio = Math.min(devicePixelRatio, this.o.small || this.rest ? 1.5 : 2);
       if (w !== this.w || h !== this.h || ratio !== this.ratio) { this.ratio = ratio; this.R.setDrawingBufferSize(w, h, ratio); }
       this.w = w; this.h = h; this.shift = shift; this.cam.aspect = w / h; if (shift[0] || shift[1]) this.cam.setViewOffset(w, h, -shift[0], -shift[1], w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.dirty = true;
     }
