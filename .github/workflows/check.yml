@@ -35,7 +35,7 @@ jobs:
           failed=
           for t in scripts/test_*.mjs scripts/test_*.py; do
             case $t in
-              */test_testmode.mjs | */test_tour.mjs) continue ;; # they need a browser and data
+              */test_testmode.mjs | */test_tour.mjs | */*_browser.mjs) continue ;; # they need a browser and data
               *.mjs) run=node ;;
               *) run=python3 ;;
             esac

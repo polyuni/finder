@@ -1,4 +1,5 @@
-// Favourites sync for the room finder: a Cloudflare Worker with one KV namespace (bound as FAVS).
+// Favourites sync for the room finder: a Cloudflare Worker with one KV namespace (bound as FAVS) and one D1 database (bound as DB, see
+// schema.sql). Without the database the parts that need it are off, everything else works.
 // No accounts: a sync code like "blue-tiger-4821" is the key, and the value is only the list of favourites.
 //
 //   GET /favs/<code>          → {"favs": [...], "updated": <ms>}   ({"favs": [], "updated": 0} for a new code)
@@ -13,6 +14,14 @@
 // Community ratings of mensa dishes (one star rating per device and dish, no account):
 //   GET  /ratings  → {"ratings": {dishKey: [average, count]}}
 //   POST /ratings  ← {"device": "<random id>", "key": dishKey, "r": 0–5}  → {"rating": [average, count]} (0 removes it)
+// The answer of GET /ratings also says what else this Worker can do, {"features": {"places": true}}, and carries what GET /places says. An
+// older Worker has no "features": the site then hides all of that.
+//
+// Ratings and reports of places (needs the database). A place is "space:<title>" or "room:<title>", as in the favourites:
+//   GET  /places         → {"day": "2026-12-24", "ratings": {place: [average, count]}, "reports": {place: {"closed": 3}}}
+//   POST /places/rate    ← {"device", "place", "stars": 0–5}      → {"rating": [average, count] | null} (0 removes it; study places only)
+//   POST /places/report  ← {"device", "place", "kind": "closed"}  → {"day", "reports": {"closed": 3}} (null takes it back)
+// Reports are only sent out as numbers, and only from 2 on. How it is kept, and for how long: see "Places" below.
 //
 // Study buddy: "I'm at this library", for whoever has the link (README "Study buddy"; the site has it switched off):
 //   POST   /buddy/new            ← {"name": "Kim"}  → {"write": "<32 hex>", "view": "<32 hex>"}
@@ -177,6 +186,129 @@ async function buddy(req, env, url, json) {
   return what ? BUDDY[what]({ kv, write: hash, link, req, url, json }) : erase(kv, hash, link, json);
 }
 
+/* ---- What several parts below need: the day, the limits, the counts per day ---- */
+// The day in Zurich, "2026-12-24", wherever the Worker runs
+const zurichDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(Date.now());
+
+// Too many calls in 10 minutes from one device or address? This is kept only in the memory of the running Worker: it is never written down
+// or logged, and gone when the Worker stops. Several can run at the same time, so it slows somebody down, it isn't an exact limit
+const calls = new Map(), CALLS_FOR = 10 * 60e3, CALLS_MOST = 5000;
+function tooOften(who, most) {
+  const now = Date.now(), c = calls.get(who);
+  if (c && Math.abs(now - c.since) < CALLS_FOR) return ++c.n > most;
+  if (calls.size >= CALLS_MOST) calls.clear();
+  calls.set(who, { since: now, n: 1 });
+  return false;
+}
+const address = (req) => req.headers.get("CF-Connecting-IP") || "";
+
+// For everybody together per day, so that the free limits of D1 (100,000 rows written a day) hold
+const DAY_MOST = { "place-rate": 2000, "place-report": 1000 };
+const dayIsFull = async (db, what) => ((await db.prepare("SELECT n FROM day_counts WHERE day = ? AND what = ?").bind(zurichDay(), what).first("n")) ?? 0) >= DAY_MOST[what];
+const countOne = (db, what) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = n + 1").bind(zurichDay(), what);
+
+/* ---- Places: stars for study places, reports for study places and classrooms ----
+   One vote per device and place, one report per device, place and day in Zurich: the newest one counts, 0 stars or no kind removes it. The
+   device's random number isn't kept, only a hash of it together with the place (and the day), so nobody can see what else it has rated.
+   Reports are deleted when their day is over: by the first visit of the next one. No text from anybody: a place must look like one, and a
+   kind must be on the list. */
+const PLACE = /^(?:space:\p{Lu}[\p{L}\d &(),./'-]{1,60}|room:[A-Z][A-Z\d]{1,3}[ -][A-Za-z\d .-]{1,20})$/u;
+const KINDS = { space: ["closed", "full", "wifi", "power", "noise", "other"], room: ["locked"] };
+const ENOUGH = 2; // so many must say the same before anybody hears of it
+const MOST_PLACES = 500; // sent out at once: there are about 120 study places, more would be made up
+const FROM_DEVICE = 30, FROM_ADDRESS = 120; // in 10 minutes; a whole lecture hall can share one address
+
+const average = (row) => (row ? [Math.round(row.stars / row.votes * 10) / 10, row.votes] : null);
+const enough = (rows) => Object.fromEntries(rows.filter((r) => r.people >= ENOUGH).map((r) => [r.kind, r.people]));
+
+let cleaned = ""; // the day on which this Worker last deleted older reports
+async function dropOldReports(db, day) {
+  if (cleaned === day) return;
+  await db.batch(["place_reports", "place_report_totals"].map((table) => db.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(day)));
+  cleaned = day;
+}
+
+async function allPlaces(db) {
+  const day = zurichDay();
+  await dropOldReports(db, day).catch(() => { /* nothing can be written any more today: older days aren't sent out anyway */ });
+  const [rated, reported] = await db.batch([
+    db.prepare("SELECT place, stars, votes FROM place_totals ORDER BY votes DESC LIMIT ?").bind(MOST_PLACES),
+    db.prepare("SELECT place, kind, people FROM place_report_totals WHERE day = ? AND people >= ?").bind(day, ENOUGH),
+  ]);
+  const reports = {};
+  for (const r of reported.results) (reports[r.place] ??= {})[r.kind] = r.people;
+  return { day, ratings: Object.fromEntries(rated.results.map((r) => [r.place, average(r)])), reports };
+}
+
+async function ratePlace(db, { device, place, stars }) {
+  const who = await sha256(`${place}|${device}`), was = (await db.prepare("SELECT stars FROM place_votes WHERE place = ? AND who = ?").bind(place, who).first("stars")) ?? 0;
+  const total = db.prepare("SELECT stars, votes FROM place_totals WHERE place = ?").bind(place);
+  if (was === stars) return { rating: average(await total.first()) }; // nothing to write
+  if (stars && await dayIsFull(db, "place-rate")) return null; // removing always works
+  const change = stars
+    ? db.prepare("INSERT INTO place_votes (place, who, stars) VALUES (?, ?, ?) ON CONFLICT (place, who) DO UPDATE SET stars = excluded.stars").bind(place, who, stars)
+    : db.prepare("DELETE FROM place_votes WHERE place = ? AND who = ?").bind(place, who);
+  const done = await db.batch([
+    change,
+    db.prepare(`INSERT INTO place_totals (place, stars, votes) SELECT place, SUM(stars), COUNT(*) FROM place_votes WHERE place = ? GROUP BY place
+      ON CONFLICT (place) DO UPDATE SET stars = excluded.stars, votes = excluded.votes`).bind(place),
+    db.prepare("DELETE FROM place_totals WHERE place = ? AND NOT EXISTS (SELECT 1 FROM place_votes WHERE place = ?)").bind(place, place),
+    ...(stars ? [countOne(db, "place-rate")] : []),
+    total,
+  ]);
+  return { rating: average(done.at(-1).results[0]) };
+}
+
+async function reportPlace(db, { device, place, kind }) {
+  const day = zurichDay(), who = await sha256(`${day}|${place}|${device}`);
+  const was = (await db.prepare("SELECT kind FROM place_reports WHERE day = ? AND place = ? AND who = ?").bind(day, place, who).first("kind")) ?? null;
+  const totals = db.prepare("SELECT kind, people FROM place_report_totals WHERE day = ? AND place = ?").bind(day, place);
+  if (was === kind) return { day, reports: enough((await totals.all()).results) };
+  if (kind && await dayIsFull(db, "place-report")) return null;
+  const change = kind
+    ? db.prepare("INSERT INTO place_reports (day, place, who, kind) VALUES (?, ?, ?, ?) ON CONFLICT (day, place, who) DO UPDATE SET kind = excluded.kind").bind(day, place, who, kind)
+    : db.prepare("DELETE FROM place_reports WHERE day = ? AND place = ? AND who = ?").bind(day, place, who);
+  const done = await db.batch([
+    change,
+    db.prepare("DELETE FROM place_report_totals WHERE day = ? AND place = ?").bind(day, place),
+    db.prepare("INSERT INTO place_report_totals (day, place, kind, people) SELECT day, place, kind, COUNT(*) FROM place_reports WHERE day = ? AND place = ? GROUP BY day, place, kind").bind(day, place),
+    ...(kind ? [countOne(db, "place-report")] : []),
+    totals,
+  ]);
+  return { day, reports: enough(done.at(-1).results) };
+}
+
+// What may come in: { body } as it is needed below, or null
+const PLACE_POST = {
+  "/places/rate": { run: ratePlace, expected: "{device, place: \"space:…\", stars: 0–5}", ok: ({ place, stars }) => place.startsWith("space:") && Number.isInteger(stars) && stars >= 0 && stars <= 5 },
+  "/places/report": { run: reportPlace, expected: "{device, place, kind: \"closed\" | … | null}", ok: ({ place, kind }) => kind === null || KINDS[place.split(":")[0]].includes(kind) },
+};
+const text = (x, like) => typeof x === "string" && like.test(x);
+async function changePlace(req, db, { run, expected, ok }, json) {
+  const from = address(req), many = () => json(429, { error: "too many for now" });
+  if (from && tooOften(`places from ${from}`, FROM_ADDRESS)) return many();
+  const body = await smallBody(req);
+  if (!body || !text(body.device, DEVICE) || !text(body.place, PLACE) || !ok(body)) return json(400, { error: `expected ${expected}` });
+  if (tooOften(`places by ${body.device}`, FROM_DEVICE)) return many();
+  const answer = await run(db, body);
+  return answer ? json(200, answer) : many();
+}
+async function places(req, env, path, json) {
+  const post = Object.hasOwn(PLACE_POST, path) ? PLACE_POST[path] : null;
+  if (!post && path !== "/places") return json(404, { error: "unknown path" });
+  if (req.method !== (post ? "POST" : "GET")) return json(405, { error: "method not allowed" });
+  try {
+    if (env.DB) return post ? await changePlace(req, env.DB, post, json) : json(200, await allPlaces(env.DB));
+  } catch { /* no tables, or a limit of D1 */ }
+  return json(503, { error: "not available" });
+}
+
+// Goes out with GET /ratings: what is on, and its data, so that the site has to ask only once
+async function extras(env) {
+  const now = env.DB ? await allPlaces(env.DB).catch(() => null) : null;
+  return { features: { places: !!now }, ...(now && { places: now }) };
+}
+
 export default {
   sameHash, // for its test (scripts/test_buddy.mjs)
   async fetch(req, env) {
@@ -197,13 +329,14 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: allowed ? 204 : 403, headers: cors });
     if (!allowed && (origin || !FOR_PHONES.test(url.pathname))) return json(403, { error: "origin not allowed" });
     if (isBuddy) return buddy(req, env, url, json);
+    if (/^\/places(\/|$)/.test(url.pathname)) return places(req, env, url.pathname, json);
 
     if (new URL(req.url).pathname === "/ratings") {
       const all = JSON.parse((await env.FAVS.get("ratings:all")) || "{}");
       if (req.method === "GET") {
         const ratings = {};
         for (const [k, votes] of Object.entries(all)) { const a = avg(votes); if (a) ratings[k] = a; }
-        return json(200, { ratings });
+        return json(200, { ratings, ...await extras(env) });
       }
       if (req.method !== "POST") return json(405, { error: "method not allowed" });
       const text = await req.text();
