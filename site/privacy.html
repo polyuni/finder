@@ -24,7 +24,7 @@ setLook();
 <!-- Check every sentence against the code when something changes. The names under "Names in the browser's storage" are what
      "Delete everything on this device" deletes; scripts/test_logic.mjs fails when the site keeps one that isn't there.
      data-buddy: shown only once the study buddy is switched on (site/buddy.js); data-feedback: only while the service takes
-     messages, data-nofeedback: only while it doesn't (privacy.js) -->
+     messages, data-nofeedback: only while it doesn't; data-hits and data-nohits: the same for counting visits (privacy.js) -->
 <main class="prv">
   <a class="btn sm" href="./#home">Back to Room Finder</a>
   <h1>Privacy</h1>
@@ -33,7 +33,9 @@ setLook();
   <section class="panel">
     <h2>In short</h2>
     <ul class="prvdots">
-      <li>No account, no ads, no analytics, no cookies.</li>
+      <li>No account, no ads, no cookies.</li>
+      <li data-nohits>Right now your visits aren’t counted. No analytics company is used.</li>
+      <li data-hits hidden>Visits are counted: how often each page is opened per day, and what goes wrong. Only totals, nobody can be recognized in them, and no analytics company gets them. <a href="#visits">You can switch it off</a>.</li>
       <li>Your settings, favorites and searches are kept on your device.</li>
       <li>Your location is used on your device only. It is never saved or sent.</li>
       <li>A server keeps only what you sync with a code, the stars you give to dishes and study places, and what you report about a place, until the end of the day.</li>
@@ -54,6 +56,7 @@ setLook();
       <li><b>Places you rated or reported</b> The stars you gave to study places, and what you reported today.</li>
       <li><b>A message that isn’t sent yet</b> What you typed in the form for messages, until it has arrived or you empty the form.</li>
       <li><b>A random number</b> Made when you first rate or report something, so that each device counts once.</li>
+      <li data-hits hidden><b>Counting visits</b> The day of your last visit, so that you count as one visitor on a day. And whether you switched the counting off.</li>
       <li><b>Sync</b> Only with a sync code: the code, your last 20 changes, and those still waiting to be sent. “Stop syncing on this device” in Settings deletes this part.</li>
       <li data-buddy hidden><b>Study buddy</b> Your own link with its secret part, your name in it, and the links and names of the friends you added.</li>
       <li><b>Offline copy</b> The pages, pictures and numbers of this site that you opened, so that it also works without a connection. Newer ones replace them.</li>
@@ -68,6 +71,7 @@ setLook();
       <p><b>Random number</b> <code class="stored">dev</code></p>
       <p><b>Places you rated or reported</b> <code class="stored">placeStars</code> <code class="stored">placeReports</code></p>
       <p><b>A message that isn’t sent yet</b> <code class="stored">feedback</code></p>
+      <p><b>Counting visits</b> <code class="stored">countedOn</code> <code class="stored">countOff</code></p>
       <p><b>Sync</b> <code class="stored">syncCode</code> <code class="stored">syncedAt</code> <code class="stored">syncLog</code> <code class="stored">favsRev</code> <code class="stored">favsOps</code> <code class="stored">dishOps</code> <code class="stored">likesSeeded</code></p>
       <p data-buddy hidden><b>Study buddy</b> <code class="stored">buddyMe</code> <code class="stored">buddies</code></p>
       <p><b>Wi-Fi test page</b> <code class="stored">wifiTestSamples</code></p>
@@ -99,7 +103,7 @@ setLook();
     </dl>
     <h3>Stars for dishes</h3>
     <dl>
-      <dt>What</dt><dd>The dish, your stars and the random number of your device.</dd>
+      <dt>What</dt><dd>The dish, your stars and the random number of your device. Also how many ratings came in per day.</dd>
       <dt>Who sees it</dt><dd>Everyone sees the average and how many rated, not who.</dd>
       <dt>How long</dt><dd>No end date.</dd>
       <dt>Delete</dt><dd>Tap the stars of the dish on the same device, then “Remove rating”.</dd>
@@ -127,7 +131,16 @@ setLook();
         <dt>Delete</dt><dd><a href="./#feedback">Write another message</a>: the day of the first one and a few words of it are enough. If you gave an email address, give it again.</dd>
       </dl>
     </div>
-    <p>Against abuse the service counts how many ratings and reports of places<span data-feedback hidden>, and how many messages,</span> come from one IP address in 10 minutes. This is only in its memory and never written down.<span data-feedback hidden> The form also says for how long it was open. That isn’t kept.</span></p>
+    <div id="visits" data-hits hidden>
+      <h3>Counted visits</h3>
+      <dl>
+        <dt>What</dt><dd>Only totals per day: how often each page was opened, how many browsers were here (phone, tablet or computer, by the size of the screen, and if it was the app on the home screen), errors in the code of this site, and which of its files couldn’t be loaded. Your browser sends this once, when you leave the site. Not kept: your IP address, your browser, a number of your device, the time, which place, room or dish you looked at, or what you searched for. So nobody can be recognized, and nothing says which pages were opened by the same person.</dd>
+        <dt>Who sees it</dt><dd>Only the person who runs this site.</dd>
+        <dt>How long</dt><dd>400 days.</dd>
+        <dt>Switch it off</dt><dd>In <a href="./#home">the site</a>: Settings, About, “Count my visits”. If your browser asks sites not to track you (“Do Not Track” or “Global Privacy Control”), it is off by itself. What was counted before can’t be taken out, because nothing says what was yours.</dd>
+      </dl>
+    </div>
+    <p>Against abuse the service counts how many ratings and reports of places<span data-feedback hidden>, and how many messages,</span><span data-hits hidden> and how many counted visits</span> come from one IP address in 10 minutes. This is only in its memory and never written down.<span data-feedback hidden> The form also says for how long it was open. That isn’t kept.</span></p>
     <div data-buddy hidden>
       <h3>Study buddy</h3>
       <dl>
@@ -149,7 +162,7 @@ setLook();
     <p>Each of them sees your IP address, which browser you use, and usually that the request comes from this site. What they keep of it is up to them.</p>
     <dl class="prvhosts">
       <dt>GitHub</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. GitHub says that it logs and stores the IP address of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">About GitHub Pages</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s privacy statement</a></dd>
-      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
+      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span><span data-hits hidden>, and once per visit what is counted</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
       <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
       <dt>Google</dt><dd>The same photos in full size, only if the small ones don’t load <span>storage.googleapis.com</span></dd>

@@ -11,12 +11,15 @@ const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(join(execSync("npm root -g").toString().trim(), "playwright"))); }
 const SITE = new URL("../site/", import.meta.url).pathname, SERVICE = "polyuni-sync"; // the start of the service's name, see SYNC_URL in site/sync.js
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
-const server = createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, "http://x").pathname), folder = path.endsWith("/");
-  try { const body = await readFile(join(SITE, folder ? `${path}index.html` : path)); res.writeHead(200, { "Content-Type": folder ? TYPE[".html"] : TYPE[extname(path)] || "text/plain" }); res.end(body); } catch { res.writeHead(404); res.end(); }
-}).listen(0);
+// A file of the site by its address: [status, type, body]
+async function fileAt(address) {
+  const path = decodeURIComponent(address), folder = path.endsWith("/");
+  try { return [200, folder ? TYPE[".html"] : TYPE[extname(path)] || "text/plain", await readFile(join(SITE, folder ? `${path}index.html` : path))]; } catch { return [404, "text/plain", ""]; }
+}
+const server = createServer(async (req, res) => { const [status, type, body] = await fileAt(new URL(req.url, "http://x").pathname); res.writeHead(status, { "Content-Type": type }); res.end(body); }).listen(0);
 await new Promise((ok) => server.once("listening", ok));
 export const URL0 = `http://localhost:${server.address().port}/`, ORIGIN = new URL(URL0).origin;
+export const PUBLISHED = "https://polyuni.github.io/finder/"; // where a visitor with "published" sees the site: these files too, nothing is loaded from there
 const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }); // a dead proxy: whatever a page asks of another site ends here
 
 /* ---- What went wrong. test.where says in which part ---- */
@@ -38,23 +41,27 @@ export const answers = (body, status = 200) => (r) => r.fulfill({ status, json: 
 
 /* ---- A visitor with a browser of their own ---- */
 // service: "real" (the Worker) or a function that answers instead; kept: what the browser's storage has, isNew: nothing at all, as on a first visit
-export async function visitor({ width = 390, height = 844, theme = "dark", service: how = "real", kept = {}, isNew = false } = {}) {
+// published: at the site's real address and not steered by a program, as far as the page can tell (only then visits are counted)
+export async function visitor({ width = 390, height = 844, theme = "dark", service: how = "real", kept = {}, isNew = false, published = false } = {}) {
   const phone = width <= 760, ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", isMobile: phone, hasTouch: phone }), page = await ctx.newPage(), asked = [], loaded = [];
   const start = { theme: JSON.stringify(theme), tour: '{"done":true}', addApp: '{"off":true}', ...kept };
   if (!isNew) await ctx.addInitScript((all) => { if (location.protocol !== "about:" && !localStorage.getItem("theme")) for (const [k, v] of Object.entries(all)) localStorage.setItem(k, v); }, start);
-  const v = { page, ctx, asked, loaded, phone, service: how };
+  const home = published ? PUBLISHED : URL0, origin = new URL(home).origin, v = { page, ctx, asked, loaded, phone, service: how, home, missing: null };
+  if (published) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
   await ctx.route((u) => u.origin !== ORIGIN, async (r) => {
-    const q = r.request(), url = new URL(q.url()); if (!url.hostname.startsWith(SERVICE)) return r.abort();
+    const q = r.request(), url = new URL(q.url());
+    if (published && url.href.startsWith(PUBLISHED)) { const [status, contentType, body] = v.missing?.test(url.pathname) ? [404, "text/plain", ""] : await fileAt(url.pathname.slice("/finder".length)); return r.fulfill({ status, contentType, body }); }
+    if (!url.hostname.startsWith(SERVICE)) return r.abort();
     if (q.method() !== "OPTIONS") asked.push(`${q.method()} ${url.pathname}`);
     if (v.service !== "real") return v.service(r);
-    const res = await service.worker.fetch(new Request(q.url(), { method: q.method(), headers: { Origin: ORIGIN }, body: q.postData() || undefined }), service.env);
+    const res = await service.worker.fetch(new Request(q.url(), { method: q.method(), headers: { Origin: origin, ...(q.headers().authorization && { Authorization: q.headers().authorization }) }, body: q.postData() || undefined }), service.env);
     return r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
   });
-  page.on("request", (q) => { if (q.url().startsWith(ORIGIN)) loaded.push(new URL(q.url()).pathname); });
+  page.on("request", (q) => { if (q.url().startsWith(origin)) loaded.push(new URL(q.url()).pathname); });
   page.on("pageerror", (e) => test.problems.push(`${test.where}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) test.problems.push(`${test.where}: ${m.text()}`); }); // photos of other sites are blocked here
   v.wait = (ms) => page.waitForTimeout(ms);
-  v.open = async (hash, wait = 600) => { await page.goto("about:blank"); await page.goto(`${URL0}${hash}`); /* loaded again, also at the same address */ await page.waitForFunction(() => document.querySelector("#main .view, #main .mapv")); await v.wait(wait); };
+  v.open = async (hash, wait = 600) => { await page.goto("about:blank"); await page.goto(`${home}${hash}`); /* loaded again, also at the same address */ await page.waitForFunction(() => document.querySelector("#main .view, #main .mapv")); await v.wait(wait); };
   v.text = (q) => page.evaluate((x) => [...document.querySelectorAll(x)].filter((e) => e.checkVisibility()).map((e) => e.innerText.replace(/\s+/g, " ").trim()).join(" | "), q);
   v.there = (q) => page.evaluate((x) => [...document.querySelectorAll(x)].some((e) => e.checkVisibility()), q);
   v.press = async (q) => { await page.locator(q).first().scrollIntoViewIfNeeded(); await page.locator(q).first().click(); await v.wait(250); };

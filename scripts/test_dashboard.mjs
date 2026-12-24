@@ -34,6 +34,37 @@ const error = (where, what) => ({ t: "error", at: where, what }), failed = (file
 for (const from of ["https://evil.example", "null", null, "https://polyuni.github.io.evil.example"]) for (const m of ["POST", "GET", "OPTIONS"]) assert.equal((await call(m, "/hits", m === "POST" ? { hits: [view("home")] } : undefined, { from })).status, 403, `${from} ${m}`);
 for (const m of ["GET", "PUT", "DELETE"]) assert.equal((await call(m, "/hits")).status, 405, `${m}: nothing to read there`);
 
+/* ---- What the site says (site/js/hits/data.js) ---- */
+const BASE = "https://polyuni.github.io/finder/", SERVICE = "https://sync.example";
+const D = await import("../site/js/hits/data.js");
+{
+  for (const [nav, no] of [[{}, false], [{ doNotTrack: null }, false], [{ doNotTrack: "0" }, false], [{ doNotTrack: "unspecified" }, false], [{ doNotTrack: "1" }, true], [{ globalPrivacyControl: true }, true], [{ globalPrivacyControl: false }, false]]) assert.equal(D.asksNotTo(nav), no, JSON.stringify(nav));
+  for (const [host, no] of [["localhost", true], ["127.0.0.1", true], ["127.0.1.1", true], ["[::1]", true], ["", true], ["polyuni.github.io", false], ["finder.example.ch", false], ["localhost.example.ch", false]]) assert.equal(D.isNoVisit({}, host), no, host);
+  assert.equal(D.isNoVisit({ webdriver: true }, "polyuni.github.io"), true); globalThis.testMode = {}; assert.equal(D.isNoVisit({}, "polyuni.github.io"), true, "test mode"); delete globalThis.testMode;
+  for (const [w, h, touch, kind] of [[390, 844, true, "phone"], [844, 390, true, "phone"], [820, 1180, true, "tablet"], [1366, 768, false, "desktop"], [1280, 800, true, "tablet"], [400, 700, false, "desktop"]]) assert.equal(D.deviceKind(w, h, touch), kind);
+
+  // where: only our own files, a library only if there is nothing else
+  const stack = `TypeError: x\n    at three (${BASE}vendor/three.min.js:6:1)\n    at draw (${BASE}map3d.js?v=abc1234:120:7)\n    at ${BASE}app.js?v=abc1234:9:1`;
+  assert.equal(D.placeIn(stack, BASE), "map3d.js:120"); assert.equal(D.placeIn(`draw@${BASE}js/map/trees.js?v=abc1234:12:7`, BASE), "js/map/trees.js:12"); assert.equal(D.placeIn(`at (${BASE}vendor/three.min.js:6:1)`, BASE), "vendor/three.min.js:6");
+  for (const other of ["", "at chrome-extension://abc/content.js:1:1", "at https://evil.example/app.js:1:1", `at ${BASE}:5:1`, `${BASE}#place-3:5:5`]) assert.equal(D.placeIn(other, BASE), null, other);
+
+  // what: nothing that could be somebody's
+  for (const [message, want] of [["x is not a function", "x is not a function"], ["Cannot read properties of undefined (reading 'HG E 30')", "Cannot read properties of undefined (reading …)"], ["Can't find variable: foo", "Can't find variable: foo"], ["undefined is not an object (evaluating 'a.b')", "undefined is not an object (evaluating …)"],
+    ['Unexpected token \'<\', "{"name":"Kim"}" is not valid JSON', "Unexpected token … is not valid JSON"], ['JSON Parse error: Unexpected identifier "Kim"', "JSON Parse error: Unexpected identifier …"], ['It ends with "Kim and', "It ends with …"], ["Failed: 'Kim and", "Failed:…"], [`Failed: '${"Kim ".repeat(200)}'`, "Failed:…"],
+    ["data/spaces.json: 404", "data/spaces.json: …"], ["see https://x.example/?code=5 now", "see … now"], ["from kim.lee@example.ch now", "from … now"], ["code blue-tiger-4821 is unknown", "code … is unknown"], ["phone 0791234567", "phone …"], ["你好 there\n<b>", "there <b>"], ["", "?"], [undefined, "?"], ["a".repeat(300), "a".repeat(80)]]) assert.equal(D.cleanMessage(message), want);
+  const thrown = (name, message, trace = stack) => ({ error: { name, message, stack: trace } });
+  assert.deepEqual(D.errorHit(thrown("TypeError", "x is not a function"), BASE), { t: "error", at: "map3d.js:120", what: "TypeError: x is not a function" });
+  assert.deepEqual(D.errorHit({ message: "Uncaught SyntaxError: bad", filename: `${BASE}app.js?v=abc1234`, lineno: 7 }, BASE), { t: "error", at: "app.js:7", what: "Error: Uncaught SyntaxError: bad" });
+  assert.equal(D.errorHit(thrown("AbortError", "stopped"), BASE), null); assert.equal(D.errorHit(thrown("TypeError", "x", "at chrome-extension://abc/content.js:1:1"), BASE), null); assert.equal(D.errorHit({ message: "Script error.", filename: "", lineno: 0 }, BASE), null);
+  assert.equal(D.errorHit({ error: null, message: "ResizeObserver loop", filename: `${BASE}`, lineno: 0 }, BASE), null); assert.equal(D.errorHit({ error: "just a text", message: "just a text" }, BASE), null);
+  assert.equal(D.errorHit(thrown("<b>", "x"), BASE).what, "Error: x");
+
+  // which request: a name, never an address
+  for (const [address, want] of [["data/menus.json", "menus.json"], [`${BASE}data/closures.txt?x=1`, "closures.txt"], [`${BASE}js/tour/content.json?v=abc`, "content.json"], [`${SERVICE}/favs/blue-tiger-4821`, "favs"], [`${SERVICE}/buddy/${"a".repeat(32)}`, "buddy"], [`${SERVICE}/ratings`, "ratings"], [`${SERVICE}/places/rate`, "places"], [`${SERVICE}/hits`, null], [`${SERVICE}/admin/summary`, null],
+    ["https://api.sharedmobility.ch/v1/x?geometry=8.5,47.3", "sharedmobility"], ["https://ethz.ch/photo.jpg", null], ["https://polyuni.github.io/other/data/menus.json", null], ["http://[", null], [undefined, null]]) assert.equal(D.fileName(address, BASE, SERVICE), want, String(address));
+  assert.deepEqual([D.isFailure(404, "menus.json"), D.isFailure(200, "menus.json"), D.isFailure(404, "favs"), D.isFailure(429, "places"), D.isFailure(503, "ratings"), D.isFailure(304, "menus.json")], [true, false, false, false, true, false]);
+}
+
 const db = await fakeD1();
 if (db) { await counting(); await siteCheck(); }
 
@@ -58,6 +89,13 @@ async function counting() {
   // the way navigator.sendBeacon sends it: as plain text
   assert.equal((await call("POST", "/hits", undefined, { raw: JSON.stringify({ hits: [view("map")] }), headers: { "Content-Type": "text/plain;charset=UTF-8" } })).status, 200); assert.equal(rows()[`${today} view map`], 1);
 
+  // the site and the Worker agree: whatever the site makes of an error or a request is taken
+  for (const message of ["x is not a function", "Can't find variable: foo", "{}[]<>=+*&|!?$/-_ a.b(c), d; e: f", "a#b%c^d~e\\f", "Grüezi 你好 🙂", "...", "www.example.ch", "12345", "a".repeat(200), "", `${"x ".repeat(39)}'`]) {
+    clear(); const hit = D.errorHit({ error: { name: "RangeError", message, stack: `at ${BASE}vendor/three.min.js:6:1` } }, BASE); assert.equal((await send([hit])).status, 200, hit.what); assert.equal(names()[0], `error vendor/three.min.js:6 ${hit.what}`);
+  }
+  for (const address of ["data/menus.json", "data/exam_hours.txt", "js/tour/content.json", `${SERVICE}/favs/blue-tiger-4821`, "https://api.sharedmobility.ch/v1/x"]) assert.equal((await send([failed(D.fileName(address, BASE, SERVICE))])).status, 200, address);
+  for (const [w, touch] of [[390, true], [820, true], [1440, false]]) assert.equal((await send([first(D.deviceKind(w, 1200, touch), true)])).status, 200);
+
   /* ---- What somebody made up isn't: each of these alone is refused, and next to a good one it is left out ---- */
   clear(); const wrote = db.written;
   const BAD = [null, 5, "view", [], {}, { t: "view" }, { t: ["view"], page: "home" }, { t: "constructor" }, { t: "__proto__", page: "home" }, view("<b>"), view("Home"), view("admin"), view(["home"]), view("home "), view("toString"),
@@ -68,10 +106,10 @@ async function counting() {
   assert.deepEqual(names(), ["view home"]); assert.equal(rows()[`${today} view home`], BAD.length); assert.ok(db.written - wrote <= BAD.length * 2);
   for (const raw of ["", "{", "null", "[]", "5", "{}", '{"hits":{}}', '{"hits":[]}', '{"hits":"view"}', '{"hits":null}', JSON.stringify({ hits: [view("home")], more: "x".repeat(2000) })]) assert.equal((await call("POST", "/hits", undefined, { raw })).status, 400, raw.slice(0, 30));
   assert.equal(rows()[`${today} view home`], BAD.length);
-  // nobody can add a big number: at most 20 of one thing in a bundle, one visitor, and 15 things
+  // nobody can add a big number: at most 20 of one thing in a bundle, one visitor, and 20 things
   for (const [n, want] of [[1e9, 20], [-5, 1], [0, 1], [2.5, 1], ["7", 1], [null, 1], [20, 20]]) { clear(); await send([{ ...view("home"), n }]); assert.equal(rows()[`${today} view home`], want, String(n)); }
   clear(); await send([view("home", 15), view("home", 15), first("phone"), first("phone"), first("tablet"), { ...first("desktop"), n: 20 }]); assert.deepEqual(rows(), { [`${today} view home`]: 20, [`${today} first phone`]: 1 });
-  clear(); await send(Array.from({ length: 30 }, (_, i) => failed(`file${i}.json`))); assert.equal(names().length, 15);
+  clear(); await send(Array.from({ length: 30 }, (_, i) => failed(`file${i}.json`))); assert.equal(names().length, 20);
 
   /* ---- At most 40 different errors and files a day; the others together ---- */
   clear(); worker = await freshWorker();

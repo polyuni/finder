@@ -415,12 +415,12 @@ const inbox = {
    Each hit writes one row and each bundle one more. The free plan has 100,000 a day for everything: at DAY_MOST.hits the counting stops
    until the next day, and the rest goes on. Deleted after 400 days, as in api/stats.py. */
 const PAGES = ["home", "study", "rooms", "mensa", "map", "trends", "predict", "saved"], SCREENS = ["phone", "tablet", "desktop"];
-const HITS_BODY = 2000, HITS_MOST = 15, SAME_MOST = 20; // characters and hits in one bundle, how often one hit counts in it
+const HITS_BODY = 2000, HITS_MOST = 20, SAME_MOST = 20; // characters and hits in one bundle, how often one hit counts in it
 const NAMES_MOST = 40; // different errors, and different files, per day: the others are counted together as "other"
 const HITS_FROM_ADDRESS = 300; // in 10 minutes; a whole lecture hall can share one address
 const KEEP_HITS = 400; // days
 // Only the place in our own code and a message without anything that could be somebody's: site/js/hits/data.js cleans it, this checks it
-const ERROR_AT = /^[a-z][\w/-]{0,59}\.js:\d{1,6}$/, ERROR_WHAT = /^[A-Z][A-Za-z]{2,30}: (?!.*(?:\d{4}|https?:|www\.))[\w ()[\]{}<>.,:;'…=+*&|!?$/-]{1,80}$/;
+const ERROR_AT = /^[a-z][\w/-]{0,59}(?:\.min)?\.js:\d{1,6}$/, ERROR_WHAT = /^[A-Z][A-Za-z]{2,30}: (?!.*(?:\d{4}|https?:|www\.))[\w ()[\]{}<>.,:;'…=+*&|!?$/-]{1,80}$/;
 const FILE = /^[a-z][\w-]{1,30}(?:\.(?:json|txt))?$/;
 
 // The name under which a hit is counted, null if it isn't one
