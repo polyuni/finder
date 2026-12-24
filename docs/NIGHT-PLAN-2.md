@@ -7,7 +7,7 @@ The list for the second overnight run (23 to 24 December 2026). A box is ticked 
 - [x] 3. Feedback ([PR 68](https://github.com/polyuni/finder/pull/68))
 - [x] 4. Owner dashboard ([PR 69](https://github.com/polyuni/finder/pull/69))
 - [x] 5. Email code login ([PR 70](https://github.com/polyuni/finder/pull/70))
-- [ ] 6. Timetable
+- [x] 6. Timetable ([PR 71](https://github.com/polyuni/finder/pull/71))
 - [ ] 7. Day plan
 - [ ] 8. Languages
 - [ ] Morning summary at the top of NIGHT.md

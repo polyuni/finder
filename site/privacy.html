@@ -38,7 +38,7 @@ setLook();
       <li data-login hidden>You don’t need an account. No ads, no cookies.</li>
       <li data-nohits>Right now your visits aren’t counted. No analytics company is used.</li>
       <li data-hits hidden>Visits are counted: how often each page is opened per day, and what goes wrong. Only totals, nobody can be recognized in them, and no analytics company gets them. <a href="#visits">You can switch it off</a>.</li>
-      <li>Your settings, favorites and searches are kept on your device.</li>
+      <li>Your settings, favorites and searches are kept on your device. So is your timetable, if you open one: it is never sent.</li>
       <li>Your location is used on your device only. It is never saved or sent.</li>
       <li>A server keeps only what you sync with a code, the stars you give to dishes and study places, and what you report about a place, until the end of the day.</li>
       <li data-feedback hidden>A message you write in Settings is kept for 12 months at most. Only the person who runs this site can read it.</li>
@@ -58,6 +58,7 @@ setLook();
       <li><b>Reminders</b> When the tour and “Add the app to your phone” were shown, and when you were last here, so that they don’t keep coming back.</li>
       <li><b>Places you rated or reported</b> The stars you gave to study places, and what you reported today.</li>
       <li><b>A message that isn’t sent yet</b> What you typed in the form for messages, until it has arrived or you empty the form.</li>
+      <li><b>Timetable</b> Only if you open one, in Settings under Timetable: the lessons of your calendar file (course, lecturer, room, times, link), the courses you added by hand, and what you chose, such as your exercise times. The file itself isn’t kept. All of it stays in this browser: it is never sent, also not with a sync code, a message or the counted visits, and that page isn’t counted. “Delete my timetable” on that page deletes it.</li>
       <li><b>A random number</b> Made when you first rate or report something, so that each device counts once.</li>
       <li data-hits hidden><b>Counting visits</b> The day of your last visit, so that you count as one visitor on a day. And whether you switched the counting off.</li>
       <li><b>Sync</b> Only with a sync code: the code, your last 20 changes, and those still waiting to be sent. “Stop syncing on this device” in Settings deletes this part.</li>
@@ -72,6 +73,7 @@ setLook();
       <p><b>Settings</b> <code class="stored">theme</code> <code class="stored">uni</code> <code class="stored">examMode</code> <code class="stored">priceGroup</code> <code class="stored">showTrucks</code> <code class="stored">outside</code> <code class="stored">homeMode</code> <code class="stored">at</code> <code class="stored">geoOk</code> <code class="stored">snow</code> <code class="stored">weather</code> <code class="stored">seasons</code> <code class="stored">still</code> <code class="stored">trendWeekend</code></p>
       <p><b>Filters and searches</b> <code class="stored">spaceF</code> <code class="stored">roomF</code> <code class="stored">mensaHide</code> <code class="stored">sprof</code> <code class="stored">rprof</code> <code class="stored">mprof</code> <code class="stored">tprof</code> <code class="stored">ssort</code> <code class="stored">rsort</code> <code class="stored">msort</code> <code class="stored">mmv</code> <code class="stored">savedTab</code> <code class="stored">recent</code></p>
       <p><b>Reminders</b> <code class="stored">tour</code> <code class="stored">addApp</code></p>
+      <p><b>Timetable</b> <code class="stored">lessons</code></p>
       <p><b>Random number</b> <code class="stored">dev</code></p>
       <p><b>Places you rated or reported</b> <code class="stored">placeStars</code> <code class="stored">placeReports</code></p>
       <p><b>A message that isn’t sent yet</b> <code class="stored">feedback</code></p>
@@ -151,7 +153,7 @@ setLook();
       <h3>Counted visits</h3>
       <dl>
         <dt>What</dt><dd>Only totals per day: how often each page was opened, how many browsers were here, on a phone, tablet or computer, and whether it was the app on the home screen. Also errors in the code of this site, and which of its files couldn’t be loaded. Your browser sends this when you leave the site.</dd>
-        <dt>Not kept</dt><dd>Your IP address, your browser, a number of your device, the time, which place, room or dish you looked at, what you searched for, and which pages were opened by the same person. So nobody can be recognized.</dd>
+        <dt>Not kept</dt><dd>Your IP address, your browser, a number of your device, the time, whether you use the timetable, which place, room or dish you looked at, what you searched for, and which pages were opened by the same person. So nobody can be recognized.</dd>
         <dt>Who sees it</dt><dd>Only the person who runs this site.</dd>
         <dt>How long</dt><dd>400 days.</dd>
         <dt>Switch it off</dt><dd>In <a href="./#home">the site</a>: Settings, About, “Count my visits”. If your browser asks sites not to track you (“Do Not Track” or “Global Privacy Control”), it is off by itself. What was counted before can’t be taken out, because nothing says what was yours.</dd>

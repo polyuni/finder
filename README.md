@@ -107,6 +107,9 @@ site/                 index.html: the page with the header, the search, the icon
                       yet, sending), main.js (the popup)
                       js/login/: the login by email, switched off (LOGIN in js/service.js). data.js (what the device keeps, what the service is
                       asked), main.js (its part of Settings, Sync), login.css
+                      js/timetable/, timetable.css: the timetable (#timetable, opened in Settings), loaded only then. ics.js (reads a calendar file), rules.js
+                      (its repetitions), days.js, slots.js (weekly slots, an older and a newer file), data.js (what is kept in this browser, and what
+                      other pages may ask), week.js (what stands where), view.js, popup.js, texts.js (every text), main.js (the page)
                       js/hits/: counting visits. data.js (what may be said of an error or a request), main.js (collects, sends when the site is left)
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
@@ -356,6 +359,20 @@ Setup: the steps of [Place ratings and reports](#place-ratings-and-reports) with
 
 To switch it on: deploy `sync/worker.js` (see above; the same `FAVS` namespace), keep **Workers Logs** off in the Worker's settings (the addresses contain the tokens), try it with [test mode](docs/TESTING.md), then set `BUDDY = true`. Every arrival is one KV write of the free plan's 1,000 a day, which the favourites share.
 
+## Timetable
+
+Settings, Timetable opens a page of its own, `#timetable`; it isn't in the menu bar. Somebody opens a calendar file (.ics) there, chooses which exercise times they go to, and sees the week, on a phone one day at a time. **All of it stays in that browser** (localStorage, `lessons`): it is never sent, not with a sync code, a message or the counted visits. The page isn't counted either, and an error in its code is reported without its words, because the name of a course could be in them (`isPrivate` and `errorHit` in `site/js/hits/data.js`).
+
+- **ETH's file** (myStudies) has one event per lesson, a new UID each time, no time zone, and `Course (for some) (U) Lecturer` as the title: the type is the last (V), (U) or (P). The course number and the link are in the description. (G), (S), (K), (A), (R), (D) and (E) count too, but only when none of the three is there and the lesson has a course number.
+- **Other calendars** work as well: repetitions (daily to yearly, with their exceptions and changed single days), time zones, whole days. Times are shown as in Zurich. Lessons more than 400 days ago or 800 days ahead are left out.
+- **A slot** is the same course number, type, weekday, time and room (`slots.js`). The dates are the real ones, so a free week is free. Choices belong to a slot, so they survive a newer file. What moved is only recognized when exactly one slot of its kind is missing and one is new; otherwise it is "Gone" and "New".
+- **A broken file** changes nothing: also one that stops in the middle, is bigger than 5 MB, or repeats without an end. After a newer file, "Take it back" brings the older one back, until something else is changed.
+- **Every text of the file is somebody else's.** It is cut to a length, loses its control characters, and goes through `esc()` or `fill()`. Links are only http and https.
+- **Colors:** 8 pairs, `--tt1-bg`/`--tt1` to `--tt8-bg`/`--tt8` in `css/tokens.css`.
+- For other pages (the day plan) the top of `site/js/timetable/data.js` says what there is: `slotsKept()`, `lessonsOn(date)`, `setRoom(key, room)` and so on.
+
+Never put a real timetable into this public repository, also not in a test or a picture: `site/js/test/timetable-example.js` makes an invented one.
+
 ## Email login (off)
 
 Type an email address, get a code of 6 digits, type it: logged in, without a password. **It is switched off**, and two things must be on before anything of it shows: `LOGIN` in `site/js/service.js`, and the Worker (the secret `LOGIN_SECRET`, a sending service and the tables). While `LOGIN` is `false` nothing of it is loaded, shown or asked.
@@ -413,6 +430,7 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
 - **Location**: live location, or a home base for the walking times.
 - **Map**: falling snow, animations, weather effects, season effects.
+- **Timetable**: opens [its page](#timetable).
 - **Feedback**: the [form for messages](#feedback), only while the service takes them.
 - **Share** (a QR code) and **About** (the tour, the [privacy page](#privacy-page), credits, how old the data is, Update now).
 
@@ -440,6 +458,8 @@ node scripts/test_dashboard.mjs          # counting visits, the check of the sit
 node scripts/test_dashboard_browser.mjs  # a visit and the owner's page in the browser (needs Playwright and data)
 node scripts/test_login.mjs              # login by email: the sync service with a pretend sender, KV and D1, and the site's side of it on several devices
 node scripts/test_login_browser.mjs      # the login in the browser: switched off, and the whole way switched on (needs Playwright and data)
+node scripts/test_timetable.mjs          # the timetable: calendar files, slots, a newer file, what is kept
+node scripts/test_timetable_browser.mjs  # its page in the browser: phones and desktop, fingers, keyboard, harmful files, nothing is sent (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
 node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known

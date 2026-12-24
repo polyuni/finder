@@ -1,6 +1,7 @@
 // The form for feedback, requests and problems. app.js loads this when somebody opens it: in Settings, or by the link #feedback. Both are
 // there only once the service says that it takes messages (features() in js/service.js).
 // What is typed is kept on the device until it has arrived (data.js): after a failure, a closed popup or a new start it is still there.
+import { keepAbove } from "../../focus.js";
 import { cleanText, draft, dropDraft, keepDraft, KINDS, lengthOf, mistakes, MOST, sendMessage } from "./data.js";
 
 /* ---- Every text. {n}: a number, {page}: a page of the site, {email}: the address somebody typed ---- */
@@ -133,13 +134,7 @@ async function send(e) {
 }
 
 /* ---- The popup ---- */
-// With its keyboard open a phone shows less than the page knows of: the popup stays in the part that can be seen
-function fit(e) {
-  const seen = globalThis.visualViewport; if (!popup?.open || !seen || seen.scale > 1.01) return;
-  popup.style.setProperty("--seen", `${Math.round(seen.height)}px`); popup.style.setProperty("--from", `${Math.round(seen.offsetTop)}px`);
-  popup.classList.toggle("low", seen.height < 280); // a phone held sideways: no room for a title and a button that stay in place
-  const at = document.activeElement; if (e?.type === "resize" && at?.matches("#fbText, #fbEmail")) at.scrollIntoView({ block: "nearest" });
-}
+const fit = (e) => keepAbove(popup, e); // over a phone's keyboard
 function makePopup() {
   popup = Object.assign(document.createElement("dialog"), { className: "prefs scope", id: "fbPopup" }); popup.setAttribute("aria-labelledby", "fbTitle");
   // a click beside it closes it, but not when somebody marks text and lets go outside

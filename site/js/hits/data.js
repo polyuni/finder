@@ -9,6 +9,9 @@ const LOCAL = /^(localhost|127(\.\d+){3}|\[::1\]|)$/;
 export const isNoVisit = (nav = navigator, host = location.hostname) => LOCAL.test(host) || !!globalThis.testMode || nav.webdriver === true;
 
 /* ---- Visits ---- */
+// Pages that show what is only somebody's own: nobody else has to know that they are used
+const PRIVATE_PAGES = ["timetable", "dayplan"], PRIVATE_CODE = /\/js\/(timetable|dayplan)\//;
+export const isPrivate = (page) => PRIVATE_PAGES.includes(page);
 // By the size of the screen and whether it is made for fingers; what the browser says of itself isn't looked at
 export function deviceKind(width, height, touch) {
   if (!touch) return "desktop";
@@ -33,9 +36,10 @@ export function cleanMessage(message) {
 // null: not in our own code (an extension of the browser, for example), or only something that was stopped on purpose
 export function errorHit({ error, message, filename, lineno }, base) {
   const name = String(error?.name ?? "Error"); if (name === "AbortError") return null;
+  const isOwn = PRIVATE_CODE.test(`${error?.stack ?? ""} ${filename ?? ""}`); // the name of a course could be in it: only where it happened is said
   const at = placeIn(error?.stack ?? "", base) ?? placeIn(filename ? `${filename}:${lineno || 0}` : "", base);
   if (!at) return null;
-  return { t: "error", at, what: `${/^[A-Z][A-Za-z]{2,30}$/.test(name) ? name : "Error"}: ${cleanMessage(error?.message ?? message)}` };
+  return { t: "error", at, what: `${/^[A-Z][A-Za-z]{2,30}$/.test(name) ? name : "Error"}: ${isOwn ? "?" : cleanMessage(error?.message ?? message)}` };
 }
 
 /* ---- Failed requests: which of our files, or which part of the service. Never the address: a sync code can be in it ---- */

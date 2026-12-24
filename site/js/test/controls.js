@@ -7,6 +7,7 @@ import { SAMPLE_CODE } from "./network.js";
 import { FRIEND } from "./buddy.js";
 import { loginState } from "./login.js";
 import { examSessions } from "./data.js";
+import { askTimes, brokenFile, harmfulFile, newerFile, timetableAt } from "./timetable.js";
 import { effects, leaveOut, seasonEffects } from "./map.js";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -125,6 +126,13 @@ export const CONTROLS = [
   { id: "exam", label: "Exam mode", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: examMode, hint: "Real: as chosen in Settings. Automatic needs a day in an exam session, see Clock." },
   { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },
   { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: "reload", hint: "Everything stands still, unless Animations is on in Settings." },
+
+  { group: "Timetable" },
+  { id: "timetable", label: "Invented timetable", options: [["", "Real"], ["before", "Before the semester"], ["week", "In the semester, now a lesson"], ["free", "In the free week"], ["saturday", "A Saturday with a lesson"], ["ended", "After the semester"], ["none", "None yet"]], then: timetableAt, hint: "Opens an invented file on the page and sets the clock. Yours stays as it is." },
+  { fire: "ttask", label: "Which exercise times?", run: askTimes },
+  { fire: "ttnewer", label: "A newer file with changes", run: newerFile },
+  { fire: "ttbroken", label: "A broken file", run: brokenFile },
+  { fire: "ttharm", label: "A file that wants to do harm", run: harmfulFile },
 
   { group: "Add to phone" },
   { id: "addapp", label: "State", options: [["", "Real"], ["first", "First visit"], ["hour", "Dismissed 1 hour ago"], ["day", "1 day away"], ["installed", "Installed"], ["off", "Reminders switched off"]], then: addToPhone, hint: "Sets the state once, the app goes on from there. Only shown up to 760 px wide." },

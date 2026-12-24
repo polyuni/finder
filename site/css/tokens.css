@@ -3,7 +3,7 @@
    Every colored background has a paired text color:
    --accent/--on-accent, --selected/--on-selected, --tick/--on-tick, --link-bg/--link,
    --fav-bg/--fav, --fav/--on-fav, --here-bg/--here, --here/--on-here (a dish at one mensa only), --warn-bg/--warn, --danger-bg/--danger,
-   --h1..2/--on-h-lo, --h3..5/--on-h-hi. Each pair has a contrast of at least 4.5:1
+   --h1..2/--on-h-lo, --h3..5/--on-h-hi, --tt1-bg/--tt1 to --tt8-bg/--tt8 (the courses of the timetable). Each pair has a contrast of at least 4.5:1
    .tour[data-mode]: the guided tour from pictures, which shows a light map over a dark page */
 
 :root, .tour[data-mode=light] {
@@ -41,6 +41,15 @@
   --here-bg: #ebe6fb;
   --on-here: #fff;
   --star: #b97a00;
+  /* the courses of the timetable: green, blue, violet, pink, red, orange, yellow, turquoise */
+  --tt1: #14593a; --tt1-bg: #d9f0e1;
+  --tt2: #1f4a9c; --tt2-bg: #dbe7fb;
+  --tt3: #4c38ab; --tt3-bg: #e7e0fb;
+  --tt4: #99215a; --tt4-bg: #fbdfe9;
+  --tt5: #9b2a20; --tt5-bg: #fbdfda;
+  --tt6: #84440a; --tt6-bg: #fbe4cb;
+  --tt7: #635106; --tt7-bg: #f5ecb8;
+  --tt8: #0f5560; --tt8-bg: #d2eff1;
   --scrim: rgba(255, 255, 255, .86);
   --overlay: rgba(4, 7, 6, .55);
   --h1: #96cdaa;
@@ -102,6 +111,14 @@
   --here-bg: #2a2350;
   --on-here: #1b1540;
   --star: #ffc24a;
+  --tt1: #97dbb1; --tt1-bg: #1b3a2a;
+  --tt2: #a3c7ff; --tt2-bg: #1b2f52;
+  --tt3: #c9bbff; --tt3-bg: #30285c;
+  --tt4: #ffa3c5; --tt4-bg: #4a2035;
+  --tt5: #ffaea3; --tt5-bg: #4a231e;
+  --tt6: #fbc27c; --tt6-bg: #47300f;
+  --tt7: #ecd968; --tt7-bg: #3d3810;
+  --tt8: #8bdde6; --tt8-bg: #113a40;
   --scrim: rgba(14, 19, 17, .72);
   --overlay: rgba(4, 7, 6, .55);
   --h1: #23593d;

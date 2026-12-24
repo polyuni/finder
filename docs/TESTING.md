@@ -135,6 +135,16 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "You were logged out" | logged out everywhere, the account deleted, or 12 months over | Email login: Logged out elsewhere |
 | "The service doesn't answer" after typing a code | no connection | Email login: Can't be reached |
 | The parts about the login on the privacy page (`privacy.html`) | the login is switched on | Email login: On, then open the page |
+| Timetable (Settings, Timetable): "Your first lesson is on Monday 22 February", its week opens by itself | today is before the first lesson | Invented timetable: Before the semester |
+| The line for now, what is over steps back; two lessons side by side | a lesson is on right now | Invented timetable: In the semester, now a lesson |
+| "No lessons this week", "Next lessons: 5 Apr" | a week without a lesson | Invented timetable: In the free week |
+| Saturday gets a column; on a weekend without lessons the next week opens | a lesson on Saturday; Saturday or Sunday | Invented timetable: A Saturday with a lesson; then Clock: the day after |
+| "Your last lesson was on Friday 4 June" | after the last lesson | Invented timetable: After the semester |
+| "Bring your timetable" | nothing opened yet | Invented timetable: None yet |
+| "Which exercise times do you go to?" | the first file, or new times in a newer one | Timetable: Which exercise times? |
+| "What is new in this file": other dates, room, time, new, gone; "Take it back" | a newer file | Timetable: A newer file with changes |
+| "This file isn’t complete" | a file that stops in the middle | Timetable: A broken file |
+| Tags, scripts and bad links in a file are only text | somebody else's file | Timetable: A file that wants to do harm |
 | Study buddy (switched off, `BUDDY` in `site/buddy.js`): "Kim is at CAB or LFW" on Home and Study places, a violet label on the map | a friend's link was opened | Study buddy: On, a friend is at a library |
 | "Kim isn't at a library right now" | the friend is away or has paused | Study buddy: On, the friend has paused |
 | Settings, Study buddy: create a link, "I'm here now", pause, new link, erase; the page for the phone (`buddy-setup.html`) with its test button | your own link | Study buddy: On |
@@ -170,6 +180,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - The photos kept on the device (`sw.js`) follow the real month, whatever the clock here says. To see them load as on a first visit: "Delete everything on this device" on the privacy page.
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
 - Reports of other people that come in while the page is open: the numbers only change by what you tap yourself.
+- Your own timetable at another time: open its file in test mode and set the clock. It is kept under `test:…` and gone after **Reset everything**.
 - A real email with a code, and that the phone offers the code above the keyboard: test mode sends nothing.
 - The study buddy's automations on a real phone, and a link on another device: here everything is answered on this one.
 - An open Settings or details window covers the panel, and so does the guided tour: close it first.
@@ -232,7 +243,7 @@ node scripts/check_paths.mjs            # all campuses, about 20 seconds; VERBOS
 The reminder "Test mode still included: remove before release" in the footer and the menu goes away with it.
 
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
-2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
+2. Move `site/js/test/timetable-example.js` to `scripts/` and change its address in `scripts/test_timetable.mjs` and `scripts/test_timetable_browser.mjs`. Delete `site/js/test/`, `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`. In `tourPictures` leave only `isIOS() && smallMap()`.
 5. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/js/service.js`: change `(globalThis.testMode?.login() ?? LOGIN)` to `LOGIN`, drop the comment behind it, and delete the lines with `testMode` in `scripts/test_login.mjs` (`theSwitch`). `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.

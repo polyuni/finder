@@ -24,6 +24,15 @@ export function keepFocus(root, draw) {
   return done;
 }
 
+// With its keyboard open a phone shows less than the page knows of: a popup stays in the part that can be seen (--seen, --from in style.css).
+// For every "resize" and "scroll" of visualViewport, and when it opens
+export function keepAbove(popup, event) {
+  const seen = globalThis.visualViewport; if (!popup?.open || !seen || seen.scale > 1.01) return;
+  popup.style.setProperty("--seen", `${Math.round(seen.height)}px`); popup.style.setProperty("--from", `${Math.round(seen.offsetTop)}px`);
+  popup.classList.toggle("low", seen.height < 280); // a phone held sideways: no room for a title and a button that stay in place
+  const at = document.activeElement; if (event?.type === "resize" && at?.matches("textarea, input") && popup.contains(at)) at.scrollIntoView({ block: "nearest" });
+}
+
 // Tab in a popup: after the last button comes the first one, and the other way round
 export function stayInside(box, event) {
   const all = reachable(box), at = document.activeElement;

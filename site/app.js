@@ -2544,7 +2544,7 @@ const TABS = [
 const HEAD = {
   home: "Find your spot on campus", study: "Find a place to study", rooms: "Find a free classroom",
   mensa: () => `What’s for ${S.meal === "dinner" ? "dinner" : "lunch"} ${dayWord(S.md)}`,
-  map: "Campus map", trends: "Know when it’s quiet", predict: "What’s likely today", lab: "Try new ideas", saved: "Saved"
+  map: "Campus map", trends: "Know when it’s quiet", predict: "What’s likely today", lab: "Try new ideas", saved: "Saved", timetable: "Your timetable"
 };
 const sub = () => {
   const places = D.spaces.filter(ofUni), live = places.filter((s) => TEST.live(s) && !closedAt(s, T0(), todayIso())),
@@ -2578,6 +2578,7 @@ const sub = () => {
     predict: "From the counts of the past weeks and the bookings.",
     lab: "New ways to pick days and places, next to the current ones.",
     saved: "Your hearts, on every device you sync.",
+    timetable: "Kept only in this browser.",
     map: ""
   }[S.tab];
 };
@@ -2587,7 +2588,7 @@ const pill = () => {
   p.style.opacity = a ? 1 : 0;
   if (a) { p.style.width = `${a.offsetWidth}px`; p.style.transform = `translateX(${a.offsetLeft}px)`; }
 };
-const PICS = { home: "home", study: "study", rooms: "rooms", mensa: "mensa", trends: "study", predict: "home", lab: "rooms", saved: "home" };
+const PICS = { home: "home", study: "study", rooms: "rooms", mensa: "mensa", trends: "study", predict: "home", lab: "rooms", saved: "home", timetable: "rooms" };
 const pics = $("#pics"); pics.innerHTML = Object.keys(PICS).map((k) => `<img data-pic="${k}" alt="">`).join("");
 const heroPic = (name) => `img/h/${name}-s.webp`;
 const loadPic = (k) => { const im = $(`[data-pic="${k}"]`); if (im && !im.src) im.src = heroPic(PICS[k]); };
@@ -2664,7 +2665,7 @@ const show = (tab) => {
   pill();
   badge();
   const map = tab === "map", hero = $("#hero"), lead = $(".lead");
-  document.body.classList.toggle("mapon", map);
+  document.body.classList.toggle("mapon", map); document.body.classList.toggle("ttpage", tab === "timetable");
   window.setLook();
   hero.hidden = map;
   $("#foot").hidden = map;
@@ -2683,7 +2684,7 @@ const read = () => {
   if (!META.loaded) return;
   if (location.hash === "#feedback") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); feedbackLink(); return; }
   if (location.hash === "#tour") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); ACT.tour(); return; }
-  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$|^map-out-(\d+)$/);
+  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved|timetable)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$|^map-out-(\d+)$/);
   if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms", truck: "mensa" }[m[2]]); if (openSheet(m[2], m[3])) return; }
   if (m?.[6]) { sheetClose(); if (S.tab === "map" && openSheet("out", m[6])) return; }
   if (sheet.open) sheet.close();
@@ -2797,7 +2798,7 @@ const legiAgain = () => $$("[data-legi]").forEach((e) => keepFocus(e.parentEleme
 const aboutHtml = () => `<div class="about">${[...$$("#foot p")].filter((p) => /credit|Data:|roominfo/i.test(p.textContent)).map((p) => `<p>${p.innerHTML}</p>`).join("")}${feedbackOn() ? '<p>Questions, or something you want deleted? <a href="#feedback">Write a message</a>.</p>' : ""}</div>`;
 const PPAGES = [
   ["sync", "Sync", "refresh"], ["buddy", "Study buddy", "group"], ["look", "Appearance", "sun"], ["loc", "Location", "pin"],
-  ["map", "Map", "map"], ["share", "Share", "go"], ["feedback", "Feedback", "msg"], ["about", "About", "spark"]
+  ["map", "Map", "map"], ["timetable", "Timetable", "cal"], ["share", "Share", "go"], ["feedback", "Feedback", "msg"], ["about", "About", "spark"]
 ];
 const hasPpage = (k) => (k !== "sync" || !!sync.SYNC_URL) && (k !== "buddy" || !!buddy) && (k !== "feedback" || feedbackOn());
 const srow = (i, tone, t, right = "", act = "", sub = "") => `<${act ? `button type="button" data-act="${act}"` : "div"} class="srow"><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</${act ? "button" : "div"}>`;
@@ -2818,6 +2819,7 @@ const prefsHtml = () => {
   ${smallMap() ? sec("app", "Phone app", appRows()) : ""}
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
   ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="seasons" aria-checked="${!!S.seasons}"><span class="sic gr">${ic("leaf")}</span><span class="st"><b>Season effects</b><small>Blossom, autumn leaves and winter on the map</small></span><i class="sw2"></i></button></div>`)}</form>
+  ${sec("timetable", "Timetable", `<div class="scard">${tableRow()}</div>`)}
   ${syncHtml()}${buddy ? buddy.panel() : ""}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
   ${feedbackOn() ? sec("feedback", "Feedback", `<div class="scard">${feedbackRow()}</div>`) : ""}
@@ -3275,6 +3277,7 @@ document.addEventListener("error", (e) => {
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
 const quiet = () => { if (paused) { dropped = true; return; } badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
   if (S.tab === "map") return keepFocus(main, mapTime);
+  if (S.tab === "timetable") return timetable?.tick();
   if (["home", "saved", "predict", "lab"].includes(S.tab)) { if (drawn.get(main) !== V[S.tab]()) render(); else if (S.tab === "home") bandPaint(false); }
   else if (S.tab === "study" && !!$(".pgn") !== examOn()) render("-"); // a new day began or ended exam mode
   else if (!$("#res") || drawn.get($("#res")) !== R[S.tab]()) fill();
@@ -3374,7 +3377,7 @@ const useLogin = async () => {
 let messageForm = null, serviceSaid = false, linkWaits = false; // serviceSaid: it has answered, or can't be reached
 const feedbackOn = () => !!features().feedback;
 const feedbackRow = () => srow("msg", "vi", "Write a message", ic("go"), "feedback", store.get("feedback", null) ? "You have one that isn’t sent yet" : "Feedback, a request or a problem");
-const pageName = (tab) => ({ predict: "Prediction", saved: "Saved" })[tab] || TABS.find(([k]) => k === tab)?.[2] || "Home";
+const pageName = (tab) => ({ predict: "Prediction", saved: "Saved", timetable: "Timetable" })[tab] || TABS.find(([k]) => k === tab)?.[2] || "Home";
 const feedbackUi = {
   esc, ic, toast: (t) => toast(t), changed: () => reprefs(),
   page: () => ({ id: S.tab, name: pageName(S.tab), phone: smallMap() }),
@@ -3395,6 +3398,28 @@ const serviceAnswered = (hadForm) => {
   if (feedbackOn() !== hadForm && !typing()) reprefs();
   if (linkWaits) feedbackLink();
 };
+
+/* ---- Timetable (js/timetable/): a page of its own behind Settings, loaded when it is opened. It is only in this browser: nothing of it is
+   synced, sent or counted ---- */
+let timetable = null, tableWait = null, tableFailed = false;
+const tableRow = () => srow("cal", "gr", "Your timetable", ic("go"), "timetable", store.get("lessons", null) ? "Your lessons, day by day" : "Open your .ics file. It stays in this browser");
+// "HG E 3" → the addresses of the room, its building and the building on the map, "" for what the site doesn't know
+const roomAt = (text) => {
+  const same = (t) => t.toUpperCase().replace(/[\s-]+/g, " ").trim(), wanted = same(text), room = D.rooms.find((r) => same(r.title) === wanted), b = wanted.split(" ")[0];
+  return { href: room ? `#room-${room.i}` : "", building: D.b[b] ? `#bld-${b}` : "", map: D.b[b] ? `#map-rooms-${b}` : "" };
+};
+const tableUi = {
+  toast: (t) => toast(t), say: (t) => { $("#say").textContent = t; }, isPhone: smallMap, isStill: () => S.still || lessMotion(),
+  roomAt, roomNames: () => D.rooms.map((r) => r.title),
+};
+const wantTable = () => tableWait ??= import("./js/timetable/main.js").then((m) => m.start(tableUi)).then((part) => { timetable = part; Object.assign(ACT, part.actions); })
+  .catch((e) => { tableWait = null; tableFailed = true; console.warn(e); }).then(() => { if (S.tab === "timetable") render(); });
+V.timetable = () => {
+  if (timetable) return timetable.html();
+  if (!tableFailed) wantTable();
+  return `<div class="wrap view"><div class="none-yet"><p>${tableFailed ? "The timetable couldn’t be loaded. Check your connection." : "Loading…"}</p>${tableFailed ? `<button class="btn main" type="button" data-act="timetable">Try again</button>` : ""}</div></div>`;
+};
+ACT.timetable = () => { if (prefs.open) prefs.close(); tableFailed = false; if (S.tab === "timetable") render(); else go("#timetable"); };
 
 /* ---- "Outside" on the map: velo parking, fountains, shared bikes (js/outdoor/). Loaded only once somebody taps the button or has left
    a switch on: until then this is all there is of it. What it gets here is all it knows of the map ---- */
