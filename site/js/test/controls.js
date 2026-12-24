@@ -102,6 +102,7 @@ export const CONTROLS = [
   { id: "examhours", label: "Exam hours", options: [["", "Real"], ["longer", "Some places open longer"], ["none", "None"]], then: "data", hint: "Shown unless exam mode is off." },
   { id: "closing", label: "Closing", options: [["", "Real"], ["50", "In 50 min"], ["10", "In 10 min"], ["closed", "Just closed"]], then: "data", hint: "Study places, mensas and food trucks. For the mensas set the clock to Weekday noon." },
   { id: "ratings", label: "Everyone’s ratings", options: [["", "Real"], ["none", "None"], ["some", "Every dish rated"]], then: "reload" },
+  { id: "said", label: "Place ratings and reports", options: [["", "Real"], ["none", "None yet"], ["rated", "Every place rated"], ["one", "1 report (not shown yet)"], ["closed", "3 reported: closed"], ["full", "4 reported: full"], ["broken", "Reported: Wi-Fi, power, noise, other"], ["locked", "3 reported: room locked"], ["fails", "Sending fails"], ["many", "Limit reached"], ["off", "Service without it"]], then: "reload", hint: "Study places and classrooms, on their cards and in their popups. Only while they show today: set the clock to a weekday." },
 
   { group: "3D map" },
   { id: "weather", label: "Weather", options: [["", "Real"], ["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Light rain"], ["heavy_rain", "Heavy rain"], ["snow", "Snow"], ["fog", "Possible fog"], ["stale", "Older than 30 minutes"], ["missing", "Missing"]], then: "data", hint: "On the map, for now only: not with another time picked." },

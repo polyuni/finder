@@ -4,6 +4,7 @@ import { fake, now, raw, appGet } from "./state.js";
 import { fakeFile, covers } from "./data.js";
 import { buddyAnswer } from "./buddy.js";
 import { fakesOutside, outsideAnswer } from "./outside.js";
+import { placesAnswer, placesFor } from "./places.js";
 
 const fetchReal = window.fetch.bind(window);
 const json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { "Content-Type": "application/json" } });
@@ -28,6 +29,11 @@ async function favs(code, history, method, input, init) {
 }
 async function ratings(method, input, init) {
   if (method !== "GET") return json({ error: "test mode: not sent" }, 503);
+  if (!fake("said")) return dishRatings(input, init);
+  const { ratings: dishes = {} } = await dishRatings(input, init).then((res) => res.json()).catch(() => ({}));
+  return json({ ratings: dishes, ...await placesFor(fetchReal) });
+}
+async function dishRatings(input, init) {
   if (fake("ratings") === "none") return json({ ratings: {} });
   if (fake("ratings") !== "some") return fetchReal(input, init);
   const { dishes = [] } = await (await fetchReal("data/menus.json")).json();
@@ -43,7 +49,7 @@ export function fakeNetwork() {
       return file && method === "GET" ? dataFile(file, input, init) : fetchReal(input, init);
     }
     const sync = url.pathname.match(/^\/favs\/([\w-]+)(\/history)?$/);
-    if ((sync || url.pathname === "/ratings") && fake("sync") === "down") down();
+    if ((sync || /^\/(ratings|places)/.test(url.pathname)) && fake("sync") === "down") down();
     if (url.pathname.startsWith("/buddy/")) {
       if (fake("sync") === "down") down();
       const [status, answer] = buddyAnswer(url, method, init.body);
@@ -51,6 +57,10 @@ export function fakeNetwork() {
     }
     if (sync) return favs(sync[1], !!sync[2], method, input, init);
     if (url.pathname === "/ratings") return ratings(method, input, init);
+    if (url.pathname.startsWith("/places") && (fake("said") || method !== "GET")) {
+      const [status, answer] = await placesAnswer(method, init.body, fetchReal);
+      return json(answer, status);
+    }
     return method === "GET" ? fetchReal(input, init) : json({ error: "test mode: not sent" }, 503);
   };
 }
