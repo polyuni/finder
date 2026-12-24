@@ -31,6 +31,7 @@ export const dayNumber = (date) => +date.slice(8);
 export const monthLong = (date) => say(date, { day: "numeric", month: "long" });
 // "22 to 26 February 2027", "29 March to 2 April 2027". Other languages have rules of their own for it
 export function weekSpan(from, to) {
+  if (lang === "zh") return fill(TEXT.week, { from: dayFull(from), to: from.slice(0, 7) === to.slice(0, 7) ? `${dayNumber(to)}日` : monthLong(to) }); // 2027年2月22日至26日
   if (lang !== "en") return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).formatRange(dayOf(from) * 864e5, dayOf(to) * 864e5);
   return fill(TEXT.week, { from: from.slice(0, 7) === to.slice(0, 7) ? dayNumber(from) : monthLong(from), to: dayFull(to) });
 }

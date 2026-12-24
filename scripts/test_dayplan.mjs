@@ -151,6 +151,8 @@ const kinds = ({ steps }) => steps.map((s) => s.kind).join(" "), only = (plan, k
     return { ...own, raw: () => raw };
   };
   const of = (more, date = DATE) => worldOf(date, site(more)), spans = (more, one = {}) => of({ places: () => [space(1, one)], ...more }).places[0];
+  // a room whose building isn't on the site's list, or while that list is missing: nobody knows the way
+  assert.deepEqual([of({}).buildingOf("HG E 3"), of({ hasBuilding: () => false }).buildingOf("HG E 3"), of({}).buildingOf("Room 5")], ["HG", "", ""]);
   // hours: usual ones, none, unknown, day and night, closed by a line, closed by the feed today only, and without the meal times of a mensa
   assert.deepEqual(spans({}).spans, [[480, 1200]]); assert.deepEqual(spans({ hoursOf: () => null }).spans, []); assert.deepEqual([spans({ hoursOf: () => undefined }).hoursKnown, spans({}).hoursKnown], [false, true]); assert.deepEqual(spans({}, { n: true }).spans, [[0, 1440]]);
   assert.deepEqual(spans({ placeClosure: () => ({ to: DATE }) }).spans, []); assert.deepEqual(spans({}, { closed: true }).spans, []); assert.equal(of({ places: () => [space(1, { closed: true })] }, "2027-04-14").places[0].spans.length, 1, "closed right now says nothing about tomorrow");

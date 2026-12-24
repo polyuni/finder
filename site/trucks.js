@@ -3,7 +3,7 @@
 // The plan goes on through the holidays. What isn't true of it is marked in the file ("off", "unsure", see
 // scripts/truck_season.py); closures come on top here, as for everything else.
 // Hearts: "truck:<id>" in the saved places ("favs"), so they are synced with them.
-import { dateText, t as tx } from "./js/i18n.js";
+import { sentences, dateText, t as tx } from "./js/i18n.js";
 import { esc, ic, iso } from "./logic.js";
 import { DIET, KIND, TAG_LABEL, hideWords, tri } from "./mensa.js";
 
@@ -190,7 +190,7 @@ export function sectionHtml(as, word) {
   if (!there && !notes[0]?.isNone) notes.unshift({ text: noneText(ft, date, word) });
   const html = !there ? "" : as === "cards" ? `<div class="grid dgrid">${list.map(card).join("")}</div>`
     : `<section class="mbox on"><ul class="drows">${list.map((v) => row(v)).join("")}</ul></section>`;
-  return `<div class="head sec0" id="trucks"><h2>${tx("trucks.title", { when: word })}</h2>${notes.length ? `<p>${esc(notes.map(({ text }) => text).join(" "))}</p>` : ""}</div>${html}`;
+  return `<div class="head sec0" id="trucks"><h2>${tx("trucks.title", { when: word })}</h2>${notes.length ? `<p>${esc(sentences(...notes.map(({ text }) => text)))}</p>` : ""}</div>${html}`;
 }
 
 /* ---- Saved ---- */
