@@ -22,7 +22,7 @@ const dateOf = () => page.date || table.dayFrom(ui.today()) || ui.today();
 function withNames(steps, world) {
   let from = "";
   return steps.map((step, i) => {
-    const lesson = steps.slice(i + 1).find((s) => s.kind === "lesson"), room = lesson?.lessons.find((l) => world.buildingOf(l.room))?.room ?? "", after = steps.slice(i + 1).find((s) => s.kind !== "way");
+    const lesson = steps.slice(i + 1).find((s) => s.kind === "lesson"), room = lesson?.lessons.find((l) => world.buildingOf(l.room))?.room ?? "", after = steps.slice(i + 1).find((s) => s.kind !== "way" && (s.kind !== "lunch" || s.picks.length)); // without a place for lunch: on to the lesson
     const next = after?.kind === "lesson" ? { name: room, b: world.buildingOf(room) } : step.kind === "study" && after?.kind === "lunch" ? { name: after.picks[0].place.name, b: after.picks[0].place.b } : null;
     const mine = { ...step, from: step.from ?? step.guess?.b ?? from, next: next?.b ? next : null, isLeaving: !!after && after.kind !== "study", nextRoom: room && world.buildingOf(room) === step.to ? room : step.to };
     from = step.kind === "lesson" ? step.lessons.map((l) => world.buildingOf(l.room)).filter(Boolean).at(-1) ?? from : step.picks?.[0]?.place.b ?? step.to ?? from;
