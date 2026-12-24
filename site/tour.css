@@ -137,9 +137,18 @@
 .tour .t-modal :is(.t-go, .t-full) { width: 100%; height: 52px; font-size: 17px; }
 .tour .t-modal .t-full { margin-top: 10px; background: var(--t-btn); }
 .tour .t-modal .t-no { margin-top: 6px; background: none; color: var(--t-soft); }
+/* the language, at the top right */
+.t-lang { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; padding-left: 8px; border-radius: var(--radius-sm); color: var(--t-soft); }
+.t-lang:hover { background: var(--t-btn); }
+.t-lang > .i { width: 18px; height: 18px; }
+.t-lang .psel { max-width: none; }
+.t-lang select { appearance: none; height: 44px; padding: 0 28px 0 6px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; font-weight: 700; text-align-last: right; cursor: pointer; field-sizing: content; }
+.t-lang .psel .i { right: 8px; top: 14px; }
+.t-keys .t-lang select:focus-visible { border-radius: var(--radius-sm); outline-offset: -2px; }
 /* a low window, e.g. a phone held sideways: only what is needed */
 @media (max-height: 520px) {
   .tour .t-modal { padding-top: 22px; padding-bottom: 12px; }
+  .tour .t-modal:has(.t-lang) { padding-top: 50px; }
   .t-modal > svg, .t-modal ul { display: none; }
   .tour .t-modal h2 { margin-top: 0; }
 }
@@ -173,7 +182,7 @@ html.tour-on :is(.li > .in, .li, .meter i, .me, .mload) { transition: none !impo
 html.tour-on :is(.chip.onp, .badge, .mtime, .mtop .subs, .glass) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } /* blurred again with each picture while the page scrolls */
 html.tour-on #bsback { background: none !important; }
 html.tour-on #sheet::backdrop { background: none !important; }
-html.tour-on .toast { display: none; }
+html.tour-on body > .toast { display: none; }
 html.tour-shows .addstrip { display: none !important; } /* "Add the app to your phone" waits; the banner on Home isn't drawn either */
 html.tour-shows body { --addstrip: 0px !important; }
 html.tour-mate #pins .me { visibility: hidden; }

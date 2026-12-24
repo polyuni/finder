@@ -323,18 +323,19 @@ Branch `tour-motion-language`, one pull request at the end. "Continue" means: re
 
 **Done**
 - Part 1: on desktops he walks at 900 px per second in the two map steps (`walkSpeedMap` in `V`, `site/tour.js`). Compared with the old tour, step by step: only these walks changed.
+- Part 2: the language at the top right of the welcome card. After a change the page loads again and the card is there at once, also when the tour came by itself. The language is really kept, everything else of the tour isn't.
 
 **Open**
-- Part 2: the language on the welcome card
 - Part 3: which tour runs, and the box on the welcome card
 - Part 4: the Reduce Motion tour
 - Part 5: texts in all languages
 - Test mode, README, docs/TESTING.md, tests, pictures in docs/tour-motion, pull request
 
-**Next step:** part 2.
+**Next step:** part 3.
 
 **Assumptions**
 - Where he walks faster, his steps get longer instead of quicker (75 px instead of 58), so that it still looks like walking.
+- After a change of the language the card is there without its entrance: it was open already.
 
 # Open points
 

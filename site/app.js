@@ -17,7 +17,7 @@ import { askService, features, learnFeatures, loginOn } from "./js/service.js";
 import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
-import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
+import { cardAgain, comeAgain, firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 import { startBuddy } from "./buddy.js";
 import { keepFocus, moveInMenu, stayInside, trace } from "./focus.js";
 import { asItWas, fetchPhotos, loadAhead, openWay, photosIn, smaller, startPhotos, thrifty } from "./photos.js";
@@ -25,11 +25,11 @@ import { asItWas, fetchPhotos, loadAhead, openWay, photosIn, smaller, startPhoto
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
 // store.trial: what is set while the tour shows how things work. It is never kept, and gone when the tour ends. Meanwhile the pages
-// are as a new visitor sees them: only the look and Animations stay as they were set
+// are as a new visitor sees them: only the look and Animations stay as they were set. The language is no trial, it is always kept
 const store = {
   trial: null,
   get(k, d) { if (store.trial && !["theme", "still"].includes(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { if (store.trial) { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
+  set(k, v) { if (store.trial && k !== "lang") { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
 };
 startCounting({ page: () => S.tab, busy: () => !!store.trial }); // js/hits/: which pages are opened and what goes wrong, not in the tour
 const $ = (q, el = document) => el.querySelector(q);
@@ -2816,13 +2816,15 @@ const remindRow = () => `<button type="button" class="srow" role="switch" data-a
 const appRows = () => `<div class="scard">${srow("phone", "gr", tx("settings.addApp"), ic("go"), "addhow")}${addApp.inApp() ? "" : remindRow()}</div>`;
 /* ---- The language (js/i18n.js), in Settings and in the menu: only those that are complete. The page loads again in the other one ---- */
 const languages = () => Object.entries(LANGUAGES).filter(([k]) => READY.includes(k) || k === lang);
-const languageRow = () => languages().length < 2 ? "" : `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${psel("lang", opt(languages(), lang))}</label>`;
-async function speak(language) {
-  if (language === lang || !LANGUAGES[language]) return;
+const languageSelect = () => languages().length < 2 ? "" : psel("lang", opt(languages(), lang));
+const languageRow = () => languageSelect() && `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${languageSelect()}</label>`;
+// say: shows a message, leave: what is left to do before the page loads again. False if it stays in the old language
+async function speak(language, { say = toast, leave = () => {} } = {}) {
+  if (language === lang || !LANGUAGES[language]) return false;
   // its file first: without a connection the page would come back empty
   const there = await fetch(`i18n/${language}.json${window.pickedWords?.stamp ?? ""}`).then((res) => res.ok, () => false);
-  if (!there) { toast(tx("common.checkConnection")); if (prefs.open) reprefs(); return; }
-  store.set("lang", language); location.reload();
+  if (!there) { say(tx("common.checkConnection")); if (prefs.open) reprefs(); return false; }
+  store.set("lang", language); leave(); location.reload(); return true;
 }
 const prefsHtml = () => {
   const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))),
@@ -3600,6 +3602,8 @@ const tourUi = {
     const mine = warming = warmMap().catch((e) => { console.warn(e); return false; }).then((done) => { if (!done && warming === mine) warming = null; });
   },
   started: tourStarted,
+  // The language on the welcome card. again(card): the card comes back once the page is loaded in the new one
+  languageSelect, speak, again: comeAgain,
   still: () => S.still || lessMotion(),
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
   redraw() { tourShows(); showWhen(); },
@@ -3617,10 +3621,11 @@ const tourUi = {
     if (S.tab === "mensa") render("-");
   },
 };
-const openTour = async () => {
+// again: the welcome card as it was before the page loaded in another language. Then it was already counted
+const openTour = async (again) => {
   if (prefs.open) prefs.close();
-  tourUi.shut(); addApp.later(); tourShown();
-  try { await (await import("./tour.js")).startTour(tourUi); } catch (e) {
+  tourUi.shut(); addApp.later(); if (!again) tourShown();
+  try { await (await import("./tour.js")).startTour(tourUi, again); } catch (e) {
     tourUndo?.({}); console.warn(e); toast(tx("tour.failed"));
   }
 };
@@ -3663,6 +3668,7 @@ const mapFirst = () => {
   loadMap3(LAND[campus]).catch(() => { /* the map says so itself */ });
 };
 (async () => {
+  const again = cardAgain();
   mapFirst(); openWay(photoServers()); startPhotos();
   await load();
   index();
@@ -3673,6 +3679,7 @@ const mapFirst = () => {
   badge();
   stale();
   read();
+  if (again) openTour(again);
   visitTour();
   addApp.start();
   useBuddy().catch((e) => console.warn(e));

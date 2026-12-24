@@ -24,3 +24,10 @@ export const isTourDue = () => tourDue(state());
 // Its first card is shown (closed without an answer, that counts as "Skip" too); it was started
 export const tourShown = () => counting((s) => ({ ...s, asked: s.asked + 1 }));
 export const tourStarted = () => keep({ done: true });
+
+// The language was changed on the welcome card: the page loads again, and the card is to be there again. Only this once, so it is
+// forgotten as soon as it is read. card: what was set on it
+export const comeAgain = (card) => { try { sessionStorage.setItem("tour", JSON.stringify(card)); } catch { /* then the tour has to be opened again by hand */ } };
+export const cardAgain = () => {
+  try { const card = JSON.parse(sessionStorage.getItem("tour")); sessionStorage.removeItem("tour"); return card; } catch { return null; }
+};

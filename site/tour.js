@@ -4,7 +4,8 @@
 // hands over what it may use of the app (ui, see startTour). When it comes by itself: tour-due.js. Its look: tour.css.
 // The figure, the way everything moves and all numbers were tuned by hand in a clickable reference: keep them.
 
-import { t as tx } from "./js/i18n.js";
+import { lang, t as tx } from "./js/i18n.js";
+import { languageHtml } from "./js/tour/welcome.js";
 
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
 const V = {
@@ -1081,6 +1082,16 @@ class Stage {
     }
     this.ui.shut();
   }
+  // A short message over everything of the tour. The site's own one is under it
+  say(text) {
+    const e = el("div", "toast", this.root);
+    e.setAttribute("role", "alert");
+    e.textContent = text;
+    void e.offsetWidth;
+    e.classList.add("on");
+    setTimeout(() => e.classList.remove("on"), 2200);
+    setTimeout(() => e.remove(), 2700);
+  }
   // The site's own dialog opens on top of everything: the tour goes over it again in the same moment
   raise() {
     if ($$("dialog[open]").every((d) => d === this.dlg)) return;
@@ -1405,7 +1416,7 @@ class Stage {
       ? `<svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="32" fill="var(--selected)"/><path d="m21 33 8 8 15-17" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>
       <h2 id="tour-h">${tx("tour.ready")}</h2><p id="tour-t">${tx("tour.readyText")}</p><button type="button" class="t-go" data-a="find">${tx("head.study")}</button>
       ${route === quick && more ? `<button type="button" class="t-full" data-a="rest">${tx("tour.others", { n: more })}</button>` : ""}<button type="button" class="t-no" data-a="start">${tx("tour.restart")}</button>`
-      : `<svg aria-hidden="true" width="64" height="64" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="var(--accent)"/><g class="t-lens" transform="translate(1 1)"><circle cx="19" cy="19" r="11" stroke-width="3.5"/><path d="M28.1 28.2 37.5 37.2" stroke-width="6"/></g></svg>
+      : `${languageHtml(this.app.languageSelect())}<svg aria-hidden="true" width="64" height="64" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="var(--accent)"/><g class="t-lens" transform="translate(1 1)"><circle cx="19" cy="19" r="11" stroke-width="3.5"/><path d="M28.1 28.2 37.5 37.2" stroke-width="6"/></g></svg>
       <h2 id="tour-h">${tx("tour.welcome")}</h2><p id="tour-t">${tx("tour.welcomeText")}</p>
       <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}${tx("tour.seat")}</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}${tx("tour.lunch")}</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}${tx("tour.way")}</li></ul>
       ${quick.length ? `<button type="button" class="t-go" data-a="quick">${tx("tour.quick", { n: quick.length })}</button>` : ""}<button type="button" class="t-full" data-a="start">${tx("tour.full", { n: full.length })}</button><button type="button" class="t-no" data-a="done">${tx("tour.skip")}</button>`;
@@ -1414,7 +1425,7 @@ class Stage {
       m.style.left = `${(this.W0 - m.offsetWidth) / 2}px`;
       m.style.top = `${(this.H0 - h) / 2}px`;
     }
-    $("[data-a]", m).focus({ preventScroll: true });
+    $("[data-a]", m).focus({ preventScroll: true }); // the first button: the tour itself, not the language
     if (end) {
       this.glide($("path", m), { strokeDashoffset: [1, 0] }, 460, OUT, 300);
       // The party begins once the page behind it is drawn
@@ -1742,11 +1753,13 @@ const css = () =>
    begin() the pages as a new visitor sees them, always with the same content (it gives back a function that puts everything back), redraw(), show(page),
    open(link), shut() every popup, panel(up) and unpick() on the map, clean() the menu without filters, ahead() loads the pictures and
    builds the map while the welcome card is read, warm() only the map,
+   languageSelect() and speak() the language, again() so that the welcome card comes back after it was changed,
    pictures() whether to try the tour from pictures, pause() the pages stay as they are (it gives back a function like begin()),
    started() so that it doesn't come by itself again */
 let starting = null;
-export const startTour = (ui) => (starting ??= openTour(ui).finally(() => { starting = null; }));
-async function openTour(real) {
+// again: the welcome card is there again after the language was changed on it (tour-due.js)
+export const startTour = (ui, again) => (starting ??= openTour(ui, again).finally(() => { starting = null; }));
+async function openTour(real, again) {
   if ($("#tour")) return;
   await css();
   // The pages the tour runs on: the real ones, or on an iPhone pictures of them (js/tour/pictures.js)
@@ -1777,6 +1790,7 @@ async function openTour(real) {
     route: can,
     n: 0,
     stage: null,
+    languageSelect: real.languageSelect,
     next(d) {
       const { route, n } = app,
         i = route.indexOf(n);
@@ -1904,6 +1918,14 @@ async function openTour(real) {
     const b = e.target.closest("[data-a]");
     if (b) DO[b.dataset.a](b);
   });
+  // Another language on the welcome card: the page loads again, and this card with it
+  const speak = async (select) => {
+    const goes = await real.speak(select.value, { say: (text) => app.stage.say(text), leave: () => app.n !== SHUT && real.again({}) });
+    if (!goes) select.value = lang;
+  };
+  on("change", (e) => {
+    if (ours(e) && e.target.matches("select")) speak(e.target);
+  });
   on("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopPropagation();
@@ -1913,13 +1935,14 @@ async function openTour(real) {
       leave();
       return;
     }
+    if (e.key !== "Tab" && e.target.closest?.("select, input")) return; // its own keys
     if (e.key === "ArrowRight" && app.n < END) nav(1);
     if (e.key === "ArrowLeft" && app.n > 0) nav(-1);
     if (e.key === "Tab") tab(e);
     else if (/^(Arrow|Page|Home|End)/.test(e.key) || (e.key === " " && !e.target.closest?.("button"))) e.preventDefault();
   });
   const tab = (e) => {
-    const L = $$("button:not([hidden])", dlg).filter(shown),
+    const L = $$("button:not([hidden]), select, input", dlg).filter(shown),
       i = L.indexOf(document.activeElement),
       to = i < 0 ? L[0] : L[(i + (e.shiftKey ? -1 : 1) + L.length) % L.length];
     e.preventDefault();
@@ -2040,5 +2063,5 @@ async function openTour(real) {
       }),
     );
   }
-  app.go(0)?.then(() => app.n !== SHUT && ui.ahead());
+  (again ? app.stage.jump(0) : app.go(0))?.then(() => app.n !== SHUT && ui.ahead());
 }
