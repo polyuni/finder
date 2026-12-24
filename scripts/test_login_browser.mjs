@@ -16,6 +16,7 @@ const freshService = async (more = {}) => {
 const mails = () => service.env.TEST_MAILS, code = () => mails().at(-1).text.match(/\b\d{6}\b/)[0];
 const other = (n = 1) => String((Number(code()) + n) % 1e6).padStart(6, "0"); // a wrong one
 const rows = (table) => service.env.DB.rows(table).length;
+const put = (sync, favs, updated) => service.worker.fetch(new Request(`https://x.example/favs/${sync}`, { method: "PUT", headers: { Origin: "http://localhost:1" }, body: JSON.stringify({ favs, updated }) }), service.env);
 // on: what LOGIN in js/service.js says
 async function device(on, options) {
   const v = await visitor(options), source = await readFile(new URL("../site/js/service.js", import.meta.url), "utf8");
@@ -94,7 +95,7 @@ async function wholeWay(width, height, theme) {
 }
 // Another device with favorites and a sync code of its own; then a device is lost, and at the end the account goes
 async function secondDevice(v, account, options) {
-  await service.worker.fetch(new Request("https://x.example/favs/red-fox-1111", { method: "PUT", headers: { Origin: "http://localhost:1" }, body: JSON.stringify({ favs: [ZB], updated: 5 }) }), service.env);
+  await put("red-fox-1111", [ZB], 5);
   const w = await device(true, { ...options, kept: { favs: JSON.stringify([ZB]), syncCode: '"red-fox-1111"', favsRev: "5", likesSeeded: "true" } }), both = [HG, ZB].sort().join();
   await w.open("#study"); await w.settings(); await logIn(w, /^Switch to your account’s sync code\? Your account uses the code .* this device uses red-fox-1111\./); check(await w.focus() === "#lgAsk", "the question isn't read out"); check(await w.code() === "red-fox-1111" && await w.favs() === ZB, "it was switched without asking"); await w.looks("question");
   await w.press("[data-act=lgout]"); await w.says(/Send me a code/); check(await w.code() === "red-fox-1111", "Not now: its own sync code is gone"); await logIn(w, /^Switch to/);
@@ -127,7 +128,15 @@ async function failures(width) {
   // another address: back to the first field, with the old one in it
   await v.press("[data-act=lgchange]"); await v.says(/^The same/); check(await page.inputValue("#lgEmail") === KIM && await v.focus() === "#lgEmail" && await v.stored("loginAsk") === null, "the address can't be changed");
   await v.wait(300); service.env.DB.exec("UPDATE day_counts SET n = 90 WHERE what = 'login-code'"); await page.fill("#lgEmail", "lea@example.ch"); await v.press("#lgSend"); await v.says(/No more codes can be sent today/); await v.looks("today");
-  // what is typed survives when the site brings itself up to date
+  // what is typed survives when Settings are drawn again (they are once the earlier lists have come), and goes on where it was
+  await put("red-fox-1111", [HG], 5); await put("red-fox-1111", [ZB], 6); let late = null;
+  const inner = service.worker; service.worker = { fetch: async (q, env) => { const r = await inner.fetch(q, env); if (/history/.test(q.url)) await late; return r; } };
+  const slowly = async (job) => { let go; late = new Promise((ok) => { go = ok; }); await v.open("#study"); await v.settings(); await job(); check(!await v.there("[data-act=undo]"), "Settings were drawn too early for this test"); go(); await page.waitForSelector("[data-act=undo]", { timeout: 8000 }); };
+  await page.evaluate(() => { localStorage.setItem("syncCode", '"red-fox-1111"'); localStorage.setItem("favsRev", "6"); localStorage.setItem("likesSeeded", "true"); });
+  await slowly(async () => { await v.says(/Your email/); await page.locator("#lgEmail").click(); await page.keyboard.type("lea@exam"); }); await page.keyboard.type("ple.ch"); check(await page.inputValue("#lgEmail") === "lea@example.ch", `the address became ${await page.inputValue("#lgEmail")}`);
+  service.env.DB.exec("UPDATE day_counts SET n = 5 WHERE what = 'login-code'"); await v.press("#lgSend"); await v.says(/We sent a code/);
+  await slowly(async () => { await v.says(/We sent a code/); await v.type(code().slice(0, 3)); }); await page.keyboard.type(code().slice(3)); await v.says(/^Logged in with your email/); await v.press("[data-act=lgout]"); await v.says(/^The same/);
+  // and when the site brings itself up to date
   await page.fill("#lgEmail", "half@exam"); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await v.wait(600); check(await page.inputValue("#lgEmail") === "half@exam" && await v.focus() === "#lgEmail", "what was typed is gone"); await v.ctx.close();
 }
 

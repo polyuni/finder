@@ -165,7 +165,7 @@ You don't have to do anything. Pasting the new `sync/worker.js` and `sync/schema
 
 **Check by hand, once it is on:** whether the mail arrives and isn't in the spam folder; whether an iPhone and an Android phone offer the code above the keyboard; the app on the home screen: go to the mail app and back, the field for the code must still be there.
 
-**Not tested:** any real mail or sending service, the real Worker, D1 and KV (it ran against the real `worker.js` and `schema.sql` with pretend ones), Safari, real phones, a real screen reader.
+**Not tested:** any real mail or sending service, the real Worker, D1 and KV (it ran against the real `worker.js` and `schema.sql` with pretend ones), Safari itself, real phones, a real screen reader. In WebKitGTK, the same engine on Linux, it was tried once with the pretend answers of test mode: fine.
 
 **Assumptions**
 - "Log out" also stops the sync on this device; the favorites stay on it. "Log out everywhere" also changes the sync code, otherwise a lost device would go on syncing.
