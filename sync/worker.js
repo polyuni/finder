@@ -190,13 +190,15 @@ async function buddy(req, env, url, json) {
 // The day in Zurich, "2026-12-24", wherever the Worker runs
 const zurichDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(Date.now());
 
-// Too many calls in 10 minutes from one device or address? This is kept only in the memory of the running Worker: it is never written down
-// or logged, and gone when the Worker stops. Several can run at the same time, so it slows somebody down, it isn't an exact limit
-const calls = new Map(), CALLS_FOR = 10 * 60e3, CALLS_MOST = 5000;
+// Too many calls in 10 minutes from one device or address? This is kept only in the memory of the running Worker: never written down or
+// logged, and forgotten after those 10 minutes (by the next call). Several Workers can run at once, so it slows somebody down, it is no
+// exact limit
+const calls = new Map(), CALLS_FOR = 10 * 60e3, CALLS_MOST = 5000; // the oldest first
 function tooOften(who, most) {
-  const now = Date.now(), c = calls.get(who);
-  if (c && Math.abs(now - c.since) < CALLS_FOR) return ++c.n > most;
-  if (calls.size >= CALLS_MOST) calls.clear();
+  const now = Date.now();
+  for (const [key, c] of calls) { if (Math.abs(now - c.since) < CALLS_FOR && calls.size < CALLS_MOST) break; calls.delete(key); }
+  const c = calls.get(who);
+  if (c) return ++c.n > most;
   calls.set(who, { since: now, n: 1 });
   return false;
 }
@@ -209,7 +211,8 @@ const countOne = (db, what) => db.prepare("INSERT INTO day_counts (day, what, n)
 
 /* ---- Places: stars for study places, reports for study places and classrooms ----
    One vote per device and place, one report per device, place and day in Zurich: the newest one counts, 0 stars or no kind removes it. The
-   device's random number isn't kept, only a hash of it together with the place (and the day), so nobody can see what else it has rated.
+   device's random number isn't kept here, only a hash of it together with the place (and the day): the tables don't show what else it has
+   rated or reported.
    Reports are deleted when their day is over: by the first visit of the next one. No text from anybody: a place must look like one, and a
    kind must be on the list. */
 const PLACE = /^(?:space:\p{Lu}[\p{L}\d &(),./'-]{1,60}|room:[A-Z][A-Z\d]{1,3}[ -][A-Za-z\d .-]{1,20})$/u;

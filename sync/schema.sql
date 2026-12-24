@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS day_counts (
   PRIMARY KEY (day, what)
 );
 
-/* Stars for study places: one row per place and device. who is a hash of the place and the random number of the device, so nobody can see
-   what else a device has rated */
+/* Stars for study places: one row per place and device. who is a hash of the place and the random number of the device: the table doesn't
+   show what else a device has rated */
 CREATE TABLE IF NOT EXISTS place_votes (
   place TEXT NOT NULL,
   who TEXT NOT NULL,

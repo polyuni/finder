@@ -27,7 +27,7 @@ setLook();
 <main class="prv">
   <a class="btn sm" href="./#home">Back to Room Finder</a>
   <h1>Privacy</h1>
-  <p class="prvsub">What this site keeps, where, for how long, and how to delete it. Last changed: 23 December 2026.</p>
+  <p class="prvsub">What this site keeps, where, for how long, and how to delete it. Last changed: 24 December 2026.</p>
 
   <section class="panel">
     <h2>In short</h2>
@@ -35,7 +35,7 @@ setLook();
       <li>No account, no ads, no analytics, no cookies.</li>
       <li>Your settings, favorites and searches are kept on your device.</li>
       <li>Your location is used on your device only. It is never saved or sent.</li>
-      <li>A server keeps only what you sync with a code, and the stars you give to dishes.</li>
+      <li>A server keeps only what you sync with a code, the stars you give to dishes and study places, and what you report about a place, until the end of the day.</li>
       <li data-buddy hidden>If you make a study buddy link, it also keeps the name you type and the library you are at.</li>
       <li>As on every website, the servers it uses see your IP address.</li>
     </ul>
@@ -49,7 +49,8 @@ setLook();
       <li><b>Settings</b> For example the theme, your home base, the price group, the map’s effects, what “Outside” on the map shows, and that you allowed your location (not where you were).</li>
       <li><b>Filters and searches</b> What you picked on each page, your filter profiles, and the last 6 things you opened from the search.</li>
       <li><b>Reminders</b> When the tour and “Add the app to your phone” were shown, and when you were last here, so that they don’t keep coming back.</li>
-      <li><b>A random number</b> Made when you first rate a dish, so that each device counts once.</li>
+      <li><b>Places you rated or reported</b> The stars you gave to study places, and what you reported today.</li>
+      <li><b>A random number</b> Made when you first rate or report something, so that each device counts once.</li>
       <li><b>Sync</b> Only with a sync code: the code, your last 20 changes, and those still waiting to be sent. “Stop syncing on this device” in Settings deletes this part.</li>
       <li data-buddy hidden><b>Study buddy</b> Your own link with its secret part, your name in it, and the links and names of the friends you added.</li>
       <li><b>Offline copy</b> The pages, pictures and numbers of this site that you opened, so that it also works without a connection. Newer ones replace them.</li>
@@ -99,6 +100,21 @@ setLook();
       <dt>How long</dt><dd>No end date.</dd>
       <dt>Delete</dt><dd>Tap the stars of the dish on the same device, then “Remove rating”.</dd>
     </dl>
+    <h3>Stars for study places</h3>
+    <dl>
+      <dt>What</dt><dd>The place, your stars, and a code made from the place and the random number of your device. The number itself isn’t kept with it. Also how many ratings came in per day.</dd>
+      <dt>Who sees it</dt><dd>Everyone sees the average and how many rated, not who.</dd>
+      <dt>How long</dt><dd>No end date.</dd>
+      <dt>Delete</dt><dd>Open the place on the same device, then “Remove my rating”.</dd>
+    </dl>
+    <h3>Reports about a place</h3>
+    <dl>
+      <dt>What</dt><dd>The place, what you picked (for example “Closed” or “Room was locked”), the day, and a code made from these and the random number of your device. No text, and not where you are. Also how many reports came in per day.</dd>
+      <dt>Who sees it</dt><dd>Everyone sees only a number, such as “3 people reported: closed today”, and only from 2 people on. Not who.</dd>
+      <dt>How long</dt><dd>Until the end of the day. Then it isn’t shown any more, and the next visit of anybody deletes it.</dd>
+      <dt>Delete</dt><dd>Open the place on the same device and day, then “Take it back”.</dd>
+    </dl>
+    <p>Against abuse the service counts how many ratings and reports of places come from one IP address in 10 minutes. This is only in its memory and never written down.</p>
     <div data-buddy hidden>
       <h3>Study buddy</h3>
       <dl>
@@ -120,7 +136,7 @@ setLook();
     <p>Each of them sees your IP address, which browser you use, and usually that the request comes from this site. What they keep of it is up to them.</p>
     <dl class="prvhosts">
       <dt>GitHub</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. GitHub says that it logs and stores the IP address of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">About GitHub Pages</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s privacy statement</a></dd>
-      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings, on every visit and every 10 minutes while it is open, and what you sync or rate. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
+      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, every 10 minutes while it is open and when you open a place, and what you sync, rate or report. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
       <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
       <dt>Google</dt><dd>The same photos in full size, only if the small ones don’t load <span>storage.googleapis.com</span></dd>
