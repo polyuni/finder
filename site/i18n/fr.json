@@ -1076,11 +1076,11 @@
       "how": "Comment la désactiver",
       "ios": {
         "1": "Ouvre Réglages.",
-        "2": "Touche « Accessibilité », puis « Mouvement » ou « Animation ».",
+        "2": "Touche « Accessibilité », puis « Mouvements » (« Animation » sur les anciennes versions).",
         "3": "Désactive « Réduire les animations ».",
         "4": "Reviens ici."
       },
-      "iosMore": "Toujours activé ? Regarde dans « Accessibilité », « Réglages par app ».",
+      "iosMore": "Toujours activé ? Regarde dans « Accessibilité », « Réglages selon les apps ».",
       "android": {
         "1": "Ouvre Paramètres.",
         "2": "Touche « Accessibilité ».",

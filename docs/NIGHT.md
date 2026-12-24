@@ -347,11 +347,9 @@ Branch `tour-motion-language`. "Continue" means: read this list and go on with t
 - The box says "«Bewegung reduzieren» ist eingeschaltet" also on Android and Windows, where the setting has another name.
 
 **Settings paths**
-- The help sites of Apple, Google and Microsoft are blocked on this machine. I could only read what a web search shows of them.
-- Seen there: iPhone, Mac, Android and Windows in English, Per-App Settings in English, Windows in German and Chinese, Mac in French and Chinese, and "Réduire les animations" on the iPhone.
-- Not checked, please look at a real device: the iPhone's path in German and Italian, and "Mouvement" in French; the Mac's path in German, and "Movimento" in Italian; Windows in French and Italian; Android in all languages but English.
-- Not checked: "Per-App Settings" in German («App-spezifische Einstellungen»), French («Réglages par app»), Italian («Impostazioni per app») and Chinese (“按 App 启用设置”). These names come from other websites or from memory.
-- In Chinese the newest iPhones say 无障碍, older ones 辅助功能. The text names both.
+- Checked on the official help pages of Apple, Google and Microsoft, in all five languages. For that I added these three sites to the allowed hosts of this environment, after your OK.
+- In Chinese the newest iPhones and Macs say 无障碍, older ones 辅助功能. In French older iPhones say "Animation". The texts name both.
+- Not checked: the older names on Macs in German ("Anzeige"), and how Android makers other than Google call their switch. The Android text says it in general words.
 
 **Other bugs I found and didn't fix**
 - Outside the tour, with Animations off on a desktop: a building opened in the map's list scrolls into view one second late (`whenOpen` in `site/app.js` takes the wrong element).
