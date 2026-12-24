@@ -3414,16 +3414,18 @@ const visit = (hash) => { history.replaceState(null, "", hash); read(); };
 let warming = null;
 // What takes longer than a picture on the screen is done while the tour stands still
 const tourStands = async () => { while ($("#tour.busy") && S.tab !== "map") await new Promise((ok) => setTimeout(ok, 100)); };
+// false: not now, the map is on the page. Then again with the next page, see show()
 const warmMap = async () => {
   const key = LAND[S.mapc], late = () => !store.trial || S.tab === "map";
   await Promise.all([loadMap3(key), document.fonts.load("800 20px Nunito")]);
-  if (late()) return;
+  if (late()) return false;
   newMap(); E3.o.wait = tourStands;
   await E3.load(key, window.MODEL[key]); await tourStands();
-  if (late() || cv3.isConnected) return; // the start page shows it already
+  if (late() || cv3.isConnected) return false; // the start page shows it already
   sizeMap(document.documentElement); door3 = homeDoor();
   E3.up.value = 1; E3.fly(fit(spots()), true); E3.way(); E3.rings(door3, [307, 615]); paintMap(true);
   E3.N.value = E3.night; E3.L.value = E3.lights; E3.step(0);
+  return true;
 };
 // From its first page on: what the page behind the welcome card doesn't need yet
 const tourShows = () => { document.documentElement.classList.add("tour-shows"); atLabel(); badge(); stale(); };
@@ -3438,12 +3440,18 @@ const tourUi = {
     fetchPhotos([...firstPhotos("study"), ...["study", "mensa", "home"].map(heroPic), ...firstPhotos("mensa")]);
     tourUi.warm();
   },
-  warm() { warming ??= warmMap().catch((e) => { warming = null; console.warn(e); }); },
+  warm() {
+    if (warming) return;
+    const mine = warming = warmMap().catch((e) => { console.warn(e); return false; }).then((done) => { if (!done && warming === mine) warming = null; });
+  },
   started: tourStarted,
   still: () => S.still || lessMotion(),
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
   redraw() { tourShows(); showWhen(); },
-  show(page) { tourShows(); store.set("mensaHide", {}); visit(`#${page}`); },
+  show(page) {
+    tourShows(); store.set("mensaHide", {}); visit(`#${page}`);
+    if (page !== "map" && !thrifty()) tourUi.warm(); // it couldn't be done yet if the page before showed the map
+  },
   open(link) { visit(link.getAttribute("href")); },
   shut() { sheetClose(); closeMenu(); if (sheet.open) sheet.close(); },
   panel(up) { const b = $(".mhide"); if (b && $("#mv").classList.contains("sidehid") === up) ACT.mhide(b); },
