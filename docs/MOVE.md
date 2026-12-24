@@ -192,10 +192,10 @@ Only once the new address has run well for a week or two. Steps 14 to 16 are one
 19. **After that,** nobody comes from the old address any more, and the quick way back is gone:
     ```bash
     sed -i "s#\"https://polyuni.github.io\", ##" sync/worker.js
-    sed -i "s#https://polyuni\.github\.io#https://$NEW#g; s#http://polyuni\.github\.io#http://$NEW#g" scripts/test_buddy.mjs scripts/test_places.mjs scripts/test_feedback.mjs scripts/test_dashboard.mjs
+    sed -i "s#https://polyuni\.github\.io#https://$NEW#g; s#http://polyuni\.github\.io#http://$NEW#g" scripts/test_buddy.mjs scripts/test_places.mjs scripts/test_feedback.mjs scripts/test_dashboard.mjs scripts/test_login.mjs
     sed -i 's#read(".github/workflows/update.yml")#read("deploy/build.sh")#' scripts/test_logic.mjs
     git rm -r .github/workflows/update.yml .github/workflows/old-address.yml deploy/old-address
-    npm test && for t in buddy places feedback dashboard; do node scripts/test_$t.mjs; done
+    npm test && for t in buddy places feedback dashboard login; do node scripts/test_$t.mjs; done
     ```
     Merge, and **[owner]** deploy the Worker again as in step 2.
 
@@ -246,11 +246,11 @@ index 0000000..529bba8
 +(
 +  cd "$new"
 +  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
-+  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js admin/*.js
++  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
 +  sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" buddy.js
-+  sed -i -E "s#\"\./js/(outdoor|places|feedback)/main\.js\"#\"./js/\1/main.js?v=$v\"#" app.js
++  sed -i -E "s#\"\./js/(outdoor|places|feedback|login)/main\.js\"#\"./js/\1/main.js?v=$v\"#" app.js
 +  sed -i -E "s#\"\./(js/tour/[a-z]+\.js)\"#\"./\1?v=$v\"#g" app.js tour.js
 +  # TEST MODE: remove before release (docs/TESTING.md)
 +  sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" index.html buddy-setup.html privacy.html
@@ -638,7 +638,7 @@ index d195185..dddf76a 100644
      <dl class="prvhosts">
 -      <dt>GitHub</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. GitHub says that it logs and stores the IP address of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">About GitHub Pages</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s privacy statement</a></dd>
 +      <dt>This site’s own server</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. It runs on a rented machine at HOSTER, COUNTRY. It keeps no list of visits. Only when something fails, the error can stay in its log for a while, with the IP address.</dd>
-       <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span><span data-hits hidden>, and once per visit what is counted</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
+       <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-login hidden>, your login</span><span data-feedback hidden>, and the messages you write</span><span data-hits hidden>, and once per visit what is counted</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
        <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
        <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
 @@ -175,7 +175,7 @@ setLook();

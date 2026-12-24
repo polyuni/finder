@@ -6,7 +6,7 @@
 .lgfield label { display: block; margin: 0 2px 6px; font-size: 14px; font-weight: 700; color: var(--text); }
 .pset .lgform .pks { border: 1px solid var(--text-muted); }
 .pset .lgform .pks:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); }
-.pset .lgform .pks:has([aria-invalid=true]) { border-color: var(--danger); }
+.pset .lgform .pks:has([aria-invalid=true]) { border-color: var(--danger); outline-color: var(--danger); }
 .pset .lgform .btn { min-height: 46px; border-radius: 12px; }
 #lgCode { font-weight: 800; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
 #lgCode::placeholder { font-weight: 600; }
@@ -20,7 +20,8 @@
 .lgask { padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); color: var(--text); }
 .lgask b { font-size: 15px; font-weight: 800; }
 .lgask p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--text); }
-#login .pbtns .btn { height: auto; padding-block: 10px; white-space: normal; text-align: center; }
+#syncsec .pbtns:empty { display: none; }
+#login .pbtns .btn { height: auto; margin: 0; padding-block: 10px; white-space: normal; text-align: center; }
 @media (max-width: 760px) {
   .pset .lgform { align-items: stretch; }
 }

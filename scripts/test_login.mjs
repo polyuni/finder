@@ -1,6 +1,7 @@
 // node scripts/test_login.mjs
 // The login by email: the routes of the Worker (sync/worker.js) on the real tables (sync/schema.sql), with a pretend sending service.
-// Nothing goes over the network, and no mail is sent. Without the SQLite of Node (before 22.5) only the parts without the database run.
+// Then the site's side (site/js/login/data.js, site/sync.js) with this same Worker, on several devices. Nothing goes over the network, and no
+// mail is sent. Without the SQLite of Node (before 22.5) only the parts without the database run.
 import assert from "node:assert/strict";
 import { fakeD1, fakeKv } from "./fake_cloudflare.mjs";
 
@@ -43,8 +44,6 @@ const everything = () => JSON.stringify([...["login_codes", "login_accounts", "l
 const parts = [offWithoutAll, whoMayCall, wholeWay, sameForEverybody, whatIsKept, expiry, tries, manyAtOnce, oldCodes, limits, aliases, sending,
   otherDevices, loggingOut, everywhere, deleting, sharedCode, cleaning, limitsOfTheDatabase, syncAsBefore];
 const hasDb = !!await fakeD1();
-if (hasDb) for (const part of parts) { at = BEGIN; await fresh(); await part(); }
-assert.deepEqual(said, [], "the Worker writes nothing into a log");
 
 /* ---- Off: without the secret, a sender, the database or its tables ---- */
 async function offWithoutAll() {
@@ -93,7 +92,7 @@ async function wholeWay() {
   const asked = await start("  Kim@Example.CH ");
   assert.equal(asked.status, 200); assert.deepEqual(Object.keys(asked.json).sort(), ["again", "ask", "sent", "works"]); assert.match(asked.json.ask, /^[0-9a-f]{32}$/);
   const [mail, ...more] = env.TEST_MAILS; assert.equal(more.length, 0);
-  assert.equal(mail.to, "kim@example.ch"); assert.doesNotMatch(mail.subject, /\d/, "the code isn't in the subject"); assert.match(mail.text, /https:\/\/polyuni\.github\.io\/finder\//); assert.doesNotMatch(mail.text, /[{}]/);
+  assert.equal(mail.to, "kim@example.ch"); assert.doesNotMatch(mail.subject, /\d/, "the code isn't in the subject"); assert.match(mail.text, /\nhttps:\/\/\S+\/\n$/, "where it comes from"); assert.doesNotMatch(mail.text, /[{}]/);
   assert.ok(!asked.text.includes(codeIn(mail)), "the code is only in the mail");
   const r = await check("KIM@example.ch", codeIn(mail), asked.json.ask); // however it is typed
   assert.equal(r.status, 200); assert.match(r.json.token, /^[0-9a-f]{64}$/); assert.equal(r.json.isNew, true);
@@ -329,4 +328,128 @@ async function syncAsBefore() {
   assert.deepEqual(says(await me("gold-owl-2222")), [401, "session"], "a sync code is no login"); assert.equal(rows("login_accounts").length, 0);
 }
 
+/* ---- The site's side: what a device keeps and does. Each device is a storage of its own, "here" is the one in use ---- */
+let here = null, sent = [], broken = null, between = null; // broken: what fetch does instead; between: happens while the next answer is on its way
+let S, Y, L; // site/js/service.js, site/sync.js, site/js/login/data.js
+async function siteSide() {
+  globalThis.localStorage = { getItem: (k) => here.get(k) ?? null, setItem: (k, v) => { here.set(k, String(v)); }, removeItem: (k) => { here.delete(k); } };
+  globalThis.fetch = async (url, init = {}) => {
+    sent.push({ line: `${init.method || "GET"} ${new URL(url).pathname}`, headers: init.headers });
+    if (broken) return broken();
+    const res = await worker.fetch(new Request(url, { method: init.method, headers: { ...init.headers, Origin: SITE }, body: init.body }), env);
+    const then = between; between = null; if (then) await then();
+    return res;
+  };
+  S = await import("../site/js/service.js"); Y = await import("../site/sync.js"); L = await import("../site/js/login/data.js");
+  for (const part of [theSwitch, whatIsTyped, firstDevice, secondDevice, notNow, leaving, stillIn, lostDevice, deletingHere, codeChanges, oddThings]) {
+    at = BEGIN; sent = []; broken = between = null; await fresh(); await part();
+  }
+}
+const KIM = "kim@example.ch", [HG, ROOM, ZB] = ["space:HG E 30.7", "room:HG F 7", "space:Zentralbibliothek"];
+const device = (favs = [], more = {}) => new Map(Object.entries({ favs, ...more }).map(([k, v]) => [k, JSON.stringify(v)]));
+const synced = (favs, sync) => device(favs, { syncCode: sync, favsRev: at, likesSeeded: true });
+const kept = (key) => JSON.parse(here.get(key) ?? "null"), favs = () => kept("favs").sort(), whole = () => JSON.stringify([...here].sort());
+const offline = () => { throw new TypeError("Failed to fetch"); };
+const online = async (sync) => { const r = await call("GET", `/favs/${sync}`); return r.status === 200 ? r.json.favs.sort() : r.status; };
+async function newCode() { at += 2 * MINUTE; assert.equal(await L.askCode(` ${KIM} `), "ok"); return lastCode(); }
+async function login(on) { here = on; assert.deepEqual(await L.typeCode(await newCode()), { how: "ok" }); if (L.where() === "apart") assert.equal(await L.join(), "ok"); }
+
+// Off in the repo, whatever the service says. Both must be on
+async function theSwitch() {
+  assert.equal(S.LOGIN, false, "LOGIN must stay off"); S.learnFeatures({ features: { login: true } }); assert.equal(S.loginOn(), false);
+  globalThis.testMode = { login: () => true }; assert.equal(S.loginOn(), true);
+  for (const odd of [undefined, {}, { features: {} }, { features: { login: "yes" } }]) { S.learnFeatures(odd); assert.equal(S.loginOn(), false); }
+  delete globalThis.testMode;
+}
+async function whatIsTyped() {
+  const digits = [["123456", "123456"], ["123 456", "123456"], [" 123-456\n", "123456"], ["Your code is 123456.", "123456"], ["It works for 10 minutes: 654321", "654321"], ["12a34", "1234"], ["1234567", "123456"], ["", ""], ["abc", ""]];
+  for (const [typed, want] of digits) assert.equal(L.digitsOf(typed), want, typed);
+  for (const email of [KIM, " kim+x@a.example.ch "]) assert.ok(L.looksLikeEmail(email), email);
+  for (const email of ["", "kim", "kim@", "kim@example", "kim muster@example.ch", "@example.ch"]) assert.ok(!L.looksLikeEmail(email), email);
+}
+// Without a sync code: it gets one, and its favorites go online
+async function firstDevice() {
+  here = device([HG]); assert.deepEqual([L.where(), L.asked(), L.session()], ["out", null, null]);
+  const code = await newCode(); assert.deepEqual([L.asked().email, L.asked().again, L.asked().until], [KIM, at + MINUTE, at + 10 * MINUTE]);
+  assert.deepEqual(await L.typeCode(other(code)), { how: "wrong", left: 4 });
+  assert.deepEqual(await L.typeCode(code), { how: "ok" }); assert.equal(L.where(), "apart");
+  assert.equal(await L.join(), "ok"); assert.equal(L.where(), "in"); assert.deepEqual(await online(L.session().sync), [HG]);
+  assert.ok(!whole().includes("kim"), "the address is forgotten"); assert.equal(kept("loginAsk"), null);
+  assert.equal(await L.look(), "ok"); assert.deepEqual(sent.filter((x) => x.headers?.Authorization).map((x) => x.line), ["GET /login/me"], "the token only goes where it is needed");
+}
+// With favorites and another sync code: nothing changes before the question is answered, then both are kept
+async function secondDevice() {
+  const phone = device([HG]); await login(phone); const account = L.session().sync;
+  await put("red-fox-1111", [ROOM, ZB]); await login(synced([ROOM, ZB], "red-fox-1111"));
+  assert.equal(L.where(), "other"); assert.equal(Y.syncCode(), "red-fox-1111"); assert.deepEqual(favs(), [ROOM, ZB].sort());
+  const before = whole(), all = [ROOM, HG, ZB].sort(), n = sent.length, real = globalThis.fetch;
+  broken = offline; assert.equal(await L.join(), "failed"); assert.equal(whole(), before, "it failed: as it was");
+  // the first request works, the next one doesn't
+  broken = null; globalThis.fetch = (...x) => (sent.length > n + 1 ? offline() : real(...x));
+  assert.equal(await L.join(), "failed"); assert.equal(whole(), before, "also when it breaks off in the middle"); globalThis.fetch = real;
+  assert.equal(await L.join(), "ok"); assert.equal(L.where(), "in"); assert.deepEqual([favs(), await online(account)], [all, all]);
+  assert.deepEqual(await online("red-fox-1111"), [ROOM, ZB].sort(), "the list of its old code stays");
+  here = phone; assert.equal(await Y.pull(), true); assert.deepEqual(favs(), all);
+}
+async function notNow() {
+  await login(device([HG])); await put("red-fox-1111", [ZB]); await login(synced([ZB], "red-fox-1111"));
+  await L.logout(); assert.deepEqual([L.where(), Y.syncCode()], ["out", "red-fox-1111"], "the device keeps its own sync code"); assert.equal(rows("login_sessions").length, 1);
+}
+// Logging out: the favorites stay, the session is gone at the service too. Without a connection at least here
+async function leaving() {
+  await login(device([HG])); const mine = here; await L.logout();
+  assert.deepEqual([L.where(), Y.syncCode(), favs(), rows("login_sessions").length], ["out", "", [HG], 0]);
+  await login(mine); broken = offline; await L.logout(); assert.deepEqual([L.where(), Y.syncCode(), kept("login")], ["out", "", null]);
+}
+async function stillIn() {
+  await login(device([HG])); assert.equal(L.isOld(), false); at += DAY; assert.equal(L.isOld(), true); assert.equal(await L.look(), "ok"); assert.equal(L.isOld(), false);
+  for (const how of [offline, () => new Response("<html>", { status: 500 }), () => new Response("{}", { status: 503 }), () => new Response('{"sync":"<b>"}')]) { broken = how; assert.equal(await L.look(), "failed"); assert.equal(L.where(), "in"); }
+  broken = null; at += 366 * DAY; assert.equal(await L.look(), "ended"); assert.equal(L.where(), "out"); assert.ok(Y.syncCode(), "the sync code goes on");
+}
+// Logged out everywhere: the lost device can't sync any more, and nobody loses favorites
+async function lostDevice() {
+  const phone = device([HG]), lost = device([ZB]), all = [HG, ZB].sort(); await login(phone); const account = L.session().sync; await login(lost);
+  here = phone; await Y.pull(); assert.equal(await L.logoutEverywhere(), "ok"); assert.deepEqual([L.where(), Y.syncCode(), favs()], ["out", "", all]);
+  here = lost; assert.equal(L.where(), "in", "it doesn't know yet"); await assert.rejects(Y.pull(), { code: "gone" }); assert.deepEqual([Y.syncCode(), favs()], ["", all]);
+  assert.equal(await L.look(), "ended"); assert.equal(L.where(), "out");
+  here = device(); await assert.rejects(Y.connect(account), { code: "unknown" }); assert.equal(Y.syncCode(), "", "the old code can't be typed in either");
+  await login(phone); const moved = L.session().sync; assert.notEqual(moved, account); assert.deepEqual(await online(moved), all);
+}
+// With or without what is saved online
+async function deletingHere() {
+  const phone = device([HG]), laptop = device([ZB]), all = [HG, ZB].sort(); await login(phone); const { sync } = L.session(); await login(laptop);
+  here = phone; await Y.pull(); assert.equal(await L.deleteAccount(false), "ok"); assert.deepEqual([L.where(), Y.syncCode()], ["out", sync], "it goes on with the sync code"); assert.deepEqual(await online(sync), all);
+  here = laptop; assert.equal(await L.look(), "ended"); assert.equal(Y.syncCode(), sync); assert.equal(await Y.pull(), false);
+  await login(phone); assert.equal(L.where(), "in", "its code becomes the new account's"); assert.equal(L.session().sync, sync);
+  assert.equal(await L.deleteAccount(true), "ok"); assert.deepEqual([L.where(), Y.syncCode(), favs()], ["out", "", all]);
+  here = laptop; await assert.rejects(Y.pull(), { code: "gone" }); assert.equal(await online(sync), 410, "another device doesn't bring it back"); assert.deepEqual(favs(), all);
+  await login(phone); broken = offline; for (const f of [() => L.logoutEverywhere(), () => L.deleteAccount(true)]) { assert.equal(await f(), "failed"); assert.equal(L.where(), "in"); }
+  broken = null; await call("DELETE", "/login/account", { synced: false }, { token: L.session().token }); assert.equal(await L.deleteAccount(true), "session", "deleted elsewhere meanwhile");
+}
+// The sync code changes while an answer for the old one is on its way: that answer changes nothing any more
+async function codeChanges() {
+  await put("gold-owl-2222", [HG]); await put("red-owl-3333", [ROOM]);
+  const change = () => { here.set("syncCode", '"red-owl-3333"'); here.set("favs", JSON.stringify([ROOM])); here.set("favsOps", "[]"); };
+  for (const when of [change, () => { between = change; }]) { // during the fetching, during the upload
+    here = device([HG], { syncCode: "gold-owl-2222", favsRev: 1, likesSeeded: true, favsOps: [[ZB, true]] }); between = when;
+    assert.equal(await Y.pull(), false); assert.deepEqual([favs(), kept("favsRev"), await online("red-owl-3333")], [[ROOM], 1, [ROOM]]);
+  }
+}
+// A code that is too old, a storage somebody changed, answers that aren't what they should be
+async function oddThings() {
+  here = device(); await newCode(); at += 10 * MINUTE - 1; assert.ok(L.asked()); at += 1; assert.equal(L.asked(), null); assert.equal(kept("loginAsk"), null);
+  assert.deepEqual(await L.typeCode("123456"), { how: "expired" });
+  for (const x of ["{", "5", "[]", '{"token":"x","sync":"blue-tiger-4821"}', `{"token":"${"a".repeat(64)}","sync":"<b>"}`]) { here.set("login", x); assert.deepEqual([L.session(), L.where()], [null, "out"], x); }
+  here.delete("login"); const ask = "a".repeat(32);
+  for (const x of ["{", "5", '{"email":5}', `{"email":"a@b.ch","ask":"x","until":${at + 5}}`, `{"email":"a@b.ch","ask":"${ask}","until":${at + 2 * DAY}}`]) { here.set("loginAsk", x); assert.equal(L.asked(), null, x); }
+  assert.equal(await L.askCode("kim@example"), "email");
+  for (const [status, body, how] of [[500, "<html>", "failed"], [404, '{"error":"x"}', "failed"], [429, '{"why":"today"}', "today"], [502, '{"why":"send"}', "send"], [429, '{"why":5}', "failed"]]) { broken = () => new Response(body, { status }); assert.equal(await L.askCode(KIM), how); }
+  broken = null; const code = await newCode();
+  for (let i = 1; i <= 5; i++) assert.equal((await L.typeCode(other(code, i))).how, i < 5 ? "wrong" : "tries");
+  assert.equal(L.asked(), null, "after 5 wrong ones a new code is needed");
+}
+
+if (hasDb) for (const part of parts) { at = BEGIN; await fresh(); await part(); }
+if (hasDb) await siteSide();
+assert.deepEqual(said, [], "the Worker writes nothing into a log");
 console.log(hasDb ? "login ok" : "login: nothing was tested, this Node has no node:sqlite");
