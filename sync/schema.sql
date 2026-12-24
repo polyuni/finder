@@ -59,3 +59,30 @@ CREATE TABLE IF NOT EXISTS feedback (
   state TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS feedback_day ON feedback (day);
+
+/* How often something was counted on a day. what is view (name: the page), first (the kind of device, for the first visit of a
+   browser on a day), error (the file, the line and what went wrong) or failed (the file that could not be loaded). Only totals:
+   nothing says who, when on that day, or what belongs together. Deleted after 400 days */
+CREATE TABLE IF NOT EXISTS hits (
+  day TEXT NOT NULL,
+  what TEXT NOT NULL,
+  name TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (day, what, name)
+);
+
+/* The check of every 10 minutes whether the site can be reached: one row per day. aged: how many checks knew the age of the data,
+   age_sum and age_most in minutes, old: how many times it was older than an hour. last_at in ms, last_state is good, slow or failed */
+CREATE TABLE IF NOT EXISTS checks (
+  day TEXT NOT NULL PRIMARY KEY,
+  good INTEGER NOT NULL,
+  slow INTEGER NOT NULL,
+  failed INTEGER NOT NULL,
+  aged INTEGER NOT NULL,
+  age_sum INTEGER NOT NULL,
+  age_most INTEGER NOT NULL,
+  old INTEGER NOT NULL,
+  last_at INTEGER NOT NULL,
+  last_state TEXT NOT NULL,
+  last_age INTEGER
+);

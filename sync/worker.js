@@ -14,8 +14,8 @@
 // Community ratings of mensa dishes (one star rating per device and dish, no account):
 //   GET  /ratings  → {"ratings": {dishKey: [average, count]}}
 //   POST /ratings  ← {"device": "<random id>", "key": dishKey, "r": 0–5}  → {"rating": [average, count]} (0 removes it)
-// The answer of GET /ratings also says what else this Worker can do, {"features": {"places": true, "feedback": true}}, and carries what
-// GET /places says. An older Worker has no "features": the site then hides all of that.
+// The answer of GET /ratings also says what else this Worker can do, {"features": {"places": true, "feedback": true, "hits": true}}, and
+// carries what GET /places says. An older Worker has no "features": the site then hides all of that.
 //
 // Ratings and reports of places (needs the database). A place is "space:<title>" or "room:<title>", as in the favourites:
 //   GET  /places         → {"day": "2026-12-24", "ratings": {place: [average, count]}, "reports": {place: {"closed": 3}}}
@@ -27,6 +27,18 @@
 //   POST /feedback  ← {"kind": "feedback" | "request" | "problem", "text": 10 to 2000 characters, "open": <ms the form was open>,
 //                      "email"?, "page"?: "study", "device"?: "phone" | "desktop"}  → {"sent": true}
 //   What is wrong with a message is in "why": "text" (too short or long), "links", "email" or "fast", or with 429 "often" or "today".
+//
+// Counting visits (needs the database), one small bundle when somebody leaves the site:
+//   POST /hits  ← {"hits": [{"t": "view", "page": "study", "n": 2}, {"t": "first", "device": "phone", "app": true},
+//                  {"t": "error", "at": "app.js:120", "what": "TypeError: x is not a function"}, {"t": "failed", "file": "menus.json"}]}  → {"counted": 4}
+//   Whatever isn't one of these is left out. How it is kept, and for how long: see "Counting" below.
+// The check of every 10 minutes whether the site can be reached isn't a route but the cron trigger: see "Is the site up?".
+//
+// The owner's page (site/admin/dashboard.html). It needs the secret ADMIN_KEY and the header "Authorization: Bearer <key>"; without the
+// secret these don't exist:
+//   GET  /admin/summary?days=30                     → everything the page shows but the messages
+//   GET  /admin/feedback?state=new&kind=&before=12  → {"messages": [...], "more": false}   (the newest first, 50 at once)
+//   POST /admin/feedback  ← {"do": "done" | "new" | "delete", "id": 12} or {"do": "deleteFrom", "email": "…"}  → {"changed": 1}
 //
 // Study buddy: "I'm at this library", for whoever has the link (README "Study buddy"; the site has it switched off):
 //   POST   /buddy/new            ← {"name": "Kim"}  → {"write": "<32 hex>", "view": "<32 hex>"}
@@ -43,6 +55,7 @@
 // Setup: see "Favourites sync" in the README.
 
 const ORIGINS = ["https://polyuni.github.io"]; // the site (http://localhost:<port> is allowed for testing)
+const SITE = "https://polyuni.github.io/finder/"; // its start page, for the check whether it can be reached
 const CODE = /^[a-z]{3,10}-[a-z]{3,10}-\d{4}$/;
 const MAX_FAVS = 300, MAX_LEN = 200, MAX_BODY = 400_000, MAX_LIKES = 1000;
 const TTL = 400 * 24 * 3600; // seconds
@@ -211,9 +224,9 @@ function tooOften(who, most) {
 const address = (req) => req.headers.get("CF-Connecting-IP") || "";
 
 // For everybody together per day, so that the free limits of D1 (100,000 rows written a day) hold
-const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200 };
+const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200, hits: 60_000 };
 const dayIsFull = async (db, what) => ((await db.prepare("SELECT n FROM day_counts WHERE day = ? AND what = ?").bind(zurichDay(), what).first("n")) ?? 0) >= DAY_MOST[what];
-const countOne = (db, what) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = n + 1").bind(zurichDay(), what);
+const countOne = (db, what, n = 1) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?, ?, ?) ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n").bind(zurichDay(), what, n);
 
 // What is too old is deleted by the first visit of a day: each part says how
 const cleanedOn = {}; // part → the day on which this Worker last did it
@@ -379,7 +392,7 @@ async function feedback(req, env, json) {
   return json(503, { error: "not available" });
 }
 
-// For the owner alone. No route uses this yet: whatever calls it must ask for the admin key first
+// For the owner alone: whatever calls this must have asked for the admin key first (see "The owner's page")
 const changed = async (statement) => (await statement.all()).results.length;
 const inbox = {
   // The newest first. before: the id of the last one that is known already, for the ones after it. null: every state, every kind
@@ -395,10 +408,104 @@ const inbox = {
   removeFrom: (db, email) => changed(db.prepare("DELETE FROM feedback WHERE email = ? RETURNING id").bind(email)),
 };
 
+/* ---- Counting: how often the pages are opened, and what goes wrong ----
+   The site sends one small bundle when somebody leaves it (site/js/hits/). Kept are only totals per day: how often each page was opened,
+   "first" for the first visit of a browser on a day (it remembers the day itself), errors in our own files, and files that couldn't be
+   loaded. No IP address, no browser, no number of a device, no time of the day, and nothing that says which of them belong together.
+   Each hit writes one row and each bundle one more. The free plan has 100,000 a day for everything: at DAY_MOST.hits the counting stops
+   until the next day, and the rest goes on. Deleted after 400 days, as in api/stats.py. */
+const PAGES = ["home", "study", "rooms", "mensa", "map", "trends", "predict", "saved"], SCREENS = ["phone", "tablet", "desktop"];
+const HITS_BODY = 2000, HITS_MOST = 15, SAME_MOST = 20; // characters and hits in one bundle, how often one hit counts in it
+const NAMES_MOST = 40; // different errors, and different files, per day: the others are counted together as "other"
+const HITS_FROM_ADDRESS = 300; // in 10 minutes; a whole lecture hall can share one address
+const KEEP_HITS = 400; // days
+// Only the place in our own code and a message without anything that could be somebody's: site/js/hits/data.js cleans it, this checks it
+const ERROR_AT = /^[a-z][\w/-]{0,59}\.js:\d{1,6}$/, ERROR_WHAT = /^[A-Z][A-Za-z]{2,30}: (?!.*(?:\d{4}|https?:|www\.))[\w ()[\]{}<>.,:;'…=+*&|!?$/-]{1,80}$/;
+const FILE = /^[a-z][\w-]{1,30}(?:\.(?:json|txt))?$/;
+
+// The name under which a hit is counted, null if it isn't one
+const HIT = {
+  view: ({ page }) => (PAGES.includes(page) ? page : null),
+  first: ({ device, app }) => (SCREENS.includes(device) ? `${device}${app === true ? " app" : ""}` : null),
+  error: ({ at, what }) => (text(at, ERROR_AT) && text(what, ERROR_WHAT) ? `${at} ${what}` : null),
+  failed: ({ file }) => (text(file, FILE) ? file : null),
+};
+// What is in a bundle, each thing once: [[what, name, how often]]. null: it isn't one
+function readHits(body) {
+  if (!Array.isArray(body?.hits)) return null;
+  const found = new Map(); let first = false;
+  for (const hit of body.hits.slice(0, HITS_MOST)) {
+    const what = hit?.t, name = typeof what === "string" && Object.hasOwn(HIT, what) ? HIT[what](hit) : null;
+    if (!name || (what === "first" && first)) continue;
+    first ||= what === "first";
+    const key = `${what}|${name}`, n = Number.isInteger(hit.n) && hit.n > 0 ? hit.n : 1, was = found.get(key)?.[2] ?? 0;
+    found.set(key, [what, name, what === "first" ? 1 : Math.min(SAME_MOST, was + n)]);
+  }
+  return [...found.values()];
+}
+
+const dropOldHits = (db) => cleanDaily("hits", () => db.batch(["hits", "checks", "day_counts"].map((table) => db.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(daysAgo(KEEP_HITS)))));
+const ADD_HIT = `INSERT INTO hits (day, what, name, n)
+  SELECT ?1, ?2, CASE WHEN EXISTS (SELECT 1 FROM hits WHERE day = ?1 AND what = ?2 AND name = ?3)
+    OR (SELECT COUNT(*) FROM hits WHERE day = ?1 AND what = ?2) < ?5 THEN ?3 ELSE 'other' END, ?4 WHERE true
+  ON CONFLICT (day, what, name) DO UPDATE SET n = n + excluded.n`;
+async function keepHits(db, found) {
+  if (await dayIsFull(db, "hits")) return false;
+  await dropOldHits(db);
+  const day = zurichDay();
+  await db.batch([...found.map(([what, name, n]) => db.prepare(ADD_HIT).bind(day, what, name, n, NAMES_MOST)), countOne(db, "hits", found.length + 1)]);
+  return true;
+}
+// Is there a table for it, and is the day not full yet? Otherwise the site doesn't even send anything
+const countsHits = (db) => db.prepare("SELECT COUNT(*) AS n FROM (SELECT 1 FROM hits LIMIT 1)").first("n").then(async () => !await dayIsFull(db, "hits")).catch(() => false);
+
+async function hits(req, env, json) {
+  if (req.method !== "POST") return json(405, { error: "method not allowed" });
+  const from = address(req), many = () => json(429, { error: "too many for now" });
+  if (from && tooOften(`hits from ${from}`, HITS_FROM_ADDRESS)) return many();
+  const found = readHits(await smallBody(req, HITS_BODY));
+  if (!found?.length) return json(400, { error: "expected {hits: [{t: \"view\", page: \"study\"}, …]}" });
+  try {
+    if (env.DB) return await keepHits(env.DB, found) ? json(200, { counted: found.length }) : many();
+  } catch { /* no table, or a limit of D1 */ }
+  return json(503, { error: "not available" });
+}
+
+/* ---- Is the site up? ----
+   The cron trigger calls this every 10 minutes: it opens our own start page and data/status.json, which says when the data was last
+   updated. One row per day: how many checks were good, slow or failed, and how old the data was. */
+const SLOW = 3000, GIVE_UP = 10e3; // ms
+const OLD = 60; // minutes: the site itself says so from then on
+async function lookAtSite() {
+  const since = Date.now(), ask = (path) => fetch(`${SITE}${path}?check=${since}`, { signal: AbortSignal.timeout(GIVE_UP) });
+  try {
+    const [page, run] = await Promise.all([ask(""), ask("data/status.json")]);
+    if (!page.ok || !run.ok) return { state: "failed", age: null };
+    const at = Date.parse((await run.json()).at), now = Date.now();
+    await page.text();
+    return { state: now - since > SLOW ? "slow" : "good", age: Number.isNaN(at) ? null : Math.max(0, Math.round((now - at) / 60e3)) };
+  } catch { return { state: "failed", age: null }; }
+}
+// A single request can get lost on the way: only twice in a row counts as failed
+async function checkSite() {
+  const once = await lookAtSite();
+  return once.state === "failed" ? lookAtSite() : once;
+}
+const keepCheck = (db, { state, age }) => {
+  const is = (x) => Number(state === x), known = age !== null;
+  return db.prepare(`INSERT INTO checks (day, good, slow, failed, aged, age_sum, age_most, old, last_at, last_state, last_age) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?8, ?9, ?10)
+    ON CONFLICT (day) DO UPDATE SET good = good + excluded.good, slow = slow + excluded.slow, failed = failed + excluded.failed, aged = aged + excluded.aged,
+      age_sum = age_sum + excluded.age_sum, age_most = MAX(age_most, excluded.age_most), old = old + excluded.old,
+      last_at = excluded.last_at, last_state = excluded.last_state, last_age = excluded.last_age`)
+    .bind(zurichDay(), is("good"), is("slow"), is("failed"), Number(known), age ?? 0, Number(known && age > OLD), Date.now(), state, age).run();
+};
+// What is too old also goes on a day without any visit
+const cleanAll = (db) => Promise.all([dropOldReports, dropOldMessages, dropOldHits].map((drop) => drop(db).catch(() => { /* no table, or a limit of D1: next time */ })));
+
 // Goes out with GET /ratings: what is on, and its data, so that the site has to ask only once
 async function extras({ DB }) {
-  const [now, messages] = DB ? await Promise.all([allPlaces(DB).catch(() => null), takesMessages(DB)]) : [null, false];
-  return { features: { places: !!now, feedback: messages }, ...(now && { places: now }) };
+  const [now, messages, counting] = DB ? await Promise.all([allPlaces(DB).catch(() => null), takesMessages(DB), countsHits(DB)]) : [null, false, false];
+  return { features: { places: !!now, feedback: messages, hits: counting }, ...(now && { places: now }) };
 }
 
 export default {
@@ -423,6 +530,7 @@ export default {
     if (isBuddy) return buddy(req, env, url, json);
     if (/^\/places(\/|$)/.test(url.pathname)) return places(req, env, url.pathname, json);
     if (url.pathname === "/feedback") return feedback(req, env, json);
+    if (url.pathname === "/hits") return hits(req, env, json);
 
     if (new URL(req.url).pathname === "/ratings") {
       const all = JSON.parse((await env.FAVS.get("ratings:all")) || "{}");
@@ -438,13 +546,14 @@ export default {
       try { body = JSON.parse(text); } catch { return json(400, { error: "not JSON" }); }
       const { device, key: dish, r } = body || {};
       if (!DEVICE.test(device || "") || !str(dish) || !dish || !Number.isInteger(r) || r < 0 || r > 5) return json(400, { error: "expected {device, key, r: 0–5}" });
-      const votes = all[dish] || {};
+      const votes = all[dish] || {}, isNew = r > 0 && votes[device] !== r;
       if (r === 0) delete votes[device];
       else if (votes[device] || Object.keys(votes).length < MAX_VOTES) votes[device] = r;
       if (Object.keys(votes).length) all[dish] = votes; else delete all[dish];
       const keys = Object.keys(all);
       if (keys.length > MAX_DISHES) for (const k of keys.slice(0, keys.length - MAX_DISHES)) if (k !== dish) delete all[k];
       await env.FAVS.put("ratings:all", JSON.stringify(all));
+      if (isNew && env.DB) await countOne(env.DB, "dish-rate").run().catch(() => { /* no table, or a limit of D1: only the owner's page misses it */ });
       return json(200, { rating: all[dish] ? avg(all[dish]) : null });
     }
 
@@ -488,5 +597,11 @@ export default {
     }
 
     return json(405, { error: "method not allowed" });
+  },
+  // The cron trigger, every 10 minutes. Nothing calls it without one
+  async scheduled(_event, env) {
+    if (!env.DB) return;
+    await keepCheck(env.DB, await checkSite());
+    await cleanAll(env.DB);
   },
 };
