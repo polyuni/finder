@@ -59,7 +59,7 @@ const code = Object.fromEntries(files.map((f) => [f, read(`site/${f}`)])), all =
 const valuesIn = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), tagsIn = (text) => [...text.matchAll(/<\/?\w+/g)].map((m) => m[0]).sort();
 const formsOf = (text) => (typeof text === "string" ? { other: text } : text);
 const LOOKS = { // what no text of a language has
-  de: [/ß/, /"/, /„|“/, /[\wäöü,«] (Sie|Ihnen|Ihre?[mnrs]?)\b/], fr: [/"/, /[^\s\u00a0\u202f{]([?!;])(?!\w)/, /\bt(u|es|on|a)\b(?!-)/], it: [/"/, /\bvoi\b/], zh: [/"/, /[\u4e00-\u9fff] [\u4e00-\u9fff]/, /[，。！？] /, /[\u4e00-\u9fff][,.!?](?!\w)/],
+  de: [/ß/, /"/, /„|“/, /[\wäöü,«] (Sie|Ihnen|Ihre?[mnrs]?)\b/], fr: [/"/, /[^\s\u00a0\u202f{]([?!;])(?!\w)/, /(?<![\p{L}-])(tu|tes|ton|ta)(?![\p{L}-])/u], it: [/"/, /\bvoi\b/], zh: [/"/, /[\u4e00-\u9fff] [\u4e00-\u9fff]/, /[，。！？] /, /[\u4e00-\u9fff][,.!?](?!\w)/],
 };
 const report = [];
 for (const language of Object.keys(LANGUAGES).filter((x) => x !== "en")) {
