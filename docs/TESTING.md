@@ -175,7 +175,12 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | It comes once more after "Skip" | third visit; a visit is opening the app after 30 minutes away | Guided tour, Tour: Said no, third visit |
 | It never comes by itself again | started, or skipped twice | Guided tour, Tour: Finished |
 | The tour itself | ⋮ menu, Settings (About), or `#tour` in the address | Guided tour, Show now |
-| The tour with everything jumping instead of moving | "reduce motion" on the device, or Animations off | You and your device, Reduce motion |
+| The tour for Reduce Motion: he fades out and in instead of walking far, pages and popups fade, the high five without its zoom, confetti that stays in its place | "reduce motion" on the device and Animations never set by hand, or Animations off by hand | You and your device, Reduce motion; or Settings, Map, Animations off; then Guided tour, Show now |
+| The box "Reduce Motion is on" on the welcome card, with "All animations" (then the normal tour runs, only this once) and "How to turn it off" | "reduce motion" on the device, Animations never set by hand | You and your device, Reduce motion, then Guided tour, Show now |
+| How to turn it off on an iPhone or an Android phone | phone type | the same, with Phone: iPhone or Android |
+| No box and the normal tour, although the device limits animations | Animations on by hand | You and your device, Reduce motion, then Settings, Map, Animations on, then Guided tour, Show now |
+| "Reduce Motion is off. You’ll see all animations." while the welcome card is open | switched off on the device meanwhile | none: do it in the settings of the device, or in Chrome's DevTools (Rendering, prefers-reduced-motion) |
+| The language on the welcome card: the page loads again, and the card is there again | a tap on it | Guided tour, Show now |
 | The tour from pictures instead of the real pages | on an iPhone, or an iPad as narrow as a phone | Guided tour, Runs on: Pictures, then Show now, in a window like a phone held upright (Phone: iPhone does the same) |
 | What the tour shows | always the same Wednesday at 11:00, also in the night, on a holiday and without data | any Clock, then Guided tour, Show now |
 | Its map step without the high five | no WebGL | You and your device, 3D map: Can't be shown |
@@ -234,7 +239,7 @@ Check all controls for errors (needs Playwright and data in `site/data`):
 node scripts/test_testmode.mjs
 ```
 
-The guided tour has a check of its own: both kinds (the real pages, and pictures of them as on an iPhone), every step on phones, tablets and desktops, by keyboard and with reduced motion, that it always shows the same, that it leaves everything as it was, also after a skip in each step, and when it comes by itself. About a minute, needs the same.
+The guided tour has a check of its own: both kinds (the real pages, and pictures of them as on an iPhone), every step on phones, tablets and desktops, by keyboard, the tour for Reduce Motion, which of the two runs, the language on the welcome card, the tour in every language, that it always shows the same, that it leaves everything as it was, also after a skip in each step, and when it comes by itself. About three minutes, needs the same.
 
 ```bash
 node scripts/test_tour.mjs              # ONLY=phone runs a part of it, a folder as argument gets screenshots

@@ -95,7 +95,8 @@ site/                 index.html: the page with the header, the search, the icon
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
                       photos.js: the photos: smaller ones, what is in view first, at hand on the next page, loaded ahead
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself; js/tour/: what it shows (content.js,
-                      content.json) and the tour from pictures for iPhones (pictures.js)
+                      content.json), which tour runs (motion.js), the language and the box on the welcome card (welcome.js) and the tour from pictures
+                      for iPhones (pictures.js)
                       sw.js: the copy for offline, and the photos kept on the device
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       admin/dashboard.html: the owner's page, nothing links to it either, see Dashboard. dashboard.js (the key, loading),
@@ -181,16 +182,23 @@ high-fives the figure on the map, while a text box says what the button is for.
 - **It comes by itself** once, for a new visitor on the start page. After "Skip" it comes back one more time, on the third visit; once started,
   never again. Never on a link to a place or the map, and never while something else is open. People who already use the app don't get it.
 - **Start it yourself:** ⋮ menu, "Take the tour"; Settings, About; or add `#tour` to the address.
+- **The language** can be changed at the top right of the welcome card ([Languages](#languages)).
 - **Skip** or Escape ends it at any time; arrow keys, the bars at the top and a swipe on the text box change the step.
 - **It always shows the same:** a Wednesday in May at 11:00 with a full menu, every campus, no filters, the figure at the ETH main building. So it
   works on a holiday and at night, too. The content is `site/js/tour/content.json`, in the format of `data/`; `app.js` reads it like its own files
   (`tourBegin`), and its clock stands still meanwhile (`showMoment` in `clock.js`). `node scripts/make_tour_content.mjs` makes it from the places,
   rooms and mensas in `site/data`; the counts, bookings and most dishes are invented. If it can't be loaded, the tour shows the live data.
 - **It changes nothing:** afterwards your page, filters, campus, picked day, map view and data are as they were (`tourEnd` in `app.js`; what it taps
-  is never stored). What it remembers about you (visits, turned down, started) stays on the device.
-- Without 3D graphics the map step has no high five. With "reduce motion", or Animations off, everything jumps.
-- `site/tour.js`: the times and distances at the top (`V`) are tuned by hand; the steps with their texts are `desktopSteps` and `phoneSteps`.
-  Each step names the elements it frames, so if a class or a button there changes, change it here too: `node scripts/test_tour.mjs` finds it.
+  is never stored). Only a language picked on the welcome card is kept. What it remembers about you (visits, turned down, started) stays on the device.
+- Without 3D graphics the map step has no high five.
+- **Reduce Motion:** the same tour with short movements only: he fades out and comes in for the last steps, frames, popups and pages fade, nothing
+  zooms, tilts or goes on and on. Which one runs is decided in `isReduced` (`site/js/tour/motion.js`), for the live tour and the one from pictures:
+  the switch "All animations" on the welcome card (only for this tour), then Animations in Settings if it was ever set by hand, then the device. If
+  the device limits animations and nobody has chosen anything, the welcome card says so and how to turn it off (`site/js/tour/welcome.js`).
+- `site/tour.js`: the times and distances at the top are tuned by hand: `V` for both tours (`walkSpeedMap`: how fast he walks in the map steps on a
+  desktop), `LESS` for the one with Reduce Motion. Each kind of movement has one place that knows both (`this.less`). The steps with their texts are
+  `desktopSteps` and `phoneSteps`. Each step names the elements it frames, so if a class or a button there changes, change it here too: `node scripts/test_tour.mjs` finds it.
+- Scripts that don't want to wait set `globalThis.tourAtOnce = true` before the tour starts: then each step is there at once, without movements and pauses.
 
 **So that it runs smoothly** only transform, translate and opacity move, and the frame, the dimming and the dots are on one canvas; everything is
 measured once before it moves. Whoever adds something to the tour: move it with `glide` (the browser does it by itself) or `tw` (each frame), and never
@@ -436,8 +444,8 @@ Steps to switch it on: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LO
 ## Languages
 
 English, German (Swiss spelling, "du"), French and Italian ("tu") and simplified Chinese. The first of the browser's languages that the site
-has decides, until somebody picks one in Settings (Appearance) or in the ⋮ menu; then the page loads again. Only the file of the language in use is
-loaded.
+has decides, until somebody picks one in Settings (Appearance), in the ⋮ menu or on the welcome card of the guided tour; then the page loads again (and
+the welcome card comes back, `comeAgain` in `site/tour-due.js`). Only the file of the language in use is loaded.
 
 - **Change a text:** in `site/i18n/en.json` and in the other files under the same key. `{n}` and other values in braces stay as they are. A text for
   one and for many: `{"one": "{n} place", "other": "{n} places"}`.

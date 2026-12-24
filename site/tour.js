@@ -1623,6 +1623,7 @@ class Stage {
       <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}${tx("tour.seat")}</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}${tx("tour.lunch")}</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}${tx("tour.way")}</li></ul><section class="t-box" aria-live="polite" hidden></section>
       ${quick.length ? `<button type="button" class="t-go" data-a="quick">${tx("tour.quick", { n: quick.length })}</button>` : ""}<button type="button" class="t-full" data-a="start">${tx("tour.full", { n: full.length })}</button><button type="button" class="t-no" data-a="done">${tx("tour.skip")}</button>`;
     this.limitBox();
+    this.centre();
     const h = m.offsetHeight;
     $(MAIN, m).focus({ preventScroll: true }); // the tour itself, not the language
     if (end) {
@@ -1640,21 +1641,20 @@ class Stage {
     if (this.ph) return [{ transform: `translateY(${h}px)` }, { transform: "none" }];
     return [{ opacity: 0, transform: tilt(-70) }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: tilt(0) }];
   }
-  // The box about Reduce Motion on the welcome card. Again when that was changed on the device meanwhile. app.limited: undefined if it
-  // was never on, then there is no box; false if it was on and is off now
+  // The box about Reduce Motion on the welcome card. Again when somebody comes back to it: then it only changes if that was changed on the
+  // device. app.limited: undefined if it was never on, then there is no box; false if it was on and is off now
   limitBox() {
-    const m = this.md,
-      box = m && $(".t-box", m),
-      { app } = this,
-      now = isLimited(this.ui.motion());
-    if (now || app.limited) app.limited = now;
-    if (box) {
-      const was = box.contains(document.activeElement);
-      box.hidden = app.limited === undefined;
-      box.innerHTML = box.hidden ? "" : boxHtml(app.limited, app.all);
-      if (was) $(MAIN, m).focus({ preventScroll: true });
-    }
-    if (m) this.fit();
+    const { app } = this,
+      before = app.limited,
+      now = isLimited(this.ui.motion()),
+      box = this.md && $(".t-box", this.md);
+    if (now || before) app.limited = now;
+    if (!box || app.limited === undefined || (app.limited === before && box.innerHTML)) return;
+    const was = box.contains(document.activeElement);
+    box.hidden = false;
+    box.innerHTML = boxHtml(app.limited, app.all);
+    if (was) $(MAIN, this.md).focus({ preventScroll: true });
+    this.fit();
   }
   // The welcome card with the box fits into the window without scrolling: first with smaller gaps, then without its list. How to turn it
   // off is closed while that is measured; open, the card may scroll
@@ -1864,7 +1864,7 @@ class Stage {
       ring = this.ring1,
       full = [-40, -40, this.W0 + 80, this.H0 + 80, 40];
     this.cs = null;
-    this.G = null;
+    this.G = this.last = null;
     this.dropCard();
     this.dropModal();
     if (this.X) this.fade();

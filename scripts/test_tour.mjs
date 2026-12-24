@@ -1,7 +1,7 @@
 // The guided tour (site/tour.js) in a real browser: every step on phones, tablets and desktops, by mouse and by keyboard, the tour for
 // Reduce Motion, the welcome card with its language and its box, that it leaves everything as it was, and when it comes by itself.
 // Needs Playwright and data in site/data:  node scripts/test_tour.mjs [folder for screenshots]
-// Its parts run at the same time, each in its own browser. ONLY=phone runs the parts with that in their name.
+// Its parts run at the same time, six of them, each in its own browser. ONLY=phone runs the parts with that in their name, ONLY=phone,which more.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -1265,9 +1265,12 @@ async function cardFinger() {
   await v.press("how");
   await page.evaluate(() => (document.querySelector("#tour .t-modal").scrollTop = 0));
   await drag(500, 60);
-  const [card0, below] = await top();
-  v.check(card0 > 90 && below === 0, `open, a finger scrolls the card by ${card0} and the page by ${below}`);
+  const [went, below] = await top(),
+    most = await page.evaluate(() => { const m = document.querySelector("#tour .t-modal"); return m.scrollHeight - m.clientHeight; });
+  v.check(most > 40 && Math.abs(went - most) < 2 && below === 0, `open, a finger scrolls the card by ${went} of ${most} and the page by ${below}`);
   v.check(await page.evaluate(() => document.querySelector("#tour [data-a=done]").getBoundingClientRect().bottom <= innerHeight), "Skip can't be reached");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  v.check((await card(v)).how, "back on the page with Reduce Motion still on, the steps are closed");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForTimeout(100);
   v.check((await card(v)).title === "Reduce Motion is on", "it knew without looking");
@@ -1451,10 +1454,10 @@ const PARTS = [
   ["desktop escape", () => leaving(DESKTOP)],
   ["phone own settings", () => untouched(PHONE)],
   ["desktop own settings", () => untouched(DESKTOP)],
-].filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY));
+].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(",").some((part) => n.includes(part)));
 const t0 = Date.now();
 await Promise.all(
-  [0, 1, 2, 3].map(async () => {
+  [0, 1, 2, 3, 4, 5].map(async () => {
     for (let p; (p = PARTS.shift());) {
       const t = Date.now();
       await p[1]().catch((e) => problems.push(`${p[0]}: ${e.message.split("\n")[0]} ${e.stack.match(/test_tour\.mjs:\d+/)?.[0] || ""}`));
