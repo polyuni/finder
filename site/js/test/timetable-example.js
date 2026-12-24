@@ -57,5 +57,5 @@ const HARM = [
 // more: 1 for a newer one that has other rooms
 export function harmfulText(more = 0) {
   const day = ["20270222", "20270223", "20270224", "20270225", "20270226"];
-  return calendar(HARM.flatMap(([title, link, room], i) => ["BEGIN:VEVENT", `DTSTART:${day[i]}T101500`, `DTEND:${day[i]}T120000`, `SUMMARY:${title}`, `DESCRIPTION:LE Nr.  999-0${i}00-00L Hauptlink: ${link}`, `LOCATION:${more ? `<i>${room}` : room}`, `UID:${i}`, "END:VEVENT"]));
+  return calendar(HARM.flatMap(([title, link, room], i) => ["BEGIN:VEVENT", `DTSTART:${day[i]}T111500`, `DTEND:${day[i]}T130000`, `SUMMARY:${title}`, `DESCRIPTION:LE Nr.  999-0${i}00-00L Hauptlink: ${link}`, `LOCATION:${more ? `<i>${room}` : room}`, `UID:${i}`, "END:VEVENT"]));
 }
