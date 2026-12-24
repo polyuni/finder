@@ -41,7 +41,7 @@ const URL0 = `http://localhost:${server.address().port}${BELOW}`;
 
 /* ---- A visitor ---- */
 const NOMAP = "HTMLCanvasElement.prototype.getContext = ((real) => function (kind, ...more) { return /webgl/.test(kind) ? null : real.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext);";
-const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" }, args: ["--js-flags=--expose-gc"] }); // a dead proxy: other sites stay out of it
+const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }); // a dead proxy: other sites stay out of it
 async function visitor(pictures = true) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce", serviceWorkers: "block", ...(pictures && { userAgent: IPHONE }) });
   await context.addInitScript(NOMAP); await context.route("**/js/test/load.js*", (route) => route.abort()); // its line in the menu
@@ -114,13 +114,14 @@ async function alike(theme) {
 // A tour that is over is gone from memory, with its 34 pictures. And every page is as it was, wherever it began
 async function afterwards() {
   const v = await visitor(), mine = { theme: "light", spaceF: { calm: 1 }, mensaHide: { pork: -1 }, favs: ["space:mine"], showTrucks: true, outside: ["velo"] };
+  const cleaner = await v.context.newCDPSession(v.page); // empties the browser's memory of what nobody needs any more
   const state = () => v.page.evaluate(() => [location.hash, Math.round(scrollY), document.documentElement.className, document.querySelectorAll("dialog[open], #bsheet, #dmenu").length, document.querySelector("#main").textContent.replace(/\d+ min ago/g, ""), JSON.stringify(Object.entries(localStorage).filter(([k]) => !/^(tour|addApp)$/.test(k)).sort())].join(" | "));
   for (const hash of ["#home", "#study", "#rooms", "#mensa", "#map", "#predict", "#saved"]) {
     await v.open(hash, mine); await v.page.evaluate(() => scrollTo(0, 300)); await v.page.waitForTimeout(150);
     const was = await state(); await v.start(); await v.page.evaluate(() => { window.gone = new WeakRef(document.querySelector("#tour")); });
     await v.next(); await v.skip(); await v.page.waitForTimeout(150);
     check((await state()) === was, `${hash}: it was "${was.slice(0, 160)}", now it is "${(await state()).slice(0, 160)}"`);
-    let kept = true; for (let i = 0; i < 15 && kept; i++) { await v.page.evaluate(() => globalThis.gc()); await v.page.waitForTimeout(i ? 700 : 100); kept = await v.page.evaluate(() => !!window.gone.deref()); }
+    let kept = true; for (let i = 0; i < 15 && kept; i++) { await cleaner.send("HeapProfiler.collectGarbage"); await v.page.waitForTimeout(i ? 700 : 100); kept = await v.page.evaluate(() => !!window.gone.deref()); }
     check(!kept, `${hash}: the tour is still in memory`);
   }
   await v.context.close();
