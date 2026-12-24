@@ -1970,7 +1970,7 @@ const showCard = (b) => {
 // Runs fn when the card's fold-out animation is over (or after a second, if there is none)
 const whenOpen = (el, fn) => {
   const fold = $(".in", el); let t = 0;
-  if (getComputedStyle(fold).transitionDuration === "0s") return fn();
+  if (store.trial || getComputedStyle(fold).transitionDuration === "0s") return fn(); // in the tour it is open at once
   const end = (e) => { if (e && e.propertyName !== "grid-template-rows") return; clearTimeout(t); fold.removeEventListener("transitionend", end); fn(); };
   fold.addEventListener("transitionend", end); t = setTimeout(end, 1000);
 };

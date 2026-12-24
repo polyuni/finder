@@ -29,8 +29,6 @@
   --t-btn: var(--track);
   --t-wait: #2f6448;
 }
-/* With Animations off style.css gives everything a transition of no length: measured in the same moment, an element would still be where it was */
-:where(.tour) * { transition-property: none; }
 .tour::backdrop { background: none; animation: none; }
 .tour button { font: inherit; font-weight: 800; color: inherit; text-align: center; border: 0; cursor: pointer; }
 .tour:not(.t-keys) :focus-visible { outline: none; }
@@ -106,6 +104,12 @@
 .busy .t-pr { opacity: 1; }
 .busy .t-on { opacity: 0; }
 .t-wig { animation: t-wig .5s ease-in-out 2; }
+/* with Reduce Motion (.t-less) Next lights up instead, and nothing goes on and on */
+.t-lit::after { content: ""; position: absolute; inset: 0; background: var(--t-white); opacity: 0; animation: t-lit .8s ease-in-out 2; }
+.t-lit b { z-index: 1; }
+@keyframes t-lit { 50% { opacity: .22; } }
+.t-less :is(.t-mate .t-fig, .t-dot.idle i) { animation: none; }
+.t-less .toast { transform: translate(-50%, 0); transition: opacity .25s; }
 @keyframes t-wig { 25% { transform: rotate(-4deg) scale(1.07); } 75% { transform: rotate(4deg) scale(1.07); } }
 
 /* step 4: one tap, two taps */

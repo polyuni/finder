@@ -156,6 +156,7 @@ const stageOf = (Stage) => class extends Stage {
   scrolls(e) { return !!e.closest(".t-long"); }
   top() { return this.y; }
   scrollNow(y) { this.y = y; if (this.page0) this.page0.long.style.transform = `translateY(${this.sat - y}px)`; }
+  sheets() { return this.page0 ? [this.page0.long] : []; }
   maxY() { return this.page0 ? Math.max(0, this.page0.p.h * this.z - this.H0) : 0; }
   restY(s) { return Math.max(0, super.restY(s) - this.sat); }
   mode() { return this.dlg.dataset.mode || super.mode(); }

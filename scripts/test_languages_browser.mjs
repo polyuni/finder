@@ -115,9 +115,9 @@ async function states(language, size, look) {
 
 /* ---- The tour, the privacy page ---- */
 async function tour(language, size, look) {
-  const v = await visitor({ ...SIZES[size], theme: isSwapped ? "light" : "dark", kept: { lang: JSON.stringify(language) } }), { page } = v; await v.open("#home"); await v.press("#menuBtn"); await v.press("#dmenu [data-act=tour]"); await page.waitForSelector("#tour [data-a=start]", { timeout: 30000 }); await v.wait(900); await look(page, `${size} tour`);
+  const v = await visitor({ ...SIZES[size], theme: isSwapped ? "light" : "dark", kept: { lang: JSON.stringify(language) } }), { page } = v; await v.ctx.addInitScript("globalThis.tourAtOnce = true;"); await v.open("#home"); await v.press("#menuBtn"); await v.press("#dmenu [data-act=tour]"); await page.waitForSelector("#tour [data-a=start]", { timeout: 30000 }); await v.wait(900); await look(page, `${size} tour`);
   await page.locator("#tour [data-a=start]").click();
-  for (let n = 1; n <= 9; n++) { await v.wait(7000); await look(page, `${size} tour ${n}`); const next = page.locator("#tour .t-go"); if (!await next.count()) break; if (await page.locator("#tour [data-a=find]").count()) break; await next.first().evaluate((e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))); }
+  for (let n = 1; n <= 9; n++) { await v.wait(1500); await look(page, `${size} tour ${n}`); const next = page.locator("#tour .t-go"); if (!await next.count()) break; if (await page.locator("#tour [data-a=find]").count()) break; await next.first().evaluate((e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))); }
   check(await page.locator("#tour [data-a=find]").count() === 1, "the tour came to its end"); await v.ctx.close();
 }
 async function privacy(language, size) {

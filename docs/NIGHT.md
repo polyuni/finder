@@ -325,17 +325,21 @@ Branch `tour-motion-language`, one pull request at the end. "Continue" means: re
 - Part 1: on desktops he walks at 900 px per second in the two map steps (`walkSpeedMap` in `V`, `site/tour.js`). Compared with the old tour, step by step: only these walks changed.
 - Part 2: the language at the top right of the welcome card. After a change the page loads again and the card is there at once, also when the tour came by itself. The language is really kept, everything else of the tour isn't.
 - Part 3: `site/js/tour/motion.js` decides which tour runs, for the live tour and the one from pictures. The box on the welcome card (`site/js/tour/welcome.js`), the switch "All animations", how to turn it off for each kind of device, and the change without a reload. The timetable follows Animations when it was set by hand. The texts are in all five languages.
+- Part 4: the Reduce Motion tour. Its values are in `LESS`, right below `V` in `site/tour.js`. Compared movement by movement: the normal tour is the same as before, on phones, iPhones (pictures) and desktops, except the faster walks. The scripts run each step at once with `globalThis.tourAtOnce = true`.
 
 **Open**
-- Part 4: the Reduce Motion tour
+- New tests in scripts/test_tour.mjs
 - Part 5: the tour in each language, on pictures and live
 - Test mode, README, docs/TESTING.md, tests, pictures in docs/tour-motion, pull request
 
-**Next step:** part 4 (`site/tour.js`). Until it is done, the tour with Reduce Motion is still the slideshow.
+**Next step:** the new tests.
 
 **Assumptions**
 - Where he walks faster, his steps get longer instead of quicker (75 px instead of 58), so that it still looks like walking.
 - After a change of the language the card is there without its entrance: it was open already.
+- Step 1 (and each time the page would scroll more than 40 px): the page fades out and in at the new place. A real crossfade of the live page would need a copy of it.
+- The high five with Reduce Motion: he comes in as big as the figure on the map, so nothing has to grow. Afterwards he waits 0.7 s, so that the wave goodbye is seen.
+- With Reduce Motion he jumps on the right part of a dish type in step 4, so that he can get off it in one short hop.
 
 # Open points
 

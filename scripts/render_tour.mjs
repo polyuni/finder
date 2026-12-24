@@ -40,6 +40,7 @@ const browser = await chromium.launch();
 /* ---- The live tour at its first step, with nothing moving. sharp: for pictures, else only to measure ---- */
 async function tour(height, mode, sharp) {
   const context = await browser.newContext({ viewport: { width: WIDTH, height }, isMobile: true, hasTouch: true, deviceScaleFactor: sharp ? SHARP : 1, reducedMotion: "reduce", serviceWorkers: "block" });
+  await context.addInitScript("globalThis.tourAtOnce = true;"); // each step is there at once
   await context.route("**/js/test/load.js", (route) => route.abort()); // its line in the menu
   await context.route((url) => url.hostname !== "localhost" && !(PHOTOS && /(^|\.)ethz\.ch$/.test(url.hostname)), (route) => route.abort()); // nothing else is asked for a picture
   const page = await context.newPage();

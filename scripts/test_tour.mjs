@@ -58,8 +58,9 @@ const WEAK = `{
 }`;
 
 /* ---- One page, with what a visitor and this test do on it ---- */
-// iphone: the tour from pictures of the pages
-async function visitor(name, { size = PHONE, still = true, map = true, time = noon, iphone = false } = {}) {
+// iphone: the tour from pictures of the pages. still: Reduce Motion is on. once: each step is there at once (tour.js), without its movements
+// and pauses
+async function visitor(name, { size = PHONE, still = true, once = still, map = true, time = noon, iphone = false } = {}) {
   const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }),
     phone = size.width <= 760; // a dead proxy: other sites stay out of it
   const ctx = await browser.newContext({
@@ -72,6 +73,7 @@ async function visitor(name, { size = PHONE, still = true, map = true, time = no
     ...(iphone && { userAgent: IPHONE }),
   });
   await ctx.addInitScript(map ? WEAK : NOMAP);
+  if (once) await ctx.addInitScript("globalThis.tourAtOnce = true;");
   if (time) await ctx.addInitScript(clock(time));
   const page = await ctx.newPage(),
     v = { page, phone, iphone, where: name };
@@ -165,7 +167,7 @@ const look = (v) =>
       pop: stage.pop?.p.q, // the open one of the pictures, and what a tap has changed on it
       taps: stage.pop?.changed.map((e) => +e.style.opacity),
       second: stage.G && stage.G.slice(2, 4),
-      ring: stage.draw * stage.ring1,
+      ring: stage.draw * stage.ring1 * stage.see,
       man: m,
       text: document.querySelector("#tour .t-k")?.textContent,
       focus: document.activeElement?.dataset.a,
@@ -277,7 +279,7 @@ async function keyboard(size, iphone) {
 // The other sizes, without the 3D model (as in a browser that can't show it) and with Animations switched off in the settings.
 // The window changes its size in the middle, too
 async function sizes(name, list, iphone) {
-  const v = await visitor(name, { size: list[0], map: false, still: false, iphone });
+  const v = await visitor(name, { size: list[0], map: false, still: false, once: true, iphone });
   for (const s of list) {
     await v.size(s);
     v.phone = s.width <= 760;
