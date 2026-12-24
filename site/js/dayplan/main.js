@@ -32,7 +32,7 @@ function withNames(steps, world) {
 function inside() {
   if (!table.hasTimetable()) return startHtml();
   const date = dateOf(), lessons = table.lessonsOn(date), world = worldOf(date, ui), plan = dayPlan(lessons, world, page.chosen);
-  const see = { ...world, date, minute: ui.minute(), asking: page.asking, before: table.dayFrom(plusDays(date, -1), -1), after: table.dayFrom(plusDays(date, 1)), next: table.dayFrom(date), last: table.lastDay(), allDay: lessons.filter((l) => l.allDay), noLunch: plan.noLunch };
+  const see = { ...world, date, minute: ui.minute(), asking: page.asking, before: table.dayFrom(date, -1), after: table.dayFrom(plusDays(date, 1)), next: table.dayFrom(date), last: table.lastDay(), allDay: lessons.filter((l) => l.allDay), noLunch: plan.noLunch };
   return barHtml(see) + (lessons.length ? notesHtml(see) : "") + (lessons.length && !plan.steps.length ? "" : planHtml(withNames(plan.steps, world), see, ui));
 }
 export const html = () => { shown = inside(); return `<div class="wrap view tt dayplan" id="dp">${shown}</div>`; };
@@ -61,7 +61,7 @@ function saveRoom(e) {
 export const actions = {
   dpgo(b) { goTo(b.dataset.v); }, dptoday() { goTo(ui.today()); },
   dpopen(b) { ui.open(b.dataset.v, dateOf(), +b.dataset.t); },
-  dpchoose(b) { page.chosen[b.dataset.step] = b.dataset.v; draw(); },
+  dpchoose(b) { const { step, v } = b.dataset; page.chosen[step] = v; draw(`#dpc-${step} h3`); },
   dpnoroom(b) { page.asking.delete(b.dataset.key); orFull(table.setNoRoom(b.dataset.key), ""); draw("#dpday"); },
   dpaskroom(b) { page.asking.add(b.dataset.key); draw(); document.getElementById(`dp-${b.dataset.key}`)?.focus(); },
 };

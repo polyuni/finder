@@ -79,7 +79,7 @@ function bestHtml(step, see) {
   const [pick] = step.picks, { place, type } = pick, time = type === "mensa" || type === "truck" ? pick.start : pick.arrive, leave = pick.on && step.isLeaving && !pick.closesAt ? floorFive(pick.leave) : null, name = esc(place.name);
   const dish = place.dish ? `<p class="dpdish">${plain(TEXT.dish, { dish: openButton(esc(place.dish.name), `dish:${place.dish.key}`, time) })}</p>` : "";
   const tags = tagsOf(pick, see).join(""), map = MAP[type] ? openButton(`${ic("map")}${TEXT.map}`, `#map-${MAP[type]}-${place.b}`, time, " dpmap") : "";
-  return `<header><span class="sic ${type === "mensa" || type === "truck" ? "or" : "gr"}">${ic(ICON[type])}</span><div><h3>${place.link ? openButton(name, place.link, time) : name}</h3><p>${[esc(whereOf(place, type)), waysText(pick, step, see)].filter(Boolean).join(" · ")}</p></div></header>
+  return `<header><span class="sic ${type === "mensa" || type === "truck" ? "or" : "gr"}">${ic(ICON[type])}</span><div><h3 tabindex="-1">${place.link ? openButton(name, place.link, time) : name}</h3><p>${[esc(whereOf(place, type)), waysText(pick, step, see)].filter(Boolean).join(" · ")}</p></div></header>
     ${tags ? `<p class="dptags">${tags}</p>` : ""}${dish}<div class="dpfoot">${leave ? `<b>${fill(TEXT.leave, { time: clock(leave) })}</b>` : ""}${map}</div>`;
 }
 function otherHtml(pick, step, see) {
@@ -89,7 +89,7 @@ function otherHtml(pick, step, see) {
 }
 const guessHtml = ({ guess }) => (guess ? `<p class="dpguess">${ic("alert")}<span>${fill(guess.from === "last" ? TEXT.guessLast : TEXT.guessNext, { from: guess.b })}</span></p>` : "");
 const orHtml = (step, see) => (step.picks.length > 1 ? `<div class="dpor"><span>${TEXT.or}</span><ul>${step.picks.slice(1).map((p) => otherHtml(p, step, see)).join("")}</ul></div>` : "");
-const pickHtml = (title, step, see) => `<section class="panel dpcard" aria-label="${title}"><small class="cap">${title}</small>${guessHtml(step)}${bestHtml(step, see)}${orHtml(step, see)}</section>`;
+const pickHtml = (title, step, see) => `<section class="panel dpcard" id="dpc-${step.id}" aria-label="${title}"><small class="cap">${title}</small>${guessHtml(step)}${bestHtml(step, see)}${orHtml(step, see)}</section>`;
 
 /* ---- The other steps ---- */
 const WHY = { closed: TEXT.noneClosed, filters: TEXT.noneFilters, far: TEXT.noneFar };

@@ -134,7 +134,10 @@ function study(gap, world, chosen, name, isLast) {
 // Study, lunch, study: what is before and after lunch only if it is long enough
 function lunchSteps(gap, world, chosen) {
   const name = `lunch-${gap.start}`; let picks = mealPicks(gap, world, NOON, chosen[name]);
-  if (!picks.length) return [{ kind: "lunch", id: name, start: Math.max(gap.start, LUNCH[0]), end: null, picks, why: world.noMeals || "far" }, ...(study(gap, world, chosen, `study-${gap.start}`, gap.end == null) ?? [])];
+  if (!picks.length) {
+    const none = { kind: "lunch", id: name, start: Math.max(gap.start, LUNCH[0]), end: null, picks, why: world.noMeals || "far" };
+    return [...(study(gap, world, chosen, `study-${gap.start}`, gap.end == null) ?? []), none].sort((a, b) => a.start - b.start);
+  }
   const before = { from: gap.from, to: picks[0].place.b, start: gap.start, end: picks[0].start }, first = study(before, world, chosen, `study-${gap.start}`);
   if (!first) picks = mealPicks(gap, world, 0, picks[0].id); // too short to study before it: so eat at once
   const [lunch] = picks, after = { from: lunch.place.b, to: gap.to, start: lunch.end, end: gap.end };

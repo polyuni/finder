@@ -32,8 +32,8 @@ function spansOf(s, date, app) {
 // The usual levels are those of the period we are in now, or of one that begins soon. A day in another period has none yet: the empty
 // libraries of the holidays say nothing about a day in the semester
 function hasLevels(s, date, app) {
-  if (date === app.today()) return true;
-  const { fc } = app.raw(); if (fc?.ahead?.some((p) => p.from <= date && date <= p.to && p.spaces[s.id])) return true;
+  const { fc } = app.raw(); if (date === app.today() && fc?.generated && Math.abs(new Date(fc.generated) - at(date, app.minute())) < 2 * DAY * 60e3) return true;
+  if (fc?.ahead?.some((p) => p.from <= date && date <= p.to && p.spaces[s.id])) return true;
   return fc?.spaces?.[s.id]?.basis_phase?.[weekdayOf(date)] === (phaseOn(fc, date) ?? "break");
 }
 const NONE = Array(DAY / HALF).fill(null);

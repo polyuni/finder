@@ -26,9 +26,10 @@
 .dpstep::after { content: ""; position: absolute; left: calc(var(--dpt) + 11px); top: 17px; width: 12px; height: 12px; border: 3px solid var(--text-muted); border-radius: 50%; background: var(--bg); box-sizing: border-box; }
 .dpstep.dp-lesson::after { border-color: var(--accent); background: var(--accent); }
 .dpstep.isnow::after { box-shadow: 0 0 0 4px var(--selected); }
-.dpbody { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.dpbody { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .dpstep.isover :is(.dptime, h3, .dpline b) { color: var(--text-muted); }
 .dayplan h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.dayplan h3:focus { outline: 0; }
 .dayplan :is(.dples, .dpcard, .dpline, .dpnotes) p { margin: 0; }
 
 /* ---- A lesson ---- */
@@ -43,6 +44,7 @@
 .dpask label { display: block; margin-bottom: 8px; font-size: 14.5px; font-weight: 800; }
 .dpask>div { display: flex; flex-wrap: wrap; gap: 8px; }
 .dpask input { flex: 1 1 150px; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--text-muted); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: 600 16px/1.4 var(--font); }
+.dpask input::placeholder { color: var(--text-muted); font-weight: 500; }
 .dpask input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
 .dpask .btn { height: 44px; min-height: 0; }
 .dpask .ttmute { margin-top: 8px; font-size: 13.5px; color: var(--text-muted); }
@@ -96,5 +98,6 @@
   .dpcard { padding: 14px; }
   .dpor { display: block; }
   .dpor>span { display: block; padding: 0 0 8px; }
+  .dayplan .ttnav h2 { min-width: 0; }
   .dayplan .ttbar2 { justify-content: flex-start; flex-wrap: wrap; }
 }

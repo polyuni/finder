@@ -17,7 +17,7 @@ const kinds = ({ steps }) => steps.map((s) => s.kind).join(" "), only = (plan, k
 /* ---- After a lesson: a study place near the last and the next room ---- */
 {
   const plan = dayPlan([lesson("08:15", "10:00", "HG E 3"), lesson("14:15", "16:00", "CAB G 61")], day({ places: [place("Far away", "HCI", 10), place("On the way", "CAB", 40), place("Behind", "HG", 40)] }));
-  assert.equal(kinds(plan), "lesson lunch study lesson study"); // nothing to eat: said once, then the place for the whole gap
+  assert.equal(kinds(plan), "lesson study lunch lesson study"); // nothing to eat: the place is for the whole gap, and it is said once
   const step = first(plan, "study"), [best] = step.picks; assert.deepEqual([step.start, best.arrive, best.leave], [600, 600 + best.there.minutes, 855 - best.on.minutes]);
   assert.ok(["On the way", "Behind"].includes(best.place.name)); assert.equal(names(step).includes("Far away"), false, "another campus is no choice next to it");
   assert.equal(best.level, 40); assert.equal(best.closesAt, null); assert.equal(first(plan, "lunch").why, "closed");
@@ -122,7 +122,7 @@ const kinds = ({ steps }) => steps.map((s) => s.kind).join(" "), only = (plan, k
   for (let i = 0; i < 3000; i++) {
     const lessons = []; let t = 480 + pick([15, 75, 135]);
     while (t < 1080 && lessons.length < 6) { const end = t + pick([45, 105, 165]); const b = pick(B); lessons.push({ key: `${i}-${t}`, start: t, end, room: b && `${b} E 1` }); t = end + pick([-30, 0, 15, 15, 75, 135, 195]); }
-    const world = day({ places: B.filter(Boolean).map((b) => place(`p${b}`, b, pick([10, 50, 90, null]), pick([OPEN, [[600, 900]], []]))), rooms: pick([null, [room("r", "HG")]]), meals: B.filter(Boolean).map((b) => meal(`m${b}`, b, pick(["sure", "later", "unsure"]), "11:00", pick(["13:30", "14:00"]))), noMeals: "" });
+    const world = day({ places: B.filter(Boolean).map((b) => place(`p${b}`, b, pick([10, 50, 90, null]), pick([OPEN, [[600, 900]], []]))), rooms: pick([null, [room("r", "HG")]]), meals: B.filter(Boolean).map((b) => meal(`m${b}`, b, pick(["sure", "later", "unsure"]), "11:00", pick(["13:30", "14:00"]))), noMeals: "", ...(i % 7 ? {} : { meals: [], noMeals: "closed" }) });
     const { steps } = dayPlan(lessons, world), text = JSON.stringify(steps); assert.equal(/NaN|undefined/.test(text), false); assert.ok(steps.filter((s) => s.kind === "lunch").length <= 1);
     steps.forEach((s, k) => {
       assert.ok(s.end == null || s.end >= s.start, `${s.kind} ${clock(s.start)}`); const next = steps[k + 1]; if (next) assert.ok(s.start <= next.start, `${i}: ${kinds({ steps })}`);
