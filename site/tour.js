@@ -287,15 +287,19 @@ class Stage {
   }
   /* --- what has to be drawn at each step is drawn on canvases: that costs the page below nothing --- */
   canvas(cls, parent, w, h) {
-    const c = el("canvas", cls, parent),
+    const c = el("canvas", cls, parent);
+    return this.sizeOf({ c, g: c.getContext("2d") }, w, h);
+  }
+  // A canvas of this size. It is empty afterwards
+  sizeOf(q, w, h) {
+    const { c, g } = q,
       k = Math.min(devicePixelRatio || 1, 2);
     c.width = Math.round(w * k);
     c.height = Math.round(h * k);
     Object.assign(c.style, { width: `${w}px`, height: `${h}px` });
-    const g = c.getContext("2d");
     g.scale(k, k);
     g.lineCap = "round";
-    return { c, g, w, h };
+    return Object.assign(q, { w, h });
   }
   get still() {
     return this.ui.still();
@@ -1970,6 +1974,10 @@ async function openTour(real) {
       H = dlg.clientHeight;
     if (W === s.W0 && Math.abs(H - s.H0) < 120) {
       s.H0 = H;
+      if (H > s.dim.h) {
+        s.sizeOf(s.dim, W, H); // or the lowest part would stay bright
+        s.drawDim();
+      }
       s.sized();
       if (s.cd) s.cb = [s.cd.e.offsetLeft, s.cd.e.offsetTop, s.cd.e.offsetWidth, s.cd.e.offsetHeight];
       if (!dlg.classList.contains("busy")) s.follow();

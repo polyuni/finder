@@ -318,13 +318,16 @@ const watchTaps = (v) =>
 // stays where it is, and the frames are where they belong a moment later, also while the reminder waits
 async function bars(iphone) {
   const name = iphone ? "iphone, bars" : "phone, bars",
-    high = { width: 390, height: 746 },
-    v = await visitor(name, { size: high, still: false, map: false, iphone });
+    low = { width: 390, height: 664 },
+    v = await visitor(name, { size: low, still: false, map: false, iphone });
   const state = () =>
     v.page.evaluate(() => {
       const { stage } = document.querySelector("#tour"),
+        { g, c } = stage.dim,
+        k = c.width / innerWidth,
+        dark = g.getImageData(Math.round(k), Math.round((innerHeight - 3) * k), 1, 1).data[3] > 90,
         off = (s, f) => (s ? Math.max(...stage.box(s).slice(0, 4).map((x, i) => Math.abs(x - f[i]))) : 0);
-      return { off: Math.max(off(stage.fs, stage.F), off(stage.gs, stage.G)), y: Math.round(stage.top()), pop: !!stage.pe?.isConnected && stage.pe.getBoundingClientRect().height > 100 };
+      return { dark, off: Math.max(off(stage.fs, stage.F), off(stage.gs, stage.G)), y: Math.round(stage.top()), pop: !!stage.pe?.isConnected && stage.pe.getBoundingClientRect().height > 100 };
     });
   await v.open();
   await v.start();
@@ -334,11 +337,12 @@ async function bars(iphone) {
     await v.page.waitForTimeout(60);
     await v.done();
     const was = await state();
-    for (const height of [664, 746]) {
+    for (const height of [746, 664]) {
       await v.size({ width: 390, height });
       await v.page.waitForTimeout(350);
       const is = await state();
       v.check(is.off < 2, `${height} high: a frame is ${Math.round(is.off)} px off`);
+      v.check(is.dark, `${height} high: the lowest part isn't dimmed`);
       v.check(is.pop === was.pop && (!is.pop || n > 1), `${height} high: the popup was ${was.pop ? "open" : "closed"}, it isn't any more`);
       v.check(Math.abs(is.y - was.y) < 90, `${height} high: the page went from ${was.y} to ${is.y}`);
       await good(v, n, n, 7);
