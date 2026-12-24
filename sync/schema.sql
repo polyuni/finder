@@ -44,3 +44,18 @@ CREATE TABLE IF NOT EXISTS place_report_totals (
   people INTEGER NOT NULL,
   PRIMARY KEY (day, place, kind)
 );
+
+/* The messages from the form under Settings. Only the owner of the database can read them. day: of the message, no time. email, page
+   and device (phone or desktop) are empty unless somebody gave them. state is new or done. Deleted after 12 months, the email address
+   after 180 days */
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  text TEXT NOT NULL,
+  email TEXT COLLATE NOCASE,
+  page TEXT,
+  device TEXT,
+  state TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS feedback_day ON feedback (day);

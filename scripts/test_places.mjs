@@ -29,7 +29,7 @@ const now = async () => (await call("GET", "/places")).json;
 {
   await call("POST", "/ratings", { device: device(1), key: "curry", r: 4 });
   const r = await call("GET", "/ratings"); assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { ratings: { curry: [4, 1] }, features: { places: false } });
+  assert.deepEqual(r.json, { ratings: { curry: [4, 1] }, features: { places: false, feedback: false } });
   for (const x of [await call("GET", "/places"), await rate(1, HG, 5), await report(1, HG, "closed")]) { assert.equal(x.status, 503); assert.equal(x.cors, SITE); assert.deepEqual(x.json, { error: "not available" }); }
 }
 
@@ -48,7 +48,7 @@ async function withDatabase() {
   /* ---- A database without the tables, or one that fails: also only off ---- */
   for (const broken of [await fakeD1(""), Object.assign(await fakeD1(), { broken: true })]) {
     env.DB = broken; worker = await freshWorker();
-    assert.deepEqual((await call("GET", "/ratings")).json, { ratings: { curry: [4, 1] }, features: { places: false } });
+    assert.deepEqual((await call("GET", "/ratings")).json, { ratings: { curry: [4, 1] }, features: { places: false, feedback: false } });
     for (const x of [await call("GET", "/places"), await rate(1, HG, 5), await report(1, HG, "closed")]) assert.deepEqual([x.status, x.json], [503, { error: "not available" }]);
   }
   /* ---- The schema can be run again, and as one line (what the Console may make of it) ---- */
@@ -58,7 +58,7 @@ async function withDatabase() {
   assert.match(SCHEMA.trim(), /;$/, "nothing after the last statement");
 
   env.DB = db; worker = await freshWorker();
-  assert.deepEqual((await call("GET", "/ratings")).json, { ratings: { curry: [4, 1] }, features: { places: true }, places: { day: "2026-12-23", ratings: {}, reports: {} } });
+  assert.deepEqual((await call("GET", "/ratings")).json, { ratings: { curry: [4, 1] }, features: { places: true, feedback: true }, places: { day: "2026-12-23", ratings: {}, reports: {} } });
   assert.deepEqual(await now(), { day: "2026-12-23", ratings: {}, reports: {} });
 
   /* ---- Stars: one vote per device and place, the newest one counts, 0 removes it ---- */
