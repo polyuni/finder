@@ -4,6 +4,25 @@ Work in progress, the plan is in [NIGHT-PLAN-2.md](NIGHT-PLAN-2.md).
 
 **Missing attachment:** `dashboard_layout.png` did not arrive. The dashboard (task 4) is made from the text in the plan. The other three files were there.
 
+## 1/8: Tour and phone map
+
+**New**
+- The tour always shows the same Wednesday at 11:00, with a full menu, also on a holiday or at night. Afterwards everything is as it was.
+- iPhone: the tour runs on pictures of the pages, made by `node scripts/render_tour.mjs en`. Run it again after a design change (README, "Guided tour").
+- Desktop and Android: the real pages, but only transform and opacity move, pages fade, and the map is built while the welcome card is read.
+- Map on phones: fewer pixels (1.5 instead of 2 per point), half the shadow map, at most 60 pictures a second, nothing drawn while nothing moves.
+
+**Please check**
+- On a real iPhone: the full tour once, mainly steps 4 to 6, and the start (the welcome card has to come from below).
+- The map on a phone: is the slightly softer look fine?
+- The tour's pictures contain photos of rooms and dishes from ETH's servers, and they are in this public repo. If you don't want that: `node scripts/render_tour.mjs en --no-photos`, then commit `site/img/tour`.
+
+**Frame times**
+
+The last run is not in yet, the first numbers are in [night2/measure-1.md](night2/measure-1.md).
+
+**Not tested:** real phones, a real graphics card, Safari itself (only WebKitGTK, the same engine on Linux). No deploy steps.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.
