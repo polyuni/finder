@@ -317,6 +317,25 @@ New: the site speaks English, German, French, Italian and simplified Chinese. Th
 
 **Found on the way and fixed:** without the file of the buildings the day plan showed nonsense walking times ("146250000 min"); now it says that it doesn't know where the room is. Words left out of the mensa menus can also be separated with Chinese commas.
 
+# Tour: walking speed, language, Reduce Motion
+
+Branch `tour-motion-language`, one pull request at the end. "Continue" means: read this list and go on with the next step.
+
+**Done**
+- Part 1: on desktops he walks at 900 px per second in the two map steps (`walkSpeedMap` in `V`, `site/tour.js`). Compared with the old tour, step by step: only these walks changed.
+
+**Open**
+- Part 2: the language on the welcome card
+- Part 3: which tour runs, and the box on the welcome card
+- Part 4: the Reduce Motion tour
+- Part 5: texts in all languages
+- Test mode, README, docs/TESTING.md, tests, pictures in docs/tour-motion, pull request
+
+**Next step:** part 2.
+
+**Assumptions**
+- Where he walks faster, his steps get longer instead of quicker (75 px instead of 58), so that it still looks like walking.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.

@@ -9,6 +9,7 @@ import { t as tx } from "./js/i18n.js";
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
 const V = {
   walkSpeed: 700,        // px per second, desktop
+  walkSpeedMap: 900,     // px per second, desktop, in the steps on the map, where the ways are long
   walkSpeedPhone: 475,   // px per second, phone
   stepLength: 58,        // px, one step
   stepHeight: 11,        // px, how high each step bounces
@@ -608,7 +609,7 @@ class Stage {
       c = this.curve(x0, to, 120),
       d = Math.hypot(to[0] - x0[0], to[1] - x0[1]),
       ms = this.walkMs(d),
-      n = Math.max(2, Math.round(d / V.stepLength)),
+      n = Math.max(2, Math.round(d / this.stepLength())),
       J = Math.max(2, Math.round(d / V.dotGap));
     const ds = (this.way = [...Array(J)].map((_, i) => [...c((i + 0.5) / J), 0]));
     await this.tw(
@@ -1437,11 +1438,20 @@ class Stage {
   }
 
   /* --- Next: busy while he moves, with a guess of how long it takes, then done --- */
-  walkMs(d) {
-    return Math.max(200, (d / (this.ph ? V.walkSpeedPhone : V.walkSpeed)) * 1000);
+  // How fast he walks in a step (the one that comes, or this one). On a desktop faster on the map
+  speed(s = this.cs) {
+    if (this.ph) return V.walkSpeedPhone;
+    return s?.page === "map" ? V.walkSpeedMap : V.walkSpeed;
+  }
+  walkMs(d, s) {
+    return Math.max(200, (d / this.speed(s)) * 1000);
+  }
+  // Where he walks faster his steps are longer, not quicker: so it looks as natural as elsewhere
+  stepLength(s) {
+    return this.ph ? V.stepLength : (V.stepLength * this.speed(s)) / V.walkSpeed;
   }
   guess(s, slid) {
-    const far = (a, b) => this.walkMs(Math.hypot(a[0] - b[0], a[1] - b[1])),
+    const far = (a, b) => this.walkMs(Math.hypot(a[0] - b[0], a[1] - b[1]), s),
       fr = (x, to) => V.frameClose + far(x, this.stand(to)) + V.frameOpen,
       pre = s.pre,
       first = pre ? pre.s : s.pop ? s.b : s.s,
