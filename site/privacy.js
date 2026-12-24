@@ -1,4 +1,4 @@
-// The privacy page (privacy.html): shows the parts about the study buddy and about messages only while there are such, and deletes
+// The privacy page (privacy.html): shows the parts about the study buddy, messages and counting only while there are such, and deletes
 // what this site keeps in the browser. The list of it is the page itself: every <code class="stored">.
 import { buddyOn } from "./buddy.js";
 import { askService, features, learnFeatures } from "./js/service.js";
@@ -35,14 +35,18 @@ async function deleteAll() {
   setLook();
 }
 
-// The service says whether it takes messages. Until then, and if it can't be reached, the page doesn't speak of a form that isn't there
-async function showFeedback() {
-  learnFeatures((await askService("/ratings")).answer);
-  const on = !!features().feedback;
-  for (const part of document.querySelectorAll("[data-feedback]")) part.hidden = !on;
-  for (const part of document.querySelectorAll("[data-nofeedback]")) part.hidden = on;
+const showParts = (name, on) => {
+  for (const part of document.querySelectorAll(`[data-${name}]`)) part.hidden = !on;
+  for (const part of document.querySelectorAll(`[data-no${name}]`)) part.hidden = on;
+};
+// The service says whether it takes messages and counts visits. If it can't be reached, the page doesn't speak of a form that isn't
+// there, but it says how visits are counted: on another day they may be
+async function showFeatures() {
+  const { answer } = await askService("/ratings"); learnFeatures(answer);
+  showParts("feedback", !!features().feedback);
+  showParts("hits", features().hits ?? !answer);
 }
 
 for (const part of document.querySelectorAll("[data-buddy]")) part.hidden = !buddyOn();
-showFeedback();
+showFeatures();
 $("delete").addEventListener("click", deleteAll);

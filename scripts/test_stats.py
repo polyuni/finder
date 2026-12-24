@@ -26,6 +26,16 @@ with tempfile.TemporaryDirectory() as tmp:
     assert dict(t["click"]) == {"HG H 30.1": 1} and dict(t["building"]) == {"HG": 1}
     assert dict(t["action"]) == {"Opened directions": 1, "Used Near me": 1}
 
+    # the bundle that site/js/hits/ sends, the same as the Worker takes: "first" is the visitor, the address isn't looked at
+    s.bundle(PHONE, [{"t": "first", "device": "phone", "app": True}, {"t": "view", "page": "study", "n": 2}, {"t": "view", "page": "home"}, {"t": "failed", "file": "menus.json"},
+                     {"t": "error", "at": "app.js:7", "what": "TypeError: x is not a function"}])
+    s.bundle(PHONE, [None, 5, {"t": "view", "page": "<b>"}, {"t": "first", "device": "x"}, {"t": "view", "page": "home", "n": 10**9}, {}])  # made up
+    s.bundle("Googlebot/2.1", [{"t": "view", "page": "home"}])
+    t = s.summary(1)
+    assert (t["visitors"], t["views"]) == (3, 7), t
+    assert dict(t["page"]) == {"study": 2, "home": 2} and dict(t["failed"]) == {"menus.json": 1} and dict(t["device"])["Phone"] == 2
+    assert dict(t["error"]) == {"app.js:7 TypeError: x is not a function": 1} and dict(t["action"])["Opened from home screen"] == 1
+
     s.flush()
-    assert Stats(s.path).summary(1)["visitors"] == 2  # survives a restart
+    assert Stats(s.path).summary(1)["visitors"] == 3  # survives a restart
 print("stats ok")

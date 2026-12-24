@@ -61,6 +61,7 @@
 </div>
 
 <div class="cols">
+  {% call box("Pages") %}{{ ranking(s.page) }}{% endcall %}
   {% call box("Where visitors come from", "First visit of the day. Add ?ref=instagram to links you post to see them here as campaigns.") %}{{ ranking(s.ref) }}{% endcall %}
   {% call box("What people search") %}{{ ranking(s.search, 15, "No searches yet.") }}{% endcall %}
   {% call box("Most opened places", "Directions or floor plan opened.") %}{{ ranking(s.click, 15, "None yet.") }}{% endcall %}
@@ -69,6 +70,8 @@
   {% call box("Actions") %}{{ ranking(s.action) }}{% endcall %}
   {% call box("Campaigns (?ref=…)") %}{{ ranking(s.campaign, 10, "None yet. Share links like …/?ref=insta-story.") }}{% endcall %}
   {% call box("Devices") %}{{ ranking(s.device, 5) }}{% endcall %}
+  {% call box("Errors in the page") %}{{ ranking(s.error, 12, "None.") }}{% endcall %}
+  {% call box("Couldn't be loaded") %}{{ ranking(s.failed, 12, "Nothing.") }}{% endcall %}
   {% call box("Time of day (first visit)") %}
     <div class="hours">
       {% for hour, count, height in hours %}

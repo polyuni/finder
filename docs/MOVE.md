@@ -140,15 +140,16 @@ Browsers keep what a site saved per address. On the new address everybody starts
     ```bash
     sed -n '/^```diff switch/,/^```$/p' docs/MOVE.md | sed '1d;$d' | git apply
     sed -i "s#finder\.example\.ch#$NEW#g" deploy/old-address/index.html
-    sed -i "s#https://polyuni\.github\.io/finder/#https://$NEW/#g" site/app.js site/index.html scripts/fetch_menus.py scripts/fetch_foodtrucks.py README.md docs/TESTING.md
+    sed -i "s#https://polyuni\.github\.io/finder/#https://$NEW/#g" site/app.js site/index.html scripts/fetch_menus.py scripts/fetch_foodtrucks.py README.md docs/TESTING.md sync/worker.js scripts/test_dashboard.mjs
     ```
     By hand: in `site/privacy.html` replace `HOSTER, COUNTRY`, and the date after "Last changed"; delete the line from step 11. **[owner]** says whether a postal or email address has to stand under "Contact" too ([NIGHT.md](NIGHT.md), "Before release"). Then `npm test`.
-    Worked: `git grep -n "polyuni\.github\.io"` lists only `sync/worker.js`, `scripts/test_buddy.mjs`, a comment in `site/privacy.js`, this file and the notes in `docs/NIGHT*.md`.
+    Worked: `git grep -n "polyuni\.github\.io"` lists only `sync/worker.js` (`ORIGINS`), tests in `scripts/`, a comment in `site/privacy.js`, this file and the notes in `docs/NIGHT*.md`.
 
 13. **[owner] The day itself**, in this order:
     1. cron-job.org: switch off the jobs "Live data" and "Room bookings". Otherwise the next run puts the old site back.
     2. Merge the pull request of step 12. The new address has it within 5 minutes; the old one doesn't change.
     3. GitHub → Actions → **Old address** → Run workflow.
+    4. Deploy the Worker again as in step 2: its check of every 10 minutes (Uptime on the [dashboard](../README.md#dashboard)) then looks at the new address.
 
     Worked: `https://polyuni.github.io/finder/#map` leads to the map on the new address. In a browser with a sync code the old page stays and shows the code instead. Try it on a phone that had the old site.
 
@@ -180,7 +181,7 @@ Only once the new address has run well for a week or two. Steps 14 to 16 are one
     sed -i '/<meta name="robots"/d' site/index.html site/privacy.html site/buddy-setup.html site/wifi-test.html site/admin/closure.html
     printf 'User-agent: *\nDisallow:\n' > site/robots.txt
     ```
-    `api/templates/stats.html` (behind a password) and `deploy/old-address/index.html` keep theirs. Worked: `curl -s https://finder.example.ch/ | grep -c noindex` says 0.
+    `site/admin/dashboard.html` (only for you), `api/templates/stats.html` (behind a password) and `deploy/old-address/index.html` keep theirs. Worked: `curl -s https://finder.example.ch/ | grep -c noindex` says 0.
 
 16. **README.** Delete "and keep the site out of search engines" ("What I changed") and the line "The site is hidden from search engines …"; make "Deploy" the way the site runs, and "Hosting on GitHub Pages" the old one.
 
@@ -191,10 +192,10 @@ Only once the new address has run well for a week or two. Steps 14 to 16 are one
 19. **After that,** nobody comes from the old address any more, and the quick way back is gone:
     ```bash
     sed -i "s#\"https://polyuni.github.io\", ##" sync/worker.js
-    sed -i "s#https://polyuni\.github\.io#https://$NEW#g; s#http://polyuni\.github\.io#http://$NEW#g" scripts/test_buddy.mjs
+    sed -i "s#https://polyuni\.github\.io#https://$NEW#g; s#http://polyuni\.github\.io#http://$NEW#g" scripts/test_buddy.mjs scripts/test_places.mjs scripts/test_feedback.mjs scripts/test_dashboard.mjs
     sed -i 's#read(".github/workflows/update.yml")#read("deploy/build.sh")#' scripts/test_logic.mjs
     git rm -r .github/workflows/update.yml .github/workflows/old-address.yml deploy/old-address
-    npm test && node scripts/test_buddy.mjs
+    npm test && for t in buddy places feedback dashboard; do node scripts/test_$t.mjs; done
     ```
     Merge, and **[owner]** deploy the Worker again as in step 2.
 
@@ -244,8 +245,8 @@ index 0000000..529bba8
 +chmod 755 "$new"
 +(
 +  cd "$new"
-+  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
-+  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js admin/*.js
++  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
++  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
 +  sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" buddy.js
@@ -631,16 +632,16 @@ diff --git a/site/privacy.html b/site/privacy.html
 index d195185..dddf76a 100644
 --- a/site/privacy.html
 +++ b/site/privacy.html
-@@ -116,7 +116,7 @@ setLook();
+@@ -162,7 +162,7 @@ setLook();
      <h2>Servers your browser asks</h2>
      <p>Each of them sees your IP address, which browser you use, and usually that the request comes from this site. What they keep of it is up to them.</p>
      <dl class="prvhosts">
 -      <dt>GitHub</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. GitHub says that it logs and stores the IP address of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">About GitHub Pages</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s privacy statement</a></dd>
 +      <dt>This site’s own server</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. It runs on a rented machine at HOSTER, COUNTRY. It keeps no list of visits. Only when something fails, the error can stay in its log for a while, with the IP address.</dd>
-       <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
+       <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span><span data-hits hidden>, and once per visit what is counted</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
        <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
        <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
-@@ -127,7 +127,7 @@ setLook();
+@@ -175,7 +175,7 @@ setLook();
  
    <section class="panel">
      <h2>The Wi-Fi test page</h2>

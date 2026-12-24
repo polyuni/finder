@@ -96,12 +96,16 @@ site/                 index.html: the page with the header, the search, the icon
                       content.json) and the tour from pictures for iPhones (pictures.js)
                       sw.js: the copy for offline, and the photos kept on the device
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
+                      admin/dashboard.html: the owner's page, nothing links to it either, see Dashboard. dashboard.js (the key, loading),
+                      dashboard-service.js (requests), -numbers.js (arithmetic), -tiles.js and -charts.js (what is seen), -inbox.js (messages),
+                      -demo.js (invented numbers)
                       privacy.html (privacy.js, privacy.css): the privacy page
                       buddy.js: the switch of the study buddy; js/buddy/, buddy.css, buddy-setup.html and zones.js: the rest of it
                       js/places/: stars for study places and today's reports, loaded once the service has them. data.js (everybody's numbers, your
                       own, sending), main.js (fills the spots app.js leaves for it in cards and popups: saidSpot())
                       js/feedback/: the form for messages, loaded when somebody opens it. data.js (what a message may be, the one that isn't sent
                       yet, sending), main.js (the popup)
+                      js/hits/: counting visits. data.js (what may be said of an error or a request), main.js (collects, sends when the site is left)
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
@@ -117,7 +121,8 @@ site/img/             b, bd: a picture of each building (day, night); c, cd: of 
 site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share), both MIT, loaded when they are needed
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings, the reports, the messages and the study buddy
+sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings, the reports, the messages, the counted visits, the owner's
+                      page and the study buddy
 sync/schema.sql       the tables of its database (D1)
 scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fetch_uzh_live.py, fetch_eth_extra.py, fetch_menus.py (with
                       rsc.py), fetch_foodtrucks.py (with truck_season.py), fetch_weather.py, fetch_outdoor.py, auto_closures.py (with draft_closures.py), forecast.py and
@@ -143,7 +148,7 @@ No server: `.github/workflows/update.yml` runs the same scripts on GitHub Action
 
 - Every run restores `site/data/` from the `data` branch, refreshes it, force-pushes it back (one commit, so the branch never grows) and deploys.
 - Live occupancy refreshes every 10 minutes, room bookings every 8 hours (both started by cron-job.org, see below).
-- Visit statistics (`api/`) and the Wi-Fi test's `/api/whoami` don't exist here; the site works without them.
+- The server's visit statistics (`api/`) and the Wi-Fi test's `/api/whoami` don't exist here. Visits are counted by the sync service instead, see [Dashboard](#dashboard).
 - The site is hidden from search engines (`robots.txt`, `noindex`), but anyone who has the URL can open it.
 
 GitHub's own schedule (`on.schedule`) never fired for this repo, so a free [cron-job.org](https://cron-job.org) account starts the workflow through GitHub's API. Two jobs, both `POST https://api.github.com/repos/polyuni/finder/actions/workflows/update.yml/dispatches` with the headers `Authorization: Bearer <token>` and `Accept: application/vnd.github+json`:
@@ -267,7 +272,7 @@ What the page shows, from top to bottom:
 
 - **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and the offline copy.
 - **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". `scripts/test_photos.mjs` checks that for the photos `sw.js` keeps; nothing checks the rest.
-- The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages (the page asks it).
+- The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages, those with `data-hits` only while it counts visits (the page asks it).
 - **Contact** is the [form for messages](#feedback). People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace, then the message with the code.
 
 ## Favourites sync
@@ -302,7 +307,7 @@ Study places can be rated with 1 to 5 stars, like the dishes. In the popup of a 
 Setup once, after the [sync service](#favourites-sync) (Cloudflare dashboard, free plan):
 
 1. **Storage & Databases → D1 SQL database → Create**, e.g. `polyuni`.
-2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 6 tables. It can be run again after a change of the file.
+2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 8 tables. It can be run again after a change of the file.
 3. In the Worker: **Settings → Bindings → Add → D1 database**, variable name **`DB`**, that database. Save.
 4. **Edit code**, replace everything with `sync/worker.js`, **Deploy**.
 
@@ -313,7 +318,7 @@ To delete made-up entries, in the same Console: `DELETE FROM place_votes WHERE p
 A form for feedback, requests and problems, in the place of a contact address: Settings, **Feedback**, a link in About and on the privacy page, or `#feedback` at the end of the address.
 
 - **What is sent:** the kind and the text (10 to 2,000 characters). An email address only if somebody wants an answer; the page they are on and "phone" or "computer" only if they switch that on. The form also says how long it was open, which isn't kept.
-- **Who can read it:** only the owner of the database. The Worker has no route that gives a message back. Until there is a page for it, read them in the D1 **Console**, see [docs/NIGHT.md](docs/NIGHT.md).
+- **Who can read it:** only the owner of the database. They are on the [dashboard](#dashboard), which needs the admin key; the Worker has no other route that gives a message back.
 - **How long:** a message 365 days, an email address 180 days. The first visit of a day deletes what is older.
 - **Against spam,** without a captcha: a field people don't see (whoever fills it in is told that all went well, and nothing is kept), at least 3 seconds between opening and sending, at most 3 links, 10 messages from one IP address in 10 minutes (only in the Worker's memory), 200 a day from everybody together, and the same text only once a day.
 - **Nothing gets lost:** what is typed stays on the device (`feedback` in localStorage) until it has arrived, also after a failure, a closed popup or a reload.
@@ -321,6 +326,21 @@ A form for feedback, requests and problems, in the place of a contact address: S
 - The rules for a text and an address are in `sync/worker.js` and in `site/js/feedback/data.js`: change them in both, `scripts/test_feedback.mjs` compares them.
 
 Setup: the steps of [Place ratings and reports](#place-ratings-and-reports), nothing more. If they are done already: run `sync/schema.sql` in the **Console** again, then deploy `sync/worker.js` again.
+
+## Dashboard
+
+`site/admin/dashboard.html`, for the owner alone: visitors and page views, devices, pages, errors, files that couldn't be loaded, uptime, the age of the data, ratings, reports, and the messages from the form, for 7, 30 or 90 days. Nothing links to it. **Look at it without a key:** `dashboard.html?demo=1` shows invented numbers.
+
+- **The key** is the secret `ADMIN_KEY` of the Worker, never in the repo: at least 20 characters. The page sends it only in a header, only to the sync service, and forgets it when the tab is closed, or keeps it on the device if that is ticked. Without the secret the routes answer 404 like unknown ones. Five wrong keys from one IP address (only in the Worker's memory), and nothing works from there for 10 minutes. The routes answer only the published site, not localhost.
+- **What is counted** (`site/js/hits/`): how often each page is opened, the first visit of a browser on a day with the kind of device (by the size of the screen) and whether it is the app on the home screen, errors in our own files (file, line, and a message from which everything in quotes, numbers and addresses is taken out), and which file or part of the service couldn't be loaded. The browser sends it once, when the site is left (`sendBeacon`). A visitor is a browser on a day: it remembers the day itself (`countedOn`), so nobody gets a number.
+- **What is kept** (`hits` in `sync/schema.sql`): only totals per day, for 400 days. No IP address, no browser, no time.
+- **What isn't counted:** test mode, localhost, the guided tour, the admin and privacy pages, browsers steered by a program, with "Do Not Track" or "Global Privacy Control", or after switching off **Count my visits** (Settings, About; `countOff`).
+- **Limits:** a bundle writes one row for each thing in it and one more: 4 for the first visit of a day with two pages, 2 for a later one with one page. At 60,000 rows a day (`DAY_MOST.hits`, about 15,000 such first visits) the counting stops until the next day, and ratings, reports, messages and sync go on. D1's free plan has 100,000 rows written a day. At most 40 different errors and 40 different files a day have a line of their own.
+- **Uptime and age of the data** (`checks`): the Worker's cron trigger opens the start page and `data/status.json` every 10 minutes, a failed check is tried twice. Slow means over 3 seconds. GitHub Pages may answer with a copy that is some minutes old, then the data looks older than it is. Without the trigger the tiles say "Not set up".
+- **The change in %** compares full days, without today, and only shows once the time before was counted too.
+- What a hit looks like is checked in the Worker too (`HIT`): change it there, in `site/js/hits/` and in `api/stats.py`. `scripts/test_dashboard.mjs` compares the first two.
+
+Setup: the steps of [Place ratings and reports](#place-ratings-and-reports) with the newest files, then in the Worker (**Settings**): a **secret** `ADMIN_KEY`, and a **cron trigger** `*/10 * * * *`. Exact steps: [docs/NIGHT.md](docs/NIGHT.md), "4/8". If `SYNC_URL` changes, change the address in the `Content-Security-Policy` of `dashboard.html` too (a test compares them).
 
 ## Study buddy (off)
 
@@ -368,6 +388,8 @@ node scripts/test_places.mjs             # place ratings and reports: the sync s
 node scripts/test_places_browser.mjs     # the same in the browser: every step on phones and desktop, midnight, offline (needs Playwright and data)
 node scripts/test_feedback.mjs           # messages: the sync service with a pretend KV and D1, what is kept and for how long, and the site's side of it
 node scripts/test_feedback_browser.mjs   # the form in the browser: phones and desktop, keyboard, failures (needs Playwright and data)
+node scripts/test_dashboard.mjs          # counting visits, the check of the site, the owner's routes: what is kept, limits, the key
+node scripts/test_dashboard_browser.mjs  # a visit and the owner's page in the browser (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
 node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known
@@ -466,6 +488,7 @@ The same anonymous statistics as Poly+Uni Agenda (`api/stats.py` is ported from 
 - **What it shows:** visitors and page views per day, where visitors come from, searches, filters, most opened places and buildings, Near me use, devices, time of day, language, and new vs returning visitors.
 - **How it counts:** the page sends small "hits" to `/api/hit`. Bots don't run the page's JavaScript, so they're never counted.
 - **What it stores:** only daily totals in `/var/lib/eth-room-finder-stats/stats.json`. No cookies and no IP addresses. A visitor is recognised for one day through a hash with a salt that is thrown away at midnight.
+- **The bundles of this site** (`site/js/hits/`, see [Dashboard](#dashboard)) are understood too, `{"hits": [{"t": "view", "page": "study", "n": 2}, {"t": "first", "device": "phone", "app": true}, {"t": "error", …}, {"t": "failed", …}]}`: "first" is then the visitor, without a hash. They go to the Worker, also from an own server; to send them here instead, change the address in `send()` in `site/js/hits/main.js` to `/api/hit`. The ratings, reports and messages stay with the Worker either way.
 - **Leaving out your own devices:** open `https://<subdomain>/?notrack=1` once on each device, and `?notrack=0` to count it again.
 
 ## Maintaining the data

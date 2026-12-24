@@ -13,6 +13,7 @@ import { mensaPlan } from "./mensa-plan.js";
 import { dishWhen } from "./dish-when.js";
 import * as sync from "./sync.js";
 import { askService, features, learnFeatures } from "./js/service.js";
+import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
@@ -29,6 +30,7 @@ const store = {
   get(k, d) { if (store.trial && !["theme", "still"].includes(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { if (store.trial) { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
 };
+startCounting({ page: () => S.tab, busy: () => !!store.trial }); // js/hits/: which pages are opened and what goes wrong, not in the tour
 const $ = (q, el = document) => el.querySelector(q);
 const $$ = (q, el = document) => [...el.querySelectorAll(q)];
 const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.round(m) % 60).padStart(2, "0")}`;
@@ -2654,7 +2656,7 @@ const show = (tab) => {
   stopPlay();
   if (S.tab === "map" && tab !== "map") { seq3++; S.mapb = null; S.opts = false; }
   if (tab !== "saved") S.prev = tab;
-  S.tab = tab;
+  S.tab = tab; pageOpened(tab);
   leaveWeekend();
   S.fopen = "";
   unfloat();
@@ -2775,6 +2777,12 @@ const dataProblems = () => {
 };
 const dataHtml = () => `<small class="cap">DATA</small><div class="kvl">${kv("Live counts", stamp(META.updated))}${kv("Classrooms", stamp(META.roomsAt))}${kv("Menus", stamp(META.menusAt))}${META.run ? kv("Last update run", stamp(META.run)) : ""}</div>${dataProblems()}<p class="fnote">New data comes about every 10 minutes; the page checks every minute.</p><div class="pbtns"><button class="btn blt" type="button" data-act="update">${ic("refresh")}Update now</button></div>`;
 const privacyRow = () => `<a class="srow" href="privacy.html"><span class="sic bl">${ic("lock")}</span><span class="st"><b>Privacy</b><small>What is kept, and how to delete it</small></span>${ic("go")}</a>`;
+// Counting visits (js/hits/): only while the service does it. Nothing to switch when the browser already asks sites not to
+const countRow = () => {
+  if (!features().hits) return "";
+  const no = counting.asksNotTo(), text = no ? "Off: your browser asks sites not to track you" : "Which pages are opened, never by whom";
+  return `<button type="button" class="srow" role="switch" data-act="counted" data-k="counted" aria-checked="${counting.isOn()}"${no ? ' aria-disabled="true"' : ""}><span class="sic gr">${ic("trend")}</span><span class="st"><b>Count my visits</b><small>${text}</small></span><i class="sw2"></i></button>`;
+};
 /* ---- ETH card (Legi): only a link to ETH's own page, where people log in. Nothing of the card or the login is shown or kept here ---- */
 const LEGI = "https://eduapp.ethz.ch/eth-card";
 // Without a connection it leads nowhere and says so. In: "row" (Settings) or "menu"
@@ -2813,7 +2821,7 @@ const prefsHtml = () => {
   ${syncHtml()}${buddy ? buddy.panel() : ""}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
   ${feedbackOn() ? sec("feedback", "Feedback", `<div class="scard">${feedbackRow()}</div>`) : ""}
-  ${sec("about", "About", `<div class="scard">${srow("nav", "gr", "Take the tour", ic("go"), "tour", "A one-minute look around")}${privacyRow()}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`;
+  ${sec("about", "About", `<div class="scard">${srow("nav", "gr", "Take the tour", ic("go"), "tour", "A one-minute look around")}${privacyRow()}${countRow()}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`;
 };
 const openPrefs = (to) => {
   if (to === "syncsec") S.ppage = "sync";
@@ -2952,6 +2960,11 @@ const ACT = {
     if (E3?.q) { if (S.tab === "map") paintMap(); else if (S.tab === "home") bandPaint(); }
     showSwitch("seasons", S.seasons); showSwitch("snow", snowOn());
     toast(S.seasons ? "Season effects on" : "Season effects off");
+  },
+  counted() {
+    if (counting.asksNotTo()) return;
+    counting.turn(!counting.isOn()); showSwitch("counted", counting.isOn());
+    toast(counting.isOn() ? "Your visits are counted" : "Your visits aren’t counted any more");
   },
   still() {
     S.still = !S.still;
