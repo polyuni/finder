@@ -3,57 +3,82 @@
 import { esc, ic } from "../../logic.js";
 import { keepAbove } from "../../focus.js";
 import * as data from "./data.js";
-import { COLOR, clock, dayFull, dayLong, dayShort, fill, nameOf, slotTime, TEXT, TYPE, typeOf, weekdayLong, WRONG } from "./texts.js";
+import { COLOR, clock, dayFull, dayLong, dayShort, fill, nameOf, slotTime, spanOf, TEXT, TYPE, typeOf, weekdayLong, WRONG } from "./texts.js";
 
 let ui = null, popup = null, opener = ""; // opener: the data-k of what opened it, so that the keyboard goes back there
 let now = {}; // what is open: { kind: "slot" | "course" | "own" | "delete", key, course, date, id }
 const $ = (q) => popup.querySelector(q);
 
 /* ---- Parts ---- */
-const shell = (title, sub, body, foot, color = 0) => `<form class="scin fb ttpop${color ? ` ttc${color}` : ""}" novalidate><button class="schx" type="button" data-act="ttclose" aria-label="${TEXT.close}">${ic("x")}</button>
+const closeButton = `<button class="schx" type="button" data-act="ttclose" aria-label="${TEXT.close}">${ic("x")}</button>`;
+const saveButton = `<button class="scok" type="submit">${TEXT.save}</button>`;
+const shell = ({ title, sub = "", body, foot, color = 0 }) => `<form class="scin fb ttpop${color ? ` ttc${color}` : ""}" novalidate>${closeButton}
   <div class="sch">${color ? '<i class="ttdot" aria-hidden="true"></i>' : ""}<div class="st"><h2 id="ttPopTitle" tabindex="-1">${title}</h2>${sub ? `<p class="scl">${sub}</p>` : ""}</div></div>
   <div class="fbin">${body}</div><p class="scn bad" id="ttPopSay" role="alert"></p><div class="scft">${foot}</div></form>`;
-const saveButton = `<button class="scok" type="submit">${TEXT.save}</button>`;
-const field = (name, label, input, why = "") => `<div class="fbf ttf" data-f="${name}"><label for="tt-${name}">${label}</label>${input}<p class="fbbad" id="tt-${name}-bad"></p>${why ? `<p class="fbwhy">${why}</p>` : ""}</div>`;
+
+const field = (name, label, box, why = "") => `<div class="fbf ttf" data-f="${name}"><label for="tt-${name}">${label}</label>${box}
+  <p class="fbbad" id="tt-${name}-bad"></p>${why ? `<p class="fbwhy">${why}</p>` : ""}</div>`;
 const input = (name, type, value, more = "") => `<input id="tt-${name}" name="${name}" type="${type}" value="${esc(value)}" aria-describedby="tt-${name}-bad" autocomplete="off" ${more}>`;
-const select = (name, options, value) => `<span class="ttsel"><select id="tt-${name}" name="${name}">${options.map(([v, text]) => `<option value="${esc(v)}"${String(v) === String(value) ? " selected" : ""}>${esc(text)}</option>`).join("")}</select>${ic("down")}</span>`;
-const colors = (value) => `<fieldset class="ttcolors"><legend>${TEXT.color}</legend><div>${COLOR.map((name, i) => `<label class="ttc${i + 1}" title="${name}"><input type="radio" class="vh" name="color" value="${i + 1}" aria-label="${name}"${i + 1 === value ? " checked" : ""}><i>${ic("check")}</i></label>`).join("")}</div></fieldset>`;
-const roomField = (value, why) => field("room", TEXT.roomField, `${input("room", "text", value, `list="ttRooms" maxlength="60" placeholder="${TEXT.roomWhy}"`)}<datalist id="ttRooms">${ui.roomNames().map((name) => `<option value="${esc(name)}">`).join("")}</datalist>`, why);
-const spanFields = (from, to, more = "", why = "") => `<div class="ttpair">${field("from", TEXT.from, input("from", "date", from, more))}${field("to", TEXT.to, input("to", "date", to, more))}</div>${why ? `<p class="fbwhy">${why}</p>` : ""}`;
+const option = ([value, text], chosen) => `<option value="${esc(value)}"${String(value) === String(chosen) ? " selected" : ""}>${esc(text)}</option>`;
+const select = (name, options, chosen) => `<span class="ttsel"><select id="tt-${name}" name="${name}">${options.map((o) => option(o, chosen)).join("")}</select>${ic("down")}</span>`;
+const colorHtml = (name, n, chosen) => `<label class="ttc${n}" title="${name}"><input type="radio" class="vh" name="color" value="${n}" aria-label="${name}"${n === chosen ? " checked" : ""}><i>${ic("check")}</i></label>`;
+const colors = (chosen) => `<fieldset class="ttcolors"><legend>${TEXT.color}</legend><div>${COLOR.map((name, i) => colorHtml(name, i + 1, chosen)).join("")}</div></fieldset>`;
+function roomField(value, why) {
+  const known = `<datalist id="ttRooms">${ui.roomNames().map((name) => `<option value="${esc(name)}">`).join("")}</datalist>`;
+  return field("room", TEXT.roomField, input("room", "text", value, `list="ttRooms" maxlength="60" placeholder="${TEXT.roomWhy}"`) + known, why);
+}
+const pair = (...fields) => `<div class="ttpair">${fields.join("")}</div>`;
+const spanFields = (from, to, more = "") => pair(field("from", TEXT.from, input("from", "date", from, more)), field("to", TEXT.to, input("to", "date", to, more)));
 
 /* ---- What is known of a lesson ---- */
-function roomLinks(room) {
-  const { href, building, map } = ui.roomAt(room);
-  return [[href, TEXT.openRoom, "board"], [href ? "" : building, TEXT.openBuilding, "house"], [map, TEXT.openMap, "map"]].filter(([to]) => to).map(([to, text, icon]) => `<a class="btn sm" href="${to}">${ic(icon)}${text}</a>`).join("");
+function linksHtml(room) {
+  const { href, building, map } = ui.roomAt(room), all = [[href, TEXT.openRoom, "board"], [href ? "" : building, TEXT.openBuilding, "house"], [map, TEXT.openMap, "map"]].filter(([to]) => to);
+  return all.length ? `<div class="ttlinks">${all.map(([to, text, icon]) => `<a class="btn sm" href="${to}">${ic(icon)}${text}</a>`).join("")}</div>` : "";
 }
-const line = (name, value) => (value ? `<div><dt>${name}</dt><dd>${value}</dd></div>` : "");
+const fact = (name, value) => (value ? `<div><dt>${name}</dt><dd>${value}</dd></div>` : "");
 const hostOf = (link) => { try { return new URL(link).hostname; } catch { return ""; } };
-const linkHtml = (link) => (/^https?:\/\//.test(link) ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(hostOf(link))}</a>` : "");
-const spanText = (dates) => (!dates.length ? TEXT.none : dates.length === 1 ? fill(TEXT.only1, { from: dayShort(dates[0]) }) : fill(TEXT.part, { from: dayShort(dates[0]), to: dayShort(dates.at(-1)) }));
-function factsHtml(slot, date) {
-  const links = slot.room ? roomLinks(slot.room) : "", lead = date && !slot.allDay ? dayLong(date) : "";
-  return `<dl class="ttfacts">${line(TEXT.day, lead)}${line(TEXT.roomField, slot.room ? esc(slot.room) : TEXT.noRoom)}${line(TEXT.lecturer, esc(slot.who))}${line(TEXT.number, esc(slot.no))}${line(TEXT.dates, spanText(slot.dates))}${line(TEXT.page, linkHtml(slot.link))}</dl>${links ? `<div class="ttlinks">${links}</div>` : ""}`;
+const pageLink = (link) => (/^https?:\/\//.test(link) ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(hostOf(link))}</a>` : "");
+const factsHtml = (slot, date) => `<dl class="ttfacts">${fact(TEXT.day, date ? dayLong(date) : "")}${fact(TEXT.roomField, esc(slot.room || TEXT.noRoom))}${fact(TEXT.lecturer, esc(slot.who))}
+  ${fact(TEXT.number, esc(slot.no))}${fact(TEXT.dates, spanOf(slot.dates))}${fact(TEXT.page, pageLink(slot.link))}</dl>${slot.room ? linksHtml(slot.room) : ""}`;
+
+/* ---- A lesson out of the file: "This time" or "The whole course" ---- */
+const scopeButton = (name, text, isOn) => `<button class="chip" type="button" data-act="ttscope" data-v="${name}" aria-pressed="${isOn}">${text}</button>`;
+const scopeHtml = (whole) => `<h3 class="tth3">${TEXT.what}</h3><div class="chips" role="group" aria-label="${TEXT.what}">${scopeButton("slot", TEXT.slotOnly, !whole)}${scopeButton("course", TEXT.whole, whole)}</div>`;
+// The days that the file has for it; what was chosen can only leave some of them out
+const daysOfFile = (slot, whole) => (whole ? data.slotsAll().filter((s) => s.course === slot.course && !s.isOwn).flatMap((s) => s.allDates).sort() : slot.allDates);
+function datesHtml(slot, whole) {
+  const all = daysOfFile(slot, whole), first = all[0], last = all.at(-1); if (first === last) return "";
+  const course = data.courseOf(slot.course), pick = whole ? course : { ...course, ...data.pickOf(slot.key) };
+  return `${spanFields(pick.from ?? first, pick.to ?? last, `min="${first}" max="${last}"`)}<p class="fbwhy">${fill(TEXT.fromWhy, { from: dayShort(first), to: dayFull(last) })}</p>`;
+}
+function lessonHtml(slot, { whole, date }) {
+  const color = whole ? data.courses().find((c) => c.course === slot.course).color : slot.color, isOther = slot.fileRoom && slot.fileRoom !== slot.room;
+  const room = whole ? "" : roomField(slot.room, isOther ? fill(TEXT.roomFile, { room: slot.fileRoom }) : TEXT.roomOwn);
+  const hide = slot.isHidden ? `<button type="button" class="scrm ttok" data-act="ttunhide">${TEXT.show}</button>` : `<button type="button" class="scrm" data-act="tthide">${TEXT.hide}</button>`;
+  return shell({
+    title: esc(nameOf(slot)), sub: [typeOf(slot), slotTime(slot)].filter(Boolean).join(", "), color, foot: hide + saveButton,
+    body: factsHtml(slot, date) + scopeHtml(whole) + room + datesHtml(slot, whole) + colors(color),
+  });
 }
 
-/* ---- The popups ---- */
-const scopeHtml = (whole) => `<div class="chips" role="group" aria-label="${TEXT.what}">${[["slot", TEXT.slotOnly, !whole], ["course", TEXT.whole, whole]].map(([v, text, on]) => `<button class="chip" type="button" data-act="ttscope" data-v="${v}" aria-pressed="${on}">${text}</button>`).join("")}</div>`;
-function lessonHtml(slot, { whole, date }) {
-  const course = data.courseOf(slot.course), pick = whole ? course : { ...course, ...data.pickOf(slot.key) }, all = whole ? data.slotsAll().filter((s) => s.course === slot.course && !s.isOwn).flatMap((s) => s.allDates).sort() : slot.allDates, first = all[0], last = all.at(-1);
-  const color = whole ? data.courses().find((c) => c.course === slot.course).color : slot.color, more = `min="${first}" max="${last}"`;
-  const room = whole ? "" : roomField(slot.room, slot.fileRoom && slot.fileRoom !== slot.room ? fill(TEXT.roomFile, { room: slot.fileRoom }) : TEXT.roomOwn);
-  return shell(esc(nameOf(slot)), [typeOf(slot), slotTime(slot)].filter(Boolean).join(", "), `${factsHtml(slot, date)}<h3 class="tth3">${TEXT.what}</h3>${scopeHtml(whole)}${room}${first === last ? "" : spanFields(pick.from ?? first, pick.to ?? last, more, fill(TEXT.fromWhy, { from: dayShort(first), to: dayFull(last) }))}${colors(color)}`,
-    `${slot.isHidden ? `<button type="button" class="scrm ttok" data-act="ttunhide">${TEXT.show}</button>` : `<button type="button" class="scrm" data-act="tthide">${TEXT.hide}</button>`}${saveButton}`, color);
-}
+/* ---- A course made by hand ---- */
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 function ownHtml(own, isNew) {
-  const body = `${isNew ? "" : factsHtml(data.slotOf(now.key), now.date)}${field("name", TEXT.name, input("name", "text", own.name, 'maxlength="200"'))}
-    <div class="ttpair">${field("type", TEXT.kind, select("type", data.TYPES.map((t) => [t, TYPE[t]]), own.type))}${field("wd", TEXT.day, select("wd", WEEKDAYS.map((wd) => [wd, weekdayLong(wd)]), own.wd))}</div>
-    <div class="ttpair">${field("start", TEXT.start, input("start", "time", clock(own.start)))}${field("end", TEXT.end, input("end", "time", clock(own.end)))}</div>
-    ${roomField(own.room, "")}${field("who", `${TEXT.lecturer} <small>${TEXT.optional}</small>`, input("who", "text", own.who, 'maxlength="120"'))}
-    ${field("every", TEXT.every, select("every", [[1, TEXT.every1], [2, TEXT.every2]], own.every))}${spanFields(own.from, own.to)}${colors(own.color)}`;
-  return shell(isNew ? TEXT.addTitle : esc(own.name), isNew ? "" : TEXT.editTitle, body, `${isNew ? "" : `<button type="button" class="scrm" data-act="ttgone">${ic("trash")}${TEXT.deleteOne}</button>`}${saveButton}`, own.color);
+  const kinds = data.TYPES.map((type) => [type, TYPE[type]]), days = WEEKDAYS.map((wd) => [wd, weekdayLong(wd)]);
+  const body = [
+    isNew ? "" : factsHtml(data.slotOf(now.key), now.date), field("name", TEXT.name, input("name", "text", own.name, 'maxlength="200"')),
+    pair(field("type", TEXT.kind, select("type", kinds, own.type)), field("wd", TEXT.day, select("wd", days, own.wd))),
+    pair(field("start", TEXT.start, input("start", "time", clock(own.start))), field("end", TEXT.end, input("end", "time", clock(own.end)))),
+    roomField(own.room, ""), field("who", `${TEXT.lecturer} <small>${TEXT.optional}</small>`, input("who", "text", own.who, 'maxlength="120"')),
+    field("every", TEXT.every, select("every", [[1, TEXT.every1], [2, TEXT.every2]], own.every)), spanFields(own.from, own.to), colors(own.color),
+  ].join("");
+  const gone = isNew ? "" : `<button type="button" class="scrm" data-act="ttgone">${ic("trash")}${TEXT.deleteOne}</button>`;
+  return shell({ title: isNew ? TEXT.addTitle : esc(own.name), sub: isNew ? "" : TEXT.editTitle, body, foot: gone + saveButton, color: own.color });
 }
-const deleteHtml = () => shell(TEXT.deleteTitle, "", `<p class="ttp">${TEXT.deleteText}</p>`, `<button type="button" class="btn sm" data-act="ttclose">${TEXT.cancel}</button><button type="button" class="scrm" data-act="ttdeleteyes">${ic("trash")}${TEXT.deleteYes}</button>`);
+const deleteHtml = () => shell({
+  title: TEXT.deleteTitle, body: `<p class="ttp">${TEXT.deleteText}</p>`,
+  foot: `<button type="button" class="btn sm" data-act="ttclose">${TEXT.cancel}</button><button type="button" class="scrm" data-act="ttdeleteyes">${ic("trash")}${TEXT.deleteYes}</button>`,
+});
 
 /* ---- Opening and closing ---- */
 function makePopup() {
@@ -64,6 +89,7 @@ function makePopup() {
   popup.addEventListener("input", (e) => { if (e.target.getAttribute("aria-invalid")) wrong(e.target.name, ""); });
   popup.addEventListener("close", () => { popup.innerHTML = ""; const back = opener && document.querySelector(`#tt [data-k="${CSS.escape(opener)}"]`); if (back) back.focus({ preventScroll: true }); });
   for (const name of ["resize", "scroll"]) globalThis.visualViewport?.addEventListener(name, (e) => keepAbove(popup, e));
+  addEventListener("hashchange", () => popup.close()); // the browser's Back: another page is under it
   document.body.append(popup);
 }
 function show(html, isAgain) {
@@ -83,7 +109,7 @@ export function openLesson(key, date, whole = false) {
 export const openCourse = (course) => { const slots = data.slotsAll().filter((s) => s.course === course), slot = slots.find((s) => !s.isOwn) ?? slots[0]; if (slot) openLesson(slot.key, "", true); };
 export function openAdd({ today, wd }) {
   now = { kind: "own", key: "", id: "" };
-  show(ownHtml({ name: "", type: "V", who: "", room: "", wd, start: 615, end: 720, every: 1, ...data.usualSpan(today), color: 1 }, true));
+  show(ownHtml({ name: "", type: "V", who: "", room: "", wd, start: 615, end: 720, every: 1, ...data.usualSpan(today), color: data.freeColor() }, true));
   if (!ui.isPhone()) $("#tt-name").focus(); // on a phone the keyboard would hide half of the form
 }
 export function openDelete() { now = { kind: "delete" }; show(deleteHtml()); }

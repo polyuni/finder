@@ -115,8 +115,10 @@
 .ttturn b { font-size: 12px; font-weight: 800; }
 .ttturn .i { width: 17px; height: 17px; transform: scaleX(-1); }
 .ttturn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ttnowline { position: absolute; z-index: 1; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--danger); pointer-events: none; }
-.ttnowline::before { content: ""; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+/* the line runs under the lessons, so that it never strikes through a text; its point and its first bit stay on top */
+.ttnowline { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--danger); pointer-events: none; }
+.ttnowline::before { content: ""; position: absolute; z-index: 1; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+.ttnowline::after { content: ""; position: absolute; z-index: 1; left: 0; top: 0; width: 14px; height: 100%; background: inherit; }
 .ttnowline .vh { background: var(--surface); color: var(--text); }
 .ttempty { position: absolute; z-index: 2; left: 50%; top: 190px; display: grid; justify-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); padding: 20px 26px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--sh); transform: translateX(-50%); }
 .ttempty b { font-size: 17px; font-weight: 800; }
@@ -206,6 +208,9 @@
 .ttpop .scft .btn { height: 46px; }
 .ttpop .scrm.ttok { color: var(--link); }
 
+@media (max-width: 370px) {
+  .ttpair { grid-template-columns: minmax(0, 1fr); } /* times and dates would be cut off */
+}
 @media (max-width: 760px) {
   .tt { --ttg: 46px; }
   .tt h2 { font-size: 20px; }

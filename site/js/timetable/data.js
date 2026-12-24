@@ -103,6 +103,13 @@ export function chooseTime(id, at, on) {
 export const chooseNone = (id) => { const ask = asks().find((a) => a.id === id); return !!ask && change((s) => ask.times.forEach((t) => t.keys.forEach((key) => setPick(s.picks, key, "hide", true)))); };
 export const chooseAgain = (id) => { const ask = asks().find((a) => a.id === id); return !!ask && change((s) => ask.times.forEach((t) => t.keys.forEach((key) => setPick(s.picks, key, "hide", undefined)))); };
 
+// New times in a newer file are shown until somebody has seen them: then they count as chosen. "Take it back" still works afterwards
+export function settleTimes() {
+  const fresh = asks().filter((a) => a.isNew).flatMap((a) => a.times).flatMap((t) => t.keys).filter((key) => state.picks[key]?.hide == null); if (!fresh.length) return;
+  const next = structuredClone(state); for (const key of fresh) setPick(next.picks, key, "hide", false);
+  keep(next);
+}
+
 /* ---- Changing a slot or a course ---- */
 function setPick(all, key, name, value) {
   const pick = { ...all[key] };
@@ -121,13 +128,18 @@ export function setRoom(key, room) {
 }
 
 /* ---- Colors: each new course gets the one that is used least ---- */
+const leastUsed = (used) => used.indexOf(Math.min(...used)) + 1;
+export function freeColor() {
+  const used = Array(COLORS).fill(0); for (const c of courses()) used[c.color - 1]++;
+  return leastUsed(used);
+}
 function giveTints(next) {
   const used = Array(COLORS).fill(0), all = [...new Set([...next.slots, ...next.own].map((s) => s.course))];
   for (const course of Object.keys(next.courses)) if (!all.includes(course)) delete next.courses[course];
   for (const course of all) { const c = next.courses[course]; if (c?.tint) used[(c.color || c.tint) - 1]++; }
   for (const course of all) {
     if (next.courses[course]?.tint) continue;
-    const tint = used.indexOf(Math.min(...used)) + 1; used[tint - 1]++;
+    const tint = leastUsed(used); used[tint - 1]++;
     next.courses[course] = { ...next.courses[course], tint };
   }
 }

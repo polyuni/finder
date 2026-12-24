@@ -111,5 +111,10 @@ export const clock = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "
 export const timeOf = ({ start, end, allDay }) => (allDay ? TEXT.allDay : end > start ? `${clock(start)}–${clock(end)}` : clock(start));
 // "Mon 09:15–11:00"
 export const slotTime = (s) => (s.allDay ? TEXT.allDay : `${weekdayShort(s.wd)} ${timeOf(s)}`);
+// "22 Feb to 31 May", "Only on 24 Apr"
+export function spanOf(dates) {
+  if (!dates.length) return TEXT.none;
+  return dates.length === 1 ? fill(TEXT.only1, { from: dayShort(dates[0]) }) : fill(TEXT.part, { from: dayShort(dates[0]), to: dayShort(dates.at(-1)) });
+}
 export const nameOf = ({ name }) => name || TEXT.noName;
 export const typeOf = ({ type }) => (type ? TYPE[type] ?? "" : "");

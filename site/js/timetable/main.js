@@ -6,7 +6,7 @@ import { keepFocus } from "../../focus.js";
 import * as data from "./data.js";
 import * as popup from "./popup.js";
 import { mondayOf, plusDays, weekdayOf } from "./days.js";
-import { asksHtml, coursesHtml, HOUR, newsHtml, optionsHtml, sayHtml, startHtml, weekHtml, weekName } from "./view.js";
+import { asksHtml, coursesHtml, lineTop, newsHtml, optionsHtml, sayHtml, startHtml, weekHtml, weekName } from "./view.js";
 import { count, dayLong, plain, TEXT, WHY } from "./texts.js";
 import { daysOf, hoursOf, weekToOpen } from "./week.js";
 
@@ -50,7 +50,7 @@ function tick() {
   const now = see(), line = document.getElementById("ttnowline"), hours = hoursOf(data.slotsKept()), isIn = now.minute >= hours.from * 60 && now.minute < hours.to * 60;
   const isTodayShown = !now.asList && (now.isPhone ? now.day === now.today : now.days.includes(now.today));
   if (shownAt !== stamp(now) || (isTodayShown && isIn && !line)) { if (!popup.isOpen()) draw(); return; }
-  if (line) { if (isIn) line.style.top = `${((now.minute / 60 - hours.from) * HOUR).toFixed(1)}px`; else line.remove(); }
+  if (line) { if (isIn) line.style.top = lineTop(now.minute, hours.from); else line.remove(); }
 }
 
 /* ---- Turning the pages ---- */
@@ -70,13 +70,16 @@ function turnDay(step) {
 const FAR = 56; // px
 let swipe = null;
 function touchStart(e) {
-  const box = e.target.closest?.("#ttswipe"); swipe = box && ui.isPhone() && e.touches.length === 1 ? { box, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, isOn: false } : null;
+  const box = e.target.closest?.("#ttswipe"), [at] = e.touches; swipe = null;
+  if (box && ui.isPhone() && e.touches.length === 1) swipe = { box, x: at.clientX, y: at.clientY, dx: 0, isOn: false };
 }
 function touchMove(e) {
   if (!swipe) return;
   const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
-  if (!swipe.isOn) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; } if (Math.abs(dx) < 10) return; swipe.isOn = true; }
-  swipe.dx = dx; if (!ui.isStill()) swipe.box.style.transform = `translateX(${Math.round(dx)}px)`;
+  if (!swipe.isOn && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; } // it is scrolling
+  if (!swipe.isOn && Math.abs(dx) < 10) return;
+  swipe.isOn = true; swipe.dx = dx;
+  if (!ui.isStill()) swipe.box.style.transform = `translateX(${Math.round(dx)}px)`;
 }
 function touchEnd(e) {
   const was = swipe; swipe = null; if (!was?.isOn) return;
@@ -136,7 +139,7 @@ export const actions = {
   ttall() { page.allCourses = !page.allCourses; draw(); },
   ttadd() { const now = see(); popup.openAdd({ today: now.today, wd: Math.min(4, weekdayOf(now.isPhone ? now.day : now.today)) }); },
   ttask() { page.isAsking = true; page.said = null; draw("#ttasks"); toTop(); },
-  ttdone() { page.isAsking = false; page.said = null; draw(data.news() ? "#ttnews" : "#ttweek"); toTop(); },
+  ttdone() { data.settleTimes(); page.isAsking = false; page.said = null; draw(data.news() ? "#ttnews" : "#ttweek"); toTop(); },
   ttsaid() { page.said = null; draw(); }, ttnewsok() { data.newsRead(); $("#ttweek")?.focus({ preventScroll: true }); },
   ttback() { page.said = null; orFull(data.takeBack(), TEXT.tookBack); },
   ttdelete() { popup.openDelete(); },
@@ -159,5 +162,5 @@ export async function start(app) {
   for (const name of ["touchend", "touchcancel"]) document.addEventListener(name, touchEnd);
   let width = innerWidth; addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; draw(); } });
   setInterval(tick, 15e3); document.addEventListener("visibilitychange", tick);
-  return { html, actions, tick, opened() { Object.assign(page, { said: null, isAsking: false, monday: "", day: "", turns: {} }); } };
+  return { html, actions, tick };
 }
