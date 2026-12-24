@@ -53,6 +53,7 @@ async function withDatabase() {
   }
   /* ---- The schema can be run again, and as one line (what the Console may make of it) ---- */
   const again = await fakeD1(SCHEMA.replace(/\s+/g, " ")); again.exec(SCHEMA); again.exec(SCHEMA);
+  for (const [comment] of SCHEMA.matchAll(/\/\*[^]*?\*\//g)) assert.ok(!/--|[;'"`]/.test(comment), `could be read as SQL: ${comment}`);
   assert.ok(!SCHEMA.includes("--"), "a comment with two dashes would hide the rest of the line");
   assert.match(SCHEMA.trim(), /;$/, "nothing after the last statement");
 
@@ -138,9 +139,9 @@ async function withDatabase() {
   for (let i = 0; i < 31; i++) last = await rate(20, HG, 1 + i % 2); assert.equal(last.status, 429); assert.deepEqual(last.json, { error: "too many for now" });
   assert.equal((await rate(21, HG, 3)).status, 200, "others go on"); at += 11 * 60e3; assert.equal((await rate(20, HG, 3)).status, 200, "10 minutes later it works again");
   worker = await freshWorker();
-  for (let i = 0; i < 121; i++) last = await report(100 + i, ZB, "full", { ip: "192.0.2.1" }); assert.equal(last.status, 429);
+  for (let i = 0; i < 61; i++) last = await report(100 + i, ZB, "full", { ip: "192.0.2.1" }); assert.equal(last.status, 429);
   assert.equal((await report(300, ZB, "full", { ip: "192.0.2.2" })).status, 200);
-  assert.equal((await now()).reports[ZB].full, 121);
+  assert.equal((await now()).reports[ZB].full, 61);
   const today = (await now()).day;
   for (const [what, send, undo] of [["place-rate", () => rate(400, ZB, 5), () => rate(20, HG, 0)], ["place-report", () => report(400, ZB, "full"), () => report(300, ZB, null)]]) {
     db.exec(`UPDATE day_counts SET n = 5000 WHERE day = '${today}' AND what = '${what}'`); worker = await freshWorker(); const before = db.written;

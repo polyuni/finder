@@ -219,7 +219,7 @@ const PLACE = /^(?:space:\p{Lu}[\p{L}\d &(),./'-]{1,60}|room:[A-Z][A-Z\d]{1,3}[ 
 const KINDS = { space: ["closed", "full", "wifi", "power", "noise", "other"], room: ["locked"] };
 const ENOUGH = 2; // so many must say the same before anybody hears of it
 const MOST_PLACES = 500; // sent out at once: there are about 120 study places, more would be made up
-const FROM_DEVICE = 30, FROM_ADDRESS = 120; // in 10 minutes; a whole lecture hall can share one address
+const FROM_DEVICE = 30, FROM_ADDRESS = 60; // in 10 minutes; a whole lecture hall can share one address
 
 const average = (row) => (row ? [Math.round(row.stars / row.votes * 10) / 10, row.votes] : null);
 const enough = (rows) => Object.fromEntries(rows.filter((r) => r.people >= ENOUGH).map((r) => [r.kind, r.people]));

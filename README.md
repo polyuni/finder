@@ -291,7 +291,7 @@ Study places can be rated with 1 to 5 stars, like the dishes. In the popup of a 
 
 - **What others see:** the average, and "3 people reported: closed today" in the popup and short on the card, only from 2 people on. It never changes the official state, the order, the filters, the suggestions or the map, and it is gone at midnight in Zurich, also while the page stays open.
 - **One per device:** one rating per place, one report per place and day. A new one replaces the old one, and both can be taken back. No text can be sent.
-- **Limits:** 30 ratings and reports from one device and 120 from one IP address in 10 minutes (only in the Worker's memory), 2,000 ratings and 1,000 reports a day from everybody together, so that the free plan holds. Somebody who tries hard can still pretend to be two people: a report is a hint, nothing more.
+- **Limits:** 30 ratings and reports from one device and 60 from one IP address in 10 minutes (only in the Worker's memory), 2,000 ratings and 1,000 reports a day from everybody together, so that the free plan holds. Somebody who tries hard can still pretend to be two people: a report is a hint, nothing more.
 - **What the service keeps** (`sync/schema.sql`): the place, the stars or the kind of report, and a hash of place and device number. No IP address, no browser. Reports are deleted by the first visit of the next day.
 - **What a device keeps** (localStorage): `placeStars`, `placeReports`.
 - **On or off:** the Worker says in `GET /ratings` what it can do (`features`). Without its database, or with an older Worker, nothing of this shows. An older site works with the new Worker too.
