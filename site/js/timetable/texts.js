@@ -56,7 +56,7 @@ export const TEXT = {
 
   // a newer file
   newsTitle: "What is new in this file", newsNone: "Nothing has changed since the last file.", newsKept: "Your choices are still there.", newsMore: "And {n} more changes.", newsOk: "OK", takeBack: "Take it back", tookBack: "The older file is back",
-  read: "Read. {lessons}", kept: "Nothing was changed.",
+  read: "{lessons} found.", kept: "Nothing was changed.",
 };
 // One or several
 export const COUNT = {
