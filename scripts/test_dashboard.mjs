@@ -66,7 +66,7 @@ const D = await import("../site/js/hits/data.js");
 }
 
 const db = await fakeD1();
-if (db) { await counting(); await siteCheck(); }
+if (db) { await counting(); await siteCheck(); await ownersPage(); }
 
 async function counting() {
   /* ---- A database without the table, or one that fails: off, the rest goes on ---- */
@@ -170,6 +170,89 @@ async function siteCheck() {
   assert.equal(env.DB.rows("checks").length, 5); at += 50 * DAY; await tick(); assert.ok(env.DB.rows("checks").every((c) => c.day > "2027-01-01"), "after 400 days");
   // without the table it says so in the Cloudflare dashboard (the list of the cron trigger's runs), and nothing else breaks
   env.DB = await fakeD1(""); await assert.rejects(tick()); globalThis.fetch = real;
+}
+
+/* ---- The routes for the owner: nothing without the key ---- */
+async function ownersPage() {
+  const KEY = "a key made up for these tests", ROUTES = [["GET", "/admin/summary"], ["GET", "/admin/summary?days=7"], ["GET", "/admin/feedback"], ["GET", "/admin/feedback?state=new"], ["POST", "/admin/feedback"], ["DELETE", "/admin/feedback"], ["GET", "/admin"], ["GET", "/admin/"], ["GET", "/admin/key"], ["GET", "/admin/__proto__"]];
+  at = Date.parse("2026-12-24T10:00:00Z"); worker = await freshWorker(); env = { FAVS: fakeKv(), DB: await fakeD1() }; const secret = /secret|kim@/i, rows = () => env.DB.rows("feedback");
+  const write = (text, more) => call("POST", "/feedback", { kind: "feedback", text, open: 9000, ...more });
+  await write("My secret message", { email: "kim@example.ch" });
+  const as = (key, method, path, body, how = {}) => call(method, path, method === "POST" ? body ?? { do: "delete", id: 1 } : undefined, { ...how, headers: { ...(key === null ? {} : { Authorization: `Bearer ${key}` }), ...how.headers } });
+
+  // no secret set: like a route that doesn't exist, with any key, letter for letter
+  const nowhere = await call("GET", "/nothing-here"); assert.equal(nowhere.status, 404);
+  for (const key of [undefined, "", "   "]) { env.ADMIN_KEY = key; for (const given of [null, "", KEY, "undefined"]) for (const [m, path] of ROUTES) { const r = await as(given, m, path); assert.deepEqual([r.status, r.text], [404, nowhere.text], `${key} ${given} ${m} ${path}`); } }
+  // a key that is too short is refused, also the right one
+  env.ADMIN_KEY = "short key of 19 car"; assert.equal(env.ADMIN_KEY.length, 19); let r = await as(env.ADMIN_KEY, "GET", "/admin/summary"); assert.deepEqual([r.status, r.json.why], [503, "short"]); assert.equal(rows().length, 1);
+
+  // set: only with exactly this key, and nothing of the messages in any other answer
+  env.ADMIN_KEY = KEY; const good = await as(KEY, "GET", "/admin/feedback"); assert.equal(good.status, 200); assert.match(good.text, secret); assert.equal(good.headers.get("cache-control"), "no-store"); assert.equal(good.cors, SITE);
+  for (const given of [null, "", " ", KEY.slice(1), `${KEY}x`, KEY.toUpperCase(), "undefined", "null", "x".repeat(5000), KEY.replaceAll(" ", "%20")]) for (const [m, path] of ROUTES) {
+    worker = await freshWorker(); r = await as(given, m, path); assert.equal(r.status, /^\/admin\/(summary|feedback)(\?|$)/.test(path) ? 401 : 404, `${given} ${m} ${path}`); assert.ok(!secret.test(r.text));
+  }
+  worker = await freshWorker();
+  for (const Authorization of [KEY, `Basic ${btoa(`owner:${KEY}`)}`, `Token ${KEY}`, `bearer ${KEY}`]) assert.equal((await call("GET", "/admin/summary", undefined, { headers: { Authorization } })).status, 401, Authorization);
+  for (const path of [`/admin/summary?key=${encodeURIComponent(KEY)}`, `/admin/feedback?Authorization=Bearer%20${encodeURIComponent(KEY)}`]) assert.equal((await call("GET", path)).status, 401, "never in the address");
+  assert.equal((await call("POST", "/admin/feedback", { do: "delete", id: 1, key: KEY })).status, 401); assert.equal(rows().length, 1);
+  assert.equal((await as(` ${KEY} `, "GET", "/admin/summary")).status, 200); env.ADMIN_KEY = `${KEY}\n`; assert.equal((await as(KEY, "GET", "/admin/summary")).status, 200, "a line break after the secret, from pasting it"); env.ADMIN_KEY = KEY;
+
+  // only our own site: not another one, not none, and not localhost either
+  for (const from of ["https://evil.example", "null", null, "http://localhost:8765", "https://polyuni.github.io.evil.example"]) for (const m of ["GET", "OPTIONS"]) { r = await as(KEY, m, "/admin/summary", undefined, { from }); assert.deepEqual([r.status, r.cors], [403, null], `${from} ${m}`); }
+  const allowed = async (path, from = SITE) => (await call("OPTIONS", path, undefined, { from })).headers.get("access-control-allow-headers");
+  assert.equal(await allowed("/admin/summary"), "Content-Type, Authorization"); for (const path of ["/ratings", "/hits", "/feedback", "/favs/blue-tiger-4821", "/administrator"]) assert.equal(await allowed(path), "Content-Type", path);
+
+  // wrong keys: 5 from one address, then nothing for 10 minutes, not even with the right one; others go on
+  worker = await freshWorker(); const from = (key, ip) => as(key, "GET", "/admin/summary", undefined, { ip }).then((x) => x.status);
+  for (let i = 0; i < 5; i++) assert.equal(await from(`wrong ${i}, but long enough for a key`, "192.0.2.1"), 401); assert.equal(await from(KEY, "192.0.2.1"), 429); assert.equal(await from(KEY, "192.0.2.2"), 200);
+  at += 9 * MINUTE; assert.equal(await from(KEY, "192.0.2.1"), 429); at += 2 * MINUTE; assert.equal(await from(KEY, "192.0.2.1"), 200);
+  for (let i = 0; i < 40; i++) assert.equal(await from(KEY, "192.0.2.1"), 200, "the right one can be used as often as needed");
+  for (let i = 0; i < 4; i++) await from("wrong", "192.0.2.1"); assert.equal(await from(KEY, "192.0.2.1"), 200); for (let i = 0; i < 4; i++) assert.equal(await from("wrong", "192.0.2.1"), 401, "the right one starts the count again");
+  const many = await Promise.all(Array.from({ length: 50 }, () => from("wrong", "192.0.2.9"))); assert.equal(many.filter((x) => x === 401).length, 5, "many at once don't get more tries");
+  // the two are compared by their hashes and every character is looked at, as sameHash does (its own test: test_buddy.mjs)
+  const code = (await import("node:fs")).readFileSync(new URL("../sync/worker.js", import.meta.url), "utf8"), body = code.match(/async function refused\([\s\S]*?\n}/)[0];
+  assert.match(body, /!sameHash\(await sha256\(given\.trim\(\)\), await sha256\(key\)\)/); assert.ok(!/given[^;]*===|===[^;]*given|key\)? *===/.test(body)); assert.equal(code.match(/ADMIN_KEY \|\|/g).length, 1);
+  assert.ok(!/console\.|waitUntil/.test(code), "nothing is logged");
+
+  /* ---- The numbers ---- */
+  env.DB = await fakeD1(); env.FAVS = fakeKv(); worker = await freshWorker(); const summary = async (days = "") => (await as(KEY, "GET", `/admin/summary${days && `?days=${days}`}`)).json;
+  const none = await summary(); assert.deepEqual(none, { today: "2026-12-24", days: 30, perDay: [], counts: [], names: [], errors: [], checks: [], last: null, places: { places: 0, stars: null, votes: null }, top: [], reports: [], messages: [], since: { hits: null, counts: null, checks: null }, dishes: { votes: 0, stars: 0 }, hitsMost: 60000 });
+  for (const [asked, days] of [["7", 7], ["90", 90], ["900", 90], ["0", 30], ["-5", 1], ["x", 30], ["1e1", 10], ["", 30]]) assert.equal((await summary(asked)).days, days, asked);
+  const put = (what, name, ago, n) => env.DB.exec(`INSERT INTO hits VALUES ('${N.dayBefore("2026-12-24", ago)}', '${what}', '${name}', ${n})`), N = await import("../site/admin/dashboard-numbers.js");
+  for (let ago = 0; ago < 80; ago++) { put("view", "study", ago, 10); put("view", "home", ago, 5); put("first", "phone", ago, 3); put("first", "phone app", ago, 1); put("first", "desktop", ago, 2); }
+  put("error", "app.js:1 TypeError: old", 5, 9); put("error", "app.js:2 TypeError: new", 0, 1); put("error", "app.js:3 TypeError: before", 40, 1); put("failed", "menus.json", 1, 4);
+  for (const [device, stars] of [["device00000000000001", 5], ["device00000000000002", 2]]) await call("POST", "/places/rate", { device, place: "space:HG E 30.7", stars }); await call("POST", "/places/rate", { device: "device00000000000001", place: "space:MathBib", stars: 4 });
+  await call("POST", "/places/report", { device: "device00000000000001", place: "room:HG E 5", kind: "locked" }); await write("One message that is new"); await write("Another one that is done"); env.DB.exec("UPDATE feedback SET state = 'done' WHERE id = 2");
+  for (const [device, r] of [["device00000000000001", 5], ["device00000000000001", 5], ["device00000000000001", 0], ["device00000000000002", 4]]) assert.equal((await call("POST", "/ratings", { device, key: "curry", r })).status, 200);
+  env.DB.exec("INSERT INTO checks VALUES ('2026-12-24', 90, 5, 5, 95, 950, 40, 0, 1782295200000, 'good', 8), ('2026-12-23', 144, 0, 0, 144, 1440, 12, 0, 1782295200000, 'slow', 9)");
+  const s = await summary("7"); assert.deepEqual(s.errors, [{ name: "app.js:2 TypeError: new", n: 1, last: "2026-12-24" }, { name: "app.js:1 TypeError: old", n: 9, last: "2026-12-19" }]); assert.deepEqual(s.names[0], { what: "view", name: "study", n: 70 });
+  assert.deepEqual(s.reports, [{ place: "room:HG E 5", kind: "locked", people: 1 }], "the owner also sees a single one"); assert.deepEqual(s.top.map((x) => x.place), ["space:HG E 30.7", "space:MathBib"]); assert.deepEqual(s.last, { last_at: 1782295200000, last_state: "good", last_age: 8 });
+  assert.equal(s.counts.find((c) => c.what === "dish-rate").n, 2, "a new star for a dish is counted, the same one again and taking it back aren't"); assert.deepEqual(s.dishes, { votes: 1, stars: 4 });
+  assert.ok(!JSON.stringify(s).includes("message that"), "the messages aren't in it");
+
+  // what the page makes of it
+  let n = N.numbersOf(s); assert.deepEqual(n.days, ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]);
+  assert.deepEqual([n.visitors.total, n.views.total, n.visitors.change, n.views.list.join()], [42, 105, 0, "15,15,15,15,15,15,15"]); assert.deepEqual([n.errors.total, n.failed.total, n.failed.list.at(-2)], [10, 4, 4]);
+  assert.deepEqual(n.devices, { kinds: [["phone", 28], ["desktop", 14], ["tablet", 0]], all: 42, app: 7 }); assert.deepEqual(n.pages, [["study", 70], ["home", 35]]); assert.deepEqual(n.files, [["menus.json", 4]]);
+  assert.deepEqual([n.places, n.dishes, n.top[0]], [{ stars: 11 / 3, votes: 3 }, { stars: 4, votes: 1 }, { place: "space:HG E 30.7", stars: 3.5, votes: 2 }]); assert.deepEqual(n.messages, { new: 1, done: 1 }); assert.deepEqual([n.ratings.total, n.reports.total], [5, 1]);
+  assert.deepEqual([Math.round(n.check.share * 100) / 100, n.check.failed, n.check.slow, n.check.points, Math.round(n.check.age.average), n.check.age.most], [97.95, 5, 5, null, 10, 40]); assert.equal(n.check.days.filter(Boolean).length, 2); assert.deepEqual(n.check.last, { at: 1782295200000, state: "good", age: 8 });
+  // the change: full days only, and only if there was something counted all that time before
+  put("first", "tablet", 3, 21); put("first", "tablet", 0, 500); n = N.numbersOf(await summary("7")); assert.equal(n.visitors.change, 50, "today isn't in it"); assert.equal(N.numbersOf(await summary("30")).visitors.change, 12); assert.equal(N.numbersOf(await summary("45")).visitors.change, null, "80 days aren't enough to compare 45 with 45");
+  assert.equal(N.changeOf(5, 0), null); assert.equal(N.changeOf(0, 5), -100); assert.equal(n.isFull, false); env.DB.exec("INSERT INTO day_counts VALUES ('2026-12-24', 'hits', 60000)"); assert.equal(N.numbersOf(await summary("7")).isFull, true);
+  // tables that aren't there yet: only what needs them is missing
+  const older = await fakeD1(SCHEMA.slice(0, SCHEMA.indexOf("/* How often something was counted"))); env.DB = older; worker = await freshWorker(); await write("Written before the tables came"); n = N.numbersOf(await summary()); assert.deepEqual([n.visitors, n.check, n.pages, n.devices, n.newest], [null, null, null, null, null]); assert.deepEqual([n.messages.new, n.ratings.total], [1, 0]);
+  env.DB = await fakeD1(""); n = N.numbersOf(await summary()); assert.deepEqual([n.messages, n.top, n.ratings, n.today_reports], [null, null, null, null]); assert.equal((await as(KEY, "GET", "/admin/feedback")).status, 503);
+  env.DB = undefined; r = await as(KEY, "GET", "/admin/summary"); assert.deepEqual([r.status, r.json.why], [503, "db"]);
+
+  /* ---- The messages: read, mark, delete ---- */
+  env.DB = await fakeD1(); const list = async (q = "") => (await as(KEY, "GET", `/admin/feedback${q}`)).json, change = (body) => as(KEY, "POST", "/admin/feedback", body), texts = async (q) => (await list(q)).messages.map((m) => m.text.split(" ").at(-1)).join();
+  for (let i = 1; i <= 120; i++) { if (i % 60 === 0) { at += DAY; } env.DB.exec(`INSERT INTO feedback (day, kind, text, email, state) VALUES ('2026-12-24', '${i % 2 ? "problem" : "request"}', 'Number ${i}', ${i > 117 ? "'Kim@Example.ch'" : "NULL"}, 'new')`); }
+  let page = await list(); assert.deepEqual([page.messages.length, page.more, page.messages[0].text], [50, true, "Number 120"]); page = await list(`?before=${page.messages.at(-1).id}`); assert.equal(page.messages[0].text, "Number 70"); page = await list("?before=21"); assert.deepEqual([page.messages.length, page.more], [20, false]);
+  assert.equal(await texts("?kind=problem&before=6"), "5,3,1"); assert.equal(await texts("?state=done"), ""); assert.deepEqual((await change({ do: "done", id: 3 })).json, { changed: 1 }); assert.equal(await texts("?state=done"), "3"); assert.equal(await texts("?state=new&before=6"), "5,4,2,1");
+  assert.deepEqual((await change({ do: "new", id: 3 })).json, { changed: 1 }); assert.deepEqual((await change({ do: "delete", id: 3 })).json, { changed: 1 }); assert.deepEqual((await change({ do: "delete", id: 3 })).json, { changed: 0 }); assert.deepEqual((await change({ do: "deleteFrom", email: "kim@example.ch" })).json, { changed: 3 }); assert.equal(rows().length, 116);
+  const left = rows().length;
+  for (const body of [{}, { do: "delete" }, { do: "delete", id: "1" }, { do: "delete", id: null }, { do: "delete", id: 1.5 }, { do: "constructor", id: 1 }, { do: ["delete"], id: 1 }, { do: "deleteFrom" }, { do: "deleteFrom", email: null }, { do: "deleteFrom", email: "" }, { do: "deleteFrom", email: "%" }, { do: "deleteFrom", id: 1 }, { do: "gone", id: 1 }]) assert.equal((await change(body)).status, 400, JSON.stringify(body));
+  for (const q of ["?state=gone", "?kind=x", "?before=x", "?before=1%20OR%201", "?state=new'--"]) assert.equal((await as(KEY, "GET", `/admin/feedback${q}`)).status, 400, q); assert.equal((await as(KEY, "PUT", "/admin/feedback")).status, 405); assert.equal((await as(KEY, "POST", "/admin/summary")).status, 405); assert.equal(rows().length, left);
 }
 
 console.log(db ? "dashboard ok" : "dashboard ok, but without the database: this Node has no node:sqlite");

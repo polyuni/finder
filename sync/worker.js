@@ -502,6 +502,84 @@ const keepCheck = (db, { state, age }) => {
 // What is too old also goes on a day without any visit
 const cleanAll = (db) => Promise.all([dropOldReports, dropOldMessages, dropOldHits].map((drop) => drop(db).catch(() => { /* no table, or a limit of D1: next time */ })));
 
+/* ---- The owner's page (site/admin/dashboard.html) ----
+   The key is the secret ADMIN_KEY of this Worker, at least KEY_LEAST characters. It comes only in a header, never in the address, and only
+   from our own site (not from localhost). Without the secret these routes answer like any unknown one. After WRONG_MOST wrong keys from
+   one address nothing works from there for 10 minutes, not even the right one. */
+const KEY_LEAST = 20, WRONG_MOST = 5;
+const SPAN_MOST = 90; // days
+const unknown = (json) => json(404, { error: "unknown path or invalid code" });
+
+// null: it is the owner. Otherwise the answer for whoever it is. A try is counted before the key is looked at, so that many at once don't help
+async function refused(req, key, json) {
+  if (key.length < KEY_LEAST) return json(503, { error: `ADMIN_KEY needs at least ${KEY_LEAST} characters`, why: "short" });
+  const who = `admin from ${address(req)}`, [, given] = (req.headers.get("Authorization") || "").match(/^Bearer +(\S.*)$/) || [];
+  if (!given) return json(401, { error: "no key", why: "key" });
+  if (tooOften(who, WRONG_MOST)) return json(429, { error: "too many wrong keys", why: "often" });
+  if (!sameHash(await sha256(given.trim()), await sha256(key))) return json(401, { error: "wrong key", why: "key" });
+  calls.delete(who);
+  return null;
+}
+
+const dayBefore = (day, n) => new Date(Date.parse(day) - n * 24 * 3600e3).toISOString().slice(0, 10);
+async function dishTotals(kv) {
+  const all = Object.values(JSON.parse((await kv.get("ratings:all")) || "{}")).flatMap((votes) => Object.values(votes));
+  return { votes: all.length, stars: all.reduce((a, b) => a + b, 0) };
+}
+// The numbers of the last "days" days and, per day, those of the same time before. A part that can't be had is null (its table isn't there)
+async function summary({ env, url }) {
+  const days = Math.min(SPAN_MOST, Math.max(1, Math.round(Number(url.searchParams.get("days"))) || 30));
+  const today = zurichDay(), from = dayBefore(today, days - 1), before = dayBefore(today, 2 * days);
+  const ask = (sql, ...values) => env.DB.prepare(sql).bind(...values).all().then((r) => r.results, () => null);
+  const [perDay, counts, names, errors, checks, last, places, top, reports, messages, since, dishes] = await Promise.all([
+    ask("SELECT day, what, SUM(n) AS n FROM hits WHERE day >= ? GROUP BY day, what", before),
+    ask("SELECT day, what, n FROM day_counts WHERE day >= ?", before),
+    ask("SELECT what, name, SUM(n) AS n FROM hits WHERE day >= ? AND what <> 'error' GROUP BY what, name ORDER BY SUM(n) DESC LIMIT 100", from),
+    ask("SELECT name, SUM(n) AS n, MAX(day) AS last FROM hits WHERE day >= ? AND what = 'error' GROUP BY name ORDER BY MAX(day) DESC, SUM(n) DESC LIMIT 8", from),
+    ask("SELECT day, good, slow, failed, aged, age_sum, age_most, old FROM checks WHERE day >= ?", before),
+    ask("SELECT last_at, last_state, last_age FROM checks ORDER BY day DESC LIMIT 1"),
+    ask("SELECT COUNT(*) AS places, SUM(stars) AS stars, SUM(votes) AS votes FROM place_totals"),
+    ask("SELECT place, stars, votes FROM place_totals ORDER BY votes DESC LIMIT 5"),
+    ask("SELECT place, kind, people FROM place_report_totals WHERE day = ? ORDER BY people DESC, place LIMIT 20", today),
+    ask("SELECT state, COUNT(*) AS n FROM feedback GROUP BY state"),
+    ask("SELECT (SELECT MIN(day) FROM hits) AS hits, (SELECT MIN(day) FROM day_counts) AS counts, (SELECT MIN(day) FROM checks) AS checks"),
+    dishTotals(env.FAVS).catch(() => null),
+  ]);
+  return { today, days, perDay, counts, names, errors, checks, last: last?.[0] ?? null, places: places?.[0] ?? null, top, reports, messages, since: since?.[0] ?? null, dishes, hitsMost: DAY_MOST.hits };
+}
+
+const PAGE = 50; // messages at once
+async function messagesPage({ env, url }) {
+  const [state, kind, before] = ["state", "kind", "before"].map((k) => url.searchParams.get(k) || null);
+  if (![null, "new", "done"].includes(state) || ![null, ...MESSAGE_KINDS].includes(kind) || (before && !/^\d{1,15}$/.test(before))) return null;
+  const found = await inbox.list(env.DB, { state, kind, before: before && Number(before), most: PAGE + 1 });
+  return { messages: found.slice(0, PAGE), more: found.length > PAGE };
+}
+const CHANGE = {
+  done: (db, { id }) => inbox.mark(db, id, "done"),
+  new: (db, { id }) => inbox.mark(db, id, "new"),
+  delete: (db, { id }) => inbox.remove(db, id),
+  deleteFrom: (db, { email }) => inbox.removeFrom(db, email),
+};
+async function changeMessages({ env, req }) {
+  const body = await smallBody(req), what = typeof body?.do === "string" && Object.hasOwn(CHANGE, body.do) ? body.do : null;
+  if (!what || !(what === "deleteFrom" ? typeof body.email === "string" && EMAIL.test(body.email) : Number.isSafeInteger(body.id))) return null;
+  return { changed: await CHANGE[what](env.DB, body) };
+}
+
+const ADMIN = { "/admin/summary": { GET: summary }, "/admin/feedback": { GET: messagesPage, POST: changeMessages } };
+async function admin(req, env, url, json) {
+  const key = (env.ADMIN_KEY || "").trim(), route = Object.hasOwn(ADMIN, url.pathname) ? ADMIN[url.pathname] : null;
+  if (!key || !route) return unknown(json);
+  const no = await refused(req, key, json);
+  if (no) return no;
+  if (!Object.hasOwn(route, req.method)) return json(405, { error: "method not allowed" });
+  try {
+    if (env.DB) { const answer = await route[req.method]({ req, env, url }); return answer ? json(200, answer) : json(400, { error: "can't be read" }); }
+  } catch { /* no table, or a limit of D1 */ }
+  return json(503, { error: "not available", why: "db" });
+}
+
 // Goes out with GET /ratings: what is on, and its data, so that the site has to ask only once
 async function extras({ DB }) {
   const [now, messages, counting] = DB ? await Promise.all([allPlaces(DB).catch(() => null), takesMessages(DB), countsHits(DB)]) : [null, false, false];
@@ -511,13 +589,13 @@ async function extras({ DB }) {
 export default {
   sameHash, inbox, // for their tests (scripts/test_buddy.mjs, test_feedback.mjs)
   async fetch(req, env) {
-    const url = new URL(req.url), isBuddy = url.pathname.startsWith("/buddy/");
+    const url = new URL(req.url), isBuddy = url.pathname.startsWith("/buddy/"), isAdmin = url.pathname.startsWith("/admin/");
     const origin = req.headers.get("Origin") || "";
-    const allowed = ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
+    const allowed = ORIGINS.includes(origin) || (!isAdmin && /^http:\/\/localhost(:\d+)?$/.test(origin));
     const cors = allowed ? {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": isBuddy ? "GET, POST, DELETE" : "GET, PUT, POST",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": isAdmin ? "Content-Type, Authorization" : "Content-Type",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
     } : {};
@@ -531,6 +609,7 @@ export default {
     if (/^\/places(\/|$)/.test(url.pathname)) return places(req, env, url.pathname, json);
     if (url.pathname === "/feedback") return feedback(req, env, json);
     if (url.pathname === "/hits") return hits(req, env, json);
+    if (isAdmin) return admin(req, env, url, json);
 
     if (new URL(req.url).pathname === "/ratings") {
       const all = JSON.parse((await env.FAVS.get("ratings:all")) || "{}");
@@ -558,7 +637,7 @@ export default {
     }
 
     const m = new URL(req.url).pathname.match(/^\/favs\/([^/]+)(\/history)?$/);
-    if (!m || !CODE.test(m[1])) return json(404, { error: "unknown path or invalid code" });
+    if (!m || !CODE.test(m[1])) return unknown(json);
     const key = `favs:${m[1]}`, histKey = `hist:${m[1]}`;
 
     if (m[2]) {
