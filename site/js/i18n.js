@@ -25,8 +25,16 @@ function use(language, tree, fallback = {}) {
 // The text of a key. values: { name: value }, put in as they are: what comes from somebody else is escaped before
 export function t(key, values) {
   const found = words[key] ?? english[key] ?? key, text = typeof found === "string" ? found : oneOrMany(found, values.n);
-  return values ? text.replace(/\{(\w+)\}/g, (all, name) => (name in values ? values[name] : all)) : text;
+  return values ? putIn(text, values) : text;
 }
+// Values into a text, through how() if they need it. "until 3 Jan." at the end of a sentence gets no second full stop
+export const putIn = (text, values, how = String) => text.replace(/\{(\w+)\}(\.(?!\.))?/g, (all, name, stop = "") => {
+  if (!(name in values)) return all;
+  const value = how(values[name]); return value.endsWith(".") ? value : value + stop;
+});
+// A text that stands alone elsewhere, here as a sentence; and several sentences after each other (Chinese has no space between them)
+export const sentence = (text) => (/[.!?…。！？]$/.test(text) ? text : `${text}${lang === "zh" ? "。" : "."}`);
+export const sentences = (...all) => all.filter(Boolean).map(sentence).join(lang === "zh" ? "" : " ");
 
 // A word that stands alone elsewhere, now in the middle of a line: "Contains milk". German nouns keep their capital
 export const inText = (word) => (lang === "de" ? word : word.toLowerCase());

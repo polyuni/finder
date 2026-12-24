@@ -2126,4 +2126,11 @@ dialog.low .scin .schx { top: 4px; right: 4px; box-shadow: none; }
 @media (max-width: 430px) {
   html:not([lang=en]) .pgh .sortpill .sm > small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@media (max-width: 350px) { html:not([lang=en]) .pgh .sortpill .sm > .i:first-of-type { display: none; } }
+@media (max-width: 350px) {
+  html:not([lang=en]) .pgh .sortpill .sm > .i:first-of-type { display: none; }
+  html:not([lang=en]) .pgh h1 { font-size: 24px; }
+  html:not([lang=en]) .pgh .long h1 { font-size: 21px; }
+  html:not([lang=en]) .wt b { font-size: 14px; }
+  html:not([lang=en]) .ffoot .btn { min-width: 0; padding: 0 10px; font-size: 14px; }
+  html:not([lang=en]) #mv .mnear > .sic, html:not([lang=en]) #mv .mnear .spill .sm > .i:first-child { display: none; }
+}

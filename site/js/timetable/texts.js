@@ -1,6 +1,6 @@
 // Every text of the timetable: site/i18n/, section "table". Whole sentences with places for values in {}; fill() puts them in and escapes them:
 // they may come from somebody's file. Days, dates and times are written here too.
-import { lang, locale, number, oneOrMany, t, texts } from "../i18n.js";
+import { lang, locale, number, oneOrMany, putIn, t, texts } from "../i18n.js";
 import { esc } from "../../logic.js";
 import { dayOf } from "./days.js";
 
@@ -16,8 +16,9 @@ export const COLOR = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => t(`table.colors.c${n}`)
 export const NEWS = texts("table.news");
 
 /* ---- Values into a text. What fill() returns is HTML: every value is escaped, or HTML already (raw) ---- */
-export const fill = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, name) => esc(values[name] ?? ""));
-export const plain = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? "")); // for textContent
+const filled = (text, values, how) => putIn(text, { ...Object.fromEntries([...text.matchAll(/\{(\w+)\}/g)].map((m) => [m[1], ""])), ...values }, (value) => how(value ?? ""));
+export const fill = (text, values = {}) => filled(text, values, esc);
+export const plain = (text, values = {}) => filled(text, values, String); // for textContent
 export const count = (name, n) => plain(oneOrMany(COUNT[name], n), { n: number(n) });
 
 /* ---- Days and times ---- */

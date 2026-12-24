@@ -100,8 +100,10 @@ for (const language of Object.keys(LANGUAGES).filter((x) => x !== "en")) {
 
 /* ---- i18n.js itself ---- */
 {
-  const { t, texts, number, dateText, listText, weekdayName, oneOrMany } = i18n;
+  const { t, texts, number, dateText, listText, weekdayName, oneOrMany, putIn, sentence, sentences } = i18n;
   assert.equal(t("way.walk", { n: 5 }), "5 min walk"); assert.equal(t("rooms.count", { n: 1 }), "1 free classroom"); assert.equal(t("rooms.count", { n: 0 }), "0 free classrooms"); assert.equal(t("not.there"), "not.there", "a text that is missing shows its key"); assert.equal(t("sync.dish", { name: "{n} $& soup" }), "♥ or rating: {n} $& soup");
+  assert.equal(putIn("Closed {until}. {x} {y}…", { until: "bis 3. Jan.", x: "a" }), "Closed bis 3. Jan. a {y}…", "no second full stop"); assert.equal(putIn("{a}...", { a: "b." }), "b....");
+  assert.equal(sentence("bis 3. Jan."), "bis 3. Jan."); assert.equal(sentences("One", false, "Two!", "Three"), "One. Two! Three.");
   assert.equal(oneOrMany({ one: "a", other: "b" }, 1), "a"); assert.equal(oneOrMany("c", 1), "c"); assert.ok("title" in texts("message") && !("wrong.empty" in texts("message")) && "empty" in texts("message.wrong"));
   assert.equal(number(1234.5), "1,234.5"); assert.equal(dateText(new Date(2026, 11, 24, 12), { day: "numeric", month: "short" }), "24 Dec"); assert.equal(weekdayName(0), "Monday"); assert.equal(weekdayName(6, "short"), "Sun"); assert.equal(listText(["a", "b"]), "a and b");
 }
