@@ -19,13 +19,13 @@ if (!DRIVER || !BROWSER || !XVFB || !existsSync(join(SITE, "data/spaces.json")))
   process.exit(0);
 }
 
-/* ---- The site, with a few lines in front of it: they note errors, how long each frame took and which pictures were asked for ---- */
+/* ---- The site, with a few lines in front of it: they note errors, how long each frame took and whether the tour scrolls itself ---- */
 const NOTES = `<script>{
-  const notes = window.notes = { errors: [], frames: [], stored: 0 }; let last = 0;
+  const notes = window.notes = { errors: [], frames: [], scrolled: 0 }; let last = 0;
   addEventListener("error", (e) => { if (e.message) notes.errors.push(e.message); });
   addEventListener("unhandledrejection", (e) => notes.errors.push("not caught: " + e.reason));
   for (const kind of ["error", "warn"]) { const real = console[kind]; console[kind] = (...a) => { notes.errors.push(a.join(" ")); real.apply(console, a); }; }
-  const beat = (t) => { if (last) notes.frames.push(Math.round(t - last)); last = t; requestAnimationFrame(beat); }; requestAnimationFrame(beat);
+  const beat = (t) => { if (last) notes.frames.push(Math.round(t - last)); last = t; notes.scrolled = Math.max(notes.scrolled, document.querySelector("#tour")?.scrollTop || 0); requestAnimationFrame(beat); }; requestAnimationFrame(beat);
 }</script>`;
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
 const asked = [];
@@ -115,6 +115,7 @@ async function good(v, n, pictures) {
   v.check(!s.over, `the text box ${s.card} covers the frame ${s.f}`);
   v.check(s.X?.[0] > 0 && s.X[0] < s.W && s.X[1] > 30 && s.X[1] <= s.H + 6, `he stands at ${s.X}`);
   v.check(s.dim > .5, "the page isn't dimmed");
+  v.check(await v.run(() => window.notes.scrolled) === 0, "the dialog of the tour scrolls, so its cards jump"); // WebKit scrolls to what has the focus
   v.check(s.card[0] >= 0 && s.card[1] >= 0 && s.card[2] <= s.W && s.card[3] <= s.H + 1, `the text box is at ${s.card}`);
   v.check(!s.unpainted, `${s.unpainted} pictures aren't there`);
   if (pictures) v.check(!!s.pop === n > 1, `the popup is at ${s.pop}`);
@@ -152,10 +153,31 @@ async function sizes(list) {
   }
   await v.end();
 }
+// Safari's bars come and go: the window gets higher or lower once a step is finished, and in the middle of its movements
+async function bars() {
+  const v = await visitor("iphone bars", { agent: IPHONE, width: 390, height: 664 }), LOW = 664, HIGH = 746;
+  const fits = async (n, what) => {
+    const s = await v.run(() => {
+      const { stage } = document.querySelector("#tour"), want = stage.cut(stage.measure(stage.cs.s));
+      return { F: stage.F.slice(0, 4), want, pop: !!stage.pop && getComputedStyle(stage.pop.e).visibility === "visible", dim: stage.dim.c.clientHeight, H: innerHeight };
+    });
+    v.where = `iphone bars, step ${n}, ${what}`;
+    v.check(s.want.slice(0, 4).every((x, i) => Math.abs(x - s.F[i]) <= 2), `the frame is ${s.F.map(Math.round)} instead of ${s.want.slice(0, 4).map(Math.round)}`);
+    v.check(s.pop === n > 1, s.pop ? "a popup is open" : "the popup is gone");
+    v.check(s.dim >= s.H, `only ${s.dim} of ${s.H} px are dimmed`);
+  };
+  await v.open("#home"); await v.start();
+  for (let n = 1; n <= 7; n++) {
+    await v.done(); await v.size(390, HIGH); await sleep(900); await fits(n, "higher"); await v.size(390, LOW); await sleep(900); await fits(n, "lower again");
+    if (n < 7) { await v.click("#tour [data-a=next]"); await sleep(200 + 350 * n); await v.size(390, HIGH); await v.done(); await sleep(900); await fits(n + 1, "higher on the way"); await v.size(390, LOW); await sleep(500); }
+  }
+  await v.errors(); await v.end();
+}
 const PARTS = [
   ["iphone dark", () => moving("iphone dark", { agent: IPHONE, width: 390, height: 664, sharp: 2, theme: "dark" }, true)],
   ["iphone light", () => moving("iphone light", { agent: IPHONE, width: 393, height: 852, sharp: 2, theme: "light" }, true)],
   ["iphone sizes", () => sizes([[320, 568], [375, 553], [375, 667], [430, 932]])],
+  ["iphone bars", bars],
   ["live phone", () => moving("live phone", { agent: MAC, width: 390, height: 844 }, false)],
   ["live desktop", () => moving("live desktop", { agent: MAC, width: 1440, height: 900 }, false)],
 ].filter(([name]) => !process.env.ONLY || name.includes(process.env.ONLY));
