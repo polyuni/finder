@@ -1,0 +1,46 @@
+/* The tables of the sync service (worker.js), in one D1 database that is bound to the Worker as DB. To set it up, paste all of this into the
+   Console tab of the database and run it. It can be run again at any time: it only adds what is missing.
+   Comments only like this one: no two dashes, no semicolon and no quotes in them, whatever the Console makes of the text. */
+
+/* How many of each thing came in on a day, for the limits per day. Only numbers */
+CREATE TABLE IF NOT EXISTS day_counts (
+  day TEXT NOT NULL,
+  what TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (day, what)
+);
+
+/* Stars for study places: one row per place and device. who is a hash of the place and the random number of the device, so
+   the table does not show what else a device has rated */
+CREATE TABLE IF NOT EXISTS place_votes (
+  place TEXT NOT NULL,
+  who TEXT NOT NULL,
+  stars INTEGER NOT NULL,
+  PRIMARY KEY (place, who)
+);
+
+/* The sum of the stars of each place, so that a visit does not have to add up all of them */
+CREATE TABLE IF NOT EXISTS place_totals (
+  place TEXT NOT NULL PRIMARY KEY,
+  stars INTEGER NOT NULL,
+  votes INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS place_totals_votes ON place_totals (votes);
+
+/* Reports (closed, full, locked and so on): one row per day, place and device, deleted when the day is over. who is a hash of all three */
+CREATE TABLE IF NOT EXISTS place_reports (
+  day TEXT NOT NULL,
+  place TEXT NOT NULL,
+  who TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  PRIMARY KEY (day, place, who)
+);
+
+/* How many people reported the same thing on a day, deleted together with the reports */
+CREATE TABLE IF NOT EXISTS place_report_totals (
+  day TEXT NOT NULL,
+  place TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  people INTEGER NOT NULL,
+  PRIMARY KEY (day, place, kind)
+);

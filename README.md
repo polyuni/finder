@@ -85,6 +85,7 @@ site/                 index.html: the page with the header, the search, the icon
                       mensa-plan.js: what the mensas serve on a day and when, predicted menus, closed until when
                       dish-when.js: when a dish is on again (published menu, or a prediction), the last time, how often
                       sync.js: hearts and ratings on several devices, by a sync code
+                      js/service.js: requests to the sync service, and which of its newer parts are on (features())
                       clock.js: the one clock, every time read goes through it (realMs: for what is remembered, also right during the tour); seasons.js: the seasons and events,
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
@@ -97,6 +98,8 @@ site/                 index.html: the page with the header, the search, the icon
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       privacy.html (privacy.js, privacy.css): the privacy page
                       buddy.js: the switch of the study buddy; js/buddy/, buddy.css, buddy-setup.html and zones.js: the rest of it
+                      js/places/: stars for study places and today's reports, loaded once the service has them. data.js (everybody's numbers, your
+                      own, sending), main.js (fills the spots app.js leaves for it in cards and popups: saidSpot())
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
@@ -112,7 +115,8 @@ site/img/             b, bd: a picture of each building (day, night); c, cd: of 
 site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share), both MIT, loaded when they are needed
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings and the study buddy
+sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings, the reports and the study buddy
+sync/schema.sql       the tables of its database (D1)
 scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fetch_uzh_live.py, fetch_eth_extra.py, fetch_menus.py (with
                       rsc.py), fetch_foodtrucks.py (with truck_season.py), fetch_weather.py, fetch_outdoor.py, auto_closures.py (with draft_closures.py), forecast.py and
                       trends.py (with certainty.py). scrape_rooms.py: the bookings. health.py: is everything fresh?
@@ -121,7 +125,7 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       closures: closures.py (--check), closure_issue.py and closure_pr.sh (from an issue to a pull request)
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
                       the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures), measure_tour.mjs (how smoothly it runs)
-                      test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally
+                      test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them
 .github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
                       read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
@@ -281,6 +285,26 @@ Setup once (Cloudflare dashboard, free plan):
 If the site moves to another address, add it to `ORIGINS` in `sync/worker.js` and deploy the Worker again.
 After `sync/worker.js` changes (as for undo and versions): open the Worker → **Edit code**, replace everything with the new file, **Deploy**. The KV binding and the address stay the same.
 
+## Place ratings and reports
+
+Study places can be rated with 1 to 5 stars, like the dishes. In the popup of a study place or a classroom, **Report** says that it is closed or full, that something is broken (Wi-Fi, power, noise, something else) or that the room was locked.
+
+- **What others see:** the average, and "3 people reported: closed today" in the popup and short on the card, only from 2 people on. It never changes the official state, the order, the filters, the suggestions or the map, and it is gone at midnight in Zurich, also while the page stays open.
+- **One per device:** one rating per place, one report per place and day. A new one replaces the old one, and both can be taken back. No text can be sent.
+- **Limits:** 30 ratings and reports from one device and 60 from one IP address in 10 minutes (only in the Worker's memory), 2,000 ratings and 1,000 reports a day from everybody together, so that the free plan holds. Somebody who tries hard can still pretend to be two people: a report is a hint, nothing more.
+- **What the service keeps** (`sync/schema.sql`): the place, the stars or the kind of report, and a hash of place and device number. No IP address, no browser. Reports are deleted by the first visit of the next day.
+- **What a device keeps** (localStorage): `placeStars`, `placeReports`.
+- **On or off:** the Worker says in `GET /ratings` what it can do (`features`). Without its database, or with an older Worker, nothing of this shows. An older site works with the new Worker too.
+
+Setup once, after the [sync service](#favourites-sync) (Cloudflare dashboard, free plan):
+
+1. **Storage & Databases → D1 SQL database → Create**, e.g. `polyuni`.
+2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 5 tables. It can be run again after a change of the file.
+3. In the Worker: **Settings → Bindings → Add → D1 database**, variable name **`DB`**, that database. Save.
+4. **Edit code**, replace everything with `sync/worker.js`, **Deploy**.
+
+To delete made-up entries, in the same Console: `DELETE FROM place_votes WHERE place = 'space:…'` and the same for `place_totals`.
+
 ## Study buddy (off)
 
 "I'm at this library", for friends with your link. **It is switched off**: `BUDDY` in `site/buddy.js` is the only switch. While it is off nothing of it is loaded, shown or asked; a friend's link only loses its token from the address.
@@ -295,7 +319,7 @@ To switch it on: deploy `sync/worker.js` (see above; the same `FAVS` namespace),
 
 ## Settings
 
-In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync and the stars you give a dish (for the average).
+In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync, your stars (for the average) and your reports (for a day).
 
 - **Sync**: the code that connects your devices, the last changes, undo.
 - **Study buddy**: only when it is [switched on](#study-buddy-off).
@@ -322,6 +346,8 @@ Needs Python 3, curl and (for the tests) Node.
 ./scripts/fetch_live.sh && python3 scripts/scrape_rooms.py
 python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
+node scripts/test_places.mjs             # place ratings and reports: the sync service with a pretend KV and D1, and the site's side of it
+node scripts/test_places_browser.mjs     # the same in the browser: every step on phones and desktop, midnight, offline (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
 node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known
@@ -343,7 +369,7 @@ python3 scripts/test_outdoor.py          # velo parking and fountains: the city'
 node scripts/test_outdoor.mjs            # "Outside" on the map: shared bikes, old data, joined pins, popups
 ```
 
-`.github/workflows/check.yml` runs all of these but `check_paths.mjs` on every pull request and every push to `main`.
+`.github/workflows/check.yml` runs all of these but `check_paths.mjs` and the ones that need a browser (`*_browser.mjs`) on every pull request and every push to `main`.
 
 ## Test mode (temporary)
 

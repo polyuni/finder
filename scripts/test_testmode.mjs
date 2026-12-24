@@ -89,6 +89,8 @@ async function part(name, step) {
   const NEAREST = /^Nearest: \d+ min/, NOT = /^Not available right now$/, OUTSIDE = {
     many: [NEAREST, NEAREST, /^\d+ on this campus, \d+ minutes ago$/], none: [/^None near/, /^None near/, /^None on this campus/], old: [NEAREST, NEAREST, /^Not live, last data 40 minutes ago$/], down: [NOT, NOT, NOT],
   };
+  // what the pages say with each choice: the reports on the cards of study places and on the classrooms
+  const SAID = { closed: ["3 reported: closed", ""], full: ["4 reported: full", ""], broken: ["5 reported: no Wi-Fi", ""], locked: ["", "3 reported: locked"] };
   const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
 
   if (step === "safety") {
@@ -107,7 +109,7 @@ async function part(name, step) {
   for (const id of share(await page.$$eval("[data-tset]", (L) => L.map((e) => [e.dataset.tset, e.options.length])))) {
     const values = await page.$eval(`[data-tset="${id}"]`, (e) => [...e.options].map((o) => o.value).filter(Boolean));
     // its checks need a weekday at noon: "except" opens HG from 10:00 to 16:00, "holiday" is only today, and at the weekend the pages show Monday
-    if (["closures", "trucks", "trucklook", "closing"].includes(id)) { where = `${name}, clock for ${id}`; await setClock("noon"); }
+    if (["closures", "trucks", "trucklook", "closing", "said"].includes(id)) { where = `${name}, clock for ${id}`; await setClock("noon"); }
     for (const v of [...(id === "location" ? values.slice(0, 5) : values), ""]) {
       where = `${name}, ${await page.$eval(`[data-tset="${id}"]`, (e) => e.closest("label").querySelector("span").textContent)} = ${v || "real"}`;
       await openPanel(); await page.evaluate(([i, x]) => { const e = document.querySelector(`[data-tset="${i}"]`); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
@@ -152,6 +154,25 @@ async function part(name, step) {
         }
         await goTo("#study", 100);
       }
+      if (id === "said") {
+        const tags = () => page.$$eval("#res .saytag", (L) => [...new Set(L.map((e) => e.textContent))].join()), want = SAID[v] || ["", ""];
+        if (v && v !== "off") { await goTo("#place-0", 200); await page.waitForSelector('#sheet [data-said="box"] .tcard', { timeout: 15000 }).catch(() => { /* said below */ }); await page.evaluate(() => document.querySelector("#sheet [data-act=close]").click()); await page.waitForTimeout(300); } // the made-up answer is there
+        await goTo("#rooms", 250); const rooms = await tags(); await goTo("#study", 250); const places = await tags(), stars = await page.locator("#res .ph .wpill").count();
+        check(places === want[0] && rooms === want[1], `${where}: study places say "${places}", classrooms "${rooms}"`);
+        check(stars > 0 === !["", "none", "off"].includes(v), `${where}: ${stars} cards with an average`);
+        await goTo("#place-0", 300); const box = () => page.evaluate(() => document.querySelector('#sheet [data-said="box"]').textContent.replace(/\s+/g, " "));
+        check(/Rate this place/.test(await box()) === !["", "off"].includes(v), `${where}: the popup says "${await box()}"`);
+        if (v && v !== "off") {
+          await page.evaluate(() => document.querySelector("#sheet [data-k=say5]").click()); await page.waitForTimeout(250); const after = await box();
+          check((v === "fails" ? /couldn’t be sent/ : v === "many" ? /That’s a lot for now/ : /Your rating counts/).test(after), `${where}: after a star it says "${after}"`);
+        }
+        if (v === "one") {
+          await page.evaluate(() => document.querySelector("#sheet [data-act=sayreport]").click()); await page.evaluate(() => { document.querySelector("#sayPopup [data-v=closed]").click(); document.querySelector("#sayPopup [data-act=saysend]").click(); }); await page.waitForTimeout(250);
+          check(await page.$eval("#sheet .saynote b", (e) => e.textContent).catch(() => "") === "2 people reported: closed today", `${where}: your report doesn't make it two`);
+          await page.evaluate(() => document.querySelector("#sheet [data-act=sayundo]").click()); await page.waitForTimeout(250); check(!await page.locator("#sheet .saynote").count(), `${where}: it is still two after taking it back`);
+        }
+        await page.evaluate(() => document.querySelector("#sheet [data-act=close]").click()); await goTo("#study", 300);
+      }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
         check(text === (v === "on" ? "Exam session: quiet places first" : ""), `${where}: under the title "${text}"`);
@@ -175,7 +196,7 @@ async function part(name, step) {
       }
       check(await page.$eval(`[data-tset="${id}"]`, (e) => e.value) === v, `${where}: not kept`); count++;
     }
-    if (["closures", "trucks", "trucklook", "closing"].includes(id)) await setClock("now");
+    if (["closures", "trucks", "trucklook", "closing", "said"].includes(id)) await setClock("now");
   }
   }
   if (step === "clock") {

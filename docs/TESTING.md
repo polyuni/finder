@@ -82,6 +82,12 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "including normal-period days", "other weekdays" and "early", under the best picks too | fewer than 4 days of that weekday in the current period, e.g. at the start of the Lernphase | Certainty: Mixed, Early |
 | "Certainty –" | less than one full day | Certainty: Not known |
 | Everyone's stars, "Rate" | ratings of the sync service | Everyone's ratings |
+| Stars for study places: the average on the card, "Rate this place" in the popup | the sync service with its database | Place ratings and reports: Every place rated, None yet |
+| "3 people reported: closed today" in the popup, short on the card or in the list of classrooms; the official state, the order and the map stay as they are | 2 people or more reported the same today | Place ratings and reports: 3 reported: closed, 4 reported: full, Reported: Wi-Fi, power, noise, other, 3 reported: room locked |
+| One report isn't shown, the second one makes it show; "Take it back" | your own report | Place ratings and reports: 1 report, then Report in a popup |
+| Reports are over at midnight, also while the page stays open; nothing of them on another day | the date in Zurich | the same choices, with the clock at 23:59, then wait a minute; or Another day: Next weekday |
+| "This couldn't be sent", "That's a lot for now" | no connection, a limit | Place ratings and reports: Sending fails, Limit reached |
+| No stars and no Report button anywhere | an older sync service, or one without the database | Place ratings and reports: Service without it |
 | Weather box on the map: clear, cloudy, rain, heavy rain, snow, possible fog, dry | `weather.json`, now and today only | 3D map, Weather |
 | Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |
 | No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |
@@ -149,6 +155,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - Being offline is only faked for the message; the saved copy (`sw.js`) needs a real disconnect, e.g. airplane mode.
 - The photos kept on the device (`sw.js`) follow the real month, whatever the clock here says. To see them load as on a first visit: "Delete everything on this device" on the privacy page.
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
+- Reports of other people that come in while the page is open: the numbers only change by what you tap yourself.
 - The study buddy's automations on a real phone, and a link on another device: here everything is answered on this one.
 - An open Settings or details window covers the panel, and so does the guided tour: close it first.
 - "Delete everything on this device" on the privacy page only deletes what you changed while testing, and the offline copy; your real settings stay.

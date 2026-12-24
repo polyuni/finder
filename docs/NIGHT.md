@@ -44,6 +44,34 @@ Median / 95 % / worst frame in ms, measured in Chromium with a slower processor 
 - The limit of 60 pictures a second is uneven on a 90 Hz phone. 60 and 120 Hz are even.
 - Who presses Skip on an iPhone has loaded the 1.4 MB of pictures anyway: they have to be ready before the start.
 
+## 2/8: Place ratings and reports
+
+New: study places can be rated with 1 to 5 stars (popup, average on the card). "Report" in the popup of study places and classrooms: closed, full, no Wi-Fi, no power, too noisy, something else, for classrooms "Room was locked". From 2 people on others see "3 people reported: closed today", until midnight. It changes nothing else on the site. All of it stays hidden until you have done these steps.
+
+**Deploy steps** (Cloudflare dashboard; the site and the Worker may be updated in any order)
+1. Storage & Databases > D1 SQL database > Create database. Name: `polyuni`. Location: Automatic. Create.
+2. Open the database, tab Console. Paste everything from `sync/schema.sql`, Execute. The tab Tables must then list `day_counts`, `place_votes`, `place_totals`, `place_reports`, `place_report_totals`.
+3. Workers & Pages > polyuni-sync > Settings > Bindings > Add > D1 database. Variable name: `DB` (capital letters), database: `polyuni`. Deploy. Leave `FAVS` as it is.
+4. The same Worker > Edit code: replace everything with `sync/worker.js`, Deploy.
+5. Settings > Observability: Workers Logs stay off.
+
+**Check that it works**
+- Open the site, then a study place: "Rate this place" is there. Give it stars, reload: "4.0 on average, 1 rating".
+- Report "Too noisy" for the same place in two browsers (or one private window): "2 people reported: too noisy today" shows after a reload. "Take it back" in both.
+- Nothing shows? On the site press F12, Console, and paste: `fetch("https://polyuni-sync.lolhalolha131.workers.dev/ratings").then((r) => r.json()).then((x) => console.log(x.features))`. `{places: true}`: it works, reload the site. `{places: false}`: the binding `DB` or the tables are missing. `undefined`: the old code is still deployed.
+- To switch it off again: delete the binding `DB`.
+
+**Check by hand:** the look on a real phone, one rating and one report. Test mode has a menu for every state ("Place ratings and reports").
+
+**Not tested:** the real Worker and the real D1. Everything ran against the real `worker.js` and `schema.sql`, but with a pretend KV and D1 (the SQLite of Node). No Safari.
+
+**Assumptions**
+- The newest report of a device counts, and it can be taken back until the end of the day.
+- Closed or locked is also reported and shown when the site already says "Closed".
+- Average and number of ratings show from the first rating on, as with the dishes; reports from 2 on.
+- Not on the map and not on the Trends page. Ratings aren't part of the sync code, so each device rates for itself.
+- One person with two browsers counts as two: without accounts and without keeping addresses this can't be told.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.

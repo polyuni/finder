@@ -188,7 +188,7 @@ assert.equal(kv.all.size, 0); assert.equal(kv.cost(), "0+0");
   assert.equal((await call("PUT", code, { favs: ["hg"], updated: 6 })).status, 400); assert.equal((await call("DELETE", code)).status, 405);
   const vote = (device, r) => call("POST", "/ratings", { device: device.repeat(16), key: "curry", r });
   assert.deepEqual((await vote("a", 5)).json, { rating: [5, 1] }); assert.deepEqual((await vote("b", 2)).json, { rating: [3.5, 2] }); assert.deepEqual((await vote("a", 0)).json, { rating: [2, 1] });
-  assert.deepEqual((await call("GET", "/ratings")).json, { ratings: { curry: [2, 1] } });
+  assert.deepEqual((await call("GET", "/ratings")).json.ratings, { curry: [2, 1] });
   assert.deepEqual([...kv.all.keys()].sort(), ["favs:blue-tiger-4821", "hist:blue-tiger-4821", "ratings:all"]);
   for (const path of [code, `${code}/history`, "/ratings"]) {
     for (const from of [null, "https://evil.example"]) for (const m of ["GET", "PUT", "POST"]) { const r = await call(m, path, m === "GET" ? undefined : {}, from); assert.equal(r.status, 403); assert.equal(r.cors, null); }
