@@ -163,7 +163,8 @@ for (const width of [1440, 390]) {
   await v.press(act(2, "ask")); check(!await v.there(act(2, "deleteFrom")), "all from no address"); await v.press(act(2, "delete")); check(messages() === "1 new,3 new" && !(await texts()).includes("The second"), `deleted: ${messages()}`);
   await v.press(act(3, "ask")); await v.press(act(3, "deleteFrom")); check(messages() === "" && /No messages yet/.test(await v.text(".msgs")), `all from one address: ${messages()}`); check(/this address: 2/.test(await v.page.textContent("#said")), "doesn't say how many");
   // it can't be reached: nothing is lost on the page
-  await message("One more message"); await v.press("#again"); v.service = (r) => r.abort(); await v.press(act(4, "done")); check(/didn’t work/.test(await v.text(BAD)) && await texts() === "One more m" && messages() === "4 new", "a change that didn't work"); await v.ctx.close();
+  await message("One more message"); await v.press("#again"); v.service = (r) => r.abort(); await v.press(act(4, "done")); check(/didn’t work/.test(await v.text(BAD)) && await texts() === "One more m" && messages() === "4 new", "a change that didn't work"); check(!await v.page.isDisabled(act(4, "done")), "it can't be tried again");
+  v.service = "real"; await v.press(act(4, "done")); check(messages() === "4 done" && !await v.there(BAD), "trying again"); await v.ctx.close();
 }
 {
   test.where = "many messages"; await filled(); for (let i = 0; i < 60; i++) service.env.DB.exec(`INSERT INTO feedback (day, kind, text, state) VALUES ('2026-12-24', 'request', 'Number ${i}', 'new')`);

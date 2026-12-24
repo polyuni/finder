@@ -632,7 +632,7 @@ diff --git a/site/privacy.html b/site/privacy.html
 index d195185..dddf76a 100644
 --- a/site/privacy.html
 +++ b/site/privacy.html
-@@ -161,7 +161,7 @@ setLook();
+@@ -162,7 +162,7 @@ setLook();
      <h2>Servers your browser asks</h2>
      <p>Each of them sees your IP address, which browser you use, and usually that the request comes from this site. What they keep of it is up to them.</p>
      <dl class="prvhosts">
@@ -641,7 +641,7 @@ index d195185..dddf76a 100644
        <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span><span data-hits hidden>, and once per visit what is counted</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
        <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
        <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
-@@ -174,7 +174,7 @@ setLook();
+@@ -175,7 +175,7 @@ setLook();
  
    <section class="panel">
      <h2>The Wi-Fi test page</h2>

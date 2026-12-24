@@ -14,7 +14,9 @@ export function spark(values, label) {
   const W = 200, H = 40, top = Math.max(1, ...values.map((v) => v ?? 0)), step = W / Math.max(1, values.length - 1);
   const parts = [[]];
   values.forEach((v, i) => { if (v === null) parts.push([]); else parts.at(-1).push([i * step, H - 3 - (H - 8) * v / top]); });
-  const lines = parts.filter((p) => p.length).map((p) => (p.length > 1 ? `<path class="area" d="${path(p)}L${r1(p.at(-1)[0])} ${H}L${r1(p[0][0])} ${H}Z"/><path class="line" d="${path(p)}"/>` : `<circle class="pt" cx="${r1(Math.min(W - 3, Math.max(3, p[0][0])))}" cy="${r1(p[0][1])}" r="2.5"/>`));
+  const dot = ([x, y]) => `<circle class="pt" cx="${r1(Math.min(W - 3, Math.max(3, x)))}" cy="${r1(y)}" r="2.5"/>`;
+  const line = (p) => `<path class="area" d="${path(p)}L${r1(p.at(-1)[0])} ${H}L${r1(p[0][0])} ${H}Z"/><path class="line" d="${path(p)}"/>`;
+  const lines = parts.filter((p) => p.length).map((p) => (p.length > 1 ? line(p) : dot(p[0])));
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${lines.join("")}</svg>`;
 }
 
@@ -52,10 +54,18 @@ export function ticks(most) {
 export function drawLines(box, { days, lines, label }) {
   const W = Math.max(240, box.clientWidth), H = W < 500 ? 200 : 260, L = 40, R = 10, T = 12, B = 26, scale = ticks(Math.max(...lines.flatMap((l) => l.list))), most = scale.at(-1);
   const x = (i) => L + (W - L - R) * (days.length > 1 ? i / (days.length - 1) : .5), y = (v) => T + (H - T - B) * (1 - v / most);
-  const grid = scale.map((v) => `<line class="gridline" x1="${L}" x2="${W - R}" y1="${r1(y(v))}" y2="${r1(y(v))}"/><text x="${L - 8}" y="${r1(y(v) + 4)}" text-anchor="end">${whole(v)}</text>`).join("");
-  const each = Math.max(1, Math.ceil(days.length / Math.floor((W - L - R) / 72))), names = days.map((d, i) => ((days.length - 1 - i) % each ? "" : `<text x="${r1(Math.min(W - R - 18, Math.max(L + 14, x(i))))}" y="${H - 6}" text-anchor="middle">${dayText(d)}</text>`)).join("");
-  const drawn = lines.map((l, k) => { const p = l.list.map((v, i) => [x(i), y(v)]); return `${k ? "" : `<path class="area ${l.cls}" d="${path(p)}L${r1(x(days.length - 1))} ${y(0)}L${r1(x(0))} ${y(0)}Z"/>`}<path class="line ${l.cls}" d="${path(p)}"/>`; }).reverse().join("");
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(label)}">${grid}${names}${drawn}<g class="cross" visibility="hidden"><line y1="${T}" y2="${H - B}"/>${lines.map((l) => `<circle class="${l.cls}" r="4.5"/>`).join("")}</g></svg><div class="tip" hidden></div>`;
+  const grid = scale.map((v) => `<line class="gridline" x1="${L}" x2="${W - R}" y1="${r1(y(v))}" y2="${r1(y(v))}"/>
+    <text x="${L - 8}" y="${r1(y(v) + 4)}" text-anchor="end">${whole(v)}</text>`).join("");
+  // as many days as there is room for, always with the last one
+  const each = Math.max(1, Math.ceil(days.length / Math.floor((W - L - R) / 72))), inside = (px) => r1(Math.min(W - R - 18, Math.max(L + 14, px)));
+  const names = days.map((d, i) => ((days.length - 1 - i) % each ? "" : `<text x="${inside(x(i))}" y="${H - 6}" text-anchor="middle">${dayText(d)}</text>`)).join("");
+  // the first one lies on top and has a light area under it
+  const drawn = lines.map((l, k) => {
+    const p = l.list.map((v, i) => [x(i), y(v)]), under = `${path(p)}L${r1(x(days.length - 1))} ${y(0)}L${r1(x(0))} ${y(0)}Z`;
+    return `${k ? "" : `<path class="area ${l.cls}" d="${under}"/>`}<path class="line ${l.cls}" d="${path(p)}"/>`;
+  }).reverse().join("");
+  const cross = `<g class="cross" visibility="hidden"><line y1="${T}" y2="${H - B}"/>${lines.map((l) => `<circle class="${l.cls}" r="4.5"/>`).join("")}</g>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(label)}">${grid}${names}${drawn}${cross}</svg><div class="tip" hidden></div>`;
   return { x, y, W };
 }
 // The tooltip: on the nearest day under the mouse or a finger, and with the arrow keys once the chart has the focus
@@ -66,16 +76,27 @@ export function followLines(box, said, data) {
     const cross = box.querySelector(".cross"), tip = box.querySelector(".tip"), px = map.x(at); cross.setAttribute("visibility", "visible");
     const line = cross.querySelector("line"); line.setAttribute("x1", px); line.setAttribute("x2", px);
     cross.querySelectorAll("circle").forEach((c, k) => { c.setAttribute("cx", px); c.setAttribute("cy", map.y(lines[k].list[at])); });
-    tip.innerHTML = `<small>${dayText(days[at])}</small>${lines.map((l) => `<span><i class="${l.cls}"></i>${esc(l.name)} <b>${whole(l.list[at])}</b></span>`).join("")}`; tip.hidden = false;
+    tip.innerHTML = `<small>${dayText(days[at])}</small>${lines.map((l) => `<span><i class="${l.cls}"></i>${esc(l.name)} <b>${whole(l.list[at])}</b></span>`).join("")}`;
+    tip.hidden = false;
     tip.style.left = `${Math.min(map.W - tip.offsetWidth, Math.max(0, px + (px > map.W / 2 ? -tip.offsetWidth - 12 : 12)))}px`;
   };
-  const hide = () => { at = -1; box.querySelector(".cross")?.setAttribute("visibility", "hidden"); const tip = box.querySelector(".tip"); if (tip) tip.hidden = true; };
-  const nearest = (e) => { const px = e.clientX - box.getBoundingClientRect().left; let best = 0; days.forEach((_, i) => { if (Math.abs(map.x(i) - px) < Math.abs(map.x(best) - px)) best = i; }); return best; };
-  box.onpointermove = box.onpointerdown = (e) => show(nearest(e)); box.onpointerleave = () => { if (document.activeElement !== box) hide(); }; box.onblur = hide;
+  const hide = () => {
+    at = -1;
+    box.querySelector(".cross").setAttribute("visibility", "hidden"); box.querySelector(".tip").hidden = true;
+  };
+  const nearest = (e) => {
+    const px = e.clientX - box.getBoundingClientRect().left, far = (i) => Math.abs(map.x(i) - px);
+    return days.reduce((best, _, i) => (far(i) < far(best) ? i : best), 0);
+  };
+  box.onpointermove = box.onpointerdown = (e) => show(nearest(e));
+  box.onpointerleave = () => { if (document.activeElement !== box) hide(); };
+  box.onblur = hide;
   box.onkeydown = (e) => {
     const to = { ArrowLeft: at < 0 ? days.length - 1 : at - 1, ArrowRight: at < 0 ? 0 : at + 1, Home: 0, End: days.length - 1 }[e.key];
-    if (e.key === "Escape") hide(); if (to === undefined) return;
-    e.preventDefault(); show(to); said.textContent = `${dayText(days[at])}: ${lines.map((l) => `${l.name} ${whole(l.list[at])}`).join(", ")}`;
+    if (e.key === "Escape") hide();
+    if (to === undefined) return;
+    e.preventDefault(); show(to);
+    said.textContent = `${dayText(days[at])}: ${lines.map((l) => `${l.name} ${whole(l.list[at])}`).join(", ")}`;
   };
   return () => { hide(); map = drawLines(box, data); };
 }

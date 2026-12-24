@@ -17,7 +17,7 @@ try { if (JSON.parse(localStorage.getItem("theme")) === "light") document.docume
 
 const show = (id, on) => { $(id).hidden = !on; };
 const problem = (text) => { $("problem").textContent = text; show("problem", !!text); };
-const say = (text, bad = false) => { $("said").textContent = text; if (bad) problem(text); };
+const say = (text, bad = false) => { $("said").textContent = text; problem(bad ? text : ""); };
 
 /* ---- Signed out: only the field for the key ---- */
 function signedOut(text = "") {
@@ -42,7 +42,10 @@ async function lost(got) { if (isLost(got.status)) { forgetKey(); signedOut(awai
 function draw(summary) {
   const n = numbersOf(summary), now = Date.now();
   $("board").innerHTML = board(n, now); paint($("board")); show("board", true);
-  resize = $("lines") && n.visitors ? followLines($("lines"), $("said"), { days: n.days, label: `Visitors and views per day, ${n.span} days. All numbers are in the table below.`, lines: [{ name: "Visitors", list: n.visitors.list, cls: "c1" }, { name: "Views", list: n.views.list, cls: "c2" }] }) : null;
+  resize = $("lines") ? followLines($("lines"), $("said"), {
+    days: n.days, label: `Visitors and views per day, ${n.span} days. All numbers are in the table below.`,
+    lines: [{ name: "Visitors", list: n.visitors.list, cls: "c1" }, { name: "Views", list: n.views.list, cls: "c2" }],
+  }) : null;
   $("when").textContent = `${isDemo ? "Invented numbers" : "Numbers"} until ${new Date(now).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. The changes compare full days, without today.${n.isFull ? " Today’s limit is reached: visits are counted again tomorrow." : ""}`;
   mail = n.messages; showNew(mail);
 }

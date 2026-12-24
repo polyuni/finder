@@ -55,7 +55,8 @@ function keepDay() { try { localStorage.setItem("countedOn", today()); return tr
 function send() {
   if (!counting.isOn() || !features().hits || !(pages.size || problems.size)) return;
   const isFirst = pages.size > 0 && lastDay() !== today() && keepDay();
-  const hits = [...(isFirst ? [{ t: "first", ...device }] : []), ...[...pages].map(([page, n]) => ({ t: "view", page, ...(n > 1 && { n }) })), ...problems.values()];
+  const views = [...pages].map(([page, n]) => ({ t: "view", page, ...(n > 1 && { n }) }));
+  const hits = [...(isFirst ? [{ t: "first", ...device }] : []), ...views, ...problems.values()];
   if (navigator.sendBeacon?.(`${SYNC_URL}/hits`, JSON.stringify({ hits }))) { pages.clear(); problems.clear(); }
 }
 // An app that stays open for days: coming back on another day is a visit
@@ -67,7 +68,13 @@ function cameBack() {
 /* ---- What goes wrong ---- */
 let asked = false;
 // An error at the start can keep the page from ever asking the service what it takes: then this does
-const askLater = () => { if (!asked) { asked = true; setTimeout(async () => { if (!("hits" in features())) learnFeatures((await askService("/ratings")).answer); }, ASK_AFTER); } };
+function askLater() {
+  if (asked) return;
+  asked = true;
+  setTimeout(async () => {
+    if (!("hits" in features())) learnFeatures((await askService("/ratings")).answer);
+  }, ASK_AFTER);
+}
 function onError(e) {
   const hit = errorHit("reason" in e ? { error: e.reason, message: e.reason } : e, BASE);
   if (hit && isCounted()) { problem(hit, ERRORS_MOST); askLater(); }
@@ -77,8 +84,13 @@ function watchRequests() {
   const real = globalThis.fetch;
   globalThis.fetch = (...how) => {
     const answer = real(...how), file = fileName(how[0]?.url ?? how[0], BASE, SYNC_URL);
+    if (!file) return answer;
     const failed = () => problem({ t: "failed", file }, FILES_MOST);
-    if (file) answer.then((res) => { if (isFailure(res.status, file)) failed(); }, (e) => { if (e?.name !== "AbortError" && navigator.onLine && !document.hidden) failed(); });
+    answer.then(
+      (res) => { if (isFailure(res.status, file)) failed(); },
+      // stopped on purpose, offline, or the phone was put away: nobody's fault
+      (e) => { if (e?.name !== "AbortError" && navigator.onLine && !document.hidden) failed(); },
+    );
     return answer;
   };
 }

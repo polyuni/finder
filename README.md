@@ -336,7 +336,7 @@ Setup: the steps of [Place ratings and reports](#place-ratings-and-reports), not
 - **What is kept** (`hits` in `sync/schema.sql`): only totals per day, for 400 days. No IP address, no browser, no time.
 - **What isn't counted:** test mode, localhost, the guided tour, the admin and privacy pages, browsers steered by a program, with "Do Not Track" or "Global Privacy Control", or after switching off **Count my visits** (Settings, About; `countOff`).
 - **Limits:** a bundle writes one row for each thing in it and one more: 4 for the first visit of a day with two pages, 2 for a later one with one page. At 60,000 rows a day (`DAY_MOST.hits`, about 15,000 such first visits) the counting stops until the next day, and ratings, reports, messages and sync go on. D1's free plan has 100,000 rows written a day. At most 40 different errors and 40 different files a day have a line of their own.
-- **Uptime and age of the data** (`checks`): the Worker's cron trigger opens the start page and `data/status.json` every 10 minutes, a failed check is tried twice. Slow means over 3 seconds. Without the trigger the tiles say "Not set up".
+- **Uptime and age of the data** (`checks`): the Worker's cron trigger opens the start page and `data/status.json` every 10 minutes, a failed check is tried twice. Slow means over 3 seconds. GitHub Pages may answer with a copy that is some minutes old, then the data looks older than it is. Without the trigger the tiles say "Not set up".
 - **The change in %** compares full days, without today, and only shows once the time before was counted too.
 - What a hit looks like is checked in the Worker too (`HIT`): change it there, in `site/js/hits/` and in `api/stats.py`. `scripts/test_dashboard.mjs` compares the first two.
 

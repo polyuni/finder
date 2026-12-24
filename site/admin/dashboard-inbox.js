@@ -47,17 +47,22 @@ export async function loadInbox({ older = false } = {}) {
   const mine = ++loads, got = await ui.ask(query(older ? list.at(-1)?.id : null));
   if (mine !== loads) return; // another filter was picked meanwhile
   failed = !Array.isArray(got.answer?.messages); asks = null;
-  if (failed) { if (!older) list = []; ui.lost(got); } else { list = older ? [...list, ...got.answer.messages] : got.answer.messages; more = !!got.answer.more; }
+  if (failed) {
+    if (!older) list = [];
+    ui.lost(got);
+  } else {
+    list = older ? [...list, ...got.answer.messages] : got.answer.messages; more = !!got.answer.more;
+  }
   draw();
 }
 
 /* ---- What a button does ---- */
 async function change(what, m) {
   const body = what === "deleteFrom" ? { do: what, email: m.email } : { do: what, id: m.id }, got = await ui.ask("/admin/feedback", body);
-  if (got.status !== 200) { ui.say(FAILED, true); ui.lost(got); return; }
+  if (got.status !== 200) { draw(); ui.say(FAILED, true); ui.lost(got); return; } // drawn again: its buttons work again
   const at = list.indexOf(m), same = (x) => x.email?.toLowerCase() === m.email?.toLowerCase();
   if (what === "deleteFrom") list = list.filter((x) => !same(x)); else if (what === "delete") list = list.filter((x) => x !== m); else m.state = what;
-  if (state && what === m.state && what !== state) list = list.filter((x) => x !== m);
+  if (state && what === m.state && what !== state) /* it doesn't belong to this filter any more */ list = list.filter((x) => x !== m);
   asks = null; draw(); ui.changed();
   ui.say({ done: "Marked as done.", new: "Marked as new.", delete: "Deleted.", deleteFrom: `Deleted everything from this address: ${got.answer?.changed ?? 0}.` }[what]);
   focusOn(list.includes(m) ? `[data-row="${m.id}"] button` : list.length ? `[data-row="${list[Math.min(at, list.length - 1)].id}"] button` : "h2");
