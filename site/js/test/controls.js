@@ -8,6 +8,7 @@ import { FRIEND } from "./buddy.js";
 import { loginState } from "./login.js";
 import { examSessions } from "./data.js";
 import { askTimes, brokenFile, harmfulFile, newerFile, timetableAt } from "./timetable.js";
+import { dayPlanAt } from "./dayplan.js";
 import { effects, leaveOut, seasonEffects } from "./map.js";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -133,6 +134,7 @@ export const CONTROLS = [
   { fire: "ttnewer", label: "A newer file with changes", run: newerFile },
   { fire: "ttbroken", label: "A broken file", run: brokenFile },
   { fire: "ttharm", label: "A file that wants to do harm", run: harmfulFile },
+  { id: "dayplan", label: "Day plan", options: [["", "Real"], ["day", "A day with time between"], ["over", "The same, at 12:25"], ["short", "Short breaks"], ["campus", "Two campuses, too little time"], ["noroom", "Rooms missing"], ["nomenu", "No menus"], ["closed", "Closed on that day"], ["far", "Far away: no menu, no bookings"], ["none", "No timetable"]], then: dayPlanAt, hint: "Opens an invented timetable, sets the clock and opens the plan. Yours stays as it is." },
 
   { group: "Add to phone" },
   { id: "addapp", label: "State", options: [["", "Real"], ["first", "First visit"], ["hour", "Dismissed 1 hour ago"], ["day", "1 day away"], ["installed", "Installed"], ["off", "Reminders switched off"]], then: addToPhone, hint: "Sets the state once, the app goes on from there. Only shown up to 760 px wide." },

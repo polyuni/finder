@@ -43,9 +43,16 @@ function lessons([[name, no, who, link], type, wd, from, to, room, { first = 0, 
   return all;
 }
 export const calendar = (lines) => `${["BEGIN:VCALENDAR", "PRODID:-//An invented example//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", ...lines, "END:VCALENDAR"].map(fold).join("\r\n")}\r\n`;
-export function exampleFile({ later = false } = {}) {
+// Days for the day plan (dayplan.js): one with time between the lessons, one with short breaks, one on two campuses, one without rooms
+const DAYS = [
+  [KITES, "V", 1, "08:15", "10:00", "CAB G 61"], [CHEESE, "V", 1, "14:15", "16:00", "HG E 3"],
+  [CHEESE, "V", 2, "09:15", "10:00", "HG E 3"], [SNOW, "V", 2, "10:15", "11:00", "HG E 5"], [KITES, "V", 2, "11:15", "13:00", "CAB G 61"], [JUGGLE, "V", 2, "13:00", "14:00", "ML D 28"],
+  [TEA, "V", 0, "09:15", "11:00", "HG E 7"], [SNOW, "V", 0, "11:15", "13:00", "HCI G 7"], [JUGGLE, "V", 0, "15:15", "17:00", "HG E 7"],
+  [KITES, "V", 3, "09:15", "11:00", "CAB G 61"], [ROBOTS, "P", 3, "12:15", "14:00", ""], [PLANES, "V", 3, "16:15", "18:00", ""],
+];
+export function exampleFile({ later = false, days = false } = {}) {
   let n = later ? 700000 : 100000; const uid = () => ++n;
-  const all = (later ? LATER : SLOTS).flatMap((slot) => lessons(slot, uid)).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  const all = (days ? DAYS : later ? LATER : SLOTS).flatMap((slot) => lessons(slot, uid)).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   return calendar(all.flatMap((x) => x.lines));
 }
 

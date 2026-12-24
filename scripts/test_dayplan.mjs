@@ -32,6 +32,9 @@ const kinds = ({ steps }) => steps.map((s) => s.kind).join(" "), only = (plan, k
 { // how full it gets at most counts, not how full it is at the start
   const rising = levels(20).map((v, i) => (i >= 24 ? 90 : v)), plan = dayPlan([lesson("08:15", "10:00", "HG E 3"), lesson("14:15", "16:00", "HG E 3")], day({ places: [place("Rises", "HG", rising), place("Steady", "HG", 60)] }));
   assert.equal(names(first(plan, "study"))[0], "Steady");
+  // the count of this moment is for whoever gets there now, not for somebody who is there already
+  const now = (liveSlot) => names(first(dayPlan([lesson("08:15", "10:00", "HG E 3"), lesson("14:15", "16:00", "HG E 3")], day({ places: [place("Full today", "HG", 20, OPEN, { now: 95 }), place("Steady", "HG", 60)], liveSlot })), "study"))[0];
+  assert.equal(now(20), "Steady"); for (const slot of [null, 17, 19, 21, 24]) assert.equal(now(slot), "Full today", `${slot}`);
 }
 
 /* ---- Enough time before it closes ---- */
@@ -47,6 +50,7 @@ const kinds = ({ steps }) => steps.map((s) => s.kind).join(" "), only = (plan, k
   const same = dayPlan([lesson("08:15", "09:00", "HG E 3"), lesson("09:15", "10:00", "HG F 1")], day()); assert.equal(kinds(same), "lesson stay lesson study");
   const other = dayPlan([lesson("08:15", "09:00", "HG E 3"), lesson("09:15", "10:00", "CAB G 61")], day()), way = first(other, "way"); assert.equal(kinds(other), "lesson way lesson study"); assert.deepEqual([way.from, way.to, way.isRide, way.missing], ["HG", "CAB", false, 0]); assert.equal(way.minutes, walk("HG", "CAB"));
   const none = dayPlan([lesson("08:15", "09:00", "HG E 3"), lesson("09:00", "10:00", "CAB G 61")], day()); assert.equal(first(none, "way").missing, walk("HG", "CAB"), "no time at all for the way");
+  assert.ok(walk("CAB", "ML") <= 2); assert.deepEqual(only(dayPlan([lesson("08:15", "09:00", "CAB G 61"), lesson("09:00", "10:00", "ML D 28")], day()), "way").map((s) => s.missing), [0], "two minutes late: nothing to warn of");
   assert.equal(kinds(dayPlan([lesson("08:15", "09:00", "HG E 3"), lesson("09:00", "10:00", "HG E 3")], day())), "lesson lesson study");
   const edge = (end) => kinds(dayPlan([lesson("08:15", "09:00", "HG E 3"), lesson(end, "10:20", "HG F 1")], day())); assert.equal(edge("09:31"), "lesson stay lesson study"); assert.equal(edge("09:32"), "lesson study lesson study", "1 minute there, 30 at the table, 1 back");
 }

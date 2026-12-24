@@ -88,6 +88,7 @@ const hoursOn = (hours, wd) => (hours?.length ? openSpan(hours, (wd + 1) % 7) : 
 const wdOf = (d) => (new Date(`${d}T12:00`).getDay() + 6) % 7, ddays = (a, b) => Math.round((new Date(`${a}T12:00`) - new Date(`${b}T12:00`)) / 864e5);
 // A dish keeps its number while the page is open: links on the page and in the search stay right when a week is rebuilt
 const dishNos = new Map(), dishNo = (key) => { if (!dishNos.has(key)) dishNos.set(key, dishNos.size); return dishNos.get(key); };
+const dishKey = (d) => `${d.date}|${d.m}|${d.meal}|${d.line}|${d.name}`; // d: as in the menus
 const dishAt = (id) => D.dishes.find((d) => d.id === +id);
 // A line can open a building for some hours while the rest is closed: outside of them its classrooms aren't free
 const outside = (hours) => (hours ? [[OPEN, hours[0]], [hours[1], CLOSE]].filter(([a, b]) => b > a) : []);
@@ -130,7 +131,7 @@ const weekData = (days) => {
   const MI = RAW.MI || {}, plan = makePlan();
   const menus = days.map((date) => plan.menu(date));
   D.dishes = menus.flatMap(({ list, predicted }, k) => list.filter((d) => MI[d.m] != null).map((d) => ({
-    id: dishNo(`${d.date}|${d.m}|${d.meal}|${d.line}|${d.name}`), i: k, m: MI[d.m], l: d.line || "", n: d.name,
+    id: dishNo(dishKey(d)), i: k, m: MI[d.m], l: d.line || "", n: d.name,
     d: (d.desc || "").replace(/\s*\|\s*/g, ", "), p: d.p, v: d.veg || 0, pic: smaller(d.img), w: d.per || "", meal: d.meal || "lunch",
     key: d.key, raw: d, tags: mensa.dietTags(d), pred: predicted,
   })));
@@ -2544,7 +2545,7 @@ const TABS = [
 const HEAD = {
   home: "Find your spot on campus", study: "Find a place to study", rooms: "Find a free classroom",
   mensa: () => `What’s for ${S.meal === "dinner" ? "dinner" : "lunch"} ${dayWord(S.md)}`,
-  map: "Campus map", trends: "Know when it’s quiet", predict: "What’s likely today", lab: "Try new ideas", saved: "Saved", timetable: "Your timetable"
+  map: "Campus map", trends: "Know when it’s quiet", predict: "What’s likely today", lab: "Try new ideas", saved: "Saved", timetable: "Your timetable", dayplan: "Your day"
 };
 const sub = () => {
   const places = D.spaces.filter(ofUni), live = places.filter((s) => TEST.live(s) && !closedAt(s, T0(), todayIso())),
@@ -2579,6 +2580,7 @@ const sub = () => {
     lab: "New ways to pick days and places, next to the current ones.",
     saved: "Your hearts, on every device you sync.",
     timetable: "Kept only in this browser.",
+    dayplan: "Where to go after each lesson.",
     map: ""
   }[S.tab];
 };
@@ -2588,7 +2590,7 @@ const pill = () => {
   p.style.opacity = a ? 1 : 0;
   if (a) { p.style.width = `${a.offsetWidth}px`; p.style.transform = `translateX(${a.offsetLeft}px)`; }
 };
-const PICS = { home: "home", study: "study", rooms: "rooms", mensa: "mensa", trends: "study", predict: "home", lab: "rooms", saved: "home", timetable: "rooms" };
+const PICS = { home: "home", study: "study", rooms: "rooms", mensa: "mensa", trends: "study", predict: "home", lab: "rooms", saved: "home", timetable: "rooms", dayplan: "study" };
 const pics = $("#pics"); pics.innerHTML = Object.keys(PICS).map((k) => `<img data-pic="${k}" alt="">`).join("");
 const heroPic = (name) => `img/h/${name}-s.webp`;
 const loadPic = (k) => { const im = $(`[data-pic="${k}"]`); if (im && !im.src) im.src = heroPic(PICS[k]); };
@@ -2665,7 +2667,7 @@ const show = (tab) => {
   pill();
   badge();
   const map = tab === "map", hero = $("#hero"), lead = $(".lead");
-  document.body.classList.toggle("mapon", map); document.body.classList.toggle("ttpage", tab === "timetable");
+  document.body.classList.toggle("mapon", map); document.body.classList.toggle("ttpage", ["timetable", "dayplan"].includes(tab));
   window.setLook();
   hero.hidden = map;
   $("#foot").hidden = map;
@@ -2684,7 +2686,7 @@ const read = () => {
   if (!META.loaded) return;
   if (location.hash === "#feedback") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); feedbackLink(); return; }
   if (location.hash === "#tour") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); ACT.tour(); return; }
-  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved|timetable)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$|^map-out-(\d+)$/);
+  const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved|timetable|dayplan)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$|^map-out-(\d+)$/);
   if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms", truck: "mensa" }[m[2]]); if (openSheet(m[2], m[3])) return; }
   if (m?.[6]) { sheetClose(); if (S.tab === "map" && openSheet("out", m[6])) return; }
   if (sheet.open) sheet.close();
@@ -2798,7 +2800,7 @@ const legiAgain = () => $$("[data-legi]").forEach((e) => keepFocus(e.parentEleme
 const aboutHtml = () => `<div class="about">${[...$$("#foot p")].filter((p) => /credit|Data:|roominfo/i.test(p.textContent)).map((p) => `<p>${p.innerHTML}</p>`).join("")}${feedbackOn() ? '<p>Questions, or something you want deleted? <a href="#feedback">Write a message</a>.</p>' : ""}</div>`;
 const PPAGES = [
   ["sync", "Sync", "refresh"], ["buddy", "Study buddy", "group"], ["look", "Appearance", "sun"], ["loc", "Location", "pin"],
-  ["map", "Map", "map"], ["timetable", "Timetable", "cal"], ["share", "Share", "go"], ["feedback", "Feedback", "msg"], ["about", "About", "spark"]
+  ["map", "Map", "map"], ["timetable", "Timetable", "cal"], ["dayplan", "Day plan", "clock"], ["share", "Share", "go"], ["feedback", "Feedback", "msg"], ["about", "About", "spark"]
 ];
 const hasPpage = (k) => (k !== "sync" || !!sync.SYNC_URL) && (k !== "buddy" || !!buddy) && (k !== "feedback" || feedbackOn());
 const srow = (i, tone, t, right = "", act = "", sub = "") => `<${act ? `button type="button" data-act="${act}"` : "div"} class="srow"><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</${act ? "button" : "div"}>`;
@@ -2820,6 +2822,7 @@ const prefsHtml = () => {
   ${sec("loc", "Location", `<div class="scard">${srow("pin", "gr", "Use my location", sw(!!S.geo), "locate")}<label class="srow"><span class="sic bl">${ic("house")}</span><span class="st"><b>Home base</b><small>Used when live location is off</small></span>${psel("at", CAMPUSES.map((c) => `<optgroup label="${c}">${opt(B.filter((b) => D.b[b].c === c).map((b) => [b, btitle(b)]), S.at)}</optgroup>`).join(""))}</label></div>`)}
   ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="seasons" aria-checked="${!!S.seasons}"><span class="sic gr">${ic("leaf")}</span><span class="st"><b>Season effects</b><small>Blossom, autumn leaves and winter on the map</small></span><i class="sw2"></i></button></div>`)}</form>
   ${sec("timetable", "Timetable", `<div class="scard">${tableRow()}</div>`)}
+  ${sec("dayplan", "Day plan", `<div class="scard">${srow("clock", "bl", "Your day", ic("go"), "dayplan", "Study places, lunch and ways between your lessons")}</div>`)}
   ${syncHtml()}${buddy ? buddy.panel() : ""}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
   ${feedbackOn() ? sec("feedback", "Feedback", `<div class="scard">${feedbackRow()}</div>`) : ""}
@@ -3278,6 +3281,7 @@ document.addEventListener("error", (e) => {
 const quiet = () => { if (paused) { dropped = true; return; } badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
   if (S.tab === "map") return keepFocus(main, mapTime);
   if (S.tab === "timetable") return timetable?.tick();
+  if (S.tab === "dayplan") return dayPlanPart?.tick();
   if (["home", "saved", "predict", "lab"].includes(S.tab)) { if (drawn.get(main) !== V[S.tab]()) render(); else if (S.tab === "home") bandPaint(false); }
   else if (S.tab === "study" && !!$(".pgn") !== examOn()) render("-"); // a new day began or ended exam mode
   else if (!$("#res") || drawn.get($("#res")) !== R[S.tab]()) fill();
@@ -3377,7 +3381,7 @@ const useLogin = async () => {
 let messageForm = null, serviceSaid = false, linkWaits = false; // serviceSaid: it has answered, or can't be reached
 const feedbackOn = () => !!features().feedback;
 const feedbackRow = () => srow("msg", "vi", "Write a message", ic("go"), "feedback", store.get("feedback", null) ? "You have one that isn’t sent yet" : "Feedback, a request or a problem");
-const pageName = (tab) => ({ predict: "Prediction", saved: "Saved", timetable: "Timetable" })[tab] || TABS.find(([k]) => k === tab)?.[2] || "Home";
+const pageName = (tab) => ({ predict: "Prediction", saved: "Saved", timetable: "Timetable", dayplan: "Day plan" })[tab] || TABS.find(([k]) => k === tab)?.[2] || "Home";
 const feedbackUi = {
   esc, ic, toast: (t) => toast(t), changed: () => reprefs(),
   page: () => ({ id: S.tab, name: pageName(S.tab), phone: smallMap() }),
@@ -3420,6 +3424,31 @@ V.timetable = () => {
   return `<div class="wrap view"><div class="none-yet"><p>${tableFailed ? "The timetable couldn’t be loaded. Check your connection." : "Loading…"}</p>${tableFailed ? `<button class="btn main" type="button" data-act="timetable">Try again</button>` : ""}</div></div>`;
 };
 ACT.timetable = () => { if (prefs.open) prefs.close(); tableFailed = false; if (S.tab === "timetable") render(); else go("#timetable"); };
+
+/* ---- Day plan (js/dayplan/): the second page behind Settings, made out of the timetable and what the pages show. Loaded when it is opened;
+   nothing of it is sent or counted either ---- */
+let dayPlanPart = null, planWait = null, planFailed = false, planPopup = false; // planPopup: a popup was opened for another time than now
+const planUi = {
+  ...tableUi, today: todayIso, minute: () => NOW, raw: () => RAW, uni: () => S.uni, filters: () => mh(), trucksOn: () => trucksOn(),
+  places: () => D.spaces, mensas: () => D.mensas, hasBuilding: (b) => !!D.b[b], uniOfRoom: (r) => r.uni || uniOf(r.building), ofUni, walk, dishKey,
+  hoursOf, placeClosure, usual, truckShut, roomsShut: (b, date) => roomsShut(b, date, false), uniClosed: (uni, date) => closureOf(date, { uni }),
+  mayDiffer: (date) => ["eth", "uzh"].some((uni) => ofUniversity({ uni }, S.uni) && (mayDiffer("study", uni, date) || mayDiffer("mensa", uni, date))),
+  mensaOut: (m) => mxOut(m), fits: (d) => fits({ raw: d }), unsure: (d) => unsure({ raw: d, pred: false }), hidesAllergens: () => !!noAllergens(),
+  // A popup shows the time the pages show: that of the plan while it is open. A page keeps it, with "Back to now" at the top
+  open(address, date, minute) {
+    if (date !== todayIso() || Math.abs(minute - NOW) > 30) { putWhen(date, Math.floor(minute / 30) * 30); index(); planPopup = !/^#(map|mensa)/.test(address); topChips(); }
+    go(address.startsWith("dish:") ? `#dish-${dishNo(address.slice(5))}` : address);
+  },
+};
+sheet.addEventListener("close", () => { if (!planPopup) return; planPopup = false; if (S.tab === "dayplan") { pickWhen(); index(); topChips(); } });
+const wantPlan = () => planWait ??= import("./js/dayplan/main.js").then((m) => m.start(planUi)).then((part) => { dayPlanPart = part; Object.assign(ACT, part.actions); })
+  .catch((e) => { planWait = null; planFailed = true; console.warn(e); }).then(() => { if (S.tab === "dayplan") render(); });
+V.dayplan = () => {
+  if (dayPlanPart) return dayPlanPart.html();
+  if (!planFailed) wantPlan();
+  return `<div class="wrap view"><div class="none-yet"><p>${planFailed ? "The day plan couldn’t be loaded. Check your connection." : "Loading…"}</p>${planFailed ? `<button class="btn main" type="button" data-act="dayplan">Try again</button>` : ""}</div></div>`;
+};
+ACT.dayplan = () => { if (prefs.open) prefs.close(); planFailed = false; if (S.tab === "dayplan") render(); else go("#dayplan"); };
 
 /* ---- "Outside" on the map: velo parking, fountains, shared bikes (js/outdoor/). Loaded only once somebody taps the button or has left
    a switch on: until then this is all there is of it. What it gets here is all it knows of the map ---- */

@@ -7,7 +7,8 @@
 //     isPast            a day that is over: only its lessons and ways
 //     buildingOf(room)  "HG E 3" → "HG", "" for a room the site can't find
 //     walk(a, b)        minutes on foot between two buildings
-//     places            study places [{ id, name, b, spans: [[from, to]], hoursKnown, levels: a number or null for each half hour, … }]
+//     places            study places [{ id, name, b, spans: [[from, to]], hoursKnown, levels: the usual ones, a number or null for each half hour, now: the count of this moment, … }]
+//     liveSlot          the half hour that is now, null on another day
 //     rooms             free classrooms [{ id, name, b, seats, spans }], null while that day has no bookings yet
 //     meals             mensas and food trucks at lunch [{ id, name, b, from, to, state, … }], state as in MEAL_ORDER
 //     noMeals           why there are none: "closed", "filters" or ""
@@ -39,6 +40,7 @@ const FULL = 80; // percent: "full" starts here, as everywhere on the site
 const UNKNOWN_LEVEL = 60, ROOM_LEVEL = 70; // where nobody counts: as if it were this full
 const PER_MINUTE = 3; // a minute of walking weighs as much as so many percent, as in "Best place right now"
 const UNKNOWN_WAY = 5; // minutes to a next room that isn't known
+const LATE = 2; // minutes late on foot: nothing to warn of
 const OTHERS = 2; // suggestions next to the best one
 const AFTER = 120; // minutes: how long somebody stays after the last lesson
 const NOON = 720, LUNCH = [660, 870]; // when somebody likes to eat, and between when and when they can start
@@ -81,15 +83,16 @@ function openUntil(spans, arrive, leave) {
   const span = spans.find(([from, to]) => from <= arrive && arrive < to), until = span ? Math.min(leave, span[1]) : 0;
   return until - arrive >= STAY ? until : null;
 }
-function levelIn(levels, arrive, until) {
-  const during = levels.slice(Math.floor(arrive / 30), Math.ceil(until / 30));
+// The count of this moment is only for somebody who gets there now. Later on in a stay it doesn't matter any more: nobody should be sent away
+function levelIn({ levels, now }, arrive, until, { liveSlot }) {
+  const slot = Math.floor(arrive / 30), during = levels.slice(slot, Math.ceil(until / 30)); if (slot === liveSlot && now != null) during[0] = now;
   return stayLevel(during, during.map(() => true));
 }
 // A place or a classroom as a suggestion with its score (the lowest is the best), or null
 function studyPick(place, isRoom, gap, world) {
   const at = visit(gap, place.b, world), until = openUntil(place.spans, at.arrive, at.leave); if (until == null) return null;
-  const level = isRoom ? null : levelIn(place.levels, at.arrive, until), isFull = level != null && level >= FULL;
-  const score = (isRoom ? ROOM_LEVEL : Math.round((level ?? UNKNOWN_LEVEL) / 10) * 10) + effort(at) + (at.leave - until) / PER_MINUTE + (isFull ? 1000 : 0) + (isRoom || place.hoursKnown ? 0 : 500);
+  const level = isRoom ? null : levelIn(place, at.arrive, until, world), isFull = level != null && level >= FULL;
+  const score = (isRoom ? ROOM_LEVEL : Math.round((level ?? UNKNOWN_LEVEL) / 10) * 10) + effort(at) + (at.leave - until) + (isFull ? 1000 : 0) + (isRoom || place.hoursKnown ? 0 : 500);
   return { ...at, place, type: isRoom ? "room" : "place", id: `${isRoom ? "room" : "place"}:${place.id}`, until, closesAt: until < at.leave ? until : null, level, score };
 }
 const byScore = (a, b) => a.score - b.score;
@@ -119,7 +122,7 @@ const studyStep = (gap, picks, name, isLast = false) => ({ kind: "study", id: na
 // Between two campuses the way has a line of its own; on foot it is said at the suggestion
 const rideStep = (from, to, way, start) => ({ kind: "way", id: `way-${start}`, from, to, start, end: start + way.minutes, minutes: way.minutes, isRide: way.isRide, missing: 0 });
 function withRides(gap, step) {
-  const [{ there, on, place, leave }] = step.picks, out = [step];
+  const [{ there, on, place, leave }] = step.picks, out = [there.isRide ? { ...step, start: gap.start + there.minutes } : step];
   if (there.isRide) out.unshift(rideStep(gap.from, place.b, there, gap.start));
   if (on?.isRide && gap.to) out.push(rideStep(place.b, gap.to, on, leave));
   return out;
@@ -145,8 +148,8 @@ function shortSteps(gap) {
   return !to || from === to ? [{ kind: "stay", id: `stay-${start}`, start, end }] : [{ ...rideStep(from, to, gap.way, start), end }];
 }
 function gapSteps(gap, world, chosen, isLunch) {
-  const isShort = !!gap.to && gap.from !== gap.to && gap.end != null && gap.way.minutes > gap.end - gap.start;
-  if (isShort) return [{ ...rideStep(gap.from, gap.to, gap.way, gap.start), end: gap.end, missing: gap.way.minutes - (gap.end - gap.start) }];
+  const missing = gap.to && gap.from !== gap.to && gap.end != null ? gap.way.minutes - (gap.end - gap.start) : 0;
+  if (missing > 0) return [{ ...rideStep(gap.from, gap.to, gap.way, gap.start), end: gap.end, missing: gap.way.isRide || missing > LATE ? missing : 0 }];
   if (world.isPast) return gap.to && gap.from !== gap.to ? shortSteps(gap) : [];
   if (isLunch) return lunchSteps(gap, world, chosen);
   return study(gap, world, chosen, `study-${gap.start}`, gap.end == null) ?? shortSteps(gap);
