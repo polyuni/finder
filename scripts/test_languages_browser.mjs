@@ -2,6 +2,7 @@
 //   node scripts/test_languages_browser.mjs                 the pages, their popups and the switch, in every language
 //   node scripts/test_languages_browser.mjs - de zh         only these, and all of it: also every state of test mode, at 320 px, phone and desktop
 //   node scripts/test_languages_browser.mjs FOLDER de       with pictures
+//   ... swap                                                what was light is dark now and the other way round
 // Needs data in site/data. What is English on purpose: names, the free text of the data, the test panel.
 import { readFileSync, mkdirSync } from "node:fs";
 import { URL0, check, finish, service, test, visitor } from "./browser_help.mjs";
@@ -10,7 +11,7 @@ const read = (file) => JSON.parse(readFileSync(new URL(`../site/i18n/${file}.jso
 const flat = (tree, path = "", all = {}) => { for (const [name, value] of Object.entries(tree)) if (typeof value === "string") all[path + name] = value; else flat(value, `${path}${name}.`, all); return all; };
 const plain = (text) => text.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(), quoted = (text) => text.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
 const page0 = readFileSync(new URL("../site/index.html", import.meta.url), "utf8"), READY = JSON.parse(page0.match(/,ready=(\[.*?\]),/)[1]);
-const chosen = process.argv.slice(3), folder = test.shots === "-" ? "" : test.shots ?? "", isThorough = chosen.length > 0, languages = isThorough ? chosen : READY.filter((x) => x !== "en");
+const isSwapped = process.argv.includes("swap"), chosen = process.argv.slice(3).filter((x) => x !== "swap"), folder = test.shots === "-" ? "" : test.shots ?? "", isThorough = chosen.length > 0, languages = isThorough ? chosen : READY.filter((x) => x !== "en");
 if (folder) mkdirSync(folder, { recursive: true }); await service.fresh();
 const en = flat(read("en")), KEY = new RegExp(`\\b(${[...new Set(Object.keys(en).map((key) => key.split(".")[0]))].join("|")})\\.[a-z]\\w+(\\.\\w+)*\\b`);
 
@@ -69,7 +70,7 @@ const OPENS = { // page: what is pressed there
 const closeAll = (page) => page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); document.querySelector("#bsback")?.click(); document.querySelector("#dmenu:popover-open")?.hidePopover(); });
 const SIZES = { small: { width: 320, height: 640 }, phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 async function pages(language, size, look, theme) {
-  const v = await visitor({ ...SIZES[size], theme, kept: { lang: JSON.stringify(language), still: "true" } }), { page } = v;
+  const v = await visitor({ ...SIZES[size], theme: isSwapped ? { light: "dark", dark: "light" }[theme] : theme, kept: { lang: JSON.stringify(language), still: "true" } }), { page } = v;
   for (const p of PAGES) {
     await v.open(`#${p}`, p === "map" ? 5000 : 900); await look(page, `${size} ${p}`);
     for (const q of OPENS[p] ?? []) {
@@ -93,7 +94,7 @@ const STATES = { // control: [pages to look at, what to open there]
 };
 const FIRE = ["ttask", "ttnewer", "ttbroken", "ttharm", "addnow", "bellold", "belloff", "satmsg", "today", "where", "build", "menu", "filter", "sort", "prefs", "about", "message", "place", "room", "bld", "dish", "rate", "heart", "pin", "tomorrow", "past", "examday", "later", "back", "nostudy", "norooms", "nomensa", "notrend", "nohits"];
 async function states(language, size, look) {
-  const v = await visitor({ ...SIZES[size], kept: { lang: JSON.stringify(language), "test:app:lang": JSON.stringify(language) } }), { page } = v;
+  const v = await visitor({ ...SIZES[size], theme: isSwapped ? "light" : "dark", kept: { lang: JSON.stringify(language), "test:app:lang": JSON.stringify(language) } }), { page } = v;
   await page.goto(`${v.home}?test=1#study`); await page.waitForFunction(() => window.testMode && document.querySelector('[data-tset="dayplan"]')?.options.length > 1); await v.wait(800);
   check(await page.evaluate(() => document.documentElement.lang) === (language === "zh" ? "zh-Hans" : language), `test mode is in ${language}`);
   const choose = async (id, value) => { await page.evaluate(([i, x]) => { const s = document.querySelector(`[data-tset="${i}"]`); s.value = x; s.dispatchEvent(new Event("change", { bubbles: true })); }, [id, value]); await v.wait(id === "timetable" || id === "dayplan" ? 1500 : 500); await page.waitForFunction(() => window.testMode && document.querySelector("#main > *")); };
@@ -114,13 +115,13 @@ async function states(language, size, look) {
 
 /* ---- The tour, the privacy page ---- */
 async function tour(language, size, look) {
-  const v = await visitor({ ...SIZES[size], kept: { lang: JSON.stringify(language) } }), { page } = v; await v.open("#home"); await v.press("#menuBtn"); await v.press("#dmenu [data-act=tour]"); await page.waitForSelector("#tour [data-a=start]", { timeout: 30000 }); await v.wait(900); await look(page, `${size} tour`);
+  const v = await visitor({ ...SIZES[size], theme: isSwapped ? "light" : "dark", kept: { lang: JSON.stringify(language) } }), { page } = v; await v.open("#home"); await v.press("#menuBtn"); await v.press("#dmenu [data-act=tour]"); await page.waitForSelector("#tour [data-a=start]", { timeout: 30000 }); await v.wait(900); await look(page, `${size} tour`);
   await page.locator("#tour [data-a=start]").click();
   for (let n = 1; n <= 9; n++) { await v.wait(7000); await look(page, `${size} tour ${n}`); const next = page.locator("#tour .t-go"); if (!await next.count()) break; if (await page.locator("#tour [data-a=find]").count()) break; await next.first().evaluate((e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))); }
   check(await page.locator("#tour [data-a=find]").count() === 1, "the tour came to its end"); await v.ctx.close();
 }
 async function privacy(language, size) {
-  const v = await visitor({ ...SIZES[size], kept: { lang: JSON.stringify(language) } }), { page } = v; test.where = `${size} privacy ${language}`; await page.goto(`${v.home}privacy.html`); await v.wait(900);
+  const v = await visitor({ ...SIZES[size], theme: isSwapped ? "light" : "dark", kept: { lang: JSON.stringify(language) } }), { page } = v; test.where = `${size} privacy ${language}`; await page.goto(`${v.home}privacy.html`); await v.wait(900);
   const words = read(`privacy/${language}`), left = await page.evaluate((list) => { const text = document.body.innerText.replace(/\s+/g, " "); return list.filter((x) => text.includes(x)); }, Object.entries(words).filter(([a, b]) => a !== b && !/</.test(a) && a.length > 12).map(([a]) => a));
   check(!left.length, `English: ${left.slice(0, 3)}`); check(await page.title() === words["Privacy · PolyUni Room Finder"], "its title"); check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "not too wide");
   if (folder) await page.screenshot({ path: `${folder}/${language} ${size} privacy.png` }); await v.ctx.close();
