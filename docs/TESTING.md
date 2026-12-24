@@ -145,6 +145,15 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "What is new in this file": other dates, room, time, new, gone; "Take it back" | a newer file | Timetable: A newer file with changes |
 | "This file isn’t complete" | a file that stops in the middle | Timetable: A broken file |
 | Tags, scripts and bad links in a file are only text | somebody else's file | Timetable: A file that wants to do harm |
+| Day plan (Settings, Day plan): study, lunch, study between two lessons, "Forecast", "Closes at …", "Leave at …"; "Now" at the lesson | a day with lessons | Day plan: A day with time between |
+| What is over steps back, "Now" at lunch | the time of day | Day plan: The same, at 12:25 |
+| "Stay here", "Walk to CAB G 61" | breaks that are too short to go somewhere | Day plan: Short breaks |
+| "Go to Hönggerberg … This doesn’t fit" | lessons on two campuses with less than 30 minutes between | Day plan: Two campuses, too little time |
+| "Which room is it in?", "The room before this isn’t known. Planned from CAB, …" | a lesson without a room | Day plan: Rooms missing |
+| "No menu for this day" at a mensa | `menus.json` | Day plan: No menus |
+| "ETH: Closed until …", "No mensa and no food truck is open near lunchtime" | a closure on that day | Day plan: Closed on that day |
+| "The menus of this day aren’t out yet", the same for the bookings | a day more than a week or two away | Day plan: Far away |
+| "Bring your timetable first" | nothing opened yet | Day plan: No timetable |
 | Study buddy (switched off, `BUDDY` in `site/buddy.js`): "Kim is at CAB or LFW" on Home and Study places, a violet label on the map | a friend's link was opened | Study buddy: On, a friend is at a library |
 | "Kim isn't at a library right now" | the friend is away or has paused | Study buddy: On, the friend has paused |
 | Settings, Study buddy: create a link, "I'm here now", pause, new link, erase; the page for the phone (`buddy-setup.html`) with its test button | your own link | Study buddy: On |
@@ -243,7 +252,7 @@ node scripts/check_paths.mjs            # all campuses, about 20 seconds; VERBOS
 The reminder "Test mode still included: remove before release" in the footer and the menu goes away with it.
 
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
-2. Move `site/js/test/timetable-example.js` to `scripts/` and change its address in `scripts/test_timetable.mjs` and `scripts/test_timetable_browser.mjs`. Delete `site/js/test/`, `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
+2. Move `site/js/test/timetable-example.js` to `scripts/` and change its address in `scripts/test_timetable.mjs`, `scripts/test_timetable_browser.mjs` and `scripts/test_dayplan_browser.mjs`. Delete `site/js/test/`, `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`. In `tourPictures` leave only `isIOS() && smallMap()`.
 5. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/js/service.js`: change `(globalThis.testMode?.login() ?? LOGIN)` to `LOGIN`, drop the comment behind it, and delete the lines with `testMode` in `scripts/test_login.mjs` (`theSwitch`). `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.

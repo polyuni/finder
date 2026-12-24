@@ -90,7 +90,7 @@ export function worldOf(date, app) {
     ...base, places, rooms, ...mealsOn(date, app),
     facts: {
       shut: ["eth", "uzh"].map((uni) => ({ uni, closure: app.uniClosed(uni, date) })).filter((x) => x.closure), differs: app.mayDiffer(date),
-      noMenus: isWeek && mensas.some((m) => plan.hours(m.id, date)) && !mensas.some((m) => plan.isOut(m.id, date)), noRooms: isWeek && !rooms, noLevels: !places.some((p) => p.levels.some((v) => v != null)),
+      noMenus: mensas.some((m) => plan.hours(m.id, date)) && !mensas.some((m) => plan.isOut(m.id, date)), noRooms: isWeek && !rooms, noLevels: !places.some((p) => p.levels.some((v) => v != null)),
     },
   };
 }

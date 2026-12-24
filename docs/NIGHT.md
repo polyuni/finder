@@ -197,6 +197,26 @@ New: Settings, Timetable, "Your timetable" (or `#timetable` at the end of the ad
 - A room that you typed goes when a newer file has a room for that lesson.
 - Times are always Zurich time, "now" is the time of your device.
 
+## 7/8: Day plan (second page under Settings)
+
+New: Settings, Day plan, "Your day" (or `#dayplan`). It uses the lessons you kept in the [timetable](#68-timetable-hidden-under-settings). The day from top to bottom: lesson, a study place near the next or last room, lunch, the way, the next lesson, each with the time to leave. Under a suggestion are one or two others, a tap takes one of them. A tap on a name opens its popup for that time, "Show on the map" the map. Arrows go to the day before and after with lessons, "Choose a day" to any other. **No deploy steps, nothing leaves your browser.**
+
+**Look at it now**, without your file: `?test=1`, then in the panel "Day plan": a day with time between, short breaks, two campuses, missing rooms, no menus, a closed day, a day far away.
+
+**Tried with your real file, only locally:** all 62 days with lessons have a plan, without an error. Many of your lessons have no room yet: the plan asks for each of them once, and "I don't know" is remembered too.
+
+**Check by hand, in the semester**
+- Do the suggestions make sense on a normal day? The numbers behind them (how much a minute of walking weighs, 45 minutes for lunch, 30 at least at a table) are at the top of `site/js/dayplan/plan.js`.
+- The time between the campuses: 30 minutes from Zentrum to Hönggerberg (ETH says about 15 for its shuttle, 10 for the stop and waiting, 5 to spare). For Irchel and Oerlikon I estimated, nobody confirms it: `RIDES` in the same file.
+
+**Not tested:** Safari, real phones, a screen reader, a real week in the semester (the data here ends in the holidays: menus, bookings and levels were invented for the tests).
+
+**Assumptions**
+- Lunch is planned between 11:00 and 14:30, once a day. Before the first lesson nothing is suggested, after the last one a place to stay on.
+- Two minutes late on foot is no warning. ETH's quarter of an hour isn't added: the plan counts with the times in your file.
+- How full it is right now only counts for somebody who gets there now; otherwise it is the forecast, and says so.
+- Which suggestion you picked is forgotten when you leave the page.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.
