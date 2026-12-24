@@ -34,7 +34,7 @@ function loaded({ target: im }) {
   if (im.localName !== "img" || !im.src) return;
   asked.delete(im);
   if (im.src.startsWith(SMALLER)) smallerCame = true;
-  if (im.naturalWidth > 1) hold(im);
+  if (im.naturalWidth > 1 && !im.closest("#tour")) hold(im); // the tour's own pictures go with it
   next();
 }
 
