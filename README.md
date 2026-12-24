@@ -127,7 +127,8 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       closures: closures.py (--check), closure_issue.py and closure_pr.sh (from an issue to a pull request)
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
                       the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures), measure_tour.mjs (how smoothly it runs)
-                      test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them
+                      test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them,
+                      browser_help.mjs: visitors, contrast and width for those in a browser
 .github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
                       read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
