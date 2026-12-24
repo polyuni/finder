@@ -259,7 +259,8 @@ async function part(name, step) {
     const press = async (q) => { await page.evaluate((x) => document.querySelector(x).click(), q); await page.waitForTimeout(250); };
     const choose = async (v) => { where = `${name}, study buddy = ${v || "real"}`; await openPanel(); await page.evaluate((x) => { const e = document.querySelector('[data-tset="buddy"]'); e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, v); await settled(); await goTo("#home", 300); };
     const settings = async () => { await press("#menuBtn"); await press("#dmenu [data-act=prefs]"); };
-    await choose("friend"); check(/^Kim is at CAB or LFWSince \d\d:\d\d, \d+ min walk/.test(await text("#buds")), `${where}: the card says "${await text("#buds")}"`);
+    await choose("friend"); await page.waitForFunction(() => /Kim is/.test(document.querySelector("#buds")?.textContent) && !/Looking/.test(document.querySelector("#buds").textContent), null, { timeout: 10000 }).catch(() => { /* said below */ }); // the other parts keep the computer busy
+    check(/^Kim is at CAB or LFWSince \d\d:\d\d, \d+ min walk/.test(await text("#buds")), `${where}: the card says "${await text("#buds")}"`);
     await goTo("#study", 300); check((await text("#buds")).startsWith("Kim is at"), `${where}: no card on Study places`); await shot("buddy");
     await goTo("#map", 2500); await page.waitForSelector(".budpin", { state: "attached", timeout: 20000 }).catch(() => { /* said below */ }); check(await text(".budpin") === "Kim", `${where}: no label on the map`); await goTo("#home", 200);
     await choose("paused"); check(await text("#buds") === "Kim isn’t at a library right now", `${where}: "${await text("#buds")}"`);
