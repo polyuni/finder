@@ -27,11 +27,13 @@ function see() {
 }
 
 /* ---- Drawing ---- */
+let shownAt = ""; // the day, the week and how many lessons were over when it was drawn
 function inside() {
   const said = page.said ? sayHtml(page.said) : "", reading = page.isReading ? `<p class="ttmute" role="status">${TEXT.reading}</p>` : "", asks = data.asks().filter((a) => !a.isHidden);
   if (!data.hasTimetable()) return said + reading + startHtml();
   if (page.isAsking && asks.length) return said + asksHtml(asks);
-  const now = see(); return `${said}${reading}${newsHtml(data.news())}<section class="ttweek" aria-labelledby="ttweek">${weekHtml(now, ui)}</section>${coursesHtml(now)}${optionsHtml(asks.length > 0)}`;
+  const now = see(); shownAt = stamp(now);
+  return `${said}${reading}${newsHtml(data.news())}<section class="ttweek" aria-labelledby="ttweek">${weekHtml(now, ui)}</section>${coursesHtml(now)}${optionsHtml(asks.length > 0)}`;
 }
 export const html = () => `<div class="wrap view tt" id="tt">${inside()}</div>`;
 function draw(focus) {
@@ -41,13 +43,13 @@ function draw(focus) {
 }
 const say = (text) => ui.say(text); // read out, not shown
 
-/* ---- The clock: once a minute only the line moves; the page is drawn again when a lesson has begun or ended, or a new day ---- */
-let shownAt = "";
+/* ---- The clock: only the line moves; the page is drawn again when a lesson is over, or a new day ---- */
 const stamp = (now) => `${now.today}|${now.monday}|${data.lessonsOn(now.today).filter((x) => x.end <= now.minute).length}`;
 function tick() {
   if (!root() || document.hidden || !data.hasTimetable() || page.isAsking) return;
   const now = see(), line = document.getElementById("ttnowline"), hours = hoursOf(data.slotsKept()), isIn = now.minute >= hours.from * 60 && now.minute < hours.to * 60;
-  if (shownAt !== stamp(now) || (isIn && !line && !now.asList && (now.isPhone ? now.day : now.days.find((d) => d === now.today)) === now.today)) { shownAt = stamp(now); if (!popup.isOpen() && !$("input:focus")) draw(); return; }
+  const isTodayShown = !now.asList && (now.isPhone ? now.day === now.today : now.days.includes(now.today));
+  if (shownAt !== stamp(now) || (isTodayShown && isIn && !line)) { if (!popup.isOpen()) draw(); return; }
   if (line) { if (isIn) line.style.top = `${((now.minute / 60 - hours.from) * HOUR).toFixed(1)}px`; else line.remove(); }
 }
 

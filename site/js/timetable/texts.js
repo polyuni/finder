@@ -5,9 +5,6 @@ import { dayOf } from "./days.js";
 
 const LANG = "en-GB";
 export const TEXT = {
-  loading: "Loading…",
-  failed: "The timetable couldn’t be loaded. Check your connection.",
-  again: "Try again",
   only: "Your timetable stays in this browser. It is never sent anywhere, also not with your sync code.",
 
   // nothing there yet
@@ -15,14 +12,12 @@ export const TEXT = {
   startText: "Save your timetable as a calendar file (.ics), for example in myStudies, and open it here. Files of other calendars work too.",
   choose: "Choose a file",
   drop: "or drop it here",
-  dropNow: "Drop the file to open it",
   byHand: "Add a course by hand",
   reading: "Reading the file…",
 
   // the week
   week: "{from} to {to}",
   before: "Previous week", after: "Next week", now: "This week",
-  dayBefore: "Previous day", dayAfter: "Next day",
   asWeek: "Week", asDay: "Day", asList: "List", look: "Show as", days: "Day",
   starts: "Your first lesson is on {day}.", ended: "Your last lesson was on {day}.",
   freeWeek: "No lessons this week", freeDay: "No lessons on this day",

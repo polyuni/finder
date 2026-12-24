@@ -1,6 +1,7 @@
 // The popups of the timetable: a lesson (its room, its course, what can be changed), a course, a course made by hand, and the question before
 // everything is deleted. All in one <dialog> that looks like the site's other popups. Values from the file go through esc() or fill().
 import { esc, ic } from "../../logic.js";
+import { keepAbove } from "../../focus.js";
 import * as data from "./data.js";
 import { COLOR, clock, dayFull, dayLong, dayShort, fill, nameOf, slotTime, TEXT, TYPE, typeOf, weekdayLong, WRONG } from "./texts.js";
 
@@ -62,13 +63,14 @@ function makePopup() {
   popup.addEventListener("submit", (e) => { e.preventDefault(); save(); });
   popup.addEventListener("input", (e) => { if (e.target.getAttribute("aria-invalid")) wrong(e.target.name, ""); });
   popup.addEventListener("close", () => { popup.innerHTML = ""; const back = opener && document.querySelector(`#tt [data-k="${CSS.escape(opener)}"]`); if (back) back.focus({ preventScroll: true }); });
+  for (const name of ["resize", "scroll"]) globalThis.visualViewport?.addEventListener(name, (e) => keepAbove(popup, e));
   document.body.append(popup);
 }
 function show(html, isAgain) {
   if (!popup) makePopup();
   const top = isAgain ? $(".fbin")?.scrollTop : 0;
   popup.innerHTML = html;
-  if (!popup.open) { opener = document.activeElement?.dataset?.k ?? ""; popup.showModal(); }
+  if (!popup.open) { opener = document.activeElement?.dataset?.k ?? ""; popup.showModal(); keepAbove(popup); }
   $(".fbin").scrollTop = top ?? 0;
   if (!isAgain) $("#ttPopTitle").focus({ preventScroll: true });
 }
@@ -109,6 +111,7 @@ function saveOwn() {
 }
 // Dates that are those of the file aren't a choice: a newer file may have others
 function saveLesson() {
+  if (!data.slotOf(now.key)) return popup.close(); // deleted in another tab meanwhile
   const v = values(), whole = now.kind === "course", first = $("#tt-from")?.min, last = $("#tt-to")?.max;
   if (v.from && v.to && v.from > v.to) return refuse({ to: "order" });
   const course = data.courseOf(now.course), color = +v.color, usual = whole ? course.tint : course.color || course.tint;

@@ -1,7 +1,7 @@
 // The timetable in test mode: an invented file (timetable-example.js) is opened on the page as a person would do it, at a time that fits.
 // The real timetable stays as it is: what is kept here goes to "test:app:lessons" (state.js).
 import { appGone, appReal, setClock } from "./state.js";
-import { calendar, exampleFile } from "./timetable-example.js";
+import { exampleFile, harmfulText } from "./timetable-example.js";
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const find = async (target) => { for (let i = 0; i < 60; i++) { const el = document.querySelector(target); if (el) return el; await wait(50); } return null; };
@@ -35,13 +35,4 @@ export async function newerFile(app) {
 }
 export const askTimes = (app) => openFirst(app);
 export const brokenFile = (app) => openFile(app, exampleFile().slice(0, 4000));
-// A file that wants to do harm: tags, a script, addresses that aren't web pages, marks that turn the text round, a line without an end
-const HARM = [
-  ["<img src=x onerror=alert(1)> (V) <b>Bold</b> Muster", "javascript:alert(1)", "\"><script>alert(1)</script>"], ["\u202egnitirw desreveR (V) \u2066Q. Muster", "data:text/html,<script>alert(1)</script>", "HG E 3"],
-  [`${"Long".repeat(80)} (U) ${"Muster".repeat(60)}`, "https://kim:secret@example.org/", "Room".repeat(40)], ["' onclick='alert(1) (V) Q. Muster", "https://example.org/?a=1&b=\"onmouseover=alert(1)", "HG' E 3"], ["\u0000\u0007 (V)", "//example.org", "  "],
-];
-export function harmfulFile(app) {
-  const day = ["20270222", "20270223", "20270224", "20270225", "20270226"];
-  appGone("lessons"); again();
-  return openFile(app, calendar(HARM.flatMap(([title, link, room], i) => ["BEGIN:VEVENT", `DTSTART:${day[i]}T101500`, `DTEND:${day[i]}T120000`, `SUMMARY:${title}`, `DESCRIPTION:LE Nr.  999-0${i}00-00L Hauptlink: ${link}`, `LOCATION:${room}`, `UID:${i}`, "END:VEVENT"])));
-}
+export function harmfulFile(app) { appGone("lessons"); again(); return openFile(app, harmfulText()); }

@@ -174,6 +174,29 @@ You don't have to do anything. Pasting the new `sync/worker.js` and `sync/schema
 - A sync code that was deleted this way stays blocked for 13 months. This is the only change for people who don't log in.
 - The mail is in English and in `sync/worker.js` (`MAIL`), not with the site's texts.
 
+## 6/8: Timetable (hidden under Settings)
+
+New: Settings, Timetable, "Your timetable" (or `#timetable` at the end of the address). Open your .ics file, tick your exercise times, done. Week on a computer, one day at a time on a phone (swipe, or tap a day), or a list. Tap a lesson for its room on the map, its course page, and to change it: room, first and last day, color, hide. Courses can be added by hand. "Open a newer file" keeps your choices and says what changed.
+
+**Nothing of it leaves your browser**: not with the sync code, not in a message, not in the counted visits (the page itself isn't counted), not in an error. On another device you open the file again. **No deploy steps.**
+
+**Look at it now**, without your file: `?test=1`, then in the panel under "Timetable": an invented one before, in and after the semester, a newer file, a broken one, one that wants to do harm.
+
+**Tried with your real file, only locally:** 301 lessons, 24 weekly slots, 146 lessons without a room, first on 22 February, last on 4 June 2027, the week of 29 March free, some slots only for a part of the semester. All as you wrote, and the week looks like ETH’s own.
+
+**Check by hand**
+- Your own file on your phone: "Choose a file" must offer it in the Files app, also when it came by mail. Swiping from day to day.
+- Your exercise times: several are in the file twice at the same time, with and without a room. Tick the one that is yours.
+
+**Not tested:** Safari and real phones, a real screen reader, a newer file from ETH (only an invented one).
+
+**Assumptions**
+- Practicals that are offered at several times are asked for together with the exercises.
+- "From" and "Until" can only leave out lessons of the file, not add some. A course made by hand goes on through holidays.
+- A new exercise time in a newer file is shown until you say otherwise: rather one too many than one missed.
+- A room that you typed goes when a newer file has a room for that lesson.
+- Times are always Zurich time, "now" is the time of your device.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.

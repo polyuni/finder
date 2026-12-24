@@ -48,3 +48,14 @@ export function exampleFile({ later = false } = {}) {
   const all = (later ? LATER : SLOTS).flatMap((slot) => lessons(slot, uid)).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   return calendar(all.flatMap((x) => x.lines));
 }
+
+// A file that wants to do harm: tags, a script, addresses that aren't web pages, marks that turn the text round, a line without an end
+const HARM = [
+  ["<img src=x onerror=alert(1)> (V) <b>Bold</b> Muster", "javascript:alert(1)", "\"><script>alert(1)</script>"], ["\u202egnitirw desreveR (V) \u2066Q. Muster", "data:text/html,<script>alert(1)</script>", "HG E 3"],
+  [`${"Long".repeat(80)} (U) ${"Muster".repeat(60)}`, "https://kim:secret@example.org/", "Room".repeat(40)], ["' onclick='alert(1) (V) Q. Muster", "https://example.org/?a=1&b=\"onmouseover=alert(1)", "HG' E 3"], ["\u0000\u0007 (V)", "//example.org", "  "],
+];
+// more: 1 for a newer one that has other rooms
+export function harmfulText(more = 0) {
+  const day = ["20270222", "20270223", "20270224", "20270225", "20270226"];
+  return calendar(HARM.flatMap(([title, link, room], i) => ["BEGIN:VEVENT", `DTSTART:${day[i]}T101500`, `DTEND:${day[i]}T120000`, `SUMMARY:${title}`, `DESCRIPTION:LE Nr.  999-0${i}00-00L Hauptlink: ${link}`, `LOCATION:${more ? `<i>${room}` : room}`, `UID:${i}`, "END:VEVENT"]));
+}

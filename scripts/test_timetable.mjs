@@ -1,6 +1,7 @@
 // The timetable (site/js/timetable/): reading calendar files, weekly slots, an older and a newer file, what is kept, what is said. No page needed.
 // Every course, lecturer and number here is invented.
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { BYTES_MOST, cleanText, readCalendar, readLine, textOf, linesOf } from "../site/js/timetable/ics.js";
 import { fromDay, mondayOf, plusDays, toDay, weekday, weekdayOf } from "../site/js/timetable/days.js";
 import { choices, compare, readTitle, safeLink, toSlots, weeklyDates } from "../site/js/timetable/slots.js";
@@ -228,6 +229,34 @@ const T = await import("../site/js/timetable/data.js");
   // another tab; what somebody else wrote there; everything deleted
   let ran = 0; const stop = T.watch(() => ran++), [, other] = heard.find(([name]) => name === "storage"); mem.set("lessons", JSON.stringify({ ...JSON.parse(now), slots: [] })); other({ key: "lessons" }); assert.equal(ran, 1); assert.deepEqual(T.slotsAll().map((s) => s.key), [key]); for (const nonsense of ["{", "null", "[]", '{"v":1}', '{"v":1,"slots":[{}],"own":[],"picks":{},"courses":{}}', '{"v":2,"slots":[],"own":[],"picks":{},"courses":{}}']) { mem.set("lessons", nonsense); other({ key: "lessons" }); assert.equal(T.hasTimetable(), false, nonsense); } stop();
   take(exampleFile()); T.deleteAll(); assert.equal(kept(), undefined); assert.equal(T.hasTimetable(), false); assert.equal(T.canTakeBack(), false);
+}
+
+/* ---- Nothing of it can get out: no way to send anything in its code, not counted, no words in a reported error ---- */
+const at = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), "utf8"), files = readdirSync(new URL("../site/js/timetable/", import.meta.url)), code = Object.fromEntries(files.map((name) => [name, at(`js/timetable/${name}`)]));
+{
+  assert.equal(files.length, 10); const all = Object.values(code).join("\n"), known = ["../../logic.js", "../../clock.js", "../../focus.js"];
+  assert.doesNotMatch(all.replace(/\/\/.*$/gm, ""), /\bfetch\b|sendBeacon|XMLHttpRequest|WebSocket|EventSource|importScripts|\bimport\(|new Image|console\.|document\.cookie|sessionStorage|indexedDB|\bopen\("|postMessage|location\./);
+  for (const [, from] of all.matchAll(/^import .* from "([^"]+)"/gm)) assert.ok(known.includes(from) || files.includes(from.slice(2)), `js/timetable/ imports ${from}`);
+  assert.deepEqual([...all.matchAll(/localStorage\.\w+\("(\w+)"/g)].map((m) => m[1]).filter((k) => k !== "lessons"), []); for (const other of ["sync.js", "js/feedback/data.js", "js/feedback/main.js", "js/hits/main.js", "js/hits/data.js", "js/login/data.js", "js/service.js", "profiles.js"]) assert.doesNotMatch(at(other), /lessons|timetable\/(?!\b)/, `${other} knows of what is kept`);
+  assert.doesNotMatch(all, /throw |new Error\((?!"timetable\.css"\))/, "an error of its own could name something of the file");
+  const { errorHit, isPrivate } = await import("../site/js/hits/data.js"), base = "https://x.ch/", hit = (file, text) => errorHit({ error: Object.assign(new Error(text), { stack: `Error: ${text}\n    at a (${base}logic.js:4:1)\n    at b (${base}${file}:9:1)` }) }, base);
+  assert.deepEqual(["timetable", "dayplan", "home"].map(isPrivate), [true, true, false]); assert.deepEqual(hit("js/timetable/view.js", "Kite is not a function"), { t: "error", at: "logic.js:4", what: "Error: ?" }); assert.equal(hit("js/dayplan/plan.js", "Kite").what, "Error: ?"); assert.equal(hit("app.js", "x is not a function").what, "Error: x is not a function");
+  assert.equal(errorHit({ message: "Kite", filename: `${base}js/timetable/ics.js?v=1`, lineno: 3 }, base).what, "Error: ?");
+}
+
+/* ---- Its look: only colors with a name, and every pair can be read ---- */
+{
+  const css = at("timetable.css"), tokens = at("css/tokens.css"); assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(|hsl/i); for (const [, name] of css.matchAll(/var\(--([\w-]+)/g)) assert.ok(tokens.includes(`--${name}:`) || css.includes(`--${name}:`) || code["view.js"].includes(`--${name}:`), `--${name}`);
+  const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; }, contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  for (const [mode, part] of [["light", tokens.split("\n:root[data-mode=dark]")[0]], ["dark", tokens.split("\n:root[data-mode=dark]")[1]]]) { const value = (name) => part.match(new RegExp(`--${name}: (#[0-9a-f]{3,6});`))[1].replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3"); for (let n = 1; n <= T.COLORS; n++) for (const under of [`tt${n}-bg`, "surface"]) assert.ok(contrast(value(`tt${n}`), value(under)) >= 4.5, `${mode}: tt${n} on ${under}`); }
+}
+
+/* ---- Texts: every one is used, every button does something ---- */
+{
+  const { COLOR, TEXT, TYPE, WHY, fill } = await import("../site/js/timetable/texts.js"), others = Object.entries(code).filter(([name]) => name !== "texts.js").map(([, text]) => text).join("\n") + code["texts.js"].split("/* ---- Values")[1];
+  assert.deepEqual(Object.keys(TEXT).filter((name) => !new RegExp(`TEXT\\.${name}\\b`).test(others)), [], "texts nobody shows"); assert.deepEqual([...others.matchAll(/TEXT\.(\w+)/g)].map((m) => m[1]).filter((name) => !(name in TEXT)), [], "texts that are missing"); assert.equal(COLOR.length, T.COLORS); for (const type of T.TYPES) assert.ok(TYPE[type]);
+  const acts = new Set([...others.matchAll(/data-act="(tt\w+)"|(?:button|icon|doRow)\((?:[^()]|\([^()]*\))*?"(tt\w+)"/g)].map((m) => m[1] ?? m[2])), done = `${code["main.js"]}${code["popup.js"]}`; assert.ok(acts.size > 20); for (const act of acts) assert.match(done, new RegExp(`\\b${act}\\(b?\\)`), `${act} does nothing`);
+  for (const why of ["empty", "nocalendar", "cut", "noevents", "unreadable", "old", "many", "big", "full", "read"]) assert.ok(WHY[why]); assert.equal(fill("{a} {b}", { a: "<b>&\"'" }), "&#60;b&#62;&#38;&#34;&#39; ");
 }
 
 console.log("timetable ok");

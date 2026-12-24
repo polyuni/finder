@@ -94,7 +94,7 @@ export function gridHtml(see) {
 }
 
 /* ---- The week as a list ---- */
-const roomHtml = (x, ui) => { const to = x.room && ui.roomAt(x.room); return to?.href ? `<a href="${to.href}">${esc(x.room)}</a>` : esc(x.room || TEXT.noRoom); };
+const roomHtml = (x, ui) => { const to = x.room && ui.roomAt(x.room), at = to && (to.href || to.building); return at ? `<a href="${at}">${esc(x.room)}</a>` : esc(x.room || TEXT.noRoom); };
 const rowHtml = (x, see, ui) => `<li class="ttrow ttc${x.color}${isOver(x, see) ? " over" : ""}"><span class="tttime">${timeOf(x)}</span><i aria-hidden="true"></i><div><button type="button" ${about(x)}><b>${esc(nameOf(x))}</b></button><p>${[typeOf(x), roomHtml(x, ui), esc(x.who)].filter(Boolean).join(" · ")}</p></div></li>`;
 function listHtml(see, ui) {
   const days = see.days.filter((date) => data.lessonsOn(date).length); if (!days.length) return `<div class="ttlist">${emptyHtml(see.days, see)}</div>`;
