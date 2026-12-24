@@ -2810,7 +2810,13 @@ const appRows = () => `<div class="scard">${srow("phone", "gr", tx("settings.add
 /* ---- The language (js/i18n.js), in Settings and in the menu: only those that are complete. The page loads again in the other one ---- */
 const languages = () => Object.entries(LANGUAGES).filter(([k]) => READY.includes(k) || k === lang);
 const languageRow = () => languages().length < 2 ? "" : `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${psel("lang", opt(languages(), lang))}</label>`;
-const speak = (language) => { if (language === lang || !LANGUAGES[language]) return; store.set("lang", language); location.reload(); };
+async function speak(language) {
+  if (language === lang || !LANGUAGES[language]) return;
+  // its file first: without a connection the page would come back empty
+  const there = await fetch(`i18n/${language}.json${window.pickedWords?.stamp ?? ""}`).then((res) => res.ok, () => false);
+  if (!there) { toast(tx("common.checkConnection")); if (prefs.open) reprefs(); return; }
+  store.set("lang", language); location.reload();
+}
 const prefsHtml = () => {
   const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))),
     th = store.get("theme", "auto") || "auto", n = nsaved(), pg = S.ppage && hasPpage(S.ppage) ? S.ppage : sync.SYNC_URL ? "sync" : "look";

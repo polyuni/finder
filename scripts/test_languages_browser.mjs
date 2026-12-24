@@ -132,6 +132,9 @@ async function theSwitch(language) {
   await v.open("#study"); check(await lang(page) === "en", "English first");
   await v.press("#menuBtn"); await v.press("#dmenu [data-act=language]"); await page.locator(`[data-act=speak][data-v=${language}]`).click(); await v.wait(1500); check(await lang(page) === language, "from the menu"); check(await page.evaluate(() => location.hash) === "#study", "it stays on its page");
   await v.press("#menuBtn"); await v.press("#dmenu [data-act=prefs]"); await page.locator("select[data-set=lang]").first().selectOption("en"); await v.wait(1500); check(await lang(page) === "en", "back in Settings");
+  // without a connection the language stays, and Settings show it
+  await page.route(new RegExp(`/i18n/${language}\\.json`), (r) => r.abort()); await v.press("#menuBtn"); await v.press("#dmenu [data-act=prefs]"); await page.locator("select[data-set=lang]").first().selectOption(language); await v.wait(600);
+  check(await lang(page) === "en" && await page.locator("select[data-set=lang]").first().inputValue() === "en" && await page.evaluate(() => JSON.parse(localStorage.getItem("lang"))) === "en", "no connection: nothing changes"); check(/connection/.test(await v.text("#toast")), "and it says why"); await page.unroute(new RegExp(`/i18n/${language}\\.json`));
   await page.evaluate((x) => localStorage.setItem("lang", JSON.stringify(x)), language); await page.route(new RegExp(`/i18n/${language}\\.json`), (r) => r.fulfill({ status: 404, body: "" })); v.loaded.length = 0; await v.open("#study"); check(await lang(page) === "en" && /Study places/.test(await v.text("#main")), "without its file it is English");
   await v.ctx.close();
 }
