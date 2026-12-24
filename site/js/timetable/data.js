@@ -83,6 +83,7 @@ export function courses() {
     for (const who of slot.who.split(", ")) if (who && !c.who.includes(who)) c.who.push(who);
     if (slot.type === "V") c.name = slot.name; // an excursion of a course has a name of its own
   }
+  for (const c of all.values()) if (c.slots.every((s) => s.isOwn)) c.color = c.slots[0].color; // made by hand: its color belongs to the slot
   return [...all.values()].sort((a, b) => a.isHidden - b.isHidden || (a.name < b.name ? -1 : 1));
 }
 
