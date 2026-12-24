@@ -1,5 +1,6 @@
 // From the lines of lines.js to the exact way each vehicle takes: smooth curves, apart from the vehicles coming the
 // other way, at the right height, and where it can be seen (from the edge of the map, or from the wall of a building).
+import { atOnce } from "./pieces.js";
 import { average, clamp, dist, ease, heading, line, path, pointAt, RAIL, resample, toSegment } from "./geometry.js";
 import { LINES } from "./lines.js";
 import { Network, onlyOnPlate } from "./network.js";
@@ -119,12 +120,14 @@ function stopsOn(r, stops) {
 }
 
 // All routes of a campus: { routes, circuits }. A circuit is the routes one group of vehicles takes in turn.
-export function buildRoutes(M, high, { houses }) {
+export const buildRoutes = (M, high, around) => atOnce(planRoutes(M, high, around));
+export function* planRoutes(M, high, { houses }) {
   const raw = [], circuits = [];
   const add = (kind, points) => raw.push({ kind, p: smooth(resample(points, STEP)) }) - 1;
   for (const [kind, { every, lines, oneway }] of Object.entries(LINES[M.key] || {})) {
     const rail = kind !== "bus", net = new Network((rail ? M.roads[RAIL] : M.roads.slice(0, 5).flat()).map(line), { oneway: rail });
     for (const l of lines) {
+      yield;
       const ids = (oneway ? [l] : [l, [...l].reverse()]).map((q) => net.route(q)).filter(Boolean).map((p) => add(kind, onlyOnPlate(M, p)));
       const length = ids.reduce((s, i) => s + path(raw[i].p).n, 0);
       if (ids.length) circuits.push({ routes: ids, count: Math.max(1, Math.round(length / every)) });
@@ -133,8 +136,9 @@ export function buildRoutes(M, high, { houses }) {
   // Hauptbahnhof: each track is used both ways, a train leaves the hall the way it came
   if (M.key === "zentrum") for (const t of M.life?.train || []) { const p = line(t); circuits.push({ routes: [add("train", onlyOnPlate(M, [...p].reverse())), add("train", onlyOnPlate(M, p))], count: 1 }); }
   const alone = (a, b) => circuits.some((c) => c.count === 1 && c.routes.includes(a) && c.routes.includes(b) && raw[a].kind === "train");
-  const nearby = new Nearby(raw), moved = raw.map((r, a) => shift(r.p, sideways(raw, a, nearby, alone, houses)));
-  const routes = raw.map((r, i) => finish({ kind: r.kind, ...path(resample(moved[i], STEP)) }, high, houses, M.life?.stops));
+  const nearby = new Nearby(raw), moved = [], routes = [];
+  for (const [a, r] of raw.entries()) { yield; moved.push(shift(r.p, sideways(raw, a, nearby, alone, houses))); }
+  for (const [i, r] of raw.entries()) { yield; routes.push(finish({ kind: r.kind, ...path(resample(moved[i], STEP)) }, high, houses, M.life?.stops)); }
   return { routes, circuits };
 }
 

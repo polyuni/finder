@@ -128,13 +128,15 @@ jobs:
           # or script (GitHub Pages lets browsers keep files for 10 minutes).
           v=${GITHUB_SHA::7}
           sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" _site/*.html _site/admin/*.html
-          sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" _site/*.js _site/js/map/*.js _site/js/buddy/*.js _site/js/outdoor/*.js _site/admin/*.js
+          sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" _site/*.js _site/js/map/*.js _site/js/buddy/*.js _site/js/outdoor/*.js _site/js/tour/*.js _site/admin/*.js
           # what the page asks for ahead of time: the same addresses as in the imports
           sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" _site/index.html
           # loaded later, when they are needed (tour.js gives its ?v= to tour.css)
           sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" _site/app.js
           sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" _site/buddy.js
           sed -i -E "s#\"\./js/outdoor/main\.js\"#\"./js/outdoor/main.js?v=$v\"#" _site/app.js
+          # the tour's content (content.js gives its ?v= to content.json)
+          sed -i -E "s#\"\./(js/tour/[a-z]+\.js)\"#\"./\1?v=$v\"#g" _site/app.js _site/tour.js
           # TEST MODE: remove before release (docs/TESTING.md)
           sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" _site/index.html _site/buddy-setup.html _site/privacy.html
           sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" _site/js/test/*.js

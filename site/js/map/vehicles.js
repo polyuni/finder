@@ -1,7 +1,7 @@
 // Draws the trams, trains, buses and funiculars that traffic.js moves.
 import { clamp, pointAt } from "./geometry.js";
 import { block, glowing, hide, light, many, put } from "./mesh.js";
-import { buildRoutes, funicular, heightAt, KINDS, WIDEST } from "./routes.js";
+import { funicular, heightAt, KINDS, planRoutes, WIDEST } from "./routes.js";
 import { carsOf, Funicular, Traffic } from "./traffic.js";
 
 // Bottom, body, windows and roof of one car
@@ -19,10 +19,17 @@ export function pose(r, d, length, side = 0) {
   return { x: (a[0] + b[0]) / 2 + dy / run * side, y: (a[1] + b[1]) / 2 - dx / run * side, z: (za + zb) / 2, yaw: Math.atan2(dy, dx), pitch: Math.atan2(zb - za, run) };
 }
 
+// The traffic of a campus, two minutes after it began: so it is all over the map from the start
+export function* makeTraffic(M, high, around) {
+  const plan = yield* planRoutes(M, high, around); yield;
+  const traffic = new Traffic(plan);
+  for (let i = 0; i < 600; i++) { if (i % 10 === 0) yield; traffic.step(.2); }
+  return traffic;
+}
+
 export class Vehicles {
-  constructor(scene, M, high, around) {
-    this.traffic = new Traffic(buildRoutes(M, high, around));
-    for (let i = 0; i < 600; i++) this.traffic.step(.2); // two minutes, so that they are all over the map from the start
+  constructor(scene, M, high, around, traffic) {
+    this.traffic = traffic;
     const rope = funicular(M, high, around);
     this.rope = rope && new Funicular(rope);
     this.fleets = Object.keys(KINDS).map((kind) => {

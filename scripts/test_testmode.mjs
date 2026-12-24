@@ -229,7 +229,7 @@ async function part(name, step) {
     const settings = async () => { await press("#menuBtn"); await press("#dmenu [data-act=prefs]"); };
     await choose("friend"); check(/^Kim is at CAB or LFWSince \d\d:\d\d, \d+ min walk/.test(await text("#buds")), `${where}: the card says "${await text("#buds")}"`);
     await goTo("#study", 300); check((await text("#buds")).startsWith("Kim is at"), `${where}: no card on Study places`); await shot("buddy");
-    await goTo("#map", 2500); check(await text(".budpin") === "Kim", `${where}: no label on the map`); await goTo("#home", 200);
+    await goTo("#map", 2500); await page.waitForSelector(".budpin", { state: "attached", timeout: 20000 }).catch(() => { /* said below */ }); check(await text(".budpin") === "Kim", `${where}: no label on the map`); await goTo("#home", 200);
     await choose("paused"); check(await text("#buds") === "Kim isn’t at a library right now", `${where}: "${await text("#buds")}"`);
     await choose("on"); check(await text("#buds") === "", `${where}: a friend is left`);
     await settings(); await page.evaluate(() => { document.querySelector("#pbuddy [name=name]").value = "Alex"; }); await press("[data-buddy=new] button"); await press("[data-act=budhere]");

@@ -11,7 +11,7 @@
 // changed entries in "dishOps": [store, key, entry or null]. They go up only once the sync service says it keeps
 // them (its answer has "likes"): an older service gets the saved places alone, as before.
 
-import { nowMs } from "./clock.js";
+import { realMs } from "./clock.js";
 
 // Address of the sync service (a Cloudflare Worker, see README "Favourites sync"). Empty: sync is off and hidden.
 export const SYNC_URL = "https://polyuni-sync.lolhalolha131.workers.dev";
@@ -54,7 +54,7 @@ const sameList = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...
 
 // Recent changes, kept on this device only (last 20): {t, from: "here" | "other" | "sync", add: [keys], del: [keys], note}
 const LOG_MAX = 20;
-function log(entry) { write("syncLog", [{ t: nowMs(), ...entry }, ...read("syncLog", [])].slice(0, LOG_MAX)); }
+function log(entry) { write("syncLog", [{ t: realMs(), ...entry }, ...read("syncLog", [])].slice(0, LOG_MAX)); }
 export const history = () => read("syncLog", []);
 const count = (n = read("favs", []).length) => `${n} favourite${n === 1 ? "" : "s"}`;
 
@@ -102,7 +102,7 @@ function sync(force = false) { // force: upload even with nothing queued (a new 
     const before = read("favs", []);
     // the shared list, plus any change tapped while this round was running (sent in the next round)
     const s = apply(new Set(list), read("favsOps", []));
-    write("favs", [...s]); write("favsRev", rev); write("syncedAt", nowMs());
+    write("favs", [...s]); write("favsRev", rev); write("syncedAt", realMs());
     // whatever changed here now came from another device (this device's own taps were already in "before")
     const add = [...s].filter((k) => !before.includes(k)), del = before.filter((k) => !s.has(k));
     if ((add.length || del.length) && !initial) log({ from: "other", add, del });

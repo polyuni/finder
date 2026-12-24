@@ -6,14 +6,15 @@ import { Atmosphere, Rain } from "./js/map/atmosphere.js";
 import { Falling } from "./js/map/falling.js";
 import { decode as dec, ease, K, LAND_COLS, landRows, line, surroundings } from "./js/map/geometry.js";
 import { Lakeside, moreBoats } from "./js/map/lakeside.js";
-import { Lamps } from "./js/map/lamps.js";
+import { findLamps, Lamps } from "./js/map/lamps.js";
 import { block, glowing, light, many, put as place } from "./js/map/mesh.js";
 import { People } from "./js/map/people.js";
+import { breathe, inPieces, pacer } from "./js/map/pieces.js";
 import { Shelters } from "./js/map/shelters.js";
 import { Snowmen } from "./js/map/snowmen.js";
 import { Station } from "./js/map/station.js";
 import { Trees } from "./js/map/trees.js";
-import { Vehicles } from "./js/map/vehicles.js";
+import { makeTraffic, Vehicles } from "./js/map/vehicles.js";
 
 const MAP3D = (() => {
   const RAD = Math.PI / 180;
@@ -21,7 +22,6 @@ const MAP3D = (() => {
   const LIT = { s: .23, g: 1.3 }; // buildings without a color in the evening: the share of lit windows, and how bright
   const FLOODLIT = ["HG", "KOL"], GROSSMUENSTER = new Set([3106, 3122, 3150, 3151, 3161, 3175, 3197]);
   const C = { land: "#f3f4f6", park: "#dcebd6", wood: "#c9dfc4", water: "#aed9ee", road: "#d9dce2", path: "#e5e7eb", rail: "#c4c8d0", ink: "#5a606c", side: "#cfd3da", sky: "#eceef2", nsky: "#15171c", rest: "#d5dae2", rest2: "#5b626f" };
-  const breathe = () => new Promise((r) => setTimeout(r));
   const P3 = ([x, y], h) => [x, h, -y];
   const face = (B, pts, uvs, kind, seed) => {
     const a = pts[0], b = pts[1], d = pts[pts.length - 1], u0 = b[0] - a[0], u1 = b[1] - a[1], u2 = b[2] - a[2], v0 = d[0] - a[0], v1 = d[1] - a[1], v2 = d[2] - a[2];
@@ -52,7 +52,9 @@ const MAP3D = (() => {
   return class {
     constructor(canvas, o = {}) {
       this.o = o; this.cv = canvas; this.S = {}; this.making = {}; this.want = ""; this.N = { value: o.night || 0 }; this.night = this.N.value; this.L = { value: 0 }; this.lights = 0; this.snow = { value: 0 }; this.gsnow = { value: 0 }; this.T = { value: 0 }; this.snowy = 0; this.up = { value: o.still ? 1 : 0 }; this.cam = new THREE.PerspectiveCamera(28, 1, 20, 24000); this.c = { x: 0, y: 0, d: 1600, az: 20, tilt: 46 }; this.g = { ...this.c }; this.shift = [0, 0]; this.dirty = true; this.clock = 0; this.air = new Atmosphere(); this.wear(o.season || {});
-      const r = this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.setPixelRatio(Math.min(devicePixelRatio, o.small ? 2 : 2));
+      const r = this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; this.rest = !!o.rest;
+      // The graphics card was taken away (the phone was in another app) and is back: everything is drawn again, the shadows too
+      canvas.addEventListener("webglcontextrestored", () => { r.shadowMap.needsUpdate = true; this.dirty = true; });
       this.ray = new THREE.Raycaster(); this.v = new THREE.Vector3();
     }
     paint(M, px, cx, cy, w, h) { // the ground, drawn flat: parks, water, streets, names
@@ -70,27 +72,31 @@ const MAP3D = (() => {
       if (!this.S[key]) await (this.making[key] ??= this.build(key, M).finally(() => { delete this.making[key]; }));
       if (this.want === key) this.use(key);
     }
+    // Between two pieces of work: lets the page draw, and waits for a good moment (o.wait: not while something moves in the tour)
+    async breather() { await breathe(); await this.o.wait?.(); }
     async build(key, M) {
       M.key = key; const S = new THREE.Scene(), big = key === "zentrum", small = this.o.small, hw = M.w / 2, hd = M.d / 2; S.background = new THREE.Color(); S.fog = new THREE.Fog(0, 1, 2);
       const [nx, ny] = M.grid, g = dec(M.land), z = new Float32Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = g[j * nx + i] + (i ? z[j * nx + i - 1] : j ? z[(j - 1) * nx] : 0); for (let i = 0; i < z.length; i++) z[i] *= K;
       const high = (x, y) => { const u = Math.min(nx - 1.001, Math.max(0, (x + hw) / M.w * (nx - 1))), v = Math.min(ny - 1.001, Math.max(0, (y + hd) / M.d * (ny - 1))), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * nx + i; return (z[q] * (1 - a) + z[q + 1] * a) * (1 - b) + (z[q + nx] * (1 - a) + z[q + nx + 1] * a) * b; };
       const geo = (p, i, extra = {}) => { const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); for (const k in extra) q.setAttribute(k, new THREE.Float32BufferAttribute(extra[k][0], extra[k][1])); if (i) q.setIndex(i); return q; };
       // ground: a rounded plate with the real hills
-      const ao = new Image(); ao.src = M.ao; await ao.decode(); const at = new THREE.Texture(ao); at.needsUpdate = true; at.flipY = true; await breathe();
-      const tx = this.paint(M, big ? (small ? .95 : 1.45) : small ? 1.6 : 2.6, 0, 0, M.w, M.d); await breathe(); const box = [120, 250, 900, 1040], tz = big ? this.paint(M, small ? 2 : 3.4, ...box) : tx; await breathe();
+      const rest = () => this.breather();
+      const ao = new Image(); ao.src = M.ao; await ao.decode(); const at = new THREE.Texture(ao); at.needsUpdate = true; at.flipY = true; await rest();
+      const tx = this.paint(M, big ? (small ? .95 : 1.45) : small ? 1.6 : 2.6, 0, 0, M.w, M.d); await rest(); const box = [120, 250, 900, 1040], tz = big ? this.paint(M, small ? 2 : 3.4, ...box) : tx; await rest();
+      for (const t of new Set([tx, tz])) { await rest(); this.R.initTexture(t); } // to the graphics card, one after the other
       const rows = landRows(M), cols = LAND_COLS, pos = [], uv = [], ix = [], rim = [[], []];
       rows.forEach((y, j) => { const t = Math.max(0, Math.abs(y) - (hd - M.r)), xm = hw - M.r + Math.sqrt(Math.max(0, M.r ** 2 - t * t)); for (let i = 0; i <= cols; i++) { const x = -xm + 2 * xm * i / cols; pos.push(x, high(x, y), -y); uv.push((x + hw) / M.w, (y + hd) / M.d); if (i < cols && j < rows.length - 1) { const a = j * (cols + 1) + i, b = a + cols + 1; ix.push(a, a + 1, b + 1, a, b + 1, b); } } rim[0].push([-xm, y]); rim[1].push([xm, y]); });
-      const around = this.o.still ? null : surroundings(M), lamps = around && new Lamps(S, M, high, around, small); await breathe();
+      const around = this.o.still ? null : surroundings(M); await rest(); const lamps = around && new Lamps(S, M, high, await inPieces(findLamps(M, around), this.o.wait), small); await rest();
       const lg = geo(pos, ix, { uv: [uv, 2] }); lg.computeVertexNormals(); const lm = new THREE.MeshLambertMaterial({ map: tx });
       lm.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uN: this.N, uSnow: this.gsnow, uAO: { value: at }, uDet: { value: tz }, uBox: { value: new THREE.Vector4((box[0] - box[2] / 2 + hw) / M.w, (box[1] - box[3] / 2 + hd) / M.d, box[2] / M.w, box[3] / M.d) }, uHas: { value: big ? 1 : 0 }, uL: this.L, uPool: { value: lamps?.pools || null }, uLit: lamps?.lit || { value: 0 } });
         s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uN, uHas, uSnow, uL, uLit; uniform sampler2D uAO, uDet, uPool; uniform vec4 uBox;").replace("#include <map_fragment>", `vec2 du = (vMapUv - uBox.xy) / uBox.zw; vec3 g0 = texture2D(map, vMapUv).rgb, g1 = texture2D(uDet, du).rgb; float inn = uHas * step(0., du.x) * step(du.x, 1.) * step(0., du.y) * step(du.y, 1.); vec3 day = mix(g0, g1, inn);
           float ao = mix(1., texture2D(uAO, vMapUv).g, .62); vec3 sr = pow(day, vec3(.4545)); float lu = dot(sr, vec3(.3, .59, .11)); float wet = smoothstep(.02, .09, sr.b - sr.r); vec3 dk = vec3(.145, .153, .178) + max(0., .95 - lu) * vec3(.74, .78, .86) + (sr - lu) * vec3(.55, .6, .9); dk += smoothstep(.66, .5, lu) * .34; float sn = uSnow * (1. - wet * .85) * mix(.45, .93, smoothstep(.86, .94, lu)); day = mix(day, vec3(.97, .975, .99), sn); dk = mix(dk, vec3(.36, .38, .44), sn * .8); diffuseColor.rgb = mix(day, pow(max(dk, 0.), vec3(2.2)), uN) * ao;`)
           .replace("#include <emissivemap_fragment>", "float pool = uL * uLit * texture2D(uPool, vMapUv).g; totalEmissiveRadiance += pool * vec3(1., .66, .3) * mix(.1, .15 + diffuseColor.g * .8, uN); diffuseColor.rgb *= mix(vec3(1.), vec3(1., .93, .78), pool * (1. - uN));"); };
       const land = new THREE.Mesh(lg, lm); land.receiveShadow = true; S.add(land);
-      const low = -34, edge = [...rim[1], ...rim[0].reverse()], sp = [], si = []; edge.forEach(([x, y], i) => { sp.push(x, high(x, y), -y, x, low, -y); const a = i * 2, b = (i + 1) % edge.length * 2; si.push(a, a + 1, b + 1, a, b + 1, b); }); const sg = geo(sp, si); sg.computeVertexNormals(); const sideM = new THREE.MeshLambertMaterial({ color: C.side, side: THREE.DoubleSide }); S.add(new THREE.Mesh(sg, sideM)); await breathe();
+      const low = -34, edge = [...rim[1], ...rim[0].reverse()], sp = [], si = []; edge.forEach(([x, y], i) => { sp.push(x, high(x, y), -y, x, low, -y); const a = i * 2, b = (i + 1) % edge.length * 2; si.push(a, a + 1, b + 1, a, b + 1, b); }); const sg = geo(sp, si); sg.computeVertexNormals(); const sideM = new THREE.MeshLambertMaterial({ color: C.side, side: THREE.DoubleSide }); S.add(new THREE.Mesh(sg, sideM)); await rest();
       // houses
-      const mk = () => ({ p: [], n: [], f: [], i: [] }), A = mk(), lit = mk(), U = M.codes.map(mk), part = (k) => U[M.codes.findIndex((x) => x.split("+").includes(k))];
-      for (let q = 0; q < M.houses.length; q++) { const r = M.houses[q]; if (big && q === 4751) continue; house(r[5] ? U[r[5] - 1] : big && GROSSMUENSTER.has(q) ? lit : A, r, (q * .61803) % 1); if (q % 1200 === 1199) await breathe(); }
+      const pause = pacer(this.o.wait), mk = () => ({ p: [], n: [], f: [], i: [] }), A = mk(), lit = mk(), U = M.codes.map(mk), part = (k) => U[M.codes.findIndex((x) => x.split("+").includes(k))];
+      for (let q = 0; q < M.houses.length; q++) { const r = M.houses[q]; if (big && q === 4751) continue; house(r[5] ? U[r[5] - 1] : big && GROSSMUENSTER.has(q) ? lit : A, r, (q * .61803) % 1); if (q % 100 === 99) await pause(); }
       const wallTop = U.map((B) => { let t = -1e9; for (let i = 0; i < B.f.length; i += 4) if (B.f[i + 3] === 0) t = Math.max(t, B.p[i / 4 * 3 + 1]); return t; }); if (big) landmarks(M, part);
       const mat = (u) => { const m = new THREE.MeshLambertMaterial(); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u, { uN: this.N, uL: this.L, uUp: this.up, uT: this.T, uSnow: this.gsnow });
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 info; varying vec4 vI; varying float vY; uniform float uUp, uHop;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvI = info; vY = position.y; float wait = clamp(length(position.xz - vec2(120., -300.)) / 1500., 0., 1.) * .55 + info.z * .12; float e = clamp((uUp * 1.7 - wait) / .9, 0., 1.); e = 1. - pow(1. - e, 3.); transformed.y += (e - 1.) * 90. + uHop;`);
@@ -98,17 +104,18 @@ const MAP3D = (() => {
           vec2 ce = vec2(vI.x / 3.1, vI.y / 3.5), id = floor(ce), f = fract(ce); float fw = max(fwidth(ce.x), fwidth(ce.y)), win = step(.24, f.x) * step(f.x, .76) * step(.26, f.y) * step(f.y, .82) * wl, fa = smoothstep(.75, .3, fw); diffuseColor.rgb *= 1. - mix(.3, win, fa) * wl * mix(.10, .25, uN); float on = step(1. - uShare * mix(.12, 1., fl), hs(id + floor(vI.z * 977.)));`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += uL * (uLit * uGain * mix(.3 * uShare * fl, win * on, fa) * wl + uLit * uEm * mix(.22, 1., fl) * (1. - rf * 1.6) + uLit * lip * .5 + uFlood * mix(.3, 1., uN) * diffuseColor.rgb * mix(mix(.12, .7, roofy), mix(1.15, .45, smoothstep(0., 45., vI.y)), wl));"); }; return m; };
       const paint = (day, night, lit, share, gain, em) => ({ uDay: { value: new THREE.Color(day) }, uNight: { value: new THREE.Color(night) }, uLit: { value: new THREE.Color(lit) }, uShare: { value: share }, uGain: { value: gain }, uEm: { value: em }, uHop: { value: 0 }, uFlood: { value: 0 }, uFill: { value: 1 }, uGlass: { value: 0 }, uY: { value: new THREE.Vector2(0, 1) } });
       const add = (B, u, code) => { const q = geo(B.p, B.i, { normal: [B.n, 3], info: [B.f, 4] }), m = new THREE.Mesh(q, mat(u)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.code = code; S.add(m); return m; };
-      add(A, paint("#fcfcfd", "#464c58", "#ffcf94", .27, 1.4, 0)); if (lit.i.length) { const u = paint("#fcfcfd", "#6b6a68", "#ffcf94", .1, 1, 0); u.uFlood.value = .95; add(lit, u); } await breathe();
+      add(A, paint("#fcfcfd", "#464c58", "#ffcf94", .27, 1.4, 0)); if (lit.i.length) { const u = paint("#fcfcfd", "#6b6a68", "#ffcf94", .1, 1, 0); u.uFlood.value = .95; add(lit, u); } await rest();
       const uni = {}, hit = []; M.codes.forEach((cs, i) => { const u = paint(C.rest, C.rest2, "#ffcf94", LIT.s, LIT.g, 0), m = add(U[i], u, cs), sp = M.spots[cs.split("+")[0]]; if (sp) u.uY.value.set(Math.min(high(sp[0], sp[1]), wallTop[i] - 4), wallTop[i]); u.goal = null; if (cs.split("+").some((k) => FLOODLIT.includes(k))) u.uFlood.value = .5; hit.push(m); for (const k of cs.split("+")) (uni[k] ??= []).push(u); });
       // trees
-      const tv = dec(M.trees), trees = new Trees(S, tv, high, this.N, small), xt = this.o.still ? null : this.winter(S, high, tv); await breathe();
+      const tv = dec(M.trees), trees = new Trees(S, tv, high, this.N, small), xt = this.o.still ? null : this.winter(S, high, tv); await rest();
       // soft shadow under the plate
       const q = document.createElement("canvas"); q.width = q.height = 256; const k = q.getContext("2d"), gr = k.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, "rgba(24,28,40,.36)"); gr.addColorStop(1, "rgba(24,28,40,0)"); k.fillStyle = gr; k.fillRect(0, 0, 256, 256); const pl = new THREE.Mesh(new THREE.PlaneGeometry(M.w * 1.7, M.d * 1.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(q), transparent: true, depthWrite: false, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.y = low - 2; S.add(pl);
       // light
-      const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), far = big ? (this.o.still ? 420 : 980) : Math.max(M.w, M.d) * .62, sc = big ? [120, 280] : [0, 0]; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far, near: 100, far: 7000 }); const ms = Math.min(this.R.capabilities.maxTextureSize, small ? 4096 : 8192); sun.shadow.mapSize.set(ms, ms); sun.shadow.normalBias = 1; sun.shadow.bias = -.0004; sun.shadow.radius = 4; S.add(hemi, sun, sun.target);
+      const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), far = big ? (this.o.still ? 420 : 980) : Math.max(M.w, M.d) * .62, sc = big ? [120, 280] : [0, 0]; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -far, right: far, top: far, bottom: -far, near: 100, far: 7000 }); const ms = Math.min(this.R.capabilities.maxTextureSize, small ? 2048 : 8192); sun.shadow.mapSize.set(ms, ms); sun.shadow.normalBias = 1; sun.shadow.bias = -.0004; sun.shadow.radius = 4; S.add(hemi, sun, sun.target);
       const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, fog: false }), 900), ghost = new THREE.InstancedMesh(dots.geometry, new THREE.MeshBasicMaterial({ color: "#1b1d22", transparent: true, opacity: .28, depthTest: false, fog: false }), 400); dots.frustumCulled = ghost.frustumCulled = false; dots.count = ghost.count = 0; dots.renderOrder = 2; ghost.renderOrder = 3; S.add(dots, ghost);
-      this.S[key] = { S, M, high, uni, hit, land, hemi, sun, sc, sideM, trees, xt, dots, ghost, way: null, ring: null, far, life: around && this.alive(S, M, high, around), around, lamps }; this.dress(this.S[key]); this.sunAt(this.S[key], sc);
-      if (this.want === key) { this.use(key); this.look(true); this.R.compile(S, this.cam); }
+      const life = around && await this.alive(S, M, high, around); await rest();
+      this.S[key] = { S, M, high, uni, hit, land, hemi, sun, sc, sideM, trees, xt, dots, ghost, way: null, ring: null, far, life, around, lamps }; this.dress(this.S[key]); this.sunAt(this.S[key], sc);
+      if (this.want === key) { this.use(key); this.look(true); await rest(); this.R.compile(S, this.cam); }
     }
     // The season: what it turns on (seasons.js), and whether petals and leaves may be in the air
     wear(season, falls = false) {
@@ -136,9 +143,9 @@ const MAP3D = (() => {
       return { step: (E) => { caps.visible = E.gsnow.value > .5 && !E.season.bare; capM.opacity = 1; } };
     }
     // Everything that moves by itself: trams, trains, buses and funiculars (js/map/vehicles.js), people (js/map/people.js), boats, birds, snow.
-    alive(S, M, high, around) {
+    async alive(S, M, high, around) {
       const L = M.life || {}, small = this.o.small, mx = new THREE.Matrix4(), qt = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), glow = [];
-      const vehicles = new Vehicles(S, M, high, around), people = new People(S, M, high, around, small ? 60 : 120);
+      const vehicles = new Vehicles(S, M, high, around, await inPieces(makeTraffic(M, high, around), this.o.wait)); await this.breather(); const people = new People(S, M, high, around, small ? 60 : 120); await this.breather();
       const flock = (geom, n) => { const m = many(S, geom, n, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); glow.push(m.material); return m; };
       const put = (m, i, x, y, h, rot, s, pitch = 0) => { qt.setFromEuler(new THREE.Euler(0, rot, pitch, "YXZ")); mx.compose(ps.set(x, h, -y), qt, sc.set(s, s, s)); m.setMatrixAt(i, mx); };
       const rain = new Rain(S, small ? 500 : 1000); glow.push(...vehicles.materials, ...people.materials || []); const station = new Station(S, M, high, around), shelters = new Shelters(S, M, high, around, vehicles.traffic.routes);
@@ -164,7 +171,9 @@ const MAP3D = (() => {
     get litFrom() { const { azimuth, elevation } = this.air.from; return `${Math.round(azimuth)} ${Math.round(elevation)}`; } // a degree makes no difference
     // sun: from sun.js; weather: a key of WEATHER in atmosphere.js, or null; at once or gently
     sky(sun, weather, now) { this.air.set(sun, weather); if (now || this.o.calm) this.air.jump(); this.dirty = true; }
-    use(key) { this.q = this.S[key]; this.key = key; this.R.shadowMap.needsUpdate = true; this.dirty = true; }
+    use(key) { this.dirty = true; if (this.q === this.S[key]) return; this.q = this.S[key]; this.key = key; this.R.shadowMap.needsUpdate = true; }
+    // At rest (the guided tour) nothing moves by itself: it is only drawn again when the view or a color changes, or he walks
+    still(on) { if (this.rest === on) return; this.rest = on; if (this.w) this.size(this.w, this.h, this.shift); this.dirty = true; }
     free(key) { const q = this.S[key]; if (!q || q === this.q) return; q.S.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); q.sun.shadow.map?.dispose(); q.lamps?.pools.dispose(); delete this.S[key]; }
     // tint: {code: [colour by day, colour when lit]}. Anything left out turns white again.
     tint(t, now) { for (const k in this.q.uni) { const v = t[k]; for (const u of this.q.uni[k]) { if (!v && u.by && u.by !== k && t[u.by]) continue; u.by = v ? k : u.by; u.goal = v ? { d: new THREE.Color(v[0]), n: new THREE.Color(v[0]).multiplyScalar(.75), l: new THREE.Color(v[1]), s: v[3] ?? .85, g: v[3] ? 1.1 : 1.9, e: v[3] ? .05 : .3, f: v[2] == null ? 1 : Math.max(.1, v[2]), q: v[2] == null ? 0 : 1 } : { d: new THREE.Color(C.rest), n: new THREE.Color(C.rest2), l: new THREE.Color("#ffcf94"), s: LIT.s, g: LIT.g, e: 0, f: 1, q: 0 }; } } this.paintStep(now ? 1 : .0001); this.dirty = true; }
@@ -187,7 +196,12 @@ const MAP3D = (() => {
     }
     fly(o, now) { Object.assign(this.g, o); this.clamp(); if (now || this.o.calm) Object.assign(this.c, this.g); this.dirty = true; }
     clamp() { const M = this.q.M, g = this.g; g.x = Math.max(-M.w / 2 + 120, Math.min(M.w / 2 - 120, g.x)); g.y = Math.max(-M.d / 2 + 120, Math.min(M.d / 2 - 120, g.y)); g.d = Math.max(260, Math.min(this.o.still ? 9e3 : 4200, g.d)); g.tilt = Math.max(20, Math.min(78, g.tilt)); }
-    size(w, h, shift = [0, 0]) { this.w = w; this.h = h; this.shift = shift; this.R.setSize(w, h, false); this.cam.aspect = w / h; if (shift[0] || shift[1]) this.cam.setViewOffset(w, h, -shift[0], -shift[1], w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.dirty = true; }
+    // Its canvas is only made anew when it has another size. o.ratio: pixels per point, for pictures (scripts/render_tour.mjs). On phones, and in the tour, it has fewer pixels
+    size(w, h, shift = [0, 0]) {
+      const ratio = this.o.ratio || Math.min(devicePixelRatio, this.o.small || this.rest ? 1.5 : 2);
+      if (w !== this.w || h !== this.h || ratio !== this.ratio) { this.ratio = ratio; this.R.setDrawingBufferSize(w, h, ratio); }
+      this.w = w; this.h = h; this.shift = shift; this.cam.aspect = w / h; if (shift[0] || shift[1]) this.cam.setViewOffset(w, h, -shift[0], -shift[1], w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.dirty = true;
+    }
     look() { const c = this.c, a = c.az * RAD, t = c.tilt * RAD, z = this.q.high(c.x, c.y) + 10; this.cam.position.set(c.x - Math.sin(a) * Math.cos(t) * c.d, z + Math.sin(t) * c.d, -c.y + Math.cos(a) * Math.cos(t) * c.d); this.cam.lookAt(c.x, z, -c.y); this.cam.updateMatrixWorld(); }
     ground(px, py) { this.ray.setFromCamera({ x: px / this.w * 2 - 1, y: 1 - py / this.h * 2 }, this.cam); const r = this.ray.ray, z = this.q.high(this.c.x, this.c.y) + 10, t = (z - r.origin.y) / r.direction.y; return t > 0 && t < 2e4 ? [r.origin.x + r.direction.x * t, -(r.origin.z + r.direction.z * t)] : null; }
     pan(x0, y0, x1, y1) { const a = this.ground(x0, y0), b = this.ground(x1, y1); if (!a || !b) return; const l = Math.hypot(a[0] - b[0], a[1] - b[1]), k = Math.min(1, this.c.d * .5 / (l || 1)); this.fly({ x: this.c.x + (a[0] - b[0]) * k, y: this.c.y + (a[1] - b[1]) * k }); this.c.x = this.g.x; this.c.y = this.g.y; this.look(); }
@@ -202,10 +216,10 @@ const MAP3D = (() => {
       const daz = ((g.az - c.az + 540) % 360) - 180; if (Math.abs(g.x - c.x) + Math.abs(g.y - c.y) > .2 || Math.abs(g.d - c.d) > .4 || Math.abs(daz) > .03 || Math.abs(g.tilt - c.tilt) > .03) { c.x = ease(c.x, g.x, k); c.y = ease(c.y, g.y, k); c.d = Math.exp(ease(Math.log(c.d), Math.log(g.d), k)); c.az += daz * k; c.tilt = ease(c.tilt, g.tilt, k); busy = true; }
       if (Math.abs(this.lights - this.L.value) > .002) { this.L.value = ease(this.L.value, this.lights, 1 - Math.exp(-dt * 5)); busy = true; } else this.L.value = this.lights;
       if (Math.abs(this.night - this.N.value) > .002) { this.N.value = ease(this.N.value, this.night, 1 - Math.exp(-dt * 7)); busy = true; } else this.N.value = this.night;
-      if (this.paintStep(1 - Math.exp(-dt * 7))) busy = true; if (Math.abs(this.snowy - this.snow.value) > .002) { this.snow.value = this.snowy > this.snow.value ? Math.min(this.snowy, this.snow.value + dt / 4) : Math.max(this.snowy, this.snow.value - dt / 1.5); busy = true; } if (this.air.step(dt)) busy = true; if (q.life && !this.o.calm) { q.life.step(dt, this); busy = true; } else if (q.life && (this.dirty || busy)) q.life.step(0, this);
+      if (this.paintStep(1 - Math.exp(-dt * 7))) busy = true; if (Math.abs(this.snowy - this.snow.value) > .002) { this.snow.value = this.snowy > this.snow.value ? Math.min(this.snowy, this.snow.value + dt / 4) : Math.max(this.snowy, this.snow.value - dt / 1.5); busy = true; } if (this.air.step(dt)) busy = true; if (q.life && !this.o.calm && !this.rest) { q.life.step(dt, this); busy = true; } else if (q.life && (this.dirty || busy)) q.life.step(0, this);
       for (const L of Object.values(q.uni)) for (const u of L) if (u.t > 0) { u.t = Math.max(0, u.t - dt * 1.7); u.uHop.value = Math.sin(u.t * Math.PI) * 9 * u.t; busy = true; }
       const w = q.way, F = this.follow; if (w && w.w < 1) { if (F) { F.t += dt; const u = Math.max(0, F.t - .9) / F.dur; w.w = Math.min(1, u); const d = w.w * w.n, [x, y] = this.along(d + 12), a = this.along(d - 25), b = this.along(d + 70), h = Math.atan2(b[0] - a[0], b[1] - a[1]) / RAD; this.fly({ x, y, d: 330, az: h, tilt: 31 }); if (w.w >= 1) { this.follow = null; F.done?.(); } } else if (w.t >= 1) w.w = Math.min(1, w.w + dt / Math.max(2.5, Math.min(6, w.n / 110))); busy = true; }
-      if (q.way && !this.o.calm) busy = true; if (!busy && !this.dirty) return false;
+      if (q.way && !this.o.calm && !this.rest) busy = true; if (!busy && !this.dirty) return false;
       const n = this.N.value, mix = (o, a, b) => o.set(a).lerp(this.tc ??= new THREE.Color(), 0).lerp(this.tc.set(b), n); mix(q.S.background, this.o.bg || C.sky, C.nsky); if (!this.o.bg) this.air.behind(q.S.background, n); q.S.fog.color.copy(q.S.background); this.air.fog(q.S.fog, c.d, this.o.still === "plate" ? 99 : 1); if (q.lit !== this.litFrom) this.sunAt(q, q.sc);
       this.air.light(q, n); mix(q.sideM.color, C.side, "#1d2026"); q.trees.step(n, this.snow.value); this.T.value = this.clock; q.xt?.step(this); q.lamps?.step(this.L.value);
       this.look(); this.drawDots(dt); this.R.render(q.S, this.cam); this.dirty = false; return true;

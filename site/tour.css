@@ -1,4 +1,5 @@
-/* The guided tour (tour.js), loaded with it. A transparent dialog over the whole window: .t-world has the frame, the figure and
+/* Whatever moves here only changes transform, translate or opacity, or is drawn on a canvas: so nothing has to be laid out or painted again.
+   The guided tour (tour.js), loaded with it. A transparent dialog over the whole window: .t-world has the frame, the figure and
    the effects, .t-hud the text box and the cards. The page below stays the real one. */
 
 .tour {
@@ -19,15 +20,17 @@
   --t-wait: color-mix(in srgb, var(--t-go) 38%, var(--surface));
   --t-shadow: 0 24px 60px rgba(0, 0, 0, .45);
 
-  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden;
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; overflow: clip; /* clip: Safari would scroll the dialog to the button that is still coming in */
   border: 0; outline: 0; background: none; color: var(--text); font: 600 16px/1.4 var(--font);
-  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; view-transition-name: tour;
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none;
 }
-:root[data-mode=dark] .tour {
+:root[data-mode=dark] .tour:not([data-mode]), .tour[data-mode=dark] {
   --t-seg: color-mix(in srgb, var(--border) 88%, var(--text));
   --t-btn: var(--track);
   --t-wait: #2f6448;
 }
+/* With Animations off style.css gives everything a transition of no length: measured in the same moment, an element would still be where it was */
+:where(.tour) * { transition-property: none; }
 .tour::backdrop { background: none; animation: none; }
 .tour button { font: inherit; font-weight: 800; color: inherit; text-align: center; border: 0; cursor: pointer; }
 .tour:not(.t-keys) :focus-visible { outline: none; }
@@ -36,37 +39,45 @@
 /* ---- the frame, the figure and the effects ---- */
 .t-world, .t-world > * { position: absolute; left: 0; top: 0; }
 .t-world { inset: 0; isolation: isolate; }
-.t-dim, .t-flash, .t-dot, .t-rip, .t-ptr, .t-mate, .t-fx { pointer-events: none; }
+.t-veil, .t-dim, .t-flash, .t-dot, .t-rip, .t-ptr, .t-mate, .t-fx { pointer-events: none; }
+.t-world > .t-veil { z-index: 3; width: 100%; height: 100%; background: var(--t-dim); opacity: 0; will-change: opacity; } /* between two pages */
 .t-world > .t-mate { z-index: 1; visibility: hidden; width: 100%; height: 100%; }
-.t-world > .t-dim { z-index: 4; overflow: visible; }
-.t-shade { fill: var(--t-dim); }
-.t-ring { fill: none; stroke: var(--accent); stroke-width: 3; }
-.t-way { fill: var(--text); }
-.t-world > .t-flash { z-index: 5; background: var(--accent); opacity: 0; }
+.t-world > .t-dim { z-index: 4; }
+.t-world > .t-flash { z-index: 5; background: var(--accent); opacity: 0; will-change: opacity; }
 .t-hit { position: absolute; padding: 0; border-radius: 20px; background: none; }
 .t-world > .t-dot { z-index: 6; width: 48px; height: 48px; margin: -24px 0 0 -24px; opacity: 0; }
 .t-dot i { position: absolute; inset: 0; border: 3px solid var(--t-white); border-radius: 50%; background: color-mix(in srgb, var(--accent) 28%, transparent); box-shadow: 0 0 0 2px rgba(4, 7, 6, .5), 0 4px 18px rgba(0, 0, 0, .5); }
 .t-dot.idle i { animation: t-idle 1.1s ease-in-out infinite; }
 @keyframes t-idle { 50% { transform: scale(1.18); } }
-.t-world > .t-rip { z-index: 6; width: 170px; height: 170px; margin: -85px 0 0 -85px; border: 6px solid var(--t-white); border-radius: 50%; box-shadow: 0 0 0 5px var(--accent), inset 0 0 0 5px var(--accent); opacity: 0; }
+.t-world > .t-rip { z-index: 6; width: 170px; height: 170px; margin: -85px 0 0 -85px; border: 6px solid var(--t-white); border-radius: 50%; box-shadow: 0 0 0 5px var(--accent), inset 0 0 0 5px var(--accent); opacity: 0; will-change: transform, opacity; }
 .t-phone .t-world > .t-rip { width: 120px; height: 120px; margin: -60px 0 0 -60px; border-width: 5px; }
 .t-ptr { position: absolute; left: 0; top: 0; opacity: 0; transform-origin: 0 0; will-change: transform; }
 .t-world > .t-ptr { z-index: 8; }
-.t-fig { --fo: var(--text); width: 50px; height: 74px; margin: -67px 0 0 -25px; }
-.t-phone .t-fig { width: 38px; height: 56px; margin: -51px 0 0 -19px; }
-.t-fig svg { display: block; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); }
+/* twice as big, at half the size: his parts stay sharp when he grows. His feet are at 0, 0 */
+.t-fig { --fo: var(--text); position: absolute; left: -50px; top: -134px; width: 100px; height: 148px; scale: .5; transform-origin: 50px 134px; }
+.t-phone .t-fig { left: -38px; top: -102px; width: 76px; height: 112px; transform-origin: 38px 102px; }
+.t-fig > *, .t-fig svg { position: absolute; will-change: transform; }
+.t-fig .sh { left: 15.8%; top: 83.9%; width: 68.4%; height: 14.3%; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+.t-fig .bd { inset: 0; transform-origin: 50% 91.07%; }
+.t-fig .bd svg { left: 0; top: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .4)); }
+/* an arm turns around its shoulder: 13.5 (or 24.5), 28 in the drawing of 38 x 56 */
+.t-fig .bd .arm { left: 22.37%; top: 41.07%; width: 26.32%; height: 42.86%; filter: none; transform-origin: 50% 20.83%; opacity: 0; }
+.t-fig .bd .arm + .arm { left: 51.32%; }
 .t-mate .t-fig { animation: t-bob 2.4s ease-in-out infinite; }
 .t-mate.busy .t-fig { animation: none; }
-@keyframes t-bob { 50% { transform: translateY(-4px); } }
-.t-world > .t-fx { z-index: 10; overflow: visible; }
-.t-over { position: absolute; inset: 0; background: var(--t-dim); opacity: 0; pointer-events: none; }
+@keyframes t-bob { 50% { translate: 0 -4px; } }
+.t-world > .t-fx { z-index: 10; }
+.t-spark { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.t-over { position: absolute; inset: 0; background: var(--t-dim); opacity: 0; pointer-events: none; will-change: opacity; }
 .t-party { position: absolute; inset: 0; pointer-events: none; }
 .t-party .t-fig { --fo: var(--t-white); }
-.t-party .t-con { position: absolute; inset: 0; overflow: visible; }
+.t-party .t-con { position: absolute; inset: 0; }
 
 /* ---- the text box ---- */
-.t-card { position: absolute; overflow: hidden; border: 1px solid var(--border); background: var(--surface); color: var(--text); box-shadow: var(--t-shadow); touch-action: pan-y; cursor: grab; }
-.t-in { display: flex; flex-direction: column; gap: 12px; padding: 22px; }
+.t-card { position: absolute; color: var(--text); touch-action: pan-y; cursor: grab; will-change: transform, opacity; }
+.t-bg { position: absolute; inset: 0; border: solid var(--border); border-width: var(--t-line, 1px); border-radius: inherit; background: var(--surface); box-shadow: var(--t-shadow); transform-origin: 50% 100%; will-change: transform; }
+.t-card.fl .t-bg { transform-origin: 50% 0; }
+.t-in { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 22px; }
 .t-phone .t-in { gap: 9px; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); }
 .t-phone .t-card.fl .t-in { padding: 14px 16px 12px; }
 .t-bars { display: flex; gap: 4px; }
@@ -86,25 +97,30 @@
 .tour .t-row .t-no { padding: 0 8px; background: none; color: var(--t-soft); }
 /* done: green with white text. Still moving: grey, and it fills up with green */
 .tour .t-go { background: var(--t-go); color: var(--t-on-go); }
-.t-row .t-go { position: relative; overflow: hidden; transition: background .25s, color .25s; }
+.tour .t-row .t-go { position: relative; overflow: hidden; background: var(--t-btn); }
 .t-row .t-go b { position: relative; font-weight: inherit; }
-.t-row .t-go::before { content: ""; position: absolute; inset: 0; background: var(--t-wait); opacity: 0; transform: scaleX(var(--pr, 0)); transform-origin: 0 0; }
-.tour.busy .t-row .t-go { background: var(--t-btn); color: var(--t-body); }
-.tour.busy .t-row .t-go::before { opacity: 1; }
+.t-pr, .t-on { position: absolute; inset: 0; }
+.t-pr { background: var(--t-wait); opacity: 0; transform: scaleX(0); transform-origin: 0 0; }
+.t-on { background: var(--t-go); transition: opacity .25s; }
+.tour.busy .t-row .t-go { color: var(--t-body); }
+.busy .t-pr { opacity: 1; }
+.busy .t-on { opacity: 0; }
 .t-wig { animation: t-wig .5s ease-in-out 2; }
 @keyframes t-wig { 25% { transform: rotate(-4deg) scale(1.07); } 75% { transform: rotate(4deg) scale(1.07); } }
 
 /* step 4: one tap, two taps */
 .t-taps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.t-tp { --k: var(--accent); --kb: var(--selected); --kt: var(--on-selected); position: relative; display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; overflow: hidden; border: 2px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--surface-2) 50%, var(--surface)); transition: background .25s, border-color .25s; }
+.t-tp { --k: var(--accent); --kb: var(--selected); --kt: var(--on-selected); position: relative; display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; overflow: hidden; border: 2px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--surface-2) 50%, var(--surface)); }
+.t-tp::before { content: ""; position: absolute; inset: -2px; border: 2px solid var(--k); border-radius: 14px; background: var(--kb); opacity: 0; transition: opacity .25s; }
+.t-tp > * { position: relative; }
 .t-tp.no2 { --k: var(--danger); --kb: var(--danger-bg); --kt: color-mix(in srgb, var(--danger) 82%, var(--text)); }
-.t-tp svg { grid-row: 1 / 3; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--track); color: var(--text-muted); transition: background .25s, color .25s; }
+.t-tp svg { grid-row: 1 / 3; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--track); color: var(--text-muted); }
 .t-tp small { color: var(--t-soft); font-size: 13px; font-weight: 700; line-height: 1.25; }
 .t-tp b { color: var(--t-body); font-size: 16px; font-weight: 900; line-height: 1.25; }
 .t-phone .t-tp { column-gap: 8px; padding: 6px 9px; }
 .t-phone .t-tp b { font-size: 15px; }
-.t-tp u { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: var(--k); transform: scaleX(0); transform-origin: 0 0; }
-.t-tp.on { border-color: var(--k); background: var(--kb); }
+.tour .t-tp u { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: var(--k); transform: scaleX(0); transform-origin: 0 0; }
+.t-tp.on::before { opacity: 1; }
 .t-tp.on svg { background: var(--k); color: var(--surface); }
 .t-tp.on b { color: var(--kt); }
 
@@ -127,18 +143,37 @@
   .t-modal > svg, .t-modal ul { display: none; }
   .tour .t-modal h2 { margin-top: 0; }
 }
+/* started before its pictures are there: it goes on as soon as they are */
+.t-loads .t-modal :is(.t-go, .t-full) { opacity: .6; cursor: progress; }
 .t-lens { fill: none; stroke: var(--logo-lens); stroke-linecap: round; }
+
+/* ---- the tour from pictures (js/tour/pictures.js): the pages in .t-pages, the popups in .t-pops ---- */
+.t-world > :is(.t-pages, .t-pops) { width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.t-world > .t-pages { z-index: 0; visibility: hidden; background: var(--bg); }
+.t-world > .t-pops { z-index: 2; }
+.t-page { position: absolute; inset: 0; visibility: hidden; }
+.t-page.on { visibility: visible; }
+.t-long { position: absolute; left: 0; top: 0; will-change: transform; }
+.t-long > img { will-change: transform; } /* so the phone shows them as they are and never paints them again */
+.t-fixed, .t-foot, .t-mark, .t-pop, :is(.t-pages, .t-pops) img { position: absolute; max-width: none; }
+.t-mark { visibility: hidden; }
+.t-foot { background: var(--surface); }
+.t-pop { visibility: hidden; box-shadow: var(--sh2); will-change: transform, translate, opacity; }
+.t-pop.soon { visibility: visible; opacity: .001; } /* painted before it opens */
+.t-pop.on { visibility: visible; opacity: 1; }
+.t-popin { position: absolute; inset: 0; overflow: hidden; background: var(--surface); }
+.t-safe { position: absolute; visibility: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+html.tour-pictures body > :not(.tour) { visibility: hidden; } /* the real page is all covered */
 
 /* ---- the page below while the tour is on: nothing of its own moves or dims, the tour does that ---- */
 html.tour-on :is(.view, .swap h1, .swap > p, .mside, #bsheet, #dmenu, #sheet) { animation: none !important; }
 html.tour-on :is(.hero, .hero *) { transition: none !important; } /* the photo at the top gets smaller on the other pages: at once, so that nothing below it is still on its way */
 html.tour-on :is(#bsheet, #dmenu, #sheet, .mside) { transition: none !important; } /* the tour moves them, and measures them in the same moment */
+html.tour-on :is(.li > .in, .li, .meter i, .me, .mload) { transition: none !important; }
+html.tour-on :is(.chip.onp, .badge, .mtime, .mtop .subs, .glass) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } /* blurred again with each picture while the page scrolls */
 html.tour-on #bsback { background: none !important; }
 html.tour-on #sheet::backdrop { background: none !important; }
 html.tour-on .toast { display: none; }
+html.tour-shows .addstrip { display: none !important; } /* "Add the app to your phone" waits; the banner on Home isn't drawn either */
+html.tour-shows body { --addstrip: 0px !important; }
 html.tour-mate #pins .me { visibility: hidden; }
-/* from one page to the next: the new one comes in over the old one, the tour itself goes on on top */
-html.tour-slide::view-transition { pointer-events: none; }
-html.tour-slide::view-transition-old(root), html.tour-slide::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-html.tour-slide::view-transition-old(tour) { display: none; }
-html.tour-slide::view-transition-new(tour), html.tour-slide::view-transition-group(tour), html.tour-slide::view-transition-old(tour-pop) { animation: none; mix-blend-mode: normal; }

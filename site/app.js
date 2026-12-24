@@ -2,7 +2,7 @@
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
 import { esc, ic, iso, BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, openingOn, hoursMayDiffer, HOLIDAY_NOTE, minutesLeft, closingText, tooLate } from "./logic.js";
-import { nowMs, nowDate } from "./clock.js";
+import { nowMs, nowDate, realMs, showMoment } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
@@ -17,14 +17,15 @@ import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 import { startBuddy } from "./buddy.js";
 import { keepFocus, moveInMenu, stayInside, trace } from "./focus.js";
-import { asItWas, loadAhead, openWay, photosIn, smaller, startPhotos } from "./photos.js";
+import { asItWas, fetchPhotos, loadAhead, openWay, photosIn, smaller, startPhotos, thrifty } from "./photos.js";
 
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
-// store.trial: what is set while the tour shows how things work. It is never kept, and gone when the tour ends
+// store.trial: what is set while the tour shows how things work. It is never kept, and gone when the tour ends. Meanwhile the pages
+// are as a new visitor sees them: only the look and Animations stay as they were set
 const store = {
   trial: null,
-  get(k, d) { if (store.trial?.has(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  get(k, d) { if (store.trial && !["theme", "still"].includes(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { if (store.trial) { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
 };
 const $ = (q, el = document) => el.querySelector(q);
@@ -137,15 +138,20 @@ const weekData = (days) => {
     m.out = days.map((date) => plan.isOut(m.id, date));
   }
 };
+// Where the data comes from: the site's files, or what the guided tour shows (js/tour/content.js)
+const SITE_FILES = { json: getJSON, text: (p) => fetch(p, { cache: "no-cache" }).then((x) => (x.ok ? x.text() : "")) };
+let files = SITE_FILES, loads = 0, dropped = false;
+// False if something else was loaded in the meantime (the tour's content): then this answer is dropped
 async function load() {
   followClock();
-  const opt = (p, d) => getJSON(p).catch(() => d), text = (p) => fetch(p, { cache: "no-cache" }).then((x) => (x.ok ? x.text() : "")).catch(() => "");
+  const mine = ++loads, opt = (p, d) => files.json(p).catch(() => d), text = (p) => files.text(p).catch(() => "");
   const [spaces, avail, uzh, fc, run, extra, rooms, menus, trucks, health, weather, closures, examHours] = await Promise.all([
     opt("data/spaces.json", { data: [] }), opt("data/availability.json", { data: [] }), opt("data/uzh_spaces.json", { spaces: [] }),
     opt("data/forecast.json", { spaces: {} }), opt("data/status.json", null), opt("data/eth_extra.json", null),
     opt("data/rooms.json", { rooms: [] }), opt("data/menus.json", null), opt("data/foodtrucks.json", null), opt("data/health.json", null),
     opt("data/weather.json", null), text("data/closures.txt"), text("data/exam_hours.txt")
   ]);
+  if (mine !== loads) { dropped = true; return false; }
   RAW = { menus, trucks, fc, health, weather, rooms, hist: null, closures: parseClosures(closures), examHours: parseExamHours(examHours) };
   // "The university is closed except HG" says nothing about the mensas in HG: they need a menu or hours of their own (mensa-plan.js)
   RAW.mensaLines = RAW.closures.filter((c) => !(c.auto && c.open));
@@ -211,13 +217,16 @@ async function load() {
   D.mensas.forEach((m, i) => { m.i = i; });
   RAW.MI = MI;
   weekData(days);
-  getJSON("data/menu_history.json").then((h) => {
+  const raw = RAW;
+  files.json("data/menu_history.json").then((h) => {
+    if (raw !== RAW) { dropped = true; return; }
     RAW.hist = h;
     makePlan();
     if (D.days.some((d) => !RAW.menus?.dishes?.some((x) => x.date === d))) { weekData(D.days); index(); if (S.tab) quiet(); }
     showDishWhen();
   }).catch(() => {});
   META.run = run?.at ? new Date(run.at) : null; META.health = health; META.loaded = true;
+  return true;
 }
 // How full a study place is at minute t of a weekday: measured today, live now, otherwise the usual level (forecast).
 const isToday = () => !S.date || S.date === iso(NOWD), isNow = (t) => t === T0() && isToday();
@@ -507,7 +516,7 @@ const HOURT = () => {
   return L;
 };
 const calm = { get matches() { return !!S.still; } }; document.documentElement.classList.toggle("still", !!S.still);
-const scrolling = () => (calm.matches ? "auto" : "smooth");
+const scrolling = () => (calm.matches || store.trial ? "auto" : "smooth"); // in the tour at once: it measures where things are
 // Until Animations is set by hand, it follows the device
 motion.addEventListener("change", () => {
   if (store.get("still", null) != null) return;
@@ -525,6 +534,7 @@ const countUp = (e) => {
   requestAnimationFrame(f);
 };
 const watch = (root, still) => {
+  still ||= !!store.trial; // in the tour nothing fills up or counts up
   photosIn(root); paintClosing(root);
   for (const m of $$(".meter", root)) still ? m.classList.add("in") : seen.observe(m);
   if (!still) $$("[data-n]:not(.stars)", root).forEach((e) => seen.observe(e));
@@ -672,7 +682,7 @@ V.home = () => {
   const nearest = [...new Set(free.map((r) => r.b))].sort((a, b) => dist(a) - dist(b))[0],
     rooms = free.filter((r) => r.b === nearest).sort((a, b) => freeTo(b, time, S.day) - freeTo(a, time, S.day)).slice(0, 4),
     eat = plates(S.md, S.meal).slice(0, 4);
-  return `<div class="wrap view">${addBanner}${buddy ? buddy.cards() : ""}<div class="now">${tile("study", "book", "Study places", roomy, live.length, "counted places have room", placesNone() || "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : allShut(roomsClosed(allRooms)) || "Buildings are closing")}${tile("mensa", "fork", "Mensa", mensasOpen, mensasToday.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : mensasNone() || `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
+  return `<div class="wrap view">${store.trial ? "" : addBanner}${pals() ? pals().cards() : ""}<div class="now">${tile("study", "book", "Study places", roomy, live.length, "counted places have room", placesNone() || "No live counts right now")}${tile("rooms", "board", "Classrooms", free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "are free for the next hour" : "are free for an hour", nowD() > 4 ? "Weekend: see Monday’s free rooms" : allShut(roomsClosed(allRooms)) || "Buildings are closing")}${tile("mensa", "fork", "Mensa", mensasOpen, mensasToday.length, S.auto ? "mensas are open now" : "mensas are open", nowD() > 4 ? "Weekend: menus for Monday" : mensasNone() || `No menus for ${S.auto ? "today" : "that day"}`)}</div>${only()}
     ${one ? `<div class="head sec0"><h2>${S.auto ? "Best place right now" : `Best place${when}`}</h2><a class="btn sm" href="#study">All study places</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>${placesNone() || (live.length ? "The counted places close before you get there" : "No live count right now")}</h2><p>${live.length ? "" : META.updated ? `The last count came in at ${hm(minsOf(META.updated))}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${META.updated.toLocaleDateString("en-GB")}`}.` : "The counts couldn’t be loaded."} The places and their usual levels are still there.</p><div class="nyb"><a class="btn main" href="#study">Look at study places</a>${resetBtn()}</div></div>`}
     ${bandHtml()}
     ${eat.length ? `<div class="head sec0"><h2>${S.meal === "dinner" ? "Dinner" : "Lunch"} nearby${D.days[S.md] === todayIso() ? "" : ` on ${DAYNAMES[S.md]}`}</h2><a class="btn sm" href="#mensa">All dishes</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(S.meal === "dinner" ? "Dinner nearby" : "Lunch nearby", mensasNone() ? `${mensasNone()}.` : "No dishes with a photo at this time.")}
@@ -820,12 +830,12 @@ const fseg = (k2, L, v) => `<div class="fseg">${L.map(([x, t]) => `<button type=
 const fchips = (st, f, L) => `<div class="chips">${L.map(([x, t, i]) => tchip(st, x, t, i, tri(f[x]))).join("")}</div>`;
 // Next to the title: Save as profile once a filter is set, Delete profile while a saved one is on. Up here nothing below moves
 const fspot = (k) => {
-  const now = filtersOf(k), on = profileOn(k, now);
+  const now = filtersOf(k), on = store.trial ? null : profileOn(k, now);
   if (on && !lacksAllergens(now, on.filters)) return `<button type="button" class="chip del" data-act="profdel" data-v="${esc(on.name)}" data-k="profspot">${ic("trash")}Delete profile</button>`;
   return Object.keys(now).length ? `<button type="button" class="chip new" data-act="profnew" data-k="profspot">${ic("plus")}Save as profile</button>` : "";
 };
 const fprofs = (k) => {
-  const L = profiles(k), on = profileOn(k, filtersOf(k))?.name; if (!L.length) return "";
+  const L = store.trial ? [] : profiles(k), on = profileOn(k, filtersOf(k))?.name; if (!L.length) return "";
   return fsec("PROFILES", `<div class="chips prof">${L.map((p, i) => `<button type="button" class="chip" data-act="prof" data-v="${i}" data-k="prof:${i}" aria-pressed="${p.name === on}">${esc(p.name)}</button>`).join("")}</div>`);
 };
 const ffoot = (k) => {
@@ -876,7 +886,7 @@ document.addEventListener("keydown", (e) => {
 
 V.study = () => {
   const base = studyBase();
-  return `<div class="wrap view">${ctlHead("study", examOn() ? wknote(`Exam session${sortOf("study") === EXAMSORT ? ": quiet places first" : ""}`) : "")}${only()}${buddy ? buddy.cards() : ""}<div id="res">${R.study()}</div></div>`;
+  return `<div class="wrap view">${ctlHead("study", examOn() ? wknote(`Exam session${sortOf("study") === EXAMSORT ? ": quiet places first" : ""}`) : "")}${only()}${pals() ? pals().cards() : ""}<div id="res">${R.study()}</div></div>`;
 };
 
 /* ---- Classrooms ---- */
@@ -1656,11 +1666,9 @@ const fit = (L) => {
 // The view on one spot, for a food truck
 const closeTo = (pos) => { const [x, y] = edgeAt(...pos); return { x, y, d: 800, az: 20, tilt: 46 }; };
 let cardH = 92;
-const sizeMap = () => {
-  const el = $("#gl");
+const sizeMap = (el = $("#gl")) => {
   if (!el || !E3) return;
-  const s = smallMap();
-  E3.size(el.clientWidth, el.clientHeight, s ? [0, Math.round((170 - 206 - cardH) / 2)] : [el.clientWidth > 900 ? 195 : 0, -24]);
+  E3.size(el.clientWidth, el.clientHeight, smallMap() ? [0, Math.round((170 - 206 - cardH) / 2)] : [el.clientWidth > 900 ? 195 : 0, -24]);
 };
 const paintMap = (fresh) => {
   const t = {};
@@ -1683,7 +1691,7 @@ const drawPins = () => {
   truckPins = S.mapk === "mensa" ? trucks.pinsHtml(S.mapc) : "";
   el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotName(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + truckPins + (door3
     ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>5 min walk</span></div><div class="rl" data-r="615"><span>10 min walk</span></div>`
-    : "") + (buddy ? buddy.pins(S.mapc) : "");
+    : "") + (pals()?.pins(S.mapc) || "");
   $$(".meter", el).forEach((m) => m.classList.add("in"));
   wide3 = null;
   placePins();
@@ -1691,6 +1699,19 @@ const drawPins = () => {
 let wide3 = null, door3 = null;
 // where a label may go when its own spot is taken: a little up or sideways first, then further
 const NUDGE = [[0, 0], [0, -16], [-.3, 0], [.3, 0], [-.3, -16], [.3, -16], [0, -32], [-.6, 0], [.6, 0], [-.6, -32], [.6, -32], [0, -56]];
+// The figure of yourself: at your building, or on its way. Gives where it stands on the screen
+const placeMe = (el = $("#pins")) => {
+  const me = el && $(".me", el); if (!me || !door3) return null;
+  const walker = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(walker ? walker.at : door3));
+  if (walker) {
+    me.classList.toggle("go", walker.k < 1);
+    me.classList.toggle("there", walker.k >= 1);
+    const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * walker.k))} min`, label = $("b", me);
+    if (label.textContent !== v) label.textContent = v;
+  } else me.className = "me";
+  me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  return { me, x, y };
+};
 const placePins = () => {
   const el = $("#pins");
   if (!el || !E3?.q) return;
@@ -1701,16 +1722,9 @@ const placePins = () => {
   if (wx?.offsetWidth) used.push([wx.offsetLeft - 4, -99, wx.offsetLeft + wx.offsetWidth + 24, wx.offsetTop + wx.offsetHeight]); // labels keep clear of the weather box, and don't move up behind the header
   const ob = $(".outbtn");
   if (ob?.offsetWidth) used.push([ob.offsetLeft - 4, ob.offsetTop - 4, ob.offsetLeft + ob.offsetWidth + 24, ob.offsetTop + ob.offsetHeight + 4]);
-  const me = $(".me", el);
-  if (me && door3) {
-    const walker = S.mapb && D.b[S.at]?.c === S.mapc ? E3.walker() : null, [x, y] = E3.point(...(walker ? walker.at : door3));
-    if (walker) {
-      me.classList.toggle("go", walker.k < 1);
-      me.classList.toggle("there", walker.k >= 1);
-      const n = walk(S.at, S.mapb), v = `${Math.max(1, Math.round(n * walker.k))} min`, label = $("b", me);
-      if (label.textContent !== v) label.textContent = v;
-    } else me.className = "me";
-    me.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  const mine = placeMe(el);
+  if (mine) {
+    const { me, x, y } = mine;
     for (const r of $$(".rl", el)) {
       const q = E3.point(door3[0] + +r.dataset.r * .707, door3[1] - +r.dataset.r * .707);
       r.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;
@@ -1718,7 +1732,7 @@ const placePins = () => {
     // the live marker comes first: no label may cover it
     if (x > -40 && y > -60 && x < innerWidth + 40 && y < innerHeight + 60) used.push([x - 22, y - (me.classList.contains("go") ? 96 : 62), x + 22, y + 4]);
   }
-  if (buddy) buddy.placePins(el, spotAt, used);
+  pals()?.placePins(el, spotAt, used);
   const spotOn = (p) => (p.dataset.spot ? spotAt(...p.dataset.spot.split(",").map(Number)) : E3.at(p.dataset.pin));
   const placed = pins.map((p) => [p, spotOn(p)]).sort((a, b) => b[0].classList.contains("on") - a[0].classList.contains("on") || a[0].classList.contains("off") - b[0].classList.contains("off") || a[0].classList.contains("n") - b[0].classList.contains("n"));
   const over = (B, q) => B.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]), lines = [];
@@ -1746,27 +1760,35 @@ const placePins = () => {
   }
   outLayer?.draw($("#gl"), used);
 };
+// Phones with 120 pictures a second: 60 are enough for the map, and half the work. Says whether one is due
+const sixty = () => {
+  let next = 0;
+  return (t) => { if (!smallMap()) return true; if (t < next - 2) return false; next = Math.max(next + 1000 / 60, t); return true; };
+};
 const loop3 = () => {
   cancelAnimationFrame(raf3);
-  let t0 = performance.now();
+  let t0 = performance.now(), walked = false;
+  const due = sixty();
   const f = () => {
     if (S.tab !== "map" || !$("#gl")) return;
     raf3 = requestAnimationFrame(f);
-    const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
+    const t = performance.now(); if (!due(t)) return;
+    const dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
     t0 = t;
-    if (document.hidden || !E3) return;
+    if (document.hidden || !E3 || (smallMap() && (sheet.open || prefs.open))) return; // on a phone these cover it
     const c = { ...E3.c };
     if (E3.step(dt)) {
       const n = E3.c;
-      if (Math.abs(c.x - n.x) + Math.abs(c.y - n.y) + Math.abs(c.d - n.d) + Math.abs(c.az - n.az) + Math.abs(c.tilt - n.tilt) > .02 || force3 || E3.walking) {
+      if (Math.abs(c.x - n.x) + Math.abs(c.y - n.y) + Math.abs(c.d - n.d) + Math.abs(c.az - n.az) + Math.abs(c.tilt - n.tilt) > .02 || force3 || (E3.walking && !store.trial)) {
         placePins();
         force3 = 0;
-      }
+      } else if (E3.walking || walked) placeMe(); // in the tour the labels stay while he walks
+      walked = E3.walking;
     }
   };
   raf3 = requestAnimationFrame(f);
 };
-let force3 = 0;
+let force3 = 0, mapView = null;
 // home: the whole campus as a 3D model, tinted by how full the study buildings are at the time on the slider
 const bandT0 = () => (WEEKEND() ? 720 : Math.min(1260, Math.max(480, Math.ceil(T0() / 30) * 30)));
 const bandLab = (t) => WEEKEND() ? `Mon, ${hm(t)}` : t === bandT0() ? `Now, ${hm(T0())}` : hm(t);
@@ -1804,29 +1826,33 @@ const bandPaint = (fresh) => {
   E3.tint(tint, fresh); E3.way(); E3.rings(null); light3(t === bandT0() && !WEEKEND(), day, t, null, fresh); };
 const bandLoop = () => {
   cancelAnimationFrame(bandRaf);
-  let t0 = performance.now();
+  let t0 = performance.now(); const due = sixty();
   const f = () => {
     const box = $("#band3");
     if (S.tab !== "home" || !box || !cv3 || cv3.parentNode !== box) return;
     bandRaf = requestAnimationFrame(f);
-    const t = performance.now(), dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
+    const t = performance.now(); if (!due(t)) return;
+    const dt = Math.max(0, Math.min(.05, (t - t0) / 1000));
     t0 = t;
     if (!document.hidden && E3 && bandShown) E3.step(dt);
   };
   bandRaf = requestAnimationFrame(f);
 };
 const bandSize = () => { const box = $("#band3"); if (box && E3 && cv3?.parentNode === box) { E3.size(box.clientWidth, box.clientHeight, [0, 0]); E3.dirty = true; } };
+// One canvas for the map and the start page: the 3D model stays on it
+const newMap = () => {
+  if (E3) return;
+  cv3 = document.createElement("canvas");
+  cv3.setAttribute("tabindex", "0");
+  cv3.setAttribute("role", "img");
+  cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.");
+  E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3(), rest: !!store.trial });
+};
 const bandStart = async () => {
   const box = $("#band3"); if (!box || box.dataset.on) return; box.dataset.on = "1";
   try {
     await loadMap3("zentrum"); if (S.tab !== "home" || !$("#band3")) return;
-    if (!E3) {
-      cv3 = document.createElement("canvas");
-      cv3.setAttribute("tabindex", "0");
-      cv3.setAttribute("role", "img");
-      cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.");
-      E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3() });
-    }
+    newMap();
     if (smallMap()) Object.keys(E3.S).forEach((k) => k !== "zentrum" && E3.free(k));
     await E3.load("zentrum", window.MODEL.zentrum);
     const b2 = $("#band3");
@@ -1849,7 +1875,7 @@ const bandStart = async () => {
 };
 const bandWatch = () => {
   const box = $("#band3");
-  if (!box) return;
+  if (!box || store.trial) return; // in the tour it would only take time from it
   bandSeen?.disconnect();
   if (!("IntersectionObserver" in window)) { bandStart(); return; }
   bandSeen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { bandSeen.disconnect(); bandStart(); } }, { rootMargin: "300px" });
@@ -1869,13 +1895,7 @@ const startMap = async () => {
   const run = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
   try {
     await Promise.all([loadMap3(key), document.fonts.load("800 20px Nunito")]); if (run !== seq3) return;
-    if (!E3) {
-      cv3 = document.createElement("canvas");
-      cv3.setAttribute("tabindex", "0");
-      cv3.setAttribute("role", "img");
-      cv3.setAttribute("aria-label", "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.");
-      E3 = new window.MAP3D(cv3, { small: smallMap(), calm: calm.matches, season: look3() });
-    }
+    newMap();
     const first = !E3.S[key];
     $("#gl").append(cv3);
     cv3.tabIndex = 0;
@@ -1900,6 +1920,8 @@ const startMap = async () => {
     loop3();
     force3 = 1;
     if (b) { const only = S.showOnly && smallMap(); pick(b, only ? "show" : "open"); }
+    if (mapView) E3.fly(mapView, true); // back from the tour
+    mapView = null;
     if (spot && smallMap() && !mv.classList.contains("sidehid")) ACT.mhide($(".mhide")); // the panel would cover it
     S.showOnly = false;
   } catch (e) { if (run === seq3 && $("#mload")) $("#mload").innerHTML = `<p>The 3D model can’t be shown in this browser. The list still works.</p>`; showOutside(); console.warn(e); }
@@ -1925,6 +1947,7 @@ const showCard = (b) => {
 // Runs fn when the card's fold-out animation is over (or after a second, if there is none)
 const whenOpen = (el, fn) => {
   const fold = $(".in", el); let t = 0;
+  if (getComputedStyle(fold).transitionDuration === "0s") return fn();
   const end = (e) => { if (e && e.propertyName !== "grid-template-rows") return; clearTimeout(t); fold.removeEventListener("transitionend", end); fn(); };
   fold.addEventListener("transitionend", end); t = setTimeout(end, 1000);
 };
@@ -2091,16 +2114,21 @@ document.addEventListener("scroll", (e) => {
 }, true);
 // Your location: the nearest building becomes "I'm at", and on the map the figure stands where you are
 const BLIST = () => [...new Set([...D.spaces, ...D.rooms, ...D.mensas].map((x) => x.b))].filter((b) => D.b[b]);
+const youAre = ({ coords }, quiet) => {
+  S.geo = [coords.latitude, coords.longitude];
+  store.set("geoOk", true);
+  const k = Math.PI / 180,
+    d = (b) => Math.hypot((D.b[b].y - S.geo[0]) * k, (D.b[b].x - S.geo[1]) * k * Math.cos(S.geo[0] * k)) * 6371000,
+    b = BLIST().sort((a, c) => d(a) - d(c))[0];
+  if (b && d(b) < 700) { if (!quiet) toast(`You’re near ${bname(b)}`); moveTo(b, true); }
+  else { const h = store.get("at", "HG") || "HG"; if (S.at !== h && D.b[h]) moveTo(h); else render(); }
+};
+let foundLate = null; // where you are, if that was only known during the tour: it counts afterwards
 const locate = (quiet) => {
   if (!navigator.geolocation) return toast("This browser can’t share your location");
   navigator.geolocation.getCurrentPosition((p) => {
-    S.geo = [p.coords.latitude, p.coords.longitude];
-    store.set("geoOk", true);
-    const k = Math.PI / 180,
-      d = (b) => Math.hypot((D.b[b].y - S.geo[0]) * k, (D.b[b].x - S.geo[1]) * k * Math.cos(S.geo[0] * k)) * 6371000,
-      b = BLIST().sort((a, c) => d(a) - d(c))[0];
-    if (b && d(b) < 700) { if (!quiet) toast(`You’re near ${bname(b)}`); moveTo(b, true); }
-    else { const h = store.get("at", "HG") || "HG"; if (S.at !== h && D.b[h]) moveTo(h); else render(); }
+    if (store.trial) foundLate = () => youAre(p, quiet);
+    else youAre(p, quiet);
   }, () => { if (!quiet) toast("Location not allowed. You can pick your building in “I’m at”."); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 };
 
@@ -2574,7 +2602,7 @@ document.addEventListener("keydown", (e) => {
   const m = $("#dmenu"); if (!m) return;
   if (e.key === "Escape" || e.key === "Tab") closeMenu(); else moveInMenu(m, e);
 });
-const nsaved = () => favs.size + mensa.favDishes();
+const nsaved = () => (store.trial ? 0 : favs.size + mensa.favDishes());
 const badge = () => {
   const b = $("#nsaved"), n = nsaved();
   b.hidden = !n;
@@ -3217,7 +3245,7 @@ document.addEventListener("error", (e) => {
 }, true);
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
-const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
+const quiet = () => { if (paused) { dropped = true; return; } badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
   if (S.tab === "map") return keepFocus(main, mapTime);
   if (["home", "saved", "predict", "lab"].includes(S.tab)) { if (drawn.get(main) !== V[S.tab]()) render(); else if (S.tab === "home") bandPaint(false); }
   else if (S.tab === "study" && !!$(".pgn") !== examOn()) render("-"); // a new day began or ended exam mode
@@ -3227,7 +3255,7 @@ const wknote = (t) => `<span class="wknote">${ic("cal")}<span>${t}</span></span>
 // Old data or offline: a bell with a badge next to Today, the note in its popover
 // TODO(data): a "New version available" item needs a signal from the service worker
 const stale = () => {
-  const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine;
+  const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine && !store.trial;
   const show = (old || off) && !(old && !off && S.staleHid === t);
   bell.hidden = !show;
   if (!show && el.matches(":popover-open")) el.hidePopover();
@@ -3235,7 +3263,7 @@ const stale = () => {
   el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`;
 };
 const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
-const refresh = async () => { await load(); index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
+const refresh = async () => { if (!await load()) return; index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
 for (const net of ["online", "offline"]) addEventListener(net, () => { stale(); legiAgain(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
 
@@ -3246,7 +3274,7 @@ const minute = () => {
   const t = S.t; followClock();
   if (paintClosing() || S.t !== t) { index(); quiet(); }
 };
-const everyMinute = () => { minute(); setTimeout(everyMinute, 60e3 - (nowMs() % 60e3) + 20); };
+const everyMinute = () => { minute(); setTimeout(everyMinute, 60e3 - (realMs() % 60e3) + 20); };
 document.addEventListener("visibilitychange", minute); addEventListener("pageshow", minute);
 
 /* ---- Add the app to your phone (addapp.js) ---- */
@@ -3271,6 +3299,7 @@ Object.assign(ACT, addApp.actions);
 
 /* ---- Study buddy (buddy.js): null while it is switched off, then nothing of it is loaded or shown ---- */
 let buddy = null;
+const pals = () => (store.trial ? null : buddy); // not in the tour
 const buddyUi = {
   S, esc, ic, near, dist, toast,
   data: () => D,
@@ -3316,31 +3345,63 @@ const wantOutside = () => outsideWait ??= import("./js/outdoor/main.js").then((m
 const showOutside = () => { if (outLayer || outsideOn().length) wantOutside().then((layer) => layer?.shown()); };
 
 /* ---- Guided tour: tour.js, loaded when it is needed. When it comes by itself: tour-due.js ---- */
-// What the tour changes to show the pages as a new visitor sees them: no filters, every campus, now
-const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from"];
-const tourBegin = () => {
-  const was = Object.fromEntries(TRIED.map((k) => [k, S[k]]));
-  const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid") };
-  store.trial = new Map([["spaceF", {}], ["mensaHide", {}], ["outside", []]]);
+// What the tour changes to show the pages as a new visitor sees them: no filters, every campus, at the ETH main building
+const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more", "live", "mmore", "mapk", "mapc", "mapb", "prev", "auto", "date", "t", "day", "md", "tday", "from",
+  "at", "geo", "sort", "msort", "mmv", "exam", "pg", "snow", "wx"];
+const NEWCOMER = { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false, mapk: "study", mapc: "Zentrum", mapb: null,
+  at: "HG", geo: null, sort: "near", msort: "near", mmv: "dishes", exam: "auto", pg: 0, snow: null };
+// Its content is always the same (js/tour/content.js): the live data waits meanwhile. Without it the tour shows the live data
+// On an iPhone or iPad (each browser there is Safari inside) the tour runs on pictures of the pages, where it is shown as on a phone
+const isIOS = () => /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const tourPictures = () => { const kind = globalThis.testMode?.tour(); return kind ? kind === "pictures" : isIOS() && smallMap(); };
+// The pages stay as they are under the pictures: nothing of them is updated or drawn meanwhile
+let paused = false;
+// What came while the tour was running: newer data, and where you are
+const catchUp = () => {
+  const late = foundLate; foundLate = null; late?.();
+  if (dropped) { dropped = false; refresh(); }
+};
+const tourPause = () => {
+  tourUndo = ({ to, left } = {}) => {
+    tourUndo = null; store.trial = null; paused = false; favs = new Set(store.get("favs", [])); badge(); E3?.still(false);
+    if (to) { history.replaceState(null, "", `#${to}`); show(to); scrollTo({ top: 0, behavior: "instant" }); }
+    if (left) showWhen(); // the browser's Back drew another page under them
+    catchUp();
+  };
+  store.trial = new Map(); paused = true; loads++; E3?.still(true);
+  return tourUndo;
+};
+let tourUndo = null;
+const tourBegin = async () => {
+  const shows = await (await import("./js/tour/content.js")).tourContent();
+  const was = Object.fromEntries(TRIED.map((k) => [k, S[k]])), live = { D, RAW, meta: { ...META } };
+  const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid"), view: S.tab === "map" && E3?.q ? { ...E3.g } : null };
+  tourUndo = (how) => { tourUndo = null; tourEnd(was, live, page, how); };
+  store.trial = new Map([["showTrucks", !shows]]); favs = new Set(); E3?.still(true);
+  Object.assign(S, NEWCOMER, { wx: !lessMotion() });
+  if (shows) { showMoment(shows.moment); files = shows; RAW = {}; await load(); }
   pickWhen();
-  Object.assign(S, { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false });
-  Object.assign(S, { mapk: "study", mapc: D.b[S.at]?.c || "Zentrum", mapb: null });
   // no dishes for this meal, e.g. late on a Friday: the other one
   const [meal, other] = S.meal === "lunch" ? ["lunch", "dinner"] : ["dinner", "lunch"];
   if (!menu(S.md).length) { S.meal = other; if (!menu(S.md).length) S.meal = meal; }
   index();
-  return (how) => tourEnd(was, page, how);
+  return tourUndo;
 };
 // Everything as it was. drawn: the tour showed pages; to: another page than the old one; left: the browser's Back was used
-const tourEnd = (was, { tab, hash, top, side }, { to, drawn, left }) => {
-  store.trial = null;
-  if (was.auto) pickWhen(); else putWhen(was.date, was.t);
+const tourEnd = (was, live, { tab, hash, top, side, view }, { to, drawn, left }) => {
+  store.trial = null; favs = new Set(store.get("favs", [])); warming = null;
+  showMoment(null); files = SITE_FILES; loads++;
+  ({ D, RAW } = live); Object.assign(META, live.meta);
+  document.documentElement.classList.remove("tour-shows"); E3?.still(false);
+  if (was.auto) pickWhen(); else { tick(); putWhen(was.date, was.t); }
   const { date, t, day, md, tday } = S; // following the clock: now, not the time the tour began
   Object.assign(S, was, was.auto ? { date, t, day, md, tday } : {});
-  index(); bubbles(); // the plates at the top by your own filters again
+  index(); bubbles(); badge(); stale(); atLabel(); // the plates at the top by your own filters again
+  catchUp();
   if (left) return showWhen();
   if (!drawn) return null;
   history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);
+  mapView = to ? null : view;
   show(to || tab);
   S.prev = was.prev;
   scrollTo({ top: to ? 0 : top, behavior: "instant" });
@@ -3349,15 +3410,48 @@ const tourEnd = (was, { tab, hash, top, side }, { to, drawn, left }) => {
 };
 // Shows a page or a popup without a new entry in the browser's history
 const visit = (hash) => { history.replaceState(null, "", hash); read(); };
+// The map is built and drawn once at its real size before anybody sees it, so that nothing is left to do when it opens
+let warming = null;
+// What takes longer than a picture on the screen is done while the tour stands still
+const tourStands = async () => { while ($("#tour.busy") && S.tab !== "map") await new Promise((ok) => setTimeout(ok, 100)); };
+// false: not now, the map is on the page. Then again with the next page, see show()
+const warmMap = async () => {
+  const key = LAND[S.mapc], late = () => !store.trial || S.tab === "map";
+  await Promise.all([loadMap3(key), document.fonts.load("800 20px Nunito")]);
+  if (late()) return false;
+  newMap(); E3.o.wait = tourStands;
+  await E3.load(key, window.MODEL[key]); await tourStands();
+  if (late() || cv3.isConnected) return false; // the start page shows it already
+  sizeMap(document.documentElement); door3 = homeDoor();
+  E3.up.value = 1; E3.fly(fit(spots()), true); E3.way(); E3.rings(door3, [307, 615]); paintMap(true);
+  E3.N.value = E3.night; E3.L.value = E3.lights; E3.step(0);
+  return true;
+};
+// From its first page on: what the page behind the welcome card doesn't need yet
+const tourShows = () => { document.documentElement.classList.add("tour-shows"); atLabel(); badge(); stale(); };
 const tourUi = {
   S,
-  home: () => S.at,
-  begin: tourBegin,
+  minutes: (b) => walk(S.at, b),
+  map3d: () => E3, // for scripts/render_tour.mjs
+  begin: tourBegin, pause: tourPause, pictures: tourPictures,
+  // While the welcome card is read
+  ahead() {
+    if (thrifty()) return;
+    fetchPhotos([...firstPhotos("study"), ...["study", "mensa", "home"].map(heroPic), ...firstPhotos("mensa")]);
+    tourUi.warm();
+  },
+  warm() {
+    if (warming) return;
+    const mine = warming = warmMap().catch((e) => { console.warn(e); return false; }).then((done) => { if (!done && warming === mine) warming = null; });
+  },
   started: tourStarted,
   still: () => S.still || lessMotion(),
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
-  redraw: () => showWhen(),
-  show(page) { store.set("mensaHide", {}); visit(`#${page}`); },
+  redraw() { tourShows(); showWhen(); },
+  show(page) {
+    tourShows(); store.set("mensaHide", {}); visit(`#${page}`);
+    if (page !== "map" && !thrifty()) tourUi.warm(); // it couldn't be done yet if the page before showed the map
+  },
   open(link) { visit(link.getAttribute("href")); },
   shut() { sheetClose(); closeMenu(); if (sheet.open) sheet.close(); },
   panel(up) { const b = $(".mhide"); if (b && $("#mv").classList.contains("sidehid") === up) ACT.mhide(b); },
@@ -3367,15 +3461,12 @@ const tourUi = {
     store.set("mensaHide", {});
     if (S.tab === "mensa") render("-");
   },
-  warm() {
-    loadMap3(LAND[S.mapc]).catch(() => { /* the map says so itself */ });
-  },
 };
 const openTour = async () => {
   if (prefs.open) prefs.close();
   tourUi.shut(); addApp.later(); tourShown();
   try { await (await import("./tour.js")).startTour(tourUi); } catch (e) {
-    store.trial = null; console.warn(e); toast("The tour couldn’t be loaded");
+    tourUndo?.({}); console.warn(e); toast("The tour couldn’t be loaded");
   }
 };
 ACT.tour = () => { openTour(); };
