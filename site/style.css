@@ -2028,3 +2028,18 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
   .soon.pic .wtag .i { width: 12px; height: 12px; }
   .mh small { flex-wrap: wrap; row-gap: 2px; }
 }
+
+/* ---- What people say of a place (js/places/main.js): stars and today's reports ---- */
+.said:empty { display: none; }
+/* on the photo of a card: the average */
+.ph>.said .wpill { z-index: 1; top: auto; bottom: 10px; left: 10px; font-variant-numeric: tabular-nums; }
+.ph>.said .wpill .i { fill: currentColor; }
+/* in a popup: rate it */
+.said .dstars { gap: 6px; margin: 0 -7px; }
+.said .dstars button .i { width: 30px; height: 30px; }
+.sayrow { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 40px; }
+.sayrow .xs { flex: 1; margin: 0; }
+.sayrow .xs.bad { color: var(--danger); font-weight: 700; }
+@media (max-width: 760px) {
+  .ph>.said .wpill { bottom: 8px; left: 8px; }
+}

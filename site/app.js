@@ -12,6 +12,7 @@ import { ALLERGENS, TRACES, allergenNote, isAllergenKey, keyOf, leftOut } from "
 import { mensaPlan } from "./mensa-plan.js";
 import { dishWhen } from "./dish-when.js";
 import * as sync from "./sync.js";
+import { askService, features, learnFeatures } from "./js/service.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
 import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
@@ -340,6 +341,8 @@ const mensaLeft = (m) => {
   return minutesLeft(m.hd[S.md], null, NOWD);
 };
 const truckLeft = (v) => (showsNow() && trucks.isThere(v) && !mayDiffer("trucks", RAW.trucks.places[v.place]?.uni, v.date) ? minutesLeft(trucks.span(v), null, NOWD) : null);
+// A spot for what people say of a place (js/places/main.js): empty until that is loaded and has something to say
+const saidSpot = (part, key) => `<div class="said" data-said="${part}" data-key="${esc(key)}"></div>`;
 // Several of them, as in a building on the map: the one that closes last. Nothing if that isn't known of one that is open
 const lastLeft = (L) => (L.length && L.every((left) => left != null) ? Math.max(...L) : null);
 const LEFT = {
@@ -358,7 +361,7 @@ const closingTag = (el) => {
 const painted = new WeakMap(); // the label each spot has
 // Brings the labels up to date, nothing else is touched. True if something has closed since
 const paintClosing = (root = document) => {
-  let shut = false;
+  let shut = false; said?.paint(root); // at the same moments: when something was drawn, and every minute
   for (const el of $$("[data-soon]", root)) {
     const tag = closingTag(el), was = painted.get(el) || "", over = !!was && !tag && showsNow(), html = over ? shutTag({ to: null }) : tag;
     shut ||= over && was !== html; if (html === was) continue;
@@ -633,9 +636,9 @@ const dayBars = (s) => {
 };
 const card = (s, eager, big) => {
   const t = S.t, p = pctAt(s, t), c = closedAt(s, t);
-  return `<article class="card pc${big ? " big1" : ""}${c ? " off" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}${c ? "" : closing("place", s.i, "pic")}</div>
+  return `<article class="card pc${big ? " big1" : ""}${c ? " off" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}${c ? "" : closing("place", s.i, "pic")}${saidSpot("stars", s.key)}</div>
     <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
-    ${c ? "" : holidayLine("study", s.uni, viewDate())}${c ? shutLine(s, c) : s.pct != null || (!isNow(t) && p != null) ? examLine(s) + occ(s, t) : noLive(s)}${big ? dayBars(s) : ""}</div></article>`;
+    ${c ? "" : holidayLine("study", s.uni, viewDate())}${c ? shutLine(s, c) : s.pct != null || (!isNow(t) && p != null) ? examLine(s) + occ(s, t) : noLive(s)}${saidSpot("short", s.key)}${big ? dayBars(s) : ""}</div></article>`;
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
@@ -897,7 +900,7 @@ const HOURS = [7, 10, 13, 16, 19, 22], ticks = `<div class="ticks">${HOURS.map((
 const rname = (r) => `${r.b} ${roomNo(r)}`;
 const row = (r, t = S.from, day = S.day, noHeart) => {
   const c = roomsShut(r.b, D.days[day], false), e = freeTo(r, t, day), n = e ? 0 : freeFrom(r, t, day);
-  return `<li class="row" data-id="r${r.i}"><a href="#room-${r.i}">${esc(rname(r))}${r.s ? `<span class="st"> ${r.s} seats</span>` : ""}</a><span class="st">${r.s ? `${r.s} seats` : ""}</span>${c ? noBar : bar(r, day, t)}<span class="till">${c ? `<b>Closed</b><small>${untilText(c)}</small>` : `<b>${e ? `Until ${hm(e)}` : n ? `From ${hm(n)}` : "Booked today"}</b><small>${e ? `free for ${dur(e - t)}` : "booked now"}</small>`}</span>${noHeart ? "" : heart(r.key, rname(r), "flat")}</li>`;
+  return `<li class="row" data-id="r${r.i}"><a href="#room-${r.i}">${esc(rname(r))}${r.s ? `<span class="st"> ${r.s} seats</span>` : ""}</a><span class="st">${r.s ? `${r.s} seats` : ""}</span>${c ? noBar : bar(r, day, t)}<span class="till">${c ? `<b>Closed</b><small>${untilText(c)}</small>` : `<b>${e ? `Until ${hm(e)}` : n ? `From ${hm(n)}` : "Booked today"}</b><small>${e ? `free for ${dur(e - t)}` : "booked now"}</small>`}</span>${noHeart ? "" : heart(r.key, rname(r), "flat")}${saidSpot("short", r.key)}</li>`;
 };
 // share of the rest of the day (t to closing) that a room is free, 0..100
 const restFree = (r, t, day) => pieces(r, day).filter((p) => p[2]).reduce((n, [a, b]) => n + Math.max(0, Math.min(b, CLOSE) - Math.max(a, t)), 0) / Math.max(1, CLOSE - t) * 100;
@@ -1025,12 +1028,11 @@ const ratingsOld = () => Math.abs(nowMs() - ratingsAt) >= 10 * 60e3;
 const loadRatings = async () => {
   if (!sync.SYNC_URL) return;
   ratingsAt = nowMs();
-  try {
-    const r = await fetch(`${sync.SYNC_URL}/ratings`, { cache: "no-store" });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (j?.ratings && typeof j.ratings === "object") { for (const k of Object.keys(RAT)) delete RAT[k]; Object.assign(RAT, j.ratings); }
-  } catch { /* the service has no ratings: your own stars */ }
+  const { answer } = await askService("/ratings");
+  if (!answer?.ratings || typeof answer.ratings !== "object") return; // the service has no ratings: your own stars
+  for (const k of Object.keys(RAT)) delete RAT[k];
+  Object.assign(RAT, answer.ratings); learnFeatures(answer);
+  usePlaces(answer.places).catch((e) => console.warn(e));
 };
 const devId = () => {
   let v = store.get("dev", "");
@@ -1048,6 +1050,8 @@ const rate2 = (d) => {
   const s = score(d), id = RAW.menus ? d.id : "";
   return `<button type="button" class="rt${s ? "" : " none"}${s?.r ? " mine" : ""}" data-rate="${esc(id)}" aria-label="${s ? `Rated ${s.v.toFixed(1)}${s.n ? ` by ${plural(s.n, "person", "people")}` : " by you"}. Rate it` : `Rate ${esc(d.n)}`}" title="${s ? (s.n ? `${s.v.toFixed(1)} from ${plural(s.n, "rating")}` : "Your rating") : "Rate this dish"}">${s ? `<span class="stars" data-n="${s.v.toFixed(1).replace(".0", "")}">${[1, 2, 3, 4, 5].map((n) => n <= Math.round(s.v) ? ic("star") : ic("star").replace('class="i"', 'class="i o"')).join("")}</span>` : `${ic("star")}<span>Rate</span>`}</button>`;
 };
+// Five stars to tap, the first r of them lit
+const starBtns = (r, attrs) => `<div class="dstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" ${attrs(n)} aria-pressed="${n <= r}" aria-label="${n} star${n > 1 ? "s" : ""}">${ic("star")}</button>`).join("")}</div>`;
 const dpill = (d, cls) => {
   const k = d.tags[0];
   if (!k) return "";
@@ -2272,7 +2276,9 @@ const DETAIL = {
       ${c ? "" : closing("place", s.i, "both")}${c ? "" : holidayText("study", s.uni, viewDate(), s.u)}
       ${c ? `<div class="xshut">${shutTag(c)}${s.s ? `<span>${s.s} seats</span>` : ""}${opensLine(c)}</div>` : p == null ? `<div class="big3 n"><b>${s.s ? `${s.s} seats` : "Not counted"}</b></div><p class="xs">${!now ? "There is no usual level for that time yet." : s.uni === "uzh" && s.t === "Zentralbibliothek" ? "The ZB shows its count on its home page; right now it shows none." : "Nobody counts how full it is right now."}${now && usual(s, NOW) != null ? ` Usually ${usual(s, NOW)}% full at this time.` : ""}</p>`
         : `<div class="big3 ${tone3(p)}"><b>${100 - p}% free</b><small>${note}</small></div><div class="xbar ${tone3(p)}">${meter(p)}</div><p class="xs">${s.s ? `${Math.round(s.s * (1 - p / 100))} of ${s.s} seats free.` : ""}${was != null ? ` Was ${was}% full at ${hm(NS * 30 - 30)}.` : ""}</p>`}
+      ${saidSpot("note", s.key)}
       ${!c?.to && (levels.some((v) => v != null) || usualLevels.some((v) => v != null)) ? `<div class="tcard"><div class="tch"><b>Trend ${isToday() ? "today" : dayWord(S.tday)}</b>${best ? `<small>Best time: ${hm(best[0])}</small>` : ""}</div>${placeChart(s, times, levels, usualLevels)}</div>` : ""}
+      ${saidSpot("box", s.key)}
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", c ? closedShort(c) : "Opening hours", hours.length ? [...hours, ...extraHours].map(esc).join("<br>") + (s.n ? "<br>Day and night with an ETH card" : "") : [...extraHours.map(esc), "On the library’s page"].join("<br>"))}${s.s ? gk("chair", `${s.s} seats`, "") : ""}${s.q.filter((q) => FEAT[q]).map((q) => gk(FEAT[q][0], FEAT[q][1], "")).join("")}</ul>
       ${also.length ? `<h3 class="gkh">Close to it</h3><ul class="rlist">${also.map((x) => [x, closedAt(x) ? null : at(x), closedAt(x)]).map(([x, xp, xc]) => `<li><i class="dot ${tone3(xp)}"></i><a href="#place-${x.i}">${esc(x.name)}</a><small>${esc(near(x.b))}</small><em class="${tone3(xp)}">${xc ? closedShort(xc) : xp == null ? (x.s ? `${x.s} seats` : "") : `${100 - xp}% free`}</em>${xc ? "" : closing("place", x.i)}</li>`).join("")}</ul>` : ""}
       </div>${pfoot(s.b, s.key, s.name, "study")}`;
@@ -2287,8 +2293,9 @@ const DETAIL = {
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(rname(r))}</h2>${r.link ? `<a class="btn web" href="${esc(r.link)}" target="_blank" rel="noopener">${ic("globe")}Website</a>` : ""}</div><p class="xs">${r.type === "lecture" ? "Lecture hall" : r.type === "seminar" ? "Seminar room" : "Classroom"} · ${esc(bname(r.b))}</p>
       ${c ? "" : holidayText("rooms", r.uni, D.days[d], r.link)}
       ${c ? `<div class="xshut">${shutTag(c)}${opensLine(c)}</div>` : `<div class="big3 ${until ? "g" : "r"}"><b>${until ? (until >= CLOSE ? "Free all day" : `Free until ${hm(until)}`) : freeAgain ? `Booked until ${hm(freeAgain)}` : `Booked ${live ? "today" : "that day"}`}</b><small>${!live ? on : until ? `${dur(until - t)} from now` : freeAgain ? `Free again at ${hm(freeAgain)}` : ""}</small></div>`}
-      <p class="xs">${r.s ? `${r.s} seats. ` : ""}${r.flex ? "Tables can be moved." : ""}</p>
+      <p class="xs">${r.s ? `${r.s} seats. ` : ""}${r.flex ? "Tables can be moved." : ""}</p>${saidSpot("note", r.key)}
       <div class="tcard"><div class="tch"><b>${D.days.includes(todayIso()) ? "This week" : `Week ${weekNo(D.days[0])}`}</b></div><div class="week">${ticks}${D.days.map((date, k) => roomsShut(r.b, date, false) ? `<b>${DAYNAMES[k].slice(0, 3)}</b><span class="day shutday">Closed</span>` : `<b>${DAYNAMES[k].slice(0, 3)}</b><span>${bar(r, k, date === todayIso() ? NOW : null).replace(/class=""/g, 'class="now"')}<span class="vh">Free ${pieces(r, k).filter((p) => p[2]).map(([a, b]) => `${hm(a)} to ${hm(b)}`).join(", ") || "never"}</span></span>`).join("")}</div><p class="key2"><span><i class="td"></i>Free</span><span><i></i>Booked</span></p></div>
+      ${saidSpot("box", r.key)}
       ${more.length && !c ? `<h3 class="gkh">Also free in ${r.b} ${live ? "now" : `on ${DAYNAMES[d]}`}</h3><ul class="rlist">${more.map(([o, x]) => `<li><i class="dot g"></i><a href="#room-${o.i}">${esc(rname(o))}</a><small>${o.s ? `${o.s} seats` : ""}</small><em>free until ${hm(x)}</em></li>`).join("")}</ul>` : ""}
       ${placesIn(r.b, t, d)}</div>${pfoot(r.b, r.key, rname(r), "rooms")}`;
   },
@@ -2318,7 +2325,7 @@ const DETAIL = {
       ${h ? holidayText("mensa", m.u, D.days[d.i], m.link) : ""}
       ${d.d && d.d.length > 2 ? `<p class="ddesc">${esc(d.d)}</p>` : ""}
       <div class="fo">${dprice(d)}${rate2(d)}</div>
-      <div class="tcard"><div class="tch"><b>Your rating</b><small>${everyone?.n ? `${everyone.v.toFixed(1)} on average, ${plural(everyone.n, "rating")}` : "Synced with your devices"}</small></div><div class="dstars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-drate="${n}" data-dish="${esc(id)}" aria-pressed="${n <= mine.r}" aria-label="${n} star${n > 1 ? "s" : ""}">${ic("star")}</button>`).join("")}</div><p class="xs">${mine.r ? `${["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][mine.r]}, ${mine.rScope === "here" ? `only at ${esc(m.n)}` : "at every mensa"}${mine.from ? ` (from “${esc(mine.from)}”)` : ""}.` : "Tap a star, then choose: only at this mensa, or at every mensa."}</p></div>
+      <div class="tcard"><div class="tch"><b>Your rating</b><small>${everyone?.n ? `${everyone.v.toFixed(1)} on average, ${plural(everyone.n, "rating")}` : "Synced with your devices"}</small></div>${starBtns(mine.r, (n) => `data-drate="${n}" data-dish="${esc(id)}"`)}<p class="xs">${mine.r ? `${["", "Didn’t like it", "Meh", "Fine", "Good", "Love it"][mine.r]}, ${mine.rScope === "here" ? `only at ${esc(m.n)}` : "at every mensa"}${mine.from ? ` (from “${esc(mine.from)}”)` : ""}.` : "Tap a star, then choose: only at this mensa, or at every mensa."}</p></div>
       ${d.p?.some((x) => x != null) ? `<h3 class="gkh">Price in CHF${d.w ? ` per ${esc(d.w)}` : ""}</h3><div class="prc">${["Students", "Staff", "Guests"].map((g, j) => d.p[j] == null ? "" : `<div${j === S.pg ? ' class="on"' : ""}><small>${g}${j === S.pg ? " (you)" : ""}</small><b>${d.p[j].toFixed(2)}</b></div>`).join("")}</div>` : ""}
       <div id="dwhen">${dishWhenHtml(d)}</div>
       <h3 class="gkh">Good to know</h3><ul class="gk">${gk("clock", `${DAYNAMES[d.i]}, ${d.meal}`, h ? `${esc(m.n)} serves ${hm(h[0])} to ${hm(h[1])}` : "Closed that day")}${d.raw.orig ? gk("leaf", "Origin", esc(d.raw.orig)) : ""}${d.raw.allerg?.length ? gk("list", "Allergens", d.raw.allerg.map(esc).join(", ")) : ""}${m.link ? `<li><span class="sic gr">${ic("globe")}</span><div><b><a class="where" href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.n)}’s own page</a></b></div></li>` : ""}</ul>
@@ -3304,6 +3311,16 @@ const buddyUi = {
 const useBuddy = async () => {
   buddy = await startBuddy(buddyUi); if (!buddy) return;
   Object.assign(ACT, buddy.actions); buddyUi.pinsChanged();
+};
+
+/* ---- Stars and reports for places (js/places/): loaded once the service says that it has them, null until then ---- */
+let said = null;
+const usePlaces = async (now) => {
+  if (features().places && !said) {
+    said = (await import("./js/places/main.js")).start({ esc, ic, stars: starBtns, device: devId, busy: () => !!store.trial });
+    Object.assign(ACT, said.actions);
+  }
+  said?.learn(features().places ? now : null);
 };
 
 /* ---- "Outside" on the map: velo parking, fountains, shared bikes (js/outdoor/). Loaded only once somebody taps the button or has left
