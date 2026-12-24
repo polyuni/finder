@@ -246,11 +246,11 @@ index 0000000..529bba8
 +(
 +  cd "$new"
 +  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
-+  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js admin/*.js
++  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js js/timetable/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
 +  sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" buddy.js
-+  sed -i -E "s#\"\./js/(outdoor|places|feedback|login)/main\.js\"#\"./js/\1/main.js?v=$v\"#" app.js
++  sed -i -E "s#\"\./js/(outdoor|places|feedback|login|timetable)/main\.js\"#\"./js/\1/main.js?v=$v\"#" app.js
 +  sed -i -E "s#\"\./(js/tour/[a-z]+\.js)\"#\"./\1?v=$v\"#g" app.js tour.js
 +  # TEST MODE: remove before release (docs/TESTING.md)
 +  sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" index.html buddy-setup.html privacy.html

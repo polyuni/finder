@@ -1,0 +1,220 @@
+/* The timetable (js/timetable/main.js loads this together with itself, only when the page is opened).
+   Each course has one of 8 pairs of colors (--tt1-bg/--tt1 to --tt8-bg/--tt8 in css/tokens.css), chosen by .ttc1 to .ttc8 */
+.ttc1 { --tcb: var(--tt1-bg); --tct: var(--tt1); }
+.ttc2 { --tcb: var(--tt2-bg); --tct: var(--tt2); }
+.ttc3 { --tcb: var(--tt3-bg); --tct: var(--tt3); }
+.ttc4 { --tcb: var(--tt4-bg); --tct: var(--tt4); }
+.ttc5 { --tcb: var(--tt5-bg); --tct: var(--tt5); }
+.ttc6 { --tcb: var(--tt6-bg); --tct: var(--tt6); }
+.ttc7 { --tcb: var(--tt7-bg); --tct: var(--tt7); }
+.ttc8 { --tcb: var(--tt8-bg); --tct: var(--tt8); }
+
+.tt { --tth: 60px; --ttg: 58px; } /* an hour (HOUR in js/timetable/view.js), and the hours at the side */
+.tt :is(h2, h3, b, p, small, dd, a) { unicode-bidi: isolate; overflow-wrap: anywhere; } /* text of a file can't turn what is beside it */
+.tt h2 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.tt h2:focus { outline: 0; }
+.ttmute { margin: 6px 0 0; font-size: 14.5px; color: var(--text-muted); }
+.ttbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.ttic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
+.ttic .i { width: 20px; height: 20px; }
+:is(.ttic, .ttturn button).right .i { transform: scaleX(-1); }
+.ttnew { padding: 3px 10px; border-radius: var(--pill); background: var(--selected); color: var(--on-selected); font-size: 12px; font-weight: 800; }
+.ttonly { display: flex; align-items: flex-start; gap: 8px; margin: 14px 2px 0; font-size: 13.5px; color: var(--text-muted); }
+.ttonly .i { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.ttfile { position: relative; cursor: pointer; }
+.ttfile:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ttfile:has(input:focus:not(:focus-visible)) { outline: 0; }
+
+/* ---- Nothing there yet; what came of a file ---- */
+.ttstart { padding: 48px 24px; }
+.ttstart .sic { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; }
+.ttstart .sic .i { width: 30px; height: 30px; }
+.ttstart p { max-width: 56ch; margin-inline: auto; }
+.ttstart :is(.ttbtns, .ttonly) { justify-content: center; }
+.ttstart .ttdrop { margin: 14px auto 0; font-size: 14px; }
+.ttstart .ttonly { margin-bottom: 0; text-align: left; }
+.tt.drop { outline: 3px dashed var(--accent); outline-offset: -8px; border-radius: var(--radius-lg); }
+.ttsay { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; padding: 14px 8px 14px 16px; border-radius: var(--radius); background: var(--selected); color: var(--on-selected); }
+.ttsay>.i { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+.ttsay>div { flex: 1; min-width: 0; }
+.ttsay p { margin: 0; font-size: 15px; font-weight: 700; }
+.ttsay p+p { margin-top: 4px; font-weight: 600; }
+.ttsay .ttic { margin: -10px 0; background: none; color: inherit; }
+.ttsay.bad { background: var(--danger-bg); color: var(--danger); }
+.ttnews { margin-bottom: 26px; }
+.ttnews ul { margin: 10px 0 0; padding-left: 20px; list-style: disc; }
+.ttnews li { margin: 5px 0; font-size: 15px; overflow-wrap: anywhere; }
+
+/* ---- Which times ---- */
+.ttask { min-width: 0; margin: 16px 0 0; padding: 18px 20px; }
+.ttask legend { float: left; width: 100%; margin-bottom: 12px; padding: 0; font-size: 17px; line-height: 1.3; }
+.ttask legend b { font-weight: 800; }
+.ttask legend small { font-size: 14px; font-weight: 700; color: var(--text-muted); }
+.ttask legend .ttnew { margin-left: 8px; white-space: nowrap; }
+.ttopts { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; }
+.ttopt { position: relative; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 14px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.ttopt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ttopt b { display: block; font-size: 15px; font-weight: 800; }
+.ttopt small { display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.ttbox { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border: 2px solid var(--text-muted); border-radius: 9px; }
+.ttbox .i { width: 17px; height: 17px; stroke-width: 3; opacity: 0; }
+.ttopt:has(:checked) { border-color: var(--tick); background: var(--selected); color: var(--on-selected); }
+.ttopt:has(:checked) small { color: inherit; }
+.ttopt:has(:checked) .ttbox { border-color: var(--tick); background: var(--tick); color: var(--on-tick); }
+.ttopt:has(:checked) .ttbox .i { opacity: 1; }
+.ttopt:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- The bar above the week ---- */
+.ttbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.ttnav { display: flex; align-items: center; gap: 10px; }
+.ttnav h2 { min-width: 11.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.ttbar2 { display: flex; align-items: center; gap: 12px; }
+.ttnote { text-align: center; }
+.ttin2 { position: relative; margin-top: 18px; }
+
+/* ---- The week: hours at the side, a column for each day ---- */
+#ttswipe { position: relative; }
+.tthead, .ttwhole, .ttgrid { display: flex; }
+.tthead>:first-child, .tthours { flex: none; width: var(--ttg); }
+.tthead>:not(:first-child), .ttwhole>div, .ttcol { flex: 1 1 0; min-width: 0; }
+.tthead { padding-bottom: 8px; font-size: 14px; font-weight: 700; text-align: center; color: var(--text-muted); }
+.tthead b { margin-left: 3px; font-size: 17px; font-weight: 800; color: var(--text); }
+.tthead .now b { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.ttwhole { padding-bottom: 8px; }
+.ttwhole>div { display: grid; align-content: start; gap: 4px; padding: 0 3px; }
+.ttwhole .tthours { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.ttgrid { position: relative; height: calc(var(--ttn) * var(--tth)); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.ttgrid .tthours { display: flex; flex-direction: column; font-size: 12.5px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ttgrid .tthours span { height: var(--tth); padding: 5px 0 0 11px; }
+.ttcol { position: relative; border-left: 1px solid var(--border); background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--tth) - 1px), var(--border) calc(var(--tth) - 1px) var(--tth)); }
+.ttgrid>.tthours { background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--tth) - 1px), var(--border) calc(var(--tth) - 1px) var(--tth)); }
+.ttcol.now { background-color: color-mix(in srgb, var(--accent) 7%, transparent); }
+
+/* ---- A lesson. Its lines stand in a column that wraps: what has no room is left out as a whole, never cut through ---- */
+.ttb { position: absolute; padding: 0 2px; text-align: left; color: var(--tct); }
+.ttin { display: flex; flex-flow: column wrap; align-content: flex-start; column-gap: 16px; height: 100%; padding: 6px 9px 5px 11px; border-left: 4px solid var(--tct); border-radius: 10px; background: var(--tcb); color: var(--tct); overflow: hidden; }
+.ttin>* { flex: none; width: 100%; overflow: hidden; line-height: 1.25; }
+.ttin b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 14px; font-weight: 800; hyphens: auto; }
+.ttin :is(small, .ttr, .ttw) { white-space: nowrap; text-overflow: ellipsis; }
+.ttin small { font-size: 12px; font-weight: 700; }
+.ttr { font-size: 13px; font-weight: 800; }
+.ttr.no { font-weight: 600; }
+.ttw { font-size: 12.5px; font-weight: 600; }
+.ttb.mid .ttin b { -webkit-line-clamp: 2; }
+.ttb.low .ttin { padding-block: 4px 3px; }
+.ttb.low .ttt { display: none; }
+.ttb.low .ttin b { -webkit-line-clamp: 1; font-size: 13px; }
+.ttb.over .ttin { opacity: .62; }
+.ttb:focus-visible { outline: 0; }
+.ttb:focus-visible .ttin { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .ttb:hover .ttin { box-shadow: var(--sh); } }
+.ttwhole .ttb { position: static; width: 100%; padding: 5px 9px; border-radius: 9px; background: var(--tcb); font-size: 12.5px; line-height: 1.25; }
+.ttturn { position: absolute; z-index: 2; left: 0; right: 0; display: flex; justify-content: space-between; margin-top: 30px; pointer-events: none; }
+.ttturn button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: var(--sh); pointer-events: auto; }
+.ttturn button::before { content: ""; position: absolute; width: 44px; height: 44px; }
+.ttturn button[aria-disabled] { visibility: hidden; }
+.ttturn .i { width: 16px; height: 16px; }
+.ttnowline { position: absolute; z-index: 1; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--danger); pointer-events: none; }
+.ttnowline::before { content: ""; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+.ttempty { position: absolute; z-index: 2; left: 50%; top: 190px; display: grid; justify-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); padding: 20px 26px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--sh); transform: translateX(-50%); }
+.ttempty b { font-size: 17px; font-weight: 800; }
+.ttlist .ttempty { position: static; width: auto; max-width: none; box-shadow: none; transform: none; }
+
+/* ---- One day at a time on a phone ---- */
+.ttdays { display: flex; gap: 6px; margin-bottom: 12px; }
+.ttdays button { position: relative; flex: 1 1 0; display: grid; justify-items: center; min-width: 0; min-height: 56px; padding: 7px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.ttdays small { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.ttdays b { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.ttdays i { position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); }
+.ttdays .now b { color: var(--accent); }
+.ttdays [aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.ttdays [aria-pressed=true] :is(small, b) { color: inherit; }
+.ttdays [aria-pressed=true] i { background: var(--on-accent); }
+
+/* ---- As a list ---- */
+.ttlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 16px; align-items: start; }
+.ttlist .panel { padding: 16px 18px; }
+.ttlist h3 { font-size: 17px; font-weight: 800; }
+.ttrow { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); }
+.ttlist h3+ul { margin-top: 10px; }
+.tttime { flex: none; width: 88px; font-size: 14px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ttrow>i { flex: none; width: 4px; border-radius: 2px; background: var(--tct); }
+.ttrow>div { flex: 1; min-width: 0; }
+.ttrow button { display: block; min-height: 28px; text-align: left; font-size: 15px; color: var(--text); }
+.ttrow button b { font-weight: 800; }
+.ttrow p { margin: 0; font-size: 14px; color: var(--text-muted); }
+.ttrow p a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Courses, and what can be done ---- */
+:is(.ttcourses, .ttoptions) { margin-top: 40px; }
+.ttcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 16px; align-items: start; margin-top: 14px; }
+.ttcourses>.btn { margin-top: 14px; }
+.ttcourse { min-width: 0; padding: 16px 18px 8px; }
+.ttcourse header { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 8px; }
+.ttcourse header>i { flex: none; width: 22px; height: 22px; margin-top: 2px; border: 5px solid var(--tct); border-radius: 50%; background: var(--tcb); }
+.ttcourse header>div { flex: 1; min-width: 0; }
+.ttcourse h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.ttcourse header p { margin: 2px 0 0; font-size: 13.5px; color: var(--text-muted); }
+.ttcourse.off h3 { color: var(--text-muted); }
+.ttslot { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 7px 0; border-top: 1px solid var(--border); text-align: left; color: var(--text); }
+.ttslot b { display: block; font-size: 14.5px; font-weight: 700; }
+.ttslot small { display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.ttslot .i { flex: none; width: 17px; height: 17px; color: var(--text-muted); }
+.ttslot.off b { color: var(--text-muted); }
+.ttslot em { flex: none; padding: 3px 10px; border-radius: var(--pill); background: var(--surface-2); color: var(--text-muted); font-size: 12px; font-weight: 800; }
+.ttoptions .scard { max-width: 640px; margin-top: 14px; border-radius: 18px; background: var(--surface); overflow: hidden; }
+.ttoptions .srow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 10px 14px; text-align: left; color: var(--text); }
+.ttoptions .srow b { color: var(--text); }
+.ttoptions .srow:focus-within { outline-offset: -2px; }
+.ttoptions .sic.ttred { background: var(--danger-bg); color: var(--danger); }
+
+/* ---- The popups ---- */
+.ttpop :is(h2, h3, b, dd, a, p) { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.ttpop h2:focus { outline: 0; }
+.ttpop .scl { color: var(--text-muted); }
+.ttdot { flex: none; align-self: stretch; width: 6px; border-radius: 3px; background: var(--tct); }
+.ttfacts { display: grid; gap: 7px; margin: 0; }
+.ttfacts div { display: flex; gap: 12px; font-size: 14.5px; }
+.ttfacts dt { flex: none; width: 92px; font-weight: 600; color: var(--text-muted); }
+.ttfacts dd { flex: 1; min-width: 0; margin: 0; font-weight: 700; }
+.ttfacts a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.ttlinks { display: flex; flex-wrap: wrap; gap: 8px; }
+.ttlinks .btn { background: var(--link-bg); color: var(--link); }
+.ttlinks .i { width: 17px; height: 17px; }
+.tth3 { margin: 4px 0 -6px; font-size: 16px; font-weight: 800; }
+.ttpair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ttpop .fbwhy { font-size: 13px; }
+.ttsel { position: relative; display: block; }
+.ttsel select { appearance: none; width: 100%; min-height: 48px; padding: 0 36px 0 14px; border: 1px solid var(--text-muted); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: 600 16px/1.45 var(--font); }
+.ttsel select:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+.ttsel .i { position: absolute; right: 12px; top: 16px; width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
+.ttf input { appearance: none; min-width: 0; }
+.ttcolors { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ttcolors legend { margin-bottom: 8px; padding: 0; font-size: 14.5px; font-weight: 800; }
+.ttcolors div { display: flex; flex-wrap: wrap; gap: 8px; }
+.ttcolors label { position: relative; cursor: pointer; }
+.ttcolors i { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--tct); border-radius: 50%; background: var(--tcb); color: var(--tct); }
+.ttcolors .i { width: 20px; height: 20px; stroke-width: 3; opacity: 0; }
+.ttcolors :checked+i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--tct); }
+.ttcolors :checked+i .i { opacity: 1; }
+.ttcolors :focus-visible+i { outline: 2px solid var(--accent); outline-offset: 5px; }
+.ttpop .ttp { margin: 0; font-size: 15px; line-height: 1.5; }
+.ttpop .scft { flex-wrap: wrap; gap: 10px; }
+.ttpop .scrm.ttok { color: var(--link); }
+
+@media (max-width: 760px) {
+  .tt { --ttg: 46px; }
+  .tt h2 { font-size: 20px; }
+  .ttstart { padding: 32px 18px; }
+  .ttbar { flex-direction: column; align-items: stretch; gap: 14px; }
+  .ttnav { justify-content: space-between; }
+  .ttnav h2 { flex: 1; min-width: 0; }
+  .ttbar2 { justify-content: space-between; }
+  .ttbar2 .subs { margin-left: auto; }
+  .ttgrid .tthours span { padding-left: 6px; font-size: 12px; }
+  #ttswipe { touch-action: pan-y; }
+  .ttask { padding: 16px 14px; }
+  .ttlist .panel, .ttcourse { padding-inline: 14px; }
+  .tttime { width: 84px; }
+  .ttcolors div { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); justify-items: center; }
+}

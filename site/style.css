@@ -2106,3 +2106,12 @@ dialog.scope .chip .i { flex: none; width: 17px; height: 17px; }
 .low .fb { max-height: calc(var(--seen, 100dvh) - 16px); overflow: auto; }
 .low .fbin { flex: none; overflow: visible; }
 dialog.low .scin .schx { top: 4px; right: 4px; box-shadow: none; }
+
+/* ---- The timetable's page (js/timetable/, timetable.css): a low picture at the top, and no choice of a day there: it has its own weeks ---- */
+.ttpage .hero { height: 260px; }
+.ttpage .hero .lead { bottom: 64px; }
+.ttpage .hero #askhome, .ttpage :is(#todayBtn, #nowBtn) { display: none; }
+@media (max-width: 760px) {
+  .ttpage .hero { height: calc(206px + env(safe-area-inset-top)); }
+  .ttpage .hero .lead { bottom: 46px; }
+}

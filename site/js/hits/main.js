@@ -7,7 +7,7 @@
 import { realMs } from "../../clock.js";
 import { SYNC_URL } from "../../sync.js";
 import { askService, features, learnFeatures } from "../service.js";
-import { asksNotTo, deviceKind, errorHit, fileName, isFailure, isNoVisit } from "./data.js";
+import { asksNotTo, deviceKind, errorHit, fileName, isFailure, isNoVisit, isPrivate } from "./data.js";
 
 const BASE = new URL("../../", import.meta.url).href; // of the site
 const ERRORS_MOST = 4, FILES_MOST = 6; // different ones in one visit, each of them once
@@ -34,7 +34,7 @@ const problems = new Map(), told = new Set(); // name → hit; the names of all 
 const isCounted = () => counting.isOn() && !ui.busy();
 
 export function pageOpened(page) {
-  if (!started || !isCounted() || page === shown) return;
+  if (!started || !isCounted() || page === shown || isPrivate(page)) return;
   shown = page; pages.set(page, (pages.get(page) || 0) + 1);
 }
 function problem(hit, most) {

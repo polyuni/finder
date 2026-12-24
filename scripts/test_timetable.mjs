@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { BYTES_MOST, cleanText, readCalendar, readLine, textOf, linesOf } from "../site/js/timetable/ics.js";
 import { fromDay, mondayOf, plusDays, toDay, weekday, weekdayOf } from "../site/js/timetable/days.js";
 import { choices, compare, readTitle, safeLink, toSlots, weeklyDates } from "../site/js/timetable/slots.js";
+import { daysOf, hoursOf, inView, sideBySide, weekToOpen } from "../site/js/timetable/week.js";
 import { calendar, exampleFile, fold } from "../site/js/test/timetable-example.js";
 
 const TODAY = "2026-12-24", NL = "\r\n";
@@ -174,5 +175,59 @@ const file = exampleFile(), whole = readCalendar(textOf(bytes(file)), TODAY), sl
 /* ---- By hand ---- */
 assert.deepEqual(weeklyDates({ wd: 2, from: "2027-03-01", to: "2027-03-20" }), ["2027-03-03", "2027-03-10", "2027-03-17"]); assert.deepEqual(weeklyDates({ wd: 0, from: "2027-03-01", to: "2027-03-31", every: 2 }), ["2027-03-01", "2027-03-15", "2027-03-29"]);
 assert.deepEqual(weeklyDates({ wd: 0, from: "2027-03-02", to: "2027-03-01" }), []); assert.deepEqual(weeklyDates({ wd: 0, from: "", to: "x" }), []); assert.equal(weeklyDates({ wd: 0, from: "2000-01-01", to: "9999-12-31" }).length, 200);
+
+/* ---- The week view: days, hours, side by side ---- */
+{
+  const on = (...dates) => (date) => dates.includes(date);
+  assert.deepEqual(daysOf("2027-03-01", on()).length, 5); assert.equal(daysOf("2027-03-01", on("2027-03-06")).at(-1), "2027-03-06"); assert.equal(daysOf("2027-03-01", on("2027-03-07")).length, 7);
+  assert.equal(weekToOpen("2026-12-24", "2027-02-23", on()), "2027-02-22", "before the semester its first week"); assert.equal(weekToOpen("2027-03-04", "2027-02-22", on()), "2027-03-01"); assert.equal(weekToOpen("2027-03-06", "2027-02-22", on()), "2027-03-08", "at the weekend the next one");
+  assert.equal(weekToOpen("2027-03-06", "2027-02-22", on("2027-03-06")), "2027-03-01"); assert.equal(weekToOpen("2027-03-06", "2027-02-22", on("2027-03-07")), "2027-03-01"); assert.equal(weekToOpen("2027-03-07", "2027-02-22", on("2027-03-06")), "2027-03-08"); assert.equal(weekToOpen("2027-03-04", null, on()), "2027-03-01"); assert.equal(weekToOpen("2027-02-21", "2027-02-22", on()), "2027-02-22");
+  assert.deepEqual(hoursOf([]), { from: 8, to: 18 }); assert.deepEqual(hoursOf([{ start: 435, end: 500 }, { start: 1035, end: 1140 }]), { from: 7, to: 19 }); assert.deepEqual(hoursOf([{ start: 1320, end: 1560 }]), { from: 8, to: 24 }); assert.deepEqual(hoursOf([{ start: 0, end: 0, allDay: true }]), { from: 8, to: 18 });
+  const at = (start, end) => ({ start, end }), look = (...L) => sideBySide(L).map((g) => `${g.cols}: ${g.items.map((x) => `${x.lesson.start}@${x.col}+${x.span}`).join(" ")}`);
+  assert.deepEqual(look(at(540, 600), at(600, 660)), ["1: 540@0+1", "1: 600@0+1"], "one after the other"); assert.deepEqual(look(at(540, 600), at(540, 600), at(540, 600)), ["3: 540@0+1 540@1+1 540@2+1"]);
+  assert.deepEqual(look(at(540, 720), at(540, 600), at(600, 660), at(660, 720)), ["2: 540@0+1 540@1+1 600@1+1 660@1+1"]); assert.deepEqual(look(at(540, 720), at(540, 600), at(540, 600), at(630, 720)), ["3: 540@0+1 540@1+1 540@2+1 630@1+2"], "it takes the free place beside it");
+  assert.deepEqual(look(at(540, 540), at(550, 600)), ["2: 540@0+1 550@1+1"], "a lesson without a length still needs a place");
+  const [three] = sideBySide([at(540, 720), at(550, 600), at(560, 600)]), seen = (first) => inView(three, 2, first); assert.deepEqual(seen(0).items.map((x) => [x.lesson.start, x.left, x.width]), [[540, 0, .5], [550, .5, .5]]); assert.deepEqual(seen(1).items.map((x) => x.lesson.start), [550, 560]); assert.equal(seen(9).first, 1); assert.equal(seen(0).more, 1); assert.equal(inView(three, 3, 0).more, 0);
+}
+
+/* ---- What is kept in the browser ---- */
+const mem = new Map(), heard = []; let isFull = false;
+globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem(k, v) { if (isFull) throw new DOMException("full", "QuotaExceededError"); mem.set(k, v); }, removeItem: (k) => mem.delete(k) };
+globalThis.addEventListener = (name, run) => heard.push([name, run]);
+const T = await import("../site/js/timetable/data.js");
+{
+  const kept = () => mem.get("lessons"), take = (text) => T.takeFile(bytes(text), TODAY), KITES = "no:999-0101-10L", TUE = `${KITES}|U|1|495-600|ml f 36`, THU = `${KITES}|U|3|555-660|`, LAB = "no:999-0505-10L|P|3|735-960|";
+  const names = (date) => T.lessonsOn(date).map((x) => `${x.name.split(" ")[0]} ${x.type} ${x.room || "-"}`);
+  assert.equal(T.hasTimetable(), false); assert.deepEqual([T.firstDay(), T.lastDay(), T.dayFrom("2027-01-01")], [null, null, null]); assert.deepEqual(T.lessonsOn("2027-02-23"), []);
+  // a broken file changes nothing, also not later
+  for (const [text, why] of [["", "empty"], ["<html>", "nocalendar"], [exampleFile().slice(0, 9000), "cut"], [calendar([]), "noevents"]]) assert.deepEqual(take(text), { why }); assert.deepEqual(T.takeFile(new ArrayBuffer(BYTES_MOST + 1), TODAY), { why: "big" }); assert.equal(kept(), undefined);
+  isFull = true; assert.deepEqual(take(exampleFile()), { why: "full" }); assert.equal(T.hasTimetable(), false); isFull = false;
+  const first = take(exampleFile()); assert.deepEqual({ ...first }, { isFirst: true, lessons: 182, skipped: 0, rules: 0, zones: 0, changes: [] });
+  assert.deepEqual([T.firstDay(), T.lastDay(), T.slotsKept().length, T.courses().length], ["2027-02-22", "2027-06-04", 16, 6]); assert.equal(T.dayFrom("2027-03-27"), "2027-04-05"); assert.equal(T.dayFrom("2027-04-05", -1), "2027-03-26"); assert.equal(new Set(T.courses().map((c) => c.color)).size, 6, "each course has a color of its own");
+  assert.deepEqual(names("2027-02-23"), ["Kite U -", "Kite U ML F 36", "History V HG E 3", "Juggling V CHN C 14"]); const day = kept(); assert.deepEqual(take(exampleFile().slice(0, 9000)), { why: "cut" }); assert.equal(kept(), day);
+  // which exercise times: nothing chosen shows all, one chosen hides the others, the last one taken away shows all again
+  const [kites, cheese, robots] = T.asks(); assert.deepEqual([kites.isAsked, kites.isNew, kites.times.map((t) => t.isOn)], [false, false, [false, false, false]]);
+  assert.ok(T.chooseTime(kites.id, 1, true)); assert.deepEqual(T.asks()[0].times.map((t) => t.isOn), [false, true, false]); assert.deepEqual(names("2027-02-23"), ["Kite U ML F 36", "History V HG E 3", "Juggling V CHN C 14"]); assert.deepEqual(names("2027-02-25"), ["Robot P -", "Snowball V HCI G 7"]);
+  T.chooseTime(kites.id, 2, true); assert.deepEqual(names("2027-02-25"), ["Kite U -", "Robot P -", "Snowball V HCI G 7"]); T.chooseTime(kites.id, 2, false); T.chooseTime(kites.id, 1, false); assert.equal(T.asks()[0].isAsked, false); assert.equal(T.slotsKept().length, 16);
+  T.chooseNone(cheese.id); assert.equal(T.slotsKept().filter((s) => /Cheese/.test(s.name) && s.type === "U").length, 0); assert.equal(T.asks()[1].isAsked, true); T.chooseAgain(cheese.id); assert.equal(T.asks()[1].isAsked, false); assert.equal(T.chooseTime("nothing", 0, true), false);
+  T.chooseTime(kites.id, 1, true); T.chooseTime(cheese.id, 0, true);
+  // a slot, a course: hidden, dates, room, color
+  T.setSlot(LAB, { from: "2027-03-15", to: "2027-05-01", color: 7 }); assert.deepEqual([T.slotOf(LAB).dates[0], T.slotOf(LAB).dates.at(-1), T.slotOf(LAB).color], ["2027-03-25", "2027-04-22", 7]); T.setSlot(LAB, { from: "nonsense", color: 99 }); assert.deepEqual([T.slotOf(LAB).dates[0], T.slotOf(LAB).color], ["2027-02-25", T.courses().find((c) => /Robot/.test(c.name)).color]); T.setSlot(LAB, { to: "" });
+  assert.ok(T.setRoom(LAB, "  HG   E 7 ")); assert.equal(T.slotOf(LAB).room, "HG E 7"); assert.equal(T.lessonsOn("2027-02-25").at(-2).room, "HG E 7"); assert.equal(T.setRoom("nothing", "HG E 7"), false); T.setRoom(TUE, "CAB G 11"); assert.equal(T.slotOf(TUE).room, "CAB G 11"); T.setRoom(TUE, "ML F 36"); assert.equal(JSON.parse(kept()).picks[TUE].room, undefined, "the room of the file isn't a choice"); T.setRoom(TUE, "");
+  T.setCourse(KITES, { hide: true, color: 3, to: "2027-04-30" }); assert.equal(T.slotsKept().some((s) => s.course === KITES), false); assert.equal(T.courses().at(-1).course, KITES); T.setCourse(KITES, { hide: false }); assert.deepEqual([T.slotOf(TUE).color, T.slotOf(TUE).dates.at(-1), T.slotOf(TUE).isHidden], [3, "2027-04-27", false]);
+  // by hand
+  const own = { name: " Chess  club ", type: "", who: "", room: "", wd: 2, start: 1080, end: 1170, from: "2027-03-01", to: "2027-03-31", every: 2, color: 5, link: "javascript:alert(1)" }, key = T.saveOwn(own); assert.equal(key, "own:1"); assert.deepEqual([T.slotOf(key).name, T.slotOf(key).dates, T.slotOf(key).color, T.slotOf(key).link], ["Chess club", ["2027-03-03", "2027-03-17", "2027-03-31"], 5, ""]);
+  assert.deepEqual(T.lessonsOn("2027-03-17").at(-1).key, key); T.setRoom(key, "HG D 1.1"); assert.equal(T.slotOf(key).room, "HG D 1.1"); assert.equal(T.saveOwn({ ...own, name: "Chess", wd: 3, every: 1 }, "1"), key); assert.equal(T.slotOf(key).dates.length, 4); assert.equal(T.saveOwn({ ...own, name: "history of cheese" }), "own:2"); assert.equal(T.slotOf("own:2").course, "no:999-0202-00L", "the same name is the same course");
+  for (const [bad, field] of [[{ name: " " }, "name"], [{ wd: null }, "wd"], [{ start: NaN }, "start"], [{ end: 1000 }, "end"], [{ from: "" }, "from"], [{ to: "2027-02-30" }, "to"], [{ to: "2027-02-01" }, "to"]]) { assert.deepEqual(Object.keys(T.mistakesOf({ ...own, ...bad })), [field]); assert.equal(T.saveOwn({ ...own, ...bad }), ""); } T.deleteOwn("own:2"); assert.equal(T.ownOf("own:2"), null); assert.equal(T.usualSpan("2027-01-01").to, "2027-06-04");
+  // a newer file: the choices stay, also where a room came or a lecture moved; a typed room goes once the file has one
+  T.setRoom(THU, "ETZ E 9"); T.setSlot(THU, { hide: false }); T.setSlot("no:999-0202-00L|V|1|735-840|hg e 3", { color: 8 }); const old = kept(), newer = take(exampleFile({ later: true }));
+  assert.deepEqual(newer.changes.map((c) => c.kind).sort(), ["dates", "gone", "moved", "new", "room"]); assert.equal(T.news().n, 5); assert.deepEqual(T.asks()[0].times.map((t) => t.isOn), [false, true, true]); assert.equal(T.slotOf(`${KITES}|U|3|555-660|cab h 56`).room, "CAB H 56"); assert.equal(T.slotOf("no:999-0202-00L|V|1|975-1080|hg e 3").color, 8); assert.equal(T.slotOf(LAB).room, "HG E 7"); assert.equal(T.slotOf(key).name, "Chess"); assert.equal(T.courses().find((c) => c.course === KITES).color, 3); assert.equal(T.asks()[2].isAsked, false); assert.equal(robots.type, "P");
+  assert.ok(T.canTakeBack() && T.takeBack()); assert.equal(kept(), old); assert.equal(T.canTakeBack(), false); assert.equal(T.news(), null); take(exampleFile({ later: true })); T.newsRead(); assert.equal(T.news(), null); assert.deepEqual(take(exampleFile({ later: true })).changes, [], "the same file again changes nothing"); assert.equal(T.news(), null);
+  // a full browser: false, and everything as it was
+  isFull = true; const now = kept(); assert.equal(T.setCourse(KITES, { hide: true }), false); assert.equal(T.slotOf(TUE).isHidden, false); assert.equal(T.saveOwn(own), ""); isFull = false; assert.equal(kept(), now);
+  // another tab; what somebody else wrote there; everything deleted
+  let ran = 0; const stop = T.watch(() => ran++), [, other] = heard.find(([name]) => name === "storage"); mem.set("lessons", JSON.stringify({ ...JSON.parse(now), slots: [] })); other({ key: "lessons" }); assert.equal(ran, 1); assert.deepEqual(T.slotsAll().map((s) => s.key), [key]); for (const nonsense of ["{", "null", "[]", '{"v":1}', '{"v":1,"slots":[{}],"own":[],"picks":{},"courses":{}}', '{"v":2,"slots":[],"own":[],"picks":{},"courses":{}}']) { mem.set("lessons", nonsense); other({ key: "lessons" }); assert.equal(T.hasTimetable(), false, nonsense); } stop();
+  take(exampleFile()); T.deleteAll(); assert.equal(kept(), undefined); assert.equal(T.hasTimetable(), false); assert.equal(T.canTakeBack(), false);
+}
 
 console.log("timetable ok");
