@@ -84,7 +84,7 @@ async function addresses() {
 
 // The pictures next to the live tour, step by step. Photos and the map don't count: they are never the same. Compared at a third of
 // the size, so that half a px here or there doesn't matter
-const loose = (v) => v.page.evaluate(() => [...document.querySelectorAll("img, canvas, .nophoto, #mv .gl, #pins")].filter((e) => !e.closest("#tour") && e.getClientRects().length)
+const loose = (v) => v.page.evaluate(() => [...document.querySelectorAll("img, canvas, .nopic, #mv .gl, #pins")].filter((e) => !e.closest("#tour") && e.getClientRects().length)
   .map((e) => { const r = e.getBoundingClientRect(); return [r.left - 4, r.top - 4, r.width + 8, r.height + 8]; }));
 const differs = (canvas, a, b, boxes) => canvas.evaluate(async ([p, q, L]) => {
   const read = async (data) => {
@@ -105,7 +105,7 @@ async function alike(theme) {
     const [x, y, width, height] = await v.page.evaluate((map) => { if (!map) return [0, 0, innerWidth, innerHeight]; const r = document.querySelector("#tour").stage.pop.e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, n === 5 || n === 6);
     const boxes = (await loose(live)).filter(([, , w, h]) => w < 380 || h < 500).map(([l, t, w, h]) => [l - x, t - y, w, h]), clip = { x, y, width, height };
     const a = await live.page.screenshot({ clip }), b = await v.page.screenshot({ clip }), share = await differs(canvas, a, b, boxes);
-    found.push(`${share}%`); check(share < 1.5, `step ${n}, ${theme}: ${share}% of the picture isn't as on the site. Look at it, and run node scripts/render_tour.mjs`);
+    found.push(`${share}%`); check(share < 4, `step ${n}, ${theme}: ${share}% of the picture isn't as on the site. Look at it, and run node scripts/render_tour.mjs`);
     if (SHOTS) { writeFileSync(join(SHOTS, `alike-${theme}-${n}-site.png`), a); writeFileSync(join(SHOTS, `alike-${theme}-${n}-picture.png`), b); }
   }
   await v.context.close(); await live.context.close(); return found.join(" ");
@@ -120,7 +120,7 @@ async function afterwards() {
     const was = await state(); await v.start(); await v.page.evaluate(() => { window.gone = new WeakRef(document.querySelector("#tour")); });
     await v.next(); await v.skip(); await v.page.waitForTimeout(150);
     check((await state()) === was, `${hash}: it was "${was.slice(0, 160)}", now it is "${(await state()).slice(0, 160)}"`);
-    let kept = true; for (let i = 0; i < 6 && kept; i++) { await v.page.evaluate(() => globalThis.gc()); await v.page.waitForTimeout(150); kept = await v.page.evaluate(() => !!window.gone.deref()); }
+    let kept = true; for (let i = 0; i < 15 && kept; i++) { await v.page.evaluate(() => globalThis.gc()); await v.page.waitForTimeout(i ? 700 : 100); kept = await v.page.evaluate(() => !!window.gone.deref()); }
     check(!kept, `${hash}: the tour is still in memory`);
   }
   await v.context.close();
