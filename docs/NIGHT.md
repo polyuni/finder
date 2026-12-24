@@ -132,7 +132,7 @@ The site now counts its visits, and the privacy page says so. No cookies, no IP 
 
 **Your decision:** visits are counted without asking, because nothing in it points to a person. The site keeps the day of the last visit on the device for it. If you would rather ask first, tell me; it is off for everybody whose browser sends "Do Not Track" or "Global Privacy Control".
 
-**Not tested:** the real Worker, D1, secret and cron trigger (it ran against the real `worker.js` and `schema.sql` with a pretend KV and D1). The names in Cloudflare's menus are from memory. Safari and real phones: on an iPhone, check that the visit from "Check that it works" arrives. A real screen reader.
+**Not tested:** the real Worker, D1, secret and cron trigger (it ran against the real `worker.js` and `schema.sql` with a pretend KV and D1). The names in Cloudflare's menus are from memory. Safari itself and real phones: on an iPhone, check that the visit from "Check that it works" arrives. The dashboard with the invented numbers was looked at once in WebKitGTK, the same engine on Linux: fine. A real screen reader.
 
 **Assumptions**
 - The picture of the layout didn't arrive, so the tiles are arranged after the text of the plan.
