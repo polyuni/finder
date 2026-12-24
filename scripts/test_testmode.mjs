@@ -173,6 +173,17 @@ async function part(name, step) {
         }
         await page.evaluate(() => document.querySelector("#sheet [data-act=close]").click()); await goTo("#study", 300);
       }
+      if (id === "feedback") {
+        await page.evaluate(() => { document.querySelector("#menuBtn").click(); document.querySelector("#dmenu [data-act=prefs]").click(); }); await page.waitForTimeout(200);
+        const on = !["", "off"].includes(v), text = () => page.$eval("#fbPopup", (e) => e.innerText.replace(/\s+/g, " ")); check((await page.locator("#pfeedback").count() === 1) === on, `${where}: Settings ${on ? "without" : "with"} Feedback`);
+        if (on) {
+          await page.evaluate(() => document.querySelector("#pfeedback [data-act=feedback]").click()); await page.waitForSelector("#fbPopup[open]", { timeout: 15000 }); await page.fill("#fbText", "A message from the test"); await page.click("#fbPopup [type=submit]");
+          await page.waitForTimeout(3600); if (v === "slow") check(/Sending…/.test(await text()), `${where}: it isn't slow: "${await text()}"`);
+          await page.waitForFunction(() => !/Sending…/.test(document.querySelector("#fbPopup").innerText), null, { timeout: 15000 }); const kept = await page.evaluate(() => localStorage.getItem("feedback"));
+          check(({ fails: /couldn’t be sent/, many: /too many messages today/ }[v] || /Thank you!/).test(await text()) && !!kept === ["fails", "many"].includes(v), `${where}: afterwards the form says "${await text()}", and kept is ${kept}`);
+        }
+        await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); localStorage.removeItem("feedback"); });
+      }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
         check(text === (v === "on" ? "Exam session: quiet places first" : ""), `${where}: under the title "${text}"`);

@@ -14,14 +14,19 @@
 // Community ratings of mensa dishes (one star rating per device and dish, no account):
 //   GET  /ratings  → {"ratings": {dishKey: [average, count]}}
 //   POST /ratings  ← {"device": "<random id>", "key": dishKey, "r": 0–5}  → {"rating": [average, count]} (0 removes it)
-// The answer of GET /ratings also says what else this Worker can do, {"features": {"places": true}}, and carries what GET /places says. An
-// older Worker has no "features": the site then hides all of that.
+// The answer of GET /ratings also says what else this Worker can do, {"features": {"places": true, "feedback": true}}, and carries what
+// GET /places says. An older Worker has no "features": the site then hides all of that.
 //
 // Ratings and reports of places (needs the database). A place is "space:<title>" or "room:<title>", as in the favourites:
 //   GET  /places         → {"day": "2026-12-24", "ratings": {place: [average, count]}, "reports": {place: {"closed": 3}}}
 //   POST /places/rate    ← {"device", "place", "stars": 0–5}      → {"rating": [average, count] | null} (0 removes it; study places only)
 //   POST /places/report  ← {"device", "place", "kind": "closed"}  → {"day", "reports": {"closed": 3}} (null takes it back)
 // Reports are only sent out as numbers, and only from 2 on. How it is kept, and for how long: see "Places" below.
+//
+// The form under Settings (needs the database). There is no route that reads the messages:
+//   POST /feedback  ← {"kind": "feedback" | "request" | "problem", "text": 10 to 2000 characters, "open": <ms the form was open>,
+//                      "email"?, "page"?: "study", "device"?: "phone" | "desktop"}  → {"sent": true}
+//   What is wrong with a message is in "why": "text" (too short or long), "links", "email" or "fast", or with 429 "often" or "today".
 //
 // Study buddy: "I'm at this library", for whoever has the link (README "Study buddy"; the site has it switched off):
 //   POST   /buddy/new            ← {"name": "Kim"}  → {"write": "<32 hex>", "view": "<32 hex>"}
@@ -87,10 +92,10 @@ function cleanName(name) {
 }
 
 // A short JSON object, null if it is anything else. No body at all counts as an empty one
-async function smallBody(req) {
-  if (Number(req.headers.get("Content-Length")) > MAX_SMALL) return null;
+async function smallBody(req, most = MAX_SMALL) {
+  if (Number(req.headers.get("Content-Length")) > most) return null;
   const text = await req.text();
-  if (text.length > MAX_SMALL) return null;
+  if (text.length > most) return null;
   try {
     const body = JSON.parse(text.trim() || "{}");
     return body && typeof body === "object" && !Array.isArray(body) ? body : null;
@@ -188,7 +193,8 @@ async function buddy(req, env, url, json) {
 
 /* ---- What several parts below need: the day, the limits, the counts per day ---- */
 // The day in Zurich, "2026-12-24", wherever the Worker runs
-const zurichDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(Date.now());
+const zurichDay = (ms = Date.now()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(ms);
+const daysAgo = (n) => zurichDay(Date.now() - n * 24 * 3600e3);
 
 // Too many calls in 10 minutes from one device or address? This is kept only in the memory of the running Worker: never written down or
 // logged, and forgotten after those 10 minutes (by the next call). Several Workers can run at once, so it slows somebody down, it is no
@@ -205,9 +211,16 @@ function tooOften(who, most) {
 const address = (req) => req.headers.get("CF-Connecting-IP") || "";
 
 // For everybody together per day, so that the free limits of D1 (100,000 rows written a day) hold
-const DAY_MOST = { "place-rate": 2000, "place-report": 1000 };
+const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200 };
 const dayIsFull = async (db, what) => ((await db.prepare("SELECT n FROM day_counts WHERE day = ? AND what = ?").bind(zurichDay(), what).first("n")) ?? 0) >= DAY_MOST[what];
 const countOne = (db, what) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = n + 1").bind(zurichDay(), what);
+
+// What is too old is deleted by the first visit of a day: each part says how
+const cleanedOn = {}; // part → the day on which this Worker last did it
+async function cleanDaily(part, clean) {
+  const day = zurichDay(); if (cleanedOn[part] === day) return;
+  await clean(day); cleanedOn[part] = day;
+}
 
 /* ---- Places: stars for study places, reports for study places and classrooms ----
    One vote per device and place, one report per device, place and day in Zurich: the newest one counts, 0 stars or no kind removes it. The
@@ -224,16 +237,11 @@ const FROM_DEVICE = 30, FROM_ADDRESS = 60; // in 10 minutes; a whole lecture hal
 const average = (row) => (row ? [Math.round(row.stars / row.votes * 10) / 10, row.votes] : null);
 const enough = (rows) => Object.fromEntries(rows.filter((r) => r.people >= ENOUGH).map((r) => [r.kind, r.people]));
 
-let cleaned = ""; // the day on which this Worker last deleted older reports
-async function dropOldReports(db, day) {
-  if (cleaned === day) return;
-  await db.batch(["place_reports", "place_report_totals"].map((table) => db.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(day)));
-  cleaned = day;
-}
+const dropOldReports = (db) => cleanDaily("reports", (day) => db.batch(["place_reports", "place_report_totals"].map((table) => db.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(day))));
 
 async function allPlaces(db) {
   const day = zurichDay();
-  await dropOldReports(db, day).catch(() => { /* nothing can be written any more today: older days aren't sent out anyway */ });
+  await dropOldReports(db).catch(() => { /* nothing can be written any more today: older days aren't sent out anyway */ });
   const [rated, reported] = await db.batch([
     db.prepare("SELECT place, stars, votes FROM place_totals ORDER BY votes DESC LIMIT ?").bind(MOST_PLACES),
     db.prepare("SELECT place, kind, people FROM place_report_totals WHERE day = ? AND people >= ?").bind(day, ENOUGH),
@@ -306,14 +314,95 @@ async function places(req, env, path, json) {
   return json(503, { error: "not available" });
 }
 
+/* ---- Feedback: the messages from the form under Settings ----
+   Kept are the day, the kind and the text, the email address if somebody gave one, and the page and "phone" or "desktop" if they ticked
+   that. No IP address, no browser and no number of the device. A message is deleted after 12 months, an email address after 180 days: by the
+   first visit after that.
+   Against spam, without a captcha: a field that people don't see (whoever fills it in is told that all went well, and nothing is kept),
+   a shortest time to write, few links, few messages from one address in 10 minutes and from everybody in a day. The same text twice on a
+   day is kept once. */
+const MESSAGE_KINDS = ["feedback", "request", "problem"], DEVICES = ["phone", "desktop"];
+const TEXT_LEAST = 10, TEXT_MOST = 2000, EMAIL_MOST = 254, LINKS_MOST = 3; // characters, characters, characters, links
+const OPEN_LEAST = 3000; // ms between opening the form and sending it
+const MESSAGE_BODY = 12_000; // of a whole request: an emoji takes up to 4 bytes
+const MESSAGES_FROM_ADDRESS = 10; // in 10 minutes; a whole lecture hall can share one address
+const KEEP_MESSAGES = 365, KEEP_EMAILS = 180; // days
+const EMAIL = /^[^\s@<>()[\]\\,;:"]{1,64}@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]{2,}$/;
+const LINK = /https?:\/\/(?:www\.)?|www\./gi;
+
+// Without control and invisible characters, also those that turn the text round. Line breaks stay, but at most one empty line in a row.
+// site/js/feedback/data.js does the same, so that it counts the same characters
+const cleanText = (text) => text.replace(/\r\n?|[\v\f\u2028\u2029]/g, "\n").replace(/[^\S\n]/g, " ").replace(/(?!\n)[\p{C}\p{DI}]/gu, "")
+  .replace(/\n(?: *\n){2,}/g, "\n\n").trim();
+
+// The message as it is kept, or { why } it can't be. null: not even the form of one
+function readMessage({ kind, text, email, page, device, open }) {
+  if (!MESSAGE_KINDS.includes(kind) || typeof text !== "string" || (email != null && typeof email !== "string")) return null;
+  const clean = cleanText(text), length = [...clean].length, mail = cleanText(email ?? "");
+  if (length < TEXT_LEAST || length > TEXT_MOST) return { why: "text" };
+  if ((clean.match(LINK) || []).length > LINKS_MOST) return { why: "links" };
+  if (mail && (mail.length > EMAIL_MOST || !EMAIL.test(mail))) return { why: "email" };
+  if (!(Number.isFinite(open) && open >= OPEN_LEAST)) return { why: "fast" };
+  const known = typeof page === "string" && /^[a-z]{2,20}$/.test(page);
+  return { kind, text: clean, email: mail || null, page: known ? page : null, device: DEVICES.includes(device) ? device : null };
+}
+
+const dropOldMessages = (db) => cleanDaily("feedback", () => db.batch([
+  db.prepare("DELETE FROM feedback WHERE day <= ?").bind(daysAgo(KEEP_MESSAGES)),
+  db.prepare("UPDATE feedback SET email = NULL WHERE day <= ? AND email IS NOT NULL").bind(daysAgo(KEEP_EMAILS)),
+]));
+const takesMessages = (db) => dropOldMessages(db).then(() => true, () => false); // no table, or a limit of D1: the form is off
+
+// false: enough for today. The same text again on the same day is no new message, but an email address that was missing is added
+async function keepMessage(db, { kind, text, email, page, device }) {
+  if (await dayIsFull(db, "feedback")) return false;
+  const day = zurichDay(), [, kept] = await db.batch([
+    db.prepare("UPDATE feedback SET email = ?1 WHERE day = ?2 AND text = ?3 AND email IS NULL AND ?1 IS NOT NULL").bind(email, day, text),
+    db.prepare(`INSERT INTO feedback (day, kind, text, email, page, device, state) SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'new'
+      WHERE NOT EXISTS (SELECT 1 FROM feedback WHERE day = ?1 AND text = ?3 AND (?4 IS NULL OR email = ?4)) RETURNING id`).bind(day, kind, text, email, page, device),
+  ]);
+  if (kept.results.length) await countOne(db, "feedback").run();
+  return true;
+}
+
+async function feedback(req, env, json) {
+  if (req.method !== "POST") return json(405, { error: "method not allowed" });
+  const from = address(req), many = (why) => json(429, { error: "too many for now", why });
+  if (from && tooOften(`feedback from ${from}`, MESSAGES_FROM_ADDRESS)) return many("often");
+  const body = await smallBody(req, MESSAGE_BODY);
+  if (body?.subject) return json(200, { sent: true }); // the field that people don't see
+  const message = body && readMessage(body);
+  if (!message || message.why) return json(400, { error: "expected {kind, text: 10 to 2000 characters, open: ms, email?, page?, device?}", ...message });
+  try {
+    if (env.DB) return await keepMessage(env.DB, message) ? json(200, { sent: true }) : many("today");
+  } catch { /* no table, or a limit of D1 */ }
+  return json(503, { error: "not available" });
+}
+
+// For the owner alone. No route uses this yet: whatever calls it must ask for the admin key first
+const changed = async (statement) => (await statement.all()).results.length;
+const inbox = {
+  // The newest first. before: the id of the last one that is known already, for the ones after it. null: every state, every kind
+  async list(db, { state = null, kind = null, before = null, most = 50 } = {}) {
+    await dropOldMessages(db);
+    const found = await db.prepare(`SELECT id, day, kind, text, email, page, device, state FROM feedback
+      WHERE (?1 IS NULL OR state = ?1) AND (?2 IS NULL OR kind = ?2) AND (?3 IS NULL OR id < ?3) ORDER BY id DESC LIMIT ?4`).bind(state, kind, before, most).all();
+    return found.results;
+  },
+  // These say how many messages it was. state: "new" or "done"; an email address is found in capitals or not
+  mark: (db, id, state) => (["new", "done"].includes(state) ? changed(db.prepare("UPDATE feedback SET state = ? WHERE id = ? RETURNING id").bind(state, id)) : Promise.resolve(0)),
+  remove: (db, id) => changed(db.prepare("DELETE FROM feedback WHERE id = ? RETURNING id").bind(id)),
+  removeFrom: (db, email) => changed(db.prepare("DELETE FROM feedback WHERE email = ? RETURNING id").bind(email)),
+};
+
 // Goes out with GET /ratings: what is on, and its data, so that the site has to ask only once
-async function extras(env) {
-  const now = env.DB ? await allPlaces(env.DB).catch(() => null) : null;
-  return { features: { places: !!now }, ...(now && { places: now }) };
+async function extras({ DB }) {
+  const [now, messages] = DB ? await Promise.all([allPlaces(DB).catch(() => null), takesMessages(DB)]) : [null, false];
+  return { features: { places: !!now, feedback: messages }, ...(now && { places: now }) };
 }
 
 export default {
-  sameHash, // for its test (scripts/test_buddy.mjs)
+  sameHash, inbox, // for their tests (scripts/test_buddy.mjs, test_feedback.mjs)
   async fetch(req, env) {
     const url = new URL(req.url), isBuddy = url.pathname.startsWith("/buddy/");
     const origin = req.headers.get("Origin") || "";
@@ -333,6 +422,7 @@ export default {
     if (!allowed && (origin || !FOR_PHONES.test(url.pathname))) return json(403, { error: "origin not allowed" });
     if (isBuddy) return buddy(req, env, url, json);
     if (/^\/places(\/|$)/.test(url.pathname)) return places(req, env, url.pathname, json);
+    if (url.pathname === "/feedback") return feedback(req, env, json);
 
     if (new URL(req.url).pathname === "/ratings") {
       const all = JSON.parse((await env.FAVS.get("ratings:all")) || "{}");

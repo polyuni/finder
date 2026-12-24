@@ -1026,6 +1026,10 @@ const RAT = {};
 let ratingsAt = 0;
 const ratingsOld = () => Math.abs(nowMs() - ratingsAt) >= 10 * 60e3;
 const loadRatings = async () => {
+  const hadForm = feedbackOn();
+  await askRatings(); serviceAnswered(hadForm);
+};
+const askRatings = async () => {
   if (!sync.SYNC_URL) return;
   ratingsAt = nowMs();
   const { answer } = await askService("/ratings");
@@ -2675,6 +2679,7 @@ const show = (tab) => {
 const go = (h) => { if (location.hash === h) read(); else location.hash = h; };
 const read = () => {
   if (!META.loaded) return;
+  if (location.hash === "#feedback") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); feedbackLink(); return; }
   if (location.hash === "#tour") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); ACT.tour(); return; }
   const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$|^map-out-(\d+)$/);
   if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms", truck: "mensa" }[m[2]]); if (openSheet(m[2], m[3])) return; }
@@ -2781,11 +2786,12 @@ const legi = (where) => {
     : `<a class="srow"${on ? "" : ' role="link"'} data-legi="row" data-k="legi"${way}><span class="sic gr">${ic("card")}</span><span class="st"><b>ETH card (Legi)</b>${lines.map((t) => `<small>${t}</small>`).join("")}</span>${on ? ic("go") : ""}</a>`;
 };
 const legiAgain = () => $$("[data-legi]").forEach((e) => keepFocus(e.parentElement, () => { e.outerHTML = legi(e.dataset.legi); }));
-const aboutHtml = () => `<div class="about">${[...$$("#foot p")].filter((p) => /credit|Data:|roominfo/i.test(p.textContent)).map((p) => `<p>${p.innerHTML}</p>`).join("")}</div>`;
+const aboutHtml = () => `<div class="about">${[...$$("#foot p")].filter((p) => /credit|Data:|roominfo/i.test(p.textContent)).map((p) => `<p>${p.innerHTML}</p>`).join("")}${feedbackOn() ? '<p>Questions, or something you want deleted? <a href="#feedback">Write a message</a>.</p>' : ""}</div>`;
 const PPAGES = [
   ["sync", "Sync", "refresh"], ["buddy", "Study buddy", "group"], ["look", "Appearance", "sun"], ["loc", "Location", "pin"],
-  ["map", "Map", "map"], ["share", "Share", "go"], ["about", "About", "spark"]
+  ["map", "Map", "map"], ["share", "Share", "go"], ["feedback", "Feedback", "msg"], ["about", "About", "spark"]
 ];
+const hasPpage = (k) => (k !== "sync" || !!sync.SYNC_URL) && (k !== "buddy" || !!buddy) && (k !== "feedback" || feedbackOn());
 const srow = (i, tone, t, right = "", act = "", sub = "") => `<${act ? `button type="button" data-act="${act}"` : "div"} class="srow"><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</${act ? "button" : "div"}>`;
 const sgrp = (h, rows, id = "") => `<section class="sgrp"${id ? ` id="${id}"` : ""}><h3>${h}</h3><div class="scard">${rows}</div></section>`;
 const sw = (on) => `<i class="sw2" aria-hidden="true"></i>`.replace("sw2", `sw2${on ? " on" : ""}`);
@@ -2795,9 +2801,9 @@ const remindRow = () => `<button type="button" class="srow" role="switch" data-a
 const appRows = () => `<div class="scard">${srow("phone", "gr", "Add app to phone", ic("go"), "addhow")}${addApp.inApp() ? "" : remindRow()}</div>`;
 const prefsHtml = () => {
   const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))),
-    th = store.get("theme", "auto") || "auto", n = nsaved(), pg = S.ppage || (sync.SYNC_URL ? "sync" : "look");
+    th = store.get("theme", "auto") || "auto", n = nsaved(), pg = S.ppage && hasPpage(S.ppage) ? S.ppage : sync.SYNC_URL ? "sync" : "look";
   const sec = (id, h, body) => `<section class="pg" id="p${id}" data-pg="${id}"><div class="psh"><h3>${h}</h3></div>${body}</section>`;
-  return `<div class="in pset" data-on="${pg}" tabindex="-1">${X0}<nav class="pnav"><h2 id="pt">Settings</h2>${PPAGES.filter(([k]) => (k !== "sync" || sync.SYNC_URL) && (k !== "buddy" || buddy)).map(([k, t, i]) => `<button type="button" data-act="ppage" data-v="${k}" aria-pressed="${pg === k}">${ic(i)}${t}</button>`).join("")}</nav><div class="pbody"><h2 class="pt2">Settings</h2><form method="dialog" onsubmit="return false">
+  return `<div class="in pset" data-on="${pg}" tabindex="-1">${X0}<nav class="pnav"><h2 id="pt">Settings</h2>${PPAGES.filter(([k]) => hasPpage(k)).map(([k, t, i]) => `<button type="button" data-act="ppage" data-v="${k}" aria-pressed="${pg === k}">${ic(i)}${t}</button>`).join("")}</nav><div class="pbody"><h2 class="pt2">Settings</h2><form method="dialog" onsubmit="return false">
   ${sec("look", "Appearance", `<small class="cap">LOOK</small><div class="scard">${srow("moon", "vi", "Theme", `<span class="seg" role="group" aria-label="Theme">${[["auto", "refresh", "Default"], ["light", "sun", "Light"], ["dark", "moon", "Dark"]].map(([v, i, t]) => `<button type="button" data-act="theme" data-v="${v}" aria-label="${t}" aria-pressed="${th === v}">${ic(i)}</button>`).join("")}</span>`)}</div>
     <small class="cap">SHOW</small><div class="scard"><label class="srow"><span class="sic gr">${ic("book")}</span><span class="st"><b>Universities</b></span>${psel("uni", opt([["", "ETH and UZH"], ["eth", "Only ETH"], ["uzh", "Only UZH"]], S.uni))}</label><label class="srow"><span class="sic vi">${ic("quiet")}</span><span class="st"><b>Exam mode</b><small>Quiet places first in the exam session</small></span>${psel("exam", opt([["auto", "Automatic"], ["on", "On"], ["off", "Off"]], S.exam))}</label><label class="srow"><span class="sic or">${ic("coin")}</span><span class="st"><b>Mensa prices for</b></span>${psel("pg", opt([[0, "Students"], [1, "Staff"], [2, "Guests"]], S.pg))}</label><label class="srow"><span class="sic or">${ic("fork")}</span><span class="st"><b>Food trucks with the mensas</b></span><input type="checkbox" class="switch" data-trucks${trucksOn() ? " checked" : ""}></label></div>
     <small class="cap">FAVORITES</small><div class="scard">${srow("heart", "pk", "Favorites", `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>${S.uni === "uzh" ? "" : `<small class="cap">ETH CARD</small><div class="scard">${legi("row")}</div>`}`)}
@@ -2806,6 +2812,7 @@ const prefsHtml = () => {
   ${sec("map", "Map", `<div class="scard"><button type="button" class="srow" role="switch" data-act="snow" aria-checked="${snowOn()}"><span class="sic bl">${ic("flake")}</span><span class="st"><b>Falling snow</b></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="still" aria-checked="${!S.still}"><span class="sic gr">${ic("still")}</span><span class="st"><b>Animations</b><small>Trams, people, camera moves</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="wx" aria-checked="${!!S.wx}"><span class="sic bl">${ic("rain")}</span><span class="st"><b>Weather effects</b><small>Rain and snow on the map, as measured right now</small></span><i class="sw2"></i></button><button type="button" class="srow" role="switch" data-act="seasons" aria-checked="${!!S.seasons}"><span class="sic gr">${ic("leaf")}</span><span class="st"><b>Season effects</b><small>Blossom, autumn leaves and winter on the map</small></span><i class="sw2"></i></button></div>`)}</form>
   ${syncHtml()}${buddy ? buddy.panel() : ""}
   ${sec("share", "Share", `<div class="scard">${srow("go", "gr", "Share PolyUni Finder", `<span class="sbtn">QR code</span>`, "share", "Scan with a phone camera")}</div><div class="qrbox" id="qrbox" hidden></div>`)}
+  ${feedbackOn() ? sec("feedback", "Feedback", `<div class="scard">${feedbackRow()}</div>`) : ""}
   ${sec("about", "About", `<div class="scard">${srow("nav", "gr", "Take the tour", ic("go"), "tour", "A one-minute look around")}${privacyRow()}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`;
 };
 const openPrefs = (to) => {
@@ -3331,6 +3338,33 @@ const usePlaces = async (now) => {
   said?.learn(features().places ? now : null);
 };
 
+/* ---- Feedback (js/feedback/): a form, loaded when somebody opens it in Settings or by the link #feedback (privacy.html). Nothing of it
+   shows until the service has said that it takes messages ---- */
+let messageForm = null, serviceSaid = false, linkWaits = false; // serviceSaid: it has answered, or can't be reached
+const feedbackOn = () => !!features().feedback;
+const feedbackRow = () => srow("msg", "vi", "Write a message", ic("go"), "feedback", store.get("feedback", null) ? "You have one that isn’t sent yet" : "Feedback, a request or a problem");
+const pageName = (tab) => ({ predict: "Prediction", saved: "Saved" })[tab] || TABS.find(([k]) => k === tab)?.[2] || "Home";
+const feedbackUi = {
+  esc, ic, toast: (t) => toast(t), changed: () => reprefs(),
+  page: () => ({ id: S.tab, name: pageName(S.tab), phone: smallMap() }),
+};
+ACT.feedback = async () => {
+  try {
+    messageForm ??= (await import("./js/feedback/main.js")).start(feedbackUi);
+    Object.assign(ACT, messageForm.actions); messageForm.open();
+  } catch (e) { console.warn(e); toast("The form couldn’t be loaded. Check your connection"); }
+};
+// The link may be opened before the service has said what it has
+const feedbackLink = () => {
+  linkWaits = !serviceSaid; if (linkWaits) return;
+  if (feedbackOn()) ACT.feedback(); else toast("Messages can’t be sent right now. Please try again later");
+};
+const serviceAnswered = (hadForm) => {
+  serviceSaid = true;
+  if (feedbackOn() !== hadForm && !typing()) reprefs();
+  if (linkWaits) feedbackLink();
+};
+
 /* ---- "Outside" on the map: velo parking, fountains, shared bikes (js/outdoor/). Loaded only once somebody taps the button or has left
    a switch on: until then this is all there is of it. What it gets here is all it knows of the map ---- */
 let outLayer = null, outsideWait = null;
@@ -3491,7 +3525,7 @@ const openTour = async () => {
 };
 ACT.tour = () => { openTour(); };
 // By itself only on the start page, once its data is there and nothing else is open. "Add to phone" lets it go first
-const tourComes = () => isTourDue() && !document.hidden && S.tab === "home" && D.spaces.length > 0 && innerHeight >= 480;
+const tourComes = () => isTourDue() && !linkWaits && !document.hidden && S.tab === "home" && D.spaces.length > 0 && innerHeight >= 480;
 const offerTour = (tries = 20) => {
   if (!tourComes()) return;
   if (!inTheWay()) openTour(); else if (tries) setTimeout(offerTour, 1000, tries - 1);

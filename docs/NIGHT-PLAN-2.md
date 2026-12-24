@@ -4,7 +4,7 @@ The list for the second overnight run (23 to 24 December 2026). A box is ticked 
 
 - [x] 1. Tour and phone map ([PR 65](https://github.com/polyuni/finder/pull/65))
 - [x] 2. Place ratings and reports ([PR 66](https://github.com/polyuni/finder/pull/66))
-- [ ] 3. Feedback
+- [x] 3. Feedback ([PR 68](https://github.com/polyuni/finder/pull/68))
 - [ ] 4. Owner dashboard
 - [ ] 5. Email code login
 - [ ] 6. Timetable

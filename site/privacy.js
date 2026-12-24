@@ -1,6 +1,7 @@
-// The privacy page (privacy.html): shows the part about the study buddy once that is switched on, and deletes what this
-// site keeps in the browser. The list of it is the page itself: every <code class="stored">.
+// The privacy page (privacy.html): shows the parts about the study buddy and about messages only while there are such, and deletes
+// what this site keeps in the browser. The list of it is the page itself: every <code class="stored">.
 import { buddyOn } from "./buddy.js";
+import { askService, features, learnFeatures } from "./js/service.js";
 
 const $ = (id) => document.getElementById(id);
 const QUESTION = "Delete everything this site keeps on this device? Your settings, favorites and sync code will be gone. This can’t be undone.";
@@ -34,5 +35,14 @@ async function deleteAll() {
   setLook();
 }
 
+// The service says whether it takes messages. Until then, and if it can't be reached, the page doesn't speak of a form that isn't there
+async function showFeedback() {
+  learnFeatures((await askService("/ratings")).answer);
+  const on = !!features().feedback;
+  for (const part of document.querySelectorAll("[data-feedback]")) part.hidden = !on;
+  for (const part of document.querySelectorAll("[data-nofeedback]")) part.hidden = on;
+}
+
 for (const part of document.querySelectorAll("[data-buddy]")) part.hidden = !buddyOn();
+showFeedback();
 $("delete").addEventListener("click", deleteAll);

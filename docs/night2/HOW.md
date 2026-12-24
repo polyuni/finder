@@ -3,7 +3,7 @@
 For whoever goes on with this without the memory of the session, for example after a limit. It can be deleted when all pull requests are merged.
 
 - **State:** the draft pull requests say what is done, what comes next and what is broken. The plan is in [NIGHT-PLAN-2.md](../NIGHT-PLAN-2.md).
-- **Order:** the branches build on each other: night2-1-tour (with night2-1-tour-iphone, the review), night2-2-ratings, then one per task. Task 3 starts when the pull requests of 1 and 2 are open and no longer drafts.
+- **Order:** the branches build on each other: night2-1-tour (with night2-1-tour-iphone, the review), night2-2-ratings, then one per task (night2-3-feedback, night2-4-dashboard, night2-5-login, night2-6-timetable, night2-7-dayplan, night2-8-languages), one task at a time. What each one has to do: [TASKS.md](TASKS.md).
 - **Going on:** fetch, read the drafts, look in every worktree (`git worktree list`) for work that isn't pushed and push it first. Then go on from the branches. At most two helpers at once, each in its own worktree, never two on the same file.
 - **Private words:** before each commit the added lines are searched for the courses, lecturers, course numbers and UIDs of the owner's timetable, by a git hook that is not in the repo (the words would be in it). If it is gone, make it again from the attached .ics before anything is committed. Pictures are checked by eye.
 - **Quick tests:** the loop at the end of `.github/workflows/check.yml`, run in the root of the worktree with TZ=Europe/Zurich.

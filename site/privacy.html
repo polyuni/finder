@@ -23,7 +23,8 @@ setLook();
 <body>
 <!-- Check every sentence against the code when something changes. The names under "Names in the browser's storage" are what
      "Delete everything on this device" deletes; scripts/test_logic.mjs fails when the site keeps one that isn't there.
-     data-buddy: shown only once the study buddy is switched on (site/buddy.js) -->
+     data-buddy: shown only once the study buddy is switched on (site/buddy.js); data-feedback: only while the service takes
+     messages, data-nofeedback: only while it doesn't (privacy.js) -->
 <main class="prv">
   <a class="btn sm" href="./#home">Back to Room Finder</a>
   <h1>Privacy</h1>
@@ -36,6 +37,7 @@ setLook();
       <li>Your settings, favorites and searches are kept on your device.</li>
       <li>Your location is used on your device only. It is never saved or sent.</li>
       <li>A server keeps only what you sync with a code, the stars you give to dishes and study places, and what you report about a place, until the end of the day.</li>
+      <li data-feedback hidden>A message you write in Settings is kept for 12 months at most. Only the person who runs this site can read it.</li>
       <li data-buddy hidden>If you make a study buddy link, it also keeps the name you type and the library you are at.</li>
       <li>As on every website, the servers it uses see your IP address.</li>
     </ul>
@@ -50,6 +52,7 @@ setLook();
       <li><b>Filters and searches</b> What you picked on each page, your filter profiles, and the last 6 things you opened from the search.</li>
       <li><b>Reminders</b> When the tour and “Add the app to your phone” were shown, and when you were last here, so that they don’t keep coming back.</li>
       <li><b>Places you rated or reported</b> The stars you gave to study places, and what you reported today.</li>
+      <li><b>A message that isn’t sent yet</b> What you typed in the form for messages, until it has arrived or you empty the form.</li>
       <li><b>A random number</b> Made when you first rate or report something, so that each device counts once.</li>
       <li><b>Sync</b> Only with a sync code: the code, your last 20 changes, and those still waiting to be sent. “Stop syncing on this device” in Settings deletes this part.</li>
       <li data-buddy hidden><b>Study buddy</b> Your own link with its secret part, your name in it, and the links and names of the friends you added.</li>
@@ -64,6 +67,7 @@ setLook();
       <p><b>Reminders</b> <code class="stored">tour</code> <code class="stored">addApp</code></p>
       <p><b>Random number</b> <code class="stored">dev</code></p>
       <p><b>Places you rated or reported</b> <code class="stored">placeStars</code> <code class="stored">placeReports</code></p>
+      <p><b>A message that isn’t sent yet</b> <code class="stored">feedback</code></p>
       <p><b>Sync</b> <code class="stored">syncCode</code> <code class="stored">syncedAt</code> <code class="stored">syncLog</code> <code class="stored">favsRev</code> <code class="stored">favsOps</code> <code class="stored">dishOps</code> <code class="stored">likesSeeded</code></p>
       <p data-buddy hidden><b>Study buddy</b> <code class="stored">buddyMe</code> <code class="stored">buddies</code></p>
       <p><b>Wi-Fi test page</b> <code class="stored">wifiTestSamples</code></p>
@@ -91,7 +95,7 @@ setLook();
       <dt>What</dt><dd>Under your code: your saved places and food trucks, your hearts and stars for dishes, and up to 30 earlier versions of your saved places and food trucks.</dd>
       <dt>Who sees it</dt><dd>Anyone who knows the code can see and change it. So share it only with your own devices.</dd>
       <dt>How long</dt><dd>About 13 months after the last change.</dd>
-      <dt>Delete</dt><dd>There is no button for it yet: “Stop syncing” only makes this device forget the code. To have it deleted earlier, write to the <a href="#contact">contact address</a> with your code.</dd>
+      <dt>Delete</dt><dd>There is no button for it yet: “Stop syncing” only makes this device forget the code.<span data-feedback hidden> To have it deleted earlier, <a href="./#feedback">write a message</a> with your code in it.</span></dd>
     </dl>
     <h3>Stars for dishes</h3>
     <dl>
@@ -114,7 +118,16 @@ setLook();
       <dt>How long</dt><dd>Until the end of the day. Then it isn’t shown any more, and the next visit of anybody deletes it.</dd>
       <dt>Delete</dt><dd>Open the place on the same device and day, then “Take it back”.</dd>
     </dl>
-    <p>Against abuse the service counts how many ratings and reports of places come from one IP address in 10 minutes. This is only in its memory and never written down.</p>
+    <div data-feedback hidden>
+      <h3>Messages</h3>
+      <dl>
+        <dt>What</dt><dd>What you type in the form in Settings, under Feedback: the kind (feedback, request or problem) and your text, with the day. Only if you give them: your email address, and the page you were on with “phone” or “computer”. Also how many messages came in per day.</dd>
+        <dt>Who sees it</dt><dd>Only the person who runs this site. Your email address is used for the answer and nothing else.</dd>
+        <dt>How long</dt><dd>The message at most 12 months, the email address at most 6 months. What is older is deleted by the next visit of anybody.</dd>
+        <dt>Delete</dt><dd><a href="./#feedback">Write another message</a>: the day of the first one and a few words of it are enough. If you gave an email address, give it again.</dd>
+      </dl>
+    </div>
+    <p>Against abuse the service counts how many ratings and reports of places<span data-feedback hidden>, and how many messages,</span> come from one IP address in 10 minutes. This is only in its memory and never written down.<span data-feedback hidden> The form also says for how long it was open. That isn’t kept.</span></p>
     <div data-buddy hidden>
       <h3>Study buddy</h3>
       <dl>
@@ -136,7 +149,7 @@ setLook();
     <p>Each of them sees your IP address, which browser you use, and usually that the request comes from this site. What they keep of it is up to them.</p>
     <dl class="prvhosts">
       <dt>GitHub</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. GitHub says that it logs and stores the IP address of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">About GitHub Pages</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s privacy statement</a></dd>
-      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, every 10 minutes while it is open and when you open a place, and what you sync, rate or report. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
+      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
       <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
       <dt>Google</dt><dd>The same photos in full size, only if the small ones don’t load <span>storage.googleapis.com</span></dd>
@@ -153,8 +166,11 @@ setLook();
 
   <section class="panel" id="contact">
     <h2>Contact</h2>
-    <p>For questions, or to have something deleted:</p>
-    <p class="prvtodo">[Contact address: to be added before release]</p>
+    <div data-feedback hidden>
+      <p>For questions, or to have something deleted. If you want an answer, give your email address.</p>
+      <p><a class="btn main" href="./#feedback">Write a message</a></p>
+    </div>
+    <p data-nofeedback>Messages can’t be sent from this site right now.</p>
     <p>This site is unofficial and not affiliated with ETH or UZH.</p>
   </section>
 </main>

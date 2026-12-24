@@ -100,6 +100,8 @@ site/                 index.html: the page with the header, the search, the icon
                       buddy.js: the switch of the study buddy; js/buddy/, buddy.css, buddy-setup.html and zones.js: the rest of it
                       js/places/: stars for study places and today's reports, loaded once the service has them. data.js (everybody's numbers, your
                       own, sending), main.js (fills the spots app.js leaves for it in cards and popups: saidSpot())
+                      js/feedback/: the form for messages, loaded when somebody opens it. data.js (what a message may be, the one that isn't sent
+                      yet, sending), main.js (the popup)
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
@@ -115,7 +117,7 @@ site/img/             b, bd: a picture of each building (day, night); c, cd: of 
 site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share), both MIT, loaded when they are needed
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
-sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings, the reports and the study buddy
+sync/worker.js        the Cloudflare Worker behind the sync code, everyone's ratings, the reports, the messages and the study buddy
 sync/schema.sql       the tables of its database (D1)
 scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fetch_uzh_live.py, fetch_eth_extra.py, fetch_menus.py (with
                       rsc.py), fetch_foodtrucks.py (with truck_season.py), fetch_weather.py, fetch_outdoor.py, auto_closures.py (with draft_closures.py), forecast.py and
@@ -125,7 +127,8 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       closures: closures.py (--check), closure_issue.py and closure_pr.sh (from an issue to a pull request)
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
                       the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures), measure_tour.mjs (how smoothly it runs)
-                      test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them
+                      test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them,
+                      browser_help.mjs: visitors, contrast and width for those in a browser
 .github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
                       read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
@@ -264,8 +267,8 @@ What the page shows, from top to bottom:
 
 - **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and the offline copy.
 - **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". `scripts/test_photos.mjs` checks that for the photos `sw.js` keeps; nothing checks the rest.
-- The parts with `data-buddy` show only while the study buddy is switched on.
-- **Before release:** replace the placeholder under "Contact". People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace.
+- The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages (the page asks it).
+- **Contact** is the [form for messages](#feedback). People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace, then the message with the code.
 
 ## Favourites sync
 
@@ -299,11 +302,25 @@ Study places can be rated with 1 to 5 stars, like the dishes. In the popup of a 
 Setup once, after the [sync service](#favourites-sync) (Cloudflare dashboard, free plan):
 
 1. **Storage & Databases → D1 SQL database → Create**, e.g. `polyuni`.
-2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 5 tables. It can be run again after a change of the file.
+2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 6 tables. It can be run again after a change of the file.
 3. In the Worker: **Settings → Bindings → Add → D1 database**, variable name **`DB`**, that database. Save.
 4. **Edit code**, replace everything with `sync/worker.js`, **Deploy**.
 
 To delete made-up entries, in the same Console: `DELETE FROM place_votes WHERE place = 'space:…'` and the same for `place_totals`.
+
+## Feedback
+
+A form for feedback, requests and problems, in the place of a contact address: Settings, **Feedback**, a link in About and on the privacy page, or `#feedback` at the end of the address.
+
+- **What is sent:** the kind and the text (10 to 2,000 characters). An email address only if somebody wants an answer; the page they are on and "phone" or "computer" only if they switch that on. The form also says how long it was open, which isn't kept.
+- **Who can read it:** only the owner of the database. The Worker has no route that gives a message back. Until there is a page for it, read them in the D1 **Console**, see [docs/NIGHT.md](docs/NIGHT.md).
+- **How long:** a message 365 days, an email address 180 days. The first visit of a day deletes what is older.
+- **Against spam,** without a captcha: a field people don't see (whoever fills it in is told that all went well, and nothing is kept), at least 3 seconds between opening and sending, at most 3 links, 10 messages from one IP address in 10 minutes (only in the Worker's memory), 200 a day from everybody together, and the same text only once a day.
+- **Nothing gets lost:** what is typed stays on the device (`feedback` in localStorage) until it has arrived, also after a failure, a closed popup or a reload.
+- **On or off:** like the reports, by `features` in `GET /ratings`. Without the table, or with an older Worker, nothing on the site or the privacy page speaks of it. To switch it off, delete the table (this deletes the messages too, and a running Worker may notice it only the next day): `DROP TABLE feedback;`
+- The rules for a text and an address are in `sync/worker.js` and in `site/js/feedback/data.js`: change them in both, `scripts/test_feedback.mjs` compares them.
+
+Setup: the steps of [Place ratings and reports](#place-ratings-and-reports), nothing more. If they are done already: run `sync/schema.sql` in the **Console** again, then deploy `sync/worker.js` again.
 
 ## Study buddy (off)
 
@@ -319,7 +336,7 @@ To switch it on: deploy `sync/worker.js` (see above; the same `FAVS` namespace),
 
 ## Settings
 
-In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync, your stars (for the average) and your reports (for a day).
+In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync, your stars (for the average), your reports (for a day) and the messages you send.
 
 - **Sync**: the code that connects your devices, the last changes, undo.
 - **Study buddy**: only when it is [switched on](#study-buddy-off).
@@ -328,6 +345,7 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
 - **Location**: live location, or a home base for the walking times.
 - **Map**: falling snow, animations, weather effects, season effects.
+- **Feedback**: the [form for messages](#feedback), only while the service takes them.
 - **Share** (a QR code) and **About** (the tour, the [privacy page](#privacy-page), credits, how old the data is, Update now).
 
 ## Health check
@@ -348,6 +366,8 @@ python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
 node scripts/test_places.mjs             # place ratings and reports: the sync service with a pretend KV and D1, and the site's side of it
 node scripts/test_places_browser.mjs     # the same in the browser: every step on phones and desktop, midnight, offline (needs Playwright and data)
+node scripts/test_feedback.mjs           # messages: the sync service with a pretend KV and D1, what is kept and for how long, and the site's side of it
+node scripts/test_feedback_browser.mjs   # the form in the browser: phones and desktop, keyboard, failures (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
 node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known
