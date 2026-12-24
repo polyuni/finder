@@ -300,6 +300,8 @@ New: the site speaks English, German, French, Italian and simplified Chinese. Th
 - All: no key missing or too much, the same values in every text, the switch works and is remembered.
 - English: all texts of 1,574 states compared with before. Two things differ, both on purpose: the menu has the row "Language", and the allergens of a dish are in English ("Eggs" instead of "Ei").
 
+- All tests of the site pass. One check of test mode ("Day plan = short: not kept") failed once and passed in the four runs after it; I didn't find out why. It concerns only the test panel.
+
 **Loading speed**, the list of study places on a slow phone (4 Mbit/s, a processor four times slower, middle of 9 loads): before 2.03 s, now 2.15 s in English, 2.15 to 2.28 s in the other languages. The first words come after 0.73 s instead of 0.64 s; in the other languages after 1.1 to 1.2 s, because the page waits for its texts instead of showing English first. A visitor loads one language file, 18 to 20 KB.
 
 **Not tested:** Safari with another language than English (only the tour's engine is the same), a screen reader reading them out, real phones set to these languages.
