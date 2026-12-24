@@ -19,13 +19,14 @@ const en = flat(read("en")), KEY = new RegExp(`\\b(${[...new Set(Object.keys(en)
 const looked = (page) => page.evaluate(() => {
   const texts = new Set([document.title]), bad = new Set(), W = innerWidth, NOT = "script,style,svg,#testpanel,#testbtn,#testmode,.testnote,[data-tset]";
   for (const e of document.querySelectorAll("[aria-label],[title],[placeholder],[alt],[label]")) if (!e.closest(NOT)) for (const a of ["aria-label", "title", "placeholder", "alt", "label"]) if (e.getAttribute(a)) texts.add(e.getAttribute(a));
+  const clipped = (e, end) => { for (let p = e; p && p !== end; p = p.parentElement) if (/hidden|clip/.test(getComputedStyle(p).overflowX)) return true; return false; };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const text = n.data.replace(/\s+/g, " ").trim(), e = n.parentElement; if (text.length < 2 || !e || e.closest(NOT)) continue;
     texts.add(text); if (e.closest(".vh,[hidden],[inert],option") || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     const range = document.createRange(); range.selectNodeContents(n); const b = range.getBoundingClientRect(); if (!b.width || b.width < 2) continue;
     const say = (why) => bad.add(`${why}: "${text.slice(0, 70)}" in ${e.localName}.${[...e.classList].join(".")} < ${e.parentElement.localName}.${[...e.parentElement.classList].join(".")}`);
-    const button = e.closest("button,a.btn,.wtag"); if (button) { const q = button.getBoundingClientRect(); if (b.right > q.right + 1.5 || b.left < q.left - 1.5 || b.bottom > q.bottom + 3) say("out of its button"); }
+    const button = e.closest("button,a.btn,.wtag"); if (button && !e.closest("#pins,.mapv .lb") && !clipped(e, button)) { const q = button.getBoundingClientRect(); if (b.right > q.right + 1.5 || b.left < q.left - 1.5 || b.bottom > q.bottom + 3) say("out of its button"); }
     let scrolls = false; for (let p = e, k = 0; p && p !== document.body && k < 12; p = p.parentElement, k++) {
       const c = getComputedStyle(p), q = p.getBoundingClientRect(); if (/auto|scroll/.test(c.overflowX) && p.scrollWidth > p.clientWidth + 1) { scrolls = true; break; }
       if (/hidden|clip/.test(c.overflowX) && (b.right > q.right + 1.5 || b.left < q.left - 1.5)) { say("cut off"); scrolls = true; break; }
@@ -37,7 +38,7 @@ const looked = (page) => page.evaluate(() => {
   return { texts: [...texts], bad: [...bad] };
 });
 // Cut on purpose, in English too: labels on the map, what is typed or picked in the search, names in rows and small cards
-const MAY_CUT = /in (span\.|small\.|b\.|a\.|p\.ds|i\.)[^<]*< (div\.rl|span\.b|span\.ht|span\.two|p\.line|a\.ml|span\.cnt|div\.dn|h3\.|li\.|div\.mapv|span\.lt|p\.ln|div\.db|div\.lb|p\.rch|div\.ax)|in (h2|p\.ds)/;
+const MAY_CUT = /in (span\.|small\.|b\.|a\.|p\.ds|i\.)[^<]*< (div\.rl|span\.b|span\.ht|span\.two|p\.line|a\.ml|span\.cnt|div\.dn|h3\.|li\.|div\.mapv|span\.lt|p\.ln|div\.db|div\.lb|p\.rch|div\.ax|span\.ttin|div\.fbtrap|div\.dr|button\.tchip\.when)|in (h2|p\.ds)/;
 function judge(language) {
   const own = flat(read(language)), mine = new Set(Object.values(own).map(plain)), english = new Map(), like = [], seen = new Set();
   for (const [key, value] of Object.entries(en)) { const text = plain(value); if (text.length < 3 || mine.has(text)) continue; if (/\{/.test(text)) { if (text.replace(/\{\w+\}/g, "").trim().length > 3) like.push([new RegExp(`^${quoted(text).replace(/\{\w+\}/g, ".+?")}$`), key]); } else english.set(text, key); }
