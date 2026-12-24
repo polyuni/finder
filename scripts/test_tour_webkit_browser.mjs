@@ -97,7 +97,8 @@ async function visitor(name, options) {
   };
   v.gone = () => b.until(() => !document.querySelector("#tour"), 10e3, "the end of the tour");
   // Errors since the last time. Photos and the sync service can't be reached here
-  v.errors = async () => { for (const e of await b.run(() => window.notes.errors.splice(0))) if (!/Failed to load|access control|network|connect|Load failed|WebGL/i.test(e)) problems.push(`${v.where}: ${e}`); };
+  // three.min.js always says this when it is loaded, it is no problem of the tour
+  v.errors = async () => { for (const e of await b.run(() => window.notes.errors.splice(0))) if (!/^Scripts "build\/three\.js"|Failed to load|access control|network|connect|Load failed|WebGL/i.test(e)) problems.push(`${v.where}: ${e}`); };
   return v;
 }
 // The frame, the figure, the text box and the popup of a finished step

@@ -2,8 +2,8 @@
 
 The list for the second overnight run (23 to 24 December 2026). A box is ticked when the pull request of that task is open. What came out of it: [NIGHT.md](NIGHT.md).
 
-- [ ] 1. Tour and phone map
-- [ ] 2. Place ratings and reports
+- [x] 1. Tour and phone map ([PR 65](https://github.com/polyuni/finder/pull/65))
+- [x] 2. Place ratings and reports ([PR 66](https://github.com/polyuni/finder/pull/66))
 - [ ] 3. Feedback
 - [ ] 4. Owner dashboard
 - [ ] 5. Email code login
