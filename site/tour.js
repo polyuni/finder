@@ -1773,7 +1773,7 @@ async function openTour(real) {
         // Started before the pictures were there: the welcome card stays until they are
         const k = (app.asked = (app.asked || 0) + 1);
         dlg.classList.add("t-loads");
-        await app.wait;
+        while (app.wait) await app.wait;
         dlg.classList.remove("t-loads");
         if (app.n === SHUT || k !== app.asked) return null;
       }
@@ -1978,8 +1978,9 @@ async function openTour(real) {
     clearTimeout(turn);
     turn = setTimeout(() => {
       if (app.n === SHUT) return;
-      if (set && !pictures.fits()) live();
-      else build(app.n);
+      if (!set || pictures.fits()) return build(app.n);
+      const there = live();
+      if (app.wait) waitFor(there); // turned while the pictures were still coming: they aren't needed any more
     }, 200);
   });
   // The real pages after all: the pictures couldn't be loaded, or the phone was turned
@@ -1992,13 +1993,24 @@ async function openTour(real) {
     await build(app.n);
     ui.ahead();
   };
+  // Quick tour and Full tour wait for this
+  const waitFor = (work) => {
+    const mine = (app.wait = work
+      .catch((e) => console.warn(e))
+      .then(() => {
+        if (app.wait === mine) app.wait = null;
+      }));
+  };
   build();
-  if (set)
-    app.wait = set.ready.then(async (ok) => {
-      if (app.n === SHUT) return;
-      if (ok) app.stage.lay();
-      else await live();
-      app.wait = null;
-    });
+  if (set) {
+    const mine = set;
+    waitFor(
+      set.ready.then(async (ok) => {
+        if (app.n === SHUT || set !== mine) return; // closed, or turned: then the live tour is there already
+        if (ok) app.stage.lay();
+        else await live();
+      }),
+    );
+  }
   app.go(0)?.then(() => app.n !== SHUT && ui.ahead());
 }
