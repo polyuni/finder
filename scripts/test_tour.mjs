@@ -318,13 +318,16 @@ const watchTaps = (v) =>
 // stays where it is, and the frames are where they belong a moment later, also while the reminder waits
 async function bars(iphone) {
   const name = iphone ? "iphone, bars" : "phone, bars",
-    high = { width: 390, height: 746 },
-    v = await visitor(name, { size: high, still: false, map: false, iphone });
+    low = { width: 390, height: 664 },
+    v = await visitor(name, { size: low, still: false, map: false, iphone });
   const state = () =>
     v.page.evaluate(() => {
       const { stage } = document.querySelector("#tour"),
+        { g, c } = stage.dim,
+        k = c.width / innerWidth,
+        dark = g.getImageData(Math.round(k), Math.round((innerHeight - 3) * k), 1, 1).data[3] > 90,
         off = (s, f) => (s ? Math.max(...stage.box(s).slice(0, 4).map((x, i) => Math.abs(x - f[i]))) : 0);
-      return { off: Math.max(off(stage.fs, stage.F), off(stage.gs, stage.G)), y: Math.round(stage.top()), pop: !!stage.pe?.isConnected && stage.pe.getBoundingClientRect().height > 100 };
+      return { dark, off: Math.max(off(stage.fs, stage.F), off(stage.gs, stage.G)), y: Math.round(stage.top()), pop: !!stage.pe?.isConnected && stage.pe.getBoundingClientRect().height > 100 };
     });
   await v.open();
   await v.start();
@@ -334,17 +337,78 @@ async function bars(iphone) {
     await v.page.waitForTimeout(60);
     await v.done();
     const was = await state();
-    for (const height of [664, 746]) {
+    for (const height of [746, 664]) {
       await v.size({ width: 390, height });
       await v.page.waitForTimeout(350);
       const is = await state();
       v.check(is.off < 2, `${height} high: a frame is ${Math.round(is.off)} px off`);
+      v.check(is.dark, `${height} high: the lowest part isn't dimmed`);
       v.check(is.pop === was.pop && (!is.pop || n > 1), `${height} high: the popup was ${was.pop ? "open" : "closed"}, it isn't any more`);
       v.check(Math.abs(is.y - was.y) < 90, `${height} high: the page went from ${was.y} to ${is.y}`);
       await good(v, n, n, 7);
     }
     if (n < 7) await v.press("next");
   }
+  await v.end();
+}
+// What comes late: the place of the phone and an answer of the sync service that were asked for before the tour. Nothing of it may show
+// in the tour, get lost, or take something away
+async function late(iphone) {
+  const name = iphone ? "iphone, late" : "phone, late",
+    v = await visitor(name, { map: false, iphone }),
+    favs = ["space:mine", "space:other"];
+  let asked = 0,
+    answer;
+  await v.page.route(/workers\.dev\/favs/, async (r) => {
+    if (asked++) await new Promise((ok) => (answer = ok)); // the second time it takes long
+    await r.fulfill({ json: { favs: asked > 1 ? favs : favs.slice(0, 1), updated: 9e15 + asked, likes: { d: {}, at: {} } }, headers: { "Access-Control-Allow-Origin": "*" } }).catch(() => {});
+  });
+  await v.page.context().grantPermissions(["geolocation"]);
+  await v.page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (ok) => (window.here = () => ok({ coords: { latitude: 47.4085, longitude: 8.5072 } })); // Hönggerberg
+  });
+  await v.open("#study", { favs: ["space:mine"], syncCode: "blue-tiger-4821", favsRev: 5, geoOk: true });
+  await v.page.waitForFunction(() => window.here, null, { timeout: 4000 }).catch(() => {}); // the app asked where the phone is
+  await v.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // back from another app: it asks for the hearts again
+  for (let i = 0; i < 40 && !answer; i++) await v.page.waitForTimeout(50);
+  await v.start();
+  await v.press("start");
+  await v.done();
+  const at = () => v.page.textContent("#at b"),
+    was = await at();
+  answer?.();
+  await v.page.evaluate(() => window.here?.());
+  await v.page.waitForTimeout(300);
+  v.check(!!answer && (await v.page.evaluate(() => !!window.here)), "nobody asked for the hearts and the place");
+  v.check((await at()) === was, `in the middle of the tour the place became ${await at()}`);
+  await v.press("skip");
+  await v.gone();
+  await v.page.waitForTimeout(400);
+  v.check((await at()) !== was, "the place that was found is lost");
+  v.check(/2/.test((await v.page.textContent("#nsaved")) || ""), `the hearts are gone: ${await v.page.textContent("#nsaved")}`);
+  await v.end();
+}
+// Turned while the pictures are still on their way: the live tour starts, and the buttons work
+async function turnedEarly() {
+  const v = await visitor("iphone, turned early", { map: false, iphone: true });
+  v.slow = true;
+  await v.page.route(/img\/tour\/.*webp/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    await r.continue().catch(() => {});
+  });
+  await v.open();
+  await v.click("#menuBtn");
+  await v.click('#dmenu [data-act="tour"]');
+  await v.page.waitForSelector("#tour .t-modal");
+  await v.press("start");
+  await v.page.waitForTimeout(200);
+  v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("t-loads")), "it doesn't wait for the pictures");
+  await v.size({ width: PHONE.height, height: PHONE.width });
+  await v.page.waitForFunction(() => document.querySelector("#tour").dataset.step === "1", null, { timeout: 9000 }).catch(() => {});
+  v.check((await v.step()) === 1, "Full tour does nothing any more");
+  v.check(!(await v.page.locator("#tour.t-loads").count()), "the buttons still wait");
+  await v.press("skip");
+  await v.gone();
   await v.end();
 }
 // The welcome card has to be seen while it goes: from the tap on, "seen" is how clear it was in the frames in which it had moved
@@ -873,6 +937,9 @@ const PARTS = [
         { width: 1920, height: 1080 },
       ]),
   ],
+  ["phone late", () => late(false)],
+  ["iphone late", () => late(true)],
+  ["iphone turned early", turnedEarly],
   ["phone bars", () => bars(false)],
   ["iphone bars", () => bars(true)],
   ["phone escape", () => leaving(PHONE)],

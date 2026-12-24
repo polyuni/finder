@@ -19,7 +19,23 @@ Work in progress, the plan is in [NIGHT-PLAN-2.md](NIGHT-PLAN-2.md).
 
 **Frame times**
 
-The last run is not in yet, the first numbers are in [night2/measure-1.md](night2/measure-1.md).
+Median / 95 % / worst frame in ms, measured in Chromium with a slower processor (phone 4 times, desktop 2 times). There is no graphics card here: the map's drawing is counted, not carried out.
+
+| | Before | After | Frames over 50 ms | Layouts | Map draws |
+|---|---|---|---|---|---|
+| Phone, step 4 | 16.7 / 16.8 / 183 | 16.7 / 33.3 / 133 | 8 → 7 | 492 → 71 | 0 → 0 |
+| Phone, step 5 (map) | 49.9 / 133 / 3566 | 16.7 / 33.4 / 200 | 46 → 6 | 268 → 32 | 213 → 3 |
+| Phone, step 6 | 33.4 / 83.3 / 133 | 16.7 / 49.9 / 167 | 14 → 4 | 104 → 15 | 126 → 1 |
+| Phone, whole tour | 16.7 / 50 / 3566 | 16.7 / 33.4 / 783 | 76 → 28 | 1917 → 195 | 341 → 5 |
+| Desktop, step 4 | 16.7 / 33.3 / 117 | 16.7 / 16.8 / 83.4 | 1 → 2 | 616 → 70 | 0 → 0 |
+| Desktop, step 5 (map) | 16.7 / 50 / 2333 | 16.7 / 33.3 / 183 | 15 → 4 | 395 → 36 | 430 → 98 |
+| Desktop, step 6 | 33.3 / 33.4 / 50.1 | 16.7 / 33.4 / 50 | 2 → 0 | 187 → 23 | 226 → 50 |
+| Desktop, whole tour | 16.7 / 33.4 / 2333 | 16.7 / 16.8 / 617 | 20 → 8 | 2243 → 218 | 658 → 148 |
+
+- iPhone, pictures: 16.7 / 50 / 250 for the whole tour, the map isn't drawn at all.
+- Phone map: 1.32 → 0.74 million pixels, shadow map 4096 → 2048, at most 703,000 instead of 1,549,000 triangles per picture in the tour.
+- One long frame is left (620 to 780 ms here): the ground of the map is painted in one piece while the figure stands still, and somebody taps in the middle of it. A graphics card should do that much faster; not measured.
+- All steps: [night2/measure-1.md](night2/measure-1.md).
 
 **Not tested:** real phones, a real graphics card, Safari itself (only WebKitGTK, the same engine on Linux). No deploy steps.
 
