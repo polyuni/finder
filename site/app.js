@@ -169,7 +169,7 @@ async function load() {
     places.push({
       uni: "eth", t: a.title, d: a.description || "", b: a.building, s: +a.seats || 0, hours: a.hours || [], n: !!a.has24HourAccess, keys,
       u: a.locationPageUrl ? ETH + a.locationPageUrl : "",
-      img: a.image ? ETH + a.image : "", id: a.roomGlobalIdentifier, pct: ok ? l.occupancyPercentage : null, closed: l.status === tx("rooms.closed"),
+      img: a.image ? ETH + a.image : "", id: a.roomGlobalIdentifier, pct: ok ? l.occupancyPercentage : null, closed: l.status === "closed",
       upd: ok && l.timestamp ? new Date(l.timestamp) : null,
       max: l.maxPeople
     });
@@ -2230,7 +2230,7 @@ const everyText = ({ every, daily }) => (!every ? tx("when.early") : every > 1 ?
 const notText = (m, date) => {
   const day = (n) => iso(new Date(+new Date(`${todayIso()}T12:00`) + n * 864e5)), later = date && wkOf(date) > wkOf(todayIso());
   const [now, next] = [0, 7].map((n) => RAW.plan.isOut(m.id, day(n)) && !(later && !n));
-  return tx(`when.${now || next ? `${date ? "notAgain" : "not"}${now && next ? "Both" : now ? "This" : tx("when.next")}` : "unknown"}`);
+  return tx(`when.${now || next ? `${date ? "notAgain" : "not"}${now && next ? "Both" : now ? "This" : "Next"}` : "unknown"}`);
 };
 const wkOf = (date) => weekDates(date)[0];
 function nextHtml(w, m, date) {

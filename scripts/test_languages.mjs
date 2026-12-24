@@ -42,7 +42,7 @@ const code = Object.fromEntries(files.map((f) => [f, read(`site/${f}`)])), all =
 /* ---- Nothing that people read still stands in the code ---- */
 {
   // names, addresses and codes; and the parts of app.js that docs/UNUSED.md lists (the Lab page, hist, LEG, saveBtn)
-  const NAMES = /^(Zentrum|Hönggerberg|Irchel|Oerlikon|ETH|UZH|ETH Zentrum|UZH Zentrum|ETH & UZH|ETH \{\}|UZH, \{\}|UZH \{\}, \{\}|HG E 3|Android|OpenStreetMap|PolyUni Finder|Limmat|CHF \{\}|\{\} km|Hauptgebäude|Escape|Tab|Files|Error|Other|Bike|Both|This|Zentralbibliothek|Study room \{\}|ETH library, reading room|English|Deutsch|Français|Italiano)$/;
+  const NAMES = /^(Zentrum|Hönggerberg|Irchel|Oerlikon|ETH|UZH|ETH Zentrum|UZH Zentrum|ETH & UZH|ETH \{\}|UZH, \{\}|UZH \{\}, \{\}|HG E 3|Android|OpenStreetMap|PolyUni Finder|Limmat|CHF \{\}|\{\} km|Hauptgebäude|Escape|Tab|Files|Error|Other|Bike|Both|This|Next|Zentralbibliothek|Study room \{\}|ETH library, reading room|English|Deutsch|Français|Italiano)$/;
   const CODE = /^\{\}[/{}]|:\{\}|\.c?\{\}|^\{\}\.json|\{\}px|^(occ|meter|pin|t-pop|Bearer|sync|no picture|content\.json|boxes\.json|uniform|vec3|#include|\\nvI|800 11px)\b|Standard Time$|^\.\.?\/|^[A-Z0-9]{2,3}( [A-Z0-9]{2,3}){9}|\{\}: not in the tour|^#include/;
   const ELSEWHERE = { // names in the menus, in the data or of streets, texts of errors, unused parts
     "allergens.js": /./, "mensa.js": /./, "seasons.js": /./, "js/outdoor/sharing.js": /^(Lime|Voi|Dott|Bolt|Bird|Velospot|Carvelo|Nextbike|Donkey Republic)$/, "js/dayplan/plan.js": /^(Hönggerberg|Irchel|Oerlikon) \S+$/, "privacy.js": /./, "sync.js": /^no favourites saved/,
@@ -59,7 +59,7 @@ const code = Object.fromEntries(files.map((f) => [f, read(`site/${f}`)])), all =
 const valuesIn = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), tagsIn = (text) => [...text.matchAll(/<\/?\w+/g)].map((m) => m[0]).sort();
 const formsOf = (text) => (typeof text === "string" ? { other: text } : text);
 const LOOKS = { // what no text of a language has
-  de: [/ß/, /"/, /„|“/, /\bSie\b(?! (sind|werden|kommen|haben|bleiben|stehen|gelten|zeigen|sagen|gehen|enthalten))/], fr: [/"/, /[^\s\u00a0\u202f{]([?!;])(?!\w)/, /\bt(u|es|on|a)\b(?!-)/], it: [/"/, /\bvoi\b/], zh: [/"/, /[\u4e00-\u9fff] [\u4e00-\u9fff]/, /[，。！？] /, /[\u4e00-\u9fff][,.!?](?!\w)/],
+  de: [/ß/, /"/, /„|“/, /[\wäöü,«] (Sie|Ihnen|Ihre?[mnrs]?)\b/], fr: [/"/, /[^\s\u00a0\u202f{]([?!;])(?!\w)/, /\bt(u|es|on|a)\b(?!-)/], it: [/"/, /\bvoi\b/], zh: [/"/, /[\u4e00-\u9fff] [\u4e00-\u9fff]/, /[，。！？] /, /[\u4e00-\u9fff][,.!?](?!\w)/],
 };
 const report = [];
 for (const language of Object.keys(LANGUAGES).filter((x) => x !== "en")) {
@@ -84,7 +84,7 @@ for (const language of Object.keys(LANGUAGES).filter((x) => x !== "en")) {
 /* ---- The privacy page: every sentence in every language, none that isn't there any more ---- */
 {
   const page = code["privacy.html"], sentences = new Set(["Privacy · PolyUni Room Finder", ...[...code["privacy.js"].matchAll(/^const (?:QUESTION|DELETED|FAILED) = "(.*)";$/gm)].map((m) => m[1])]), body = page.slice(page.indexOf("<main"));
-  for (const [, tag, , html] of body.matchAll(/<(h1|h2|h3|li|dt|dd|summary|button|p|a class="btn[^"]*")((?: [\w-]+(?:="[^"]*")?)*)>(.*?)<\/(?:h1|h2|h3|li|dt|dd|summary|button|p|a)>/g)) {
+  for (const [, tag, , html] of body.matchAll(/<(h1|h2|h3|li|dt|dd|summary|button|p)((?: [\w-]+(?:="[^"]*")?)*)>(.*?)<\/\1>/g)) {
     const text = html.trim(); if (!text) continue;
     if (tag === "p" && /<code/.test(text)) { const [, name] = text.match(/^<b>(.*?)<\/b>/) ?? []; if (name) sentences.add(name); } else if (!/^<a class="btn/.test(text)) sentences.add(text);
   }
