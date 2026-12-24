@@ -39,15 +39,17 @@ const looked = (page) => page.evaluate(() => {
 });
 // Cut on purpose, in English too: the labels on the map, what is typed or picked in the search, rows and small cards, lessons
 const MAY_CUT = /< (div\.rl|span\.b|span\.ht|span\.two|p\.line|div\.mapv|span\.lt|div\.db|div\.lb|div\.ax|span\.ttin|div\.fbtrap|div\.dr)$/;
+// "{n} places" fits "12 places"
+const formOf = (text) => new RegExp(`^${quoted(text).replace(/\{(\w+)\}/g, (_, name) => (name === "n" ? "[\\d.,’]+" : ".+?"))}$`);
 function judge(language) {
   const own = flat(read(language)), mine = new Set(Object.values(own).map(plain)), english = new Map(), like = [], seen = new Set(), isOurs = (text) => mine.has(text) || forms.some((rule) => rule.test(text));
-  const forms = Object.values(own).map(plain).filter((text) => /\{/.test(text) && text.replace(/\{\w+\}/g, "").trim()).map((text) => new RegExp(`^${quoted(text).replace(/\{\w+\}/g, ".+?")}$`));
-  for (const [key, value] of Object.entries(en)) { const text = plain(value); if (text.length < 3 || mine.has(text)) continue; if (/\{/.test(text)) { if (text.replace(/\{\w+\}/g, "").trim().length > 3) like.push([new RegExp(`^${quoted(text).replace(/\{\w+\}/g, ".+?")}$`), key]); } else english.set(text, key); }
+  const forms = Object.values(own).map(plain).filter((text) => /\{/.test(text) && text.replace(/\{\w+\}/g, "").trim()).map(formOf);
+  for (const [key, value] of Object.entries(en)) { const text = plain(value); if (text.length < 3 || mine.has(text)) continue; if (/\{/.test(text)) { if (text.replace(/\{\w+\}/g, "").trim().length > 3) like.push([formOf(text), key]); } else english.set(text, key); }
   return async (page, name) => {
     test.where = name; const { texts, bad } = await looked(page);
     for (const raw of texts) {
       const text = plain(raw); if (seen.has(text)) continue; seen.add(text); test.count++;
-      const key = english.get(text) ?? like.find(([rule]) => rule.test(text))?.[1]; if (key && !KEEP.test(text)) check(false, `English: "${text.slice(0, 100)}" (${key})`);
+      const key = english.get(text) ?? like.find(([rule]) => rule.test(text))?.[1]; if (key && !mine.has(text) && !KEEP.test(text)) check(false, `English: "${text.slice(0, 100)}" (${key})`);
       check(!/\{\w+\}|undefined|NaN|\[object/.test(text), `not filled in: "${text.slice(0, 100)}"`); check(!KEY.test(text) || /\.(ch|com|org|js|ics)\b/.test(text), `a key: "${text.slice(0, 100)}"`);
     }
     for (const text of bad) {

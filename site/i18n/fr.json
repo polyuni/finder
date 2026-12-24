@@ -173,7 +173,7 @@
     "close": "Fermer",
     "show": "Afficher",
     "tryAgainSoon": "Réessayez dans un instant.",
-    "onMap": "Voir sur la carte",
+    "onMap": "Sur la carte",
     "fewer": "Afficher moins",
     "stars": {
       "one": "{n} étoile",
@@ -193,7 +193,7 @@
     "and": "et"
   },
   "filter": {
-    "anyLevel": "Peu importe",
+    "anyLevel": "Tous",
     "upTo": "Jusqu’à {n}%",
     "seatsMore": "{n} ou plus",
     "anySize": "Toutes tailles",
@@ -228,7 +228,7 @@
     "capsStay": "RESTER",
     "capsShow": "AFFICHER",
     "allPlaces": "Tous les lieux",
-    "countedOnly": "Comptés en direct seulement",
+    "countedOnly": "Avec comptage",
     "capsMeal": "REPAS",
     "capsTrucks": "FOOD TRUCKS",
     "trucks": "Afficher les food trucks",
@@ -587,7 +587,7 @@
     "list": "Afficher la liste",
     "showOn": "Afficher sur la carte",
     "campus": "Campus",
-    "nearest": "Le plus proche de vous",
+    "nearest": "Près de vous",
     "live": "Position en direct",
     "home": "Mon point de départ",
     "nothing": "Rien de ce genre sur ce campus.",

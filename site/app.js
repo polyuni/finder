@@ -764,7 +764,7 @@ const pkHtml = (k) => {
 // Page title: icon, name and the campus and building button (Study places, Classrooms, Mensa, Trends)
 const titleRow = (k, icon, name) => {
   const b = S[BFK[k]], area = AREA[S[CAMPK[k]]] || "", place = b || area;
-  return `<div class="tl1${area && !b && name.length > 8 ? " long" : ""}">${ic(icon)}<h1 aria-level="2">${name}</h1><span class="in onlyd">${tx("page.in")}</span>
+  return `<div class="tl1${area && !b && name.length > 8 ? " long" : ""}${name.length > 13 ? " xlong" : ""}">${ic(icon)}<h1 aria-level="2">${name}</h1><span class="in onlyd">${tx("page.in")}</span>
       <button type="button" class="cmp" data-act="campsheet" data-for="${k}" aria-label="${tx("page.campusIs", { name: esc(place || tx("pick.all")) })}">${ic("pin")}<span class="onlyd">${esc(b && k === "trends" ? btitle(b) : place || tx("pick.allCampuses"))}</span><span class="onlyp">${esc(place || tx("common.all"))}</span>${ic("down")}</button></div>`;
 };
 const filterBtn = (k) => {

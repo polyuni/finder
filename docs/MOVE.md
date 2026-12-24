@@ -246,8 +246,8 @@ index 0000000..529bba8
 +(
 +  cd "$new"
 +  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|js/start\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
-+  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js js/timetable/*.js js/dayplan/*.js admin/*.js
-+  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
++  sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js js/timetable/*.js js/dayplan/*.js admin/*.js
++  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z0-9./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\.\./app\.js\"#\"../app.js?v=$v\"#" js/start.js
 +  sed -i -E "s#data-stamp=\"\"#data-stamp=\"?v=$v\"#" index.html privacy.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
@@ -256,7 +256,7 @@ index 0000000..529bba8
 +  sed -i -E "s#\"\./(js/tour/[a-z]+\.js)\"#\"./\1?v=$v\"#g" app.js tour.js
 +  # TEST MODE: remove before release (docs/TESTING.md)
 +  sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" index.html buddy-setup.html privacy.html
-+  sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" js/test/*.js
++  sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" js/test/*.js
 +)
 +# an inline script the Caddyfile doesn't allow would silently not run: stop, and the site stays as it was
 +python3 -I deploy/csp.py "$new" | while read -r hash; do

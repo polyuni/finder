@@ -758,6 +758,12 @@ assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(force
   const asked = [...read("site/index.html").matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort();
   assert.ok(imported.length > 5); assert.deepEqual(asked, imported, "site/index.html: modulepreload");
   assert.match(read(".github/workflows/update.yml"), /rel=\\"modulepreload\\"/);
+  // the address of every module gets the version when the site is published: the pattern there finds each of them, also with digits ("i18n.js")
+  const steps = read(".github/workflows/update.yml"), pattern = "from \\\"(\\.\\.?/[a-z0-9./-]+\\.js)\\\"", folders = [...steps.matchAll(/_site\/((?:[a-z]+\/)*)\*\.js/g)].map((m) => m[1]); assert.equal(steps.split(pattern).length, 3, "the pattern for imports in update.yml");
+  for (const file of readdirSync(new URL("../site/", import.meta.url), { recursive: true }).map((f) => f.replaceAll("\\", "/")).filter((f) => f.endsWith(".js") && !/^(vendor|data|img)\//.test(f))) {
+    const own = [...read(`site/${file}`).matchAll(/^(?:import|export)\b.* from "(\.[^"]+)"/gm)].map((m) => m[1]); if (!own.length) continue;
+    assert.ok(folders.includes(file.replace(/[^/]*$/, "")), `update.yml doesn't stamp the imports of site/${file}`); for (const at of own) assert.match(at, /^\.\.?\/[a-z0-9./-]+\.js$/, `site/${file}`);
+  }
 }
 { // When a dish is on (site/dish-when.js). Today is Wednesday 9 Dec 2026, the menus are out until 20 Dec
   const ask = (days, more = {}) => dishWhen({ days, date: "2026-12-09", today: "2026-12-09", open: () => true, isOut: (w) => w <= "2026-12-14", ...more });

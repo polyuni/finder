@@ -173,7 +173,7 @@
     "close": "Chiudi",
     "show": "Mostra",
     "tryAgainSoon": "Riprova tra un momento.",
-    "onMap": "Mostra sulla mappa",
+    "onMap": "Sulla mappa",
     "fewer": "Mostra meno",
     "stars": {
       "one": "{n} stella",
@@ -574,7 +574,7 @@
     "freeSeats": "Liberi",
     "nOf": "{n} / {of}",
     "busiest": "Punta",
-    "trend": "Andamento",
+    "trend": "Trend",
     "nMensas": {
       "one": "{n} mensa",
       "other": "{n} mense"
@@ -587,7 +587,7 @@
     "list": "Mostra l’elenco",
     "showOn": "Mostra sulla mappa",
     "campus": "Campus",
-    "nearest": "Più vicini a te",
+    "nearest": "Vicino a te",
     "live": "Posizione in tempo reale",
     "home": "Il mio punto di partenza",
     "nothing": "Niente di questo tipo in questo campus.",
