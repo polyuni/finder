@@ -142,7 +142,7 @@ Browsers keep what a site saved per address. On the new address everybody starts
     sed -i "s#finder\.example\.ch#$NEW#g" deploy/old-address/index.html
     sed -i "s#https://polyuni\.github\.io/finder/#https://$NEW/#g" site/app.js site/index.html scripts/fetch_menus.py scripts/fetch_foodtrucks.py README.md docs/TESTING.md
     ```
-    By hand: in `site/privacy.html` replace `HOSTER, COUNTRY`, the date after "Last changed" and the placeholder under "Contact" (**[owner]** says which address); delete the line from step 11. Then `npm test`.
+    By hand: in `site/privacy.html` replace `HOSTER, COUNTRY`, and the date after "Last changed"; delete the line from step 11. **[owner]** says whether a postal or email address has to stand under "Contact" too ([NIGHT.md](NIGHT.md), "Before release"). Then `npm test`.
     Worked: `git grep -n "polyuni\.github\.io"` lists only `sync/worker.js`, `scripts/test_buddy.mjs`, a comment in `site/privacy.js`, this file and the notes in `docs/NIGHT*.md`.
 
 13. **[owner] The day itself**, in this order:
@@ -230,7 +230,7 @@ new file mode 100644
 index 0000000..529bba8
 --- /dev/null
 +++ b/deploy/build.sh
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,32 @@
 +#!/bin/bash
 +# The site as visitors get it: site/ without its data, into _site/, every code file stamped with the commit (?v=).
 +# The offline copy (site/sw.js) needs the stamps, or it mixes a new page with old code. The sed lines are those of
@@ -245,11 +245,12 @@ index 0000000..529bba8
 +(
 +  cd "$new"
 +  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|app\.js|map\.js|closure\.css|closure\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
-+  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js admin/*.js
++  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
 +  sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" buddy.js
-+  sed -i -E "s#\"\./js/outdoor/main\.js\"#\"./js/outdoor/main.js?v=$v\"#" app.js
++  sed -i -E "s#\"\./js/(outdoor|places|feedback)/main\.js\"#\"./js/\1/main.js?v=$v\"#" app.js
++  sed -i -E "s#\"\./(js/tour/[a-z]+\.js)\"#\"./\1?v=$v\"#g" app.js tour.js
 +  # TEST MODE: remove before release (docs/TESTING.md)
 +  sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" index.html buddy-setup.html privacy.html
 +  sed -i -E "s#from \"\./([a-z-]+\.js)\"#from \"./\1?v=$v\"#g" js/test/*.js
@@ -636,7 +637,7 @@ index d195185..dddf76a 100644
      <dl class="prvhosts">
 -      <dt>GitHub</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. GitHub says that it logs and stores the IP address of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">About GitHub Pages</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s privacy statement</a></dd>
 +      <dt>This site’s own server</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. It runs on a rented machine at HOSTER, COUNTRY. It keeps no list of visits. Only when something fails, the error can stay in its log for a while, with the IP address.</dd>
-       <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings, on every visit and every 10 minutes while it is open, and what you sync or rate. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
+       <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
        <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
        <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
 @@ -127,7 +127,7 @@ setLook();

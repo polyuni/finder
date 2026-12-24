@@ -32,4 +32,4 @@
 .prvdel:disabled { opacity: .45; cursor: default; }
 .prvdone { font-weight: 700; }
 .prvdone:not(:empty) { margin-top: 12px; }
-.prvtodo { padding: 14px 16px; border: 2px dashed currentColor; border-radius: 13px; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
+#contact .btn { margin: 14px 0 16px; }

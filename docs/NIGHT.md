@@ -72,6 +72,37 @@ New: study places can be rated with 1 to 5 stars (popup, average on the card). "
 - Not on the map and not on the Trends page. Ratings aren't part of the sync code, so each device rates for itself.
 - One person with two browsers counts as two: without accounts and without keeping addresses this can't be told.
 
+## 3/8: Feedback
+
+New: Settings has a form for feedback, requests and problems (10 to 2,000 characters, email only if somebody wants an answer). It takes the place of the contact address: About and the privacy page link to it, and so does `#feedback` at the end of the address. Only you can read the messages. All of it stays hidden until you have done these steps.
+
+**Deploy steps** (Cloudflare dashboard)
+- The steps of 2/8 aren't done yet: do them with the files of this branch or a later one, and you are finished. The database then has one table more, `feedback`.
+- They are done: (1) Storage & Databases > D1 > `polyuni` > Console: paste all of `sync/schema.sql` again, Execute. What is there stays. The tab Tables must list `feedback`. (2) Workers & Pages > polyuni-sync > Edit code: replace everything with `sync/worker.js`, Deploy.
+
+**Check that it works:** open the site, Settings, Feedback, write a message. It must be in the Console (next point). The line for the browser's console from 2/8 must say `{places: true, feedback: true}`.
+
+**Read the messages** until the owner's page of 4/8 is there: D1 > `polyuni` > Console, one line at a time.
+- New ones, the newest first: `SELECT id, day, kind, text, email, page, device FROM feedback WHERE state = 'new' ORDER BY id DESC LIMIT 50;`
+- Done with number 12: `UPDATE feedback SET state = 'done' WHERE id = 12;`
+- Delete number 12: `DELETE FROM feedback WHERE id = 12;`
+- Delete everything from one person: `DELETE FROM feedback WHERE email = 'kim@example.ch';`
+- Somebody wants a sync code deleted: KV, namespace of `FAVS`, delete `favs:<code>` and `hist:<code>`. Then delete the message, because the code is in it.
+
+Nobody is told when a message comes: look now and then. Treat every text and link in a message as written by a stranger.
+
+**Your decision, before release:** the site gives no name and no address, only the form. The law may ask for more: the Swiss data protection act (Art. 19) wants to know who runs a site that collects personal data, and how to reach them. An email address in a message is personal data. I didn't invent anything. If you want to name somebody, it belongs under "Contact" in `site/privacy.html`.
+
+**Check by hand:** the form on a real iPhone and Android phone with the keyboard open ("Send" must stay visible above it), and one message all the way into the Console.
+
+**Not tested:** the real Worker and the real D1, Safari, a real phone's keyboard, a real screen reader.
+
+**Assumptions**
+- The page somebody is on, and "phone" or "computer", are only sent if they switch that on.
+- A message goes after 365 days, an email address after 180 days, with the first visit of a day.
+- At most 200 messages a day from everybody together, 10 from one address in 10 minutes. After that the form says so and keeps the text.
+- The same text twice on a day is one message. Whoever fills in the hidden field is told that all went well.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.
@@ -91,7 +122,7 @@ What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, a
 - December 2027: add the 2028 periods to `scripts/periods.txt`.
 
 **Before release**
-- The contact address in `site/privacy.html` ("[Contact address: to be added before release]"). The page says people can write there to have a sync code deleted early. To do that: Cloudflare, KV namespace, delete `favs:<code>` and `hist:<code>`. If you don't want to offer that, change the sentence.
+- Who runs the site, and how to reach them: the placeholder for a contact address in `site/privacy.html` is gone, the form for messages is there instead. Decide if that is enough ([3/8: Feedback](#38-feedback)).
 - Test mode, `noindex` and the robots block out: steps 14 to 16 in [MOVE.md](MOVE.md).
 - Only if you want the study buddy: [the steps below](#study-buddy-switched-off).
 
@@ -110,7 +141,7 @@ What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, a
 - UZH's places have no noise information, so they come last in "Quiet first".
 - Study places in building BSS stay hidden: it has no coordinates, and it seems to be ETH's building in Basel.
 - The 14 hour columns in Trends, Classrooms, are 20 px wide on a phone. More would be a redesign.
-- What the sync service keeps under a code can't be deleted by the user, it goes about 13 months after the last change. Optional: a delete route in the Worker with a button in Settings.
+- What the sync service keeps under a code can't be deleted by the user, only by you when they write a message. Else it goes about 13 months after the last change. Optional: a delete route in the Worker with a button in Settings.
 - The map's frame rate: a smaller shadow map, fewer pixels on phones and at most 60 frames per second on 120 Hz phones would help, but the first two would be visible.
 - `trends.json` is built and health-checked, but no page reads it. The Trends page uses `forecast.json` only ([UNUSED.md](UNUSED.md)).
 - The README says the "out of date" notice comes after 40 minutes, the site uses 60. It also says the installer installs jq and goaccess, it doesn't.
