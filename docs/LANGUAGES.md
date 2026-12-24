@@ -44,6 +44,7 @@ Short and friendly, to one person: German "du", French and Italian "tu", Chinese
 | day plan | Tagesplan | plan du jour | piano del giorno | 日计划 |
 | lesson | Lektion | cours | lezione | 课 |
 | exercise | Übung | exercices | esercitazione | 习题课 |
+| home base | Mein Ort | point de départ | punto di partenza | 默认位置 |
 | settings | Einstellungen | paramètres | impostazioni | 设置 |
 
 ## How each language writes

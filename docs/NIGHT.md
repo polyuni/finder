@@ -28,7 +28,7 @@ How to see that it works: "Check that it works" in 2/8, 3/8 and 4/8 below. The l
 
 - **iPhone:** the full tour once, and the map. I had no iPhone, no Safari and no real graphics card.
 - **Your timetable:** open your file, choose your exercise times, look at one normal week. Then the day plan for a day of it.
-- **Your languages:** read a few pages. No native speaker has seen the texts.
+- **Your languages:** read a few pages. Two readers corrected my texts, but no native speaker has seen them.
 - **The dashboard:** `admin/dashboard.html?demo=1` shows it with invented numbers, before any deploy step.
 - **Login and all special cases:** `?test=1` at the end of the address, then choose in the panel.
 
@@ -272,8 +272,9 @@ New: the site speaks English, German, French, Italian and simplified Chinese. Th
 **Not translated, on purpose:** names of places, courses, people and dishes, what food trucks and closures say in their own words ("Quiet floors P1–P3"), test mode, your dashboard, the emails of the login.
 
 **Please check**
-- Read a few pages in your own language: I wrote all texts myself, no native speaker has seen them.
+- Read a few pages in your own language. I wrote the texts, and two more readers (also Claude) went through every one of them and corrected about 260. No native speaker has seen them yet.
 - The privacy page in the other languages: only a translation of the English one, no lawyer has seen it.
+- Which word stands for what: [LANGUAGES.md](LANGUAGES.md). Change a word there and tell me, and it changes everywhere.
 
 **Texts I'm not sure about**
 
@@ -284,21 +285,35 @@ New: the site speaks English, German, French, Italian and simplified Chinese. Th
 | Study places | Lernplätze | Places de travail | Posti studio | 自习地点 |
 | "Quiet" in Trends means "not full" | ruhig | calme | tranquillo | 不挤 |
 | Lecture hall | Hörsaal | Auditoire | Auditorio | 阶梯教室 |
-| Kinds of lessons (V, U, P, G, K, R) | Repetitorium for R | Répétitoire, Colloque | Laboratorio, Ripetizione | 讲座课, 习题课, 实验课 |
-| Rare allergens: please have somebody check them who needs them | Grünkern | Amidonnier, Engrain, Épeautre vert | Farro dicocco, Farro monococco, Spelta verde | 斯佩尔特小麦, 羽扇豆 |
+| Kinds of lessons (ETH's letters) | Repetitorium (R) | Répétitoire (R), Travail de diplôme (D) | Laboratorio (P), Colloquium (K), Lavoro di diploma (D) | 讲座课 (V), 讲座与习题 (G) |
+| Lernphase | Lernphase | Révisions | Fase di studio | 复习周 |
+| Rare allergens: please have somebody check them who needs them | Grünkern | Amidonnier, Engrain, Épeautre vert | Farro dicocco, Farro monococco, Spelta verde | 斯佩尔特小麦, 羽扇豆, 芥末 (also the word for wasabi) |
 | E-scooter | E-Trottinett | Trottinette électrique | Monopattino elettrico | 电动滑板车 |
 | Lunch and dinner in French: "midi" and "soir", because "dîner" means something else in Switzerland and in France | | Repas de midi, Repas du soir | | |
+| Names of mensas in a sentence, without an article | | Seulement à Polyterrasse | Solo a Polyterrasse | |
+| Only the masculine form fits the button | | Étudiants, Enseignant, Connecté | Studenti, Docente | |
+| Certainty of a forecast; counter of a mensa | Sicherheit 80%; am Buffet | | | |
 
-**Tested:** German and Chinese on every page, in every popup and in all states of test mode at 320 px and on a desktop, the pages at 390 px too, and the whole tour on both; a test looks for English that is left and words that don't fit. I looked at the pictures of the pages. French and Italian: all pages, popups and the switch at 390 px and on a desktop. The English texts were compared with those before on 1,574 states: the same.
+**Tested**
+- German and Chinese: every page, popup, filter, error message and empty state, settings, the form, timetable, day plan and the whole tour, at 320 px, 390 px and on a desktop, in light and dark. A test looks for English that is left and for words that don't fit; I looked at the pictures.
+- French and Italian: all pages, popups and settings on a phone and a desktop.
+- All: no key missing or too much, the same values in every text, the switch works and is remembered.
+- English: all texts of 1,574 states compared with before. Two things differ, both on purpose: the menu has the row "Language", and the allergens of a dish are in English ("Eggs" instead of "Ei").
+
+**Loading speed**, the list of study places on a slow phone (4 Mbit/s, a processor four times slower, middle of 9 loads): before 2.03 s, now 2.15 s in English, 2.15 to 2.28 s in the other languages. The first words come after 0.73 s instead of 0.64 s; in the other languages after 1.1 to 1.2 s, because the page waits for its texts instead of showing English first. A visitor loads one language file, 18 to 20 KB.
 
 **Not tested:** Safari with another language than English (only the tour's engine is the same), a screen reader reading them out, real phones set to these languages.
 
 **Assumptions**
+- French says "tu", as you asked later. The privacy page too.
 - Somebody with a browser in traditional Chinese gets simplified Chinese, not English.
 - Times stay "14:00" and percent "80%" in all languages, as in Switzerland.
 - The allergens of a dish are now shown in the language of the site, in English too ("Eggs" instead of "Ei"). A name the site doesn't know stays as in the menu.
 - The tour's pictures for iPhones in the four new languages are made without the photos of ETH's servers: the safer choice until you have decided about them (1/8). With photos: `node scripts/render_tour.mjs de`, then `fr`, `it` and `zh`.
 - Changing the language loads the page again.
+- A reader wanted Italian "Andamento", I kept "Trend" on the small tile of the map: the longer word is cut off there.
+
+**Found on the way and fixed:** without the file of the buildings the day plan showed nonsense walking times ("146250000 min"); now it says that it doesn't know where the room is. Words left out of the mensa menus can also be separated with Chinese commas.
 
 # Open points
 

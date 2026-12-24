@@ -73,7 +73,9 @@ export async function visitor({ width = 390, height = 844, theme = "dark", servi
 
 /* ---- What every page has to keep to ---- */
 // Text whose contrast to what is under it is less than 4.5: [text, contrast]. Not for what stands on a photo
-export const lowContrast = (page, q) => page.evaluate((sel) => {
+export const lowContrast = (page, q) => page.evaluate(async (sel) => {
+  // a color that is still changing (.btn fades for 0.2 s) isn't the one people read
+  await Promise.race([Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {}))), new Promise((ok) => setTimeout(ok, 1000))]);
   const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
   const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
   const light = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
