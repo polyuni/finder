@@ -95,12 +95,14 @@ const cardShown = () => {
     list = $("#mv .msin")?.getBoundingClientRect();
   return !!c && c.height > 120 && (c.bottom <= list.bottom + 2 || c.top <= list.top + 14);
 };
-const dishes = () => $$("#res .card.dc").filter(shown);
+const dishes = () => $$("#res .card.dc").filter(shown),
+  firstDish = () => dishes()[0];
 
 /* ==================== STEPS: the texts and the order of the reference, the boxes from the real elements ====================
    page and rest: which page, and where on it: the element whose top is that many px below the top of the window
    s spot, g a second one next to it, b button he jumps on, tp where on it, x where he closes it, what its name
    pre a first spot shown before (no extra Next), acts taps inside the popup, list what the taps change
+   The tour from pictures (js/tour/pictures.js) finds a spot by its selector, or by the name of its function: so those have names
    pop k: how it opens, q: what opens. solo: the button gets no frame of its own. c, c0: where the text box is (c0: until it opens) */
 const TAPS = `<div class="t-taps">
   <div class="t-tp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 13 5 5L20 6"/></svg><small>Tap once</small><b>Only beef</b><u></u></div>
@@ -118,7 +120,7 @@ const desktopSteps = (inList) => [null,
   { p: "Study places", h: "Open a place", t: "Tap any card to see more: free seats, the trend today and the way there.",
     page: "study", rest: [CAMPUS, 95], s: spot("#sheet", 3, 30), b: spot(firstCard, 10, 26), solo: 1, x: "#sheet [data-act=close]", c: "bl", what: "place", pop: { k: "side", q: "#sheet" } },
   { p: "Mensa", h: "See today’s menu and filter it", t: "Every dish with its price and mensa. In Filters, tap a dish type:", x2: TAPS,
-    page: "mensa", rest: [FILTERS, 87.5], pre: { s: spot(() => dishes()[0], 10, 30), wait: "s4Menu" }, s: spot("#bsheet", 4, 26), b: spot(FILTERS, 6, 26), x: "#bsheet .bsx", c: "mid", what: "filters",
+    page: "mensa", rest: [FILTERS, 87.5], pre: { s: spot(firstDish, 10, 30), wait: "s4Menu" }, s: spot("#bsheet", 4, 26), b: spot(FILTERS, 6, 26), x: "#bsheet .bsx", c: "mid", what: "filters",
     list: 30, pop: { k: "pop", q: "#bsheet" }, acts: [{ q: BEEF, wait: "s4Once" }, { q: BEEF, wait: "s4Twice" }] },
   { p: "Map", h: "See it all on the map", t: "The number shows how full a building is. Tap one in the list for its free seats and the way there.",
     page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot(inList, 6, 26), b: spot(inList, 6, 24), solo: 1, x: "#mlist .li.on .xph", what: "card", pop: { k: "expand", q: "#mlist .li.on" } },
@@ -136,7 +138,7 @@ const phoneSteps = () => [null,
   { p: "Study places", h: "Open a place", t: "Tap any card to see more: free seats, the trend today and the way there.",
     page: "study", rest: [CAMPUS, 84], s: spot("#sheet", [-4, -3, -4, -4], 28), b: spot(firstCard, 8, 24), solo: 1, x: "#sheet [data-act=close]", what: "place", pop: { k: "sheet", q: "#sheet" } },
   { p: "Mensa", h: "See today’s menu and filter it", t: "In Filters, tap a dish type:", x2: TAPS,
-    page: "mensa", rest: [FILTERS, 97], pre: { s: spot(() => dishes()[0], [8, 8, 8, 4], 26), wait: "s4Menu" }, s: spot("#bsheet", [-5, 2, -5, -4], 28), b: spot(FILTERS, 4, 24), solo: 1, c: 12, c0: "sheet", x: "#bsheet .bsx",
+    page: "mensa", rest: [FILTERS, 97], pre: { s: spot(firstDish, [8, 8, 8, 4], 26), wait: "s4Menu" }, s: spot("#bsheet", [-5, 2, -5, -4], 28), b: spot(FILTERS, 4, 24), solo: 1, c: 12, c0: "sheet", x: "#bsheet .bsx",
     end: (b) => [b[0] + b[2] - 33, b[1] + 2], what: "filters", list: 24, pop: { k: "sheet", q: "#bsheet", half: 368 }, acts: [{ q: BEEF, wait: "s4Once" }, { q: BEEF, wait: "s4Twice" }] },
   { p: "Map", h: "See it all on the map", t: "The number shows how full a building is. Pull up the panel for the list and other campuses.",
     page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot("#mv .mside", [-5, -5, -5, -5], 26), b: spot(["#mv .mhide", "#mv .mside"], [-4, 3, -4, -3], 26), solo: 1, tp: "#mv .mhide", drag: 1, x: "#mv .mhide", c: 12, what: "panel",
@@ -246,6 +248,7 @@ class Stage {
     this.root = el("div", "t-stage", dlg);
     const w = (this.world = el("div", "t-world", this.root));
     w.setAttribute("aria-hidden", "true");
+    this.ground(w);
     this.mate = el("div", "t-mate", w);
     this.m = new Person(this.mate);
     this.veil = el("div", "t-veil", w);
@@ -296,6 +299,48 @@ class Stage {
   }
   get still() {
     return this.ui.still();
+  }
+
+  /* --- the page below. js/tour/pictures.js puts pictures of the pages in its place and changes only what is in this part --- */
+  // The first layer, below everything of the tour
+  ground() {}
+  // The window got a little higher or lower
+  sized() {}
+  find(q) {
+    return find(q);
+  }
+  dishes() {
+    return dishes();
+  }
+  // Does it scroll along with the page?
+  scrolls(e) {
+    return !e.closest(".nav, dialog, #dmenu, #mv, #bsheet:not(.page)");
+  }
+  top() {
+    return scrollY;
+  }
+  scrollNow(y) {
+    scrollTo({ top: y, behavior: "instant" });
+  }
+  maxY() {
+    return document.documentElement.scrollHeight - innerHeight;
+  }
+  mode() {
+    return document.documentElement.dataset.mode;
+  }
+  // The page of a step can be seen
+  shows(s) {
+    return s.page !== "map" || $("#mv.ready") || !$("#mload .meter");
+  }
+  // The click on the real button b
+  click(s, b) {
+    if (s.pop.k === "expand") this.unfold(b, s);
+    else if (s.pop.q === "#sheet") this.ui.open($("a[href^='#']", b));
+    else b?.click();
+  }
+  // Step 4: one more tap on a dish type
+  tap(a) {
+    $(a.q)?.click();
   }
 
   /* --- one clock for everything, so pressing Next early can finish every running movement at once --- */
@@ -417,18 +462,18 @@ class Stage {
     const now = getComputedStyle(this.dlg),
       ink = (name) => now.getPropertyValue(name).trim();
     this.ink = { shade: ink("--t-dim"), ring: ink("--accent"), way: ink("--text"), spark: ink("--t-spark"), white: ink("--t-white"), star: ink("--t-c2"), line: ink("--t-ink"), paper: [1, 2, 3, 4, 5].map((i) => ink(`--t-c${i}`)) };
-    this.dimMax = document.documentElement.dataset.mode === "light" ? 0.6 : 0.68;
+    this.dimMax = this.mode() === "light" ? 0.6 : 0.68;
     this.stale = true;
   }
 
   /* --- where things are: [left, top, width, height, radius] of a spot in the window --- */
   // While the page scrolls, where it will be when it has arrived
   measure(s) {
-    const L = s.q.map(find).filter(shown);
+    const L = s.q.map((q) => this.find(q)).filter(shown);
     if (!L.length) return null;
     const R = L.map((e) => e.getBoundingClientRect()),
       side = (k, f) => f(...R.map((r) => r[k]));
-    const dy = this.goal != null && !L[0].closest(".nav, dialog, #dmenu, #mv, #bsheet:not(.page)") ? scrollY - this.goal : 0;
+    const dy = this.goal != null && this.scrolls(L[0]) ? this.top() - this.goal : 0;
     const [l, t, r, b] = s.pad,
       x = side("left", Math.min) - l,
       y = side("top", Math.min) - t;
@@ -443,8 +488,8 @@ class Stage {
   }
   // The part of the map between the text box, the panel and the edges
   mapBox(s) {
-    const panel = $("#mv .mside")?.getBoundingClientRect(),
-      tab = $("#mv .mhide")?.getBoundingClientRect(),
+    const panel = this.find("#mv .mside")?.getBoundingClientRect(),
+      tab = this.find("#mv .mhide")?.getBoundingClientRect(),
       nav = 74;
     if (!this.ph) {
       const x = panel?.width ? panel.right + 8 : 12;
@@ -602,7 +647,7 @@ class Stage {
     if (s?.pre?.st && to === s.pre.s) return s.pre.st(b);
     if (s?.end && to === s.s) return s.end(b);
     if (b[1] < tall && b[0] > 40) return [b[0] - 26, b[1] + b[3]];
-    return [b[2] < 100 ? b[0] + b[2] / 2 : t !== null && t > b[0] + b[2] / 2 ? b[0] + 34 : b[0] + b[2] - 34, Math.max(b[1] + 2, tall)];
+    return [b[2] < 100 ? b[0] + b[2] / 2 : t !== null && t > b[0] + b[2] / 2 + 2 ? b[0] + 34 : b[0] + b[2] - 34, Math.max(b[1] + 2, tall)];
   }
   chip(a) {
     const b = this.box(spot(a.q, 0, 16));
@@ -739,7 +784,7 @@ class Stage {
         this.ui.show(s.page);
         this.arrange(s);
       },
-      () => (s.page === "map" ? this.until(() => $("#mv.ready") || !$("#mload .meter"), 1200) : null),
+      () => this.until(() => this.shows(s), 1200),
     );
   }
   // Waits until ok() is true, but not longer than so many ms
@@ -756,22 +801,16 @@ class Stage {
     this.scrollNow(this.restY(s));
     this.scrollNow(this.yFor(s.pre?.s || s.b, s));
   }
-  scrollNow(y) {
-    scrollTo({ top: y, behavior: "instant" });
-  }
-  maxY() {
-    return document.documentElement.scrollHeight - innerHeight;
-  }
   restY(s) {
-    const e = s.rest && $(s.rest[0]);
-    return e ? clamp(scrollY + e.getBoundingClientRect().top - s.rest[1], 0, this.maxY()) : 0;
+    const e = s.rest && this.find(s.rest[0]);
+    return e ? clamp(this.top() + e.getBoundingClientRect().top - s.rest[1], 0, this.maxY()) : 0;
   }
   // The page's place for this step, scrolled further if the spot wouldn't be in sight there
   yFor(to, s) {
     const b = this.measure(to),
       rest = this.restY(s);
     if (!b || !s.rest || to.q[0] === s.rest[0]) return rest;
-    const y = b[1] + scrollY - rest,
+    const y = b[1] + this.top() - rest,
       low = this.ph && this.cd?.key === "sheet" ? this.cb[1] - 5 : this.H0 - 8;
     return clamp(rest + clamp(y + b[3] - low, 0, Math.max(0, y - 72)), 0, this.maxY());
   }
@@ -779,10 +818,10 @@ class Stage {
   yEnd(to) {
     const b = this.measure(to),
       low = this.ph ? this.cb[1] - 10 : this.H0 - 19;
-    return b ? clamp(scrollY + b[1] + b[3] - low, 0, this.maxY()) : scrollY;
+    return b ? clamp(this.top() + b[1] + b[3] - low, 0, this.maxY()) : this.top();
   }
   scrollTo(y) {
-    const a = scrollY;
+    const a = this.top();
     if (Math.abs(a - y) < 1) return null;
     this.goal = y;
     return this.tw(V.s1Scroll, io, (p) => {
@@ -971,13 +1010,10 @@ class Stage {
   }
   // The click on the real button. The popup is there at once, where it will be when it is open; then swing() moves it there
   open(s) {
-    const was = s.drag && $(s.pop.q)?.getBoundingClientRect(),
-      b = find(s.tp || s.b.q[0]);
-    if (s.pop.k === "expand") this.unfold(b, s);
-    else if (s.pop.q === "#sheet") this.ui.open($("a[href^='#']", b));
-    else b?.click();
+    const was = s.drag && this.find(s.pop.q)?.getBoundingClientRect();
+    this.click(s, this.find(s.tp || s.b.q[0]));
     this.raise();
-    const e = (this.pe = $(s.pop.q));
+    const e = (this.pe = this.find(s.pop.q));
     this.ps = s;
     this.down = 0;
     if (!e) return;
@@ -1002,7 +1038,7 @@ class Stage {
   }
   // Step 4 on phone: how far the sheet stays down, so that the dishes above it and the tapped chip in it can both be seen
   halfway(s, r) {
-    const chip = $(s.acts[0].q).getBoundingClientRect(),
+    const chip = this.find(s.acts[0].q).getBoundingClientRect(),
       card = this.cardSize(s, s.c),
       low = this.H0 - (chip.bottom - r.top) - 40;
     return Math.max(0, Math.min(low, Math.max(this.H0 - s.pop.half, 12 + card + 120)) - r.top);
@@ -1058,15 +1094,15 @@ class Stage {
   }
   // Step 4 on small phones: the page scrolls a little further, so that enough of the dishes shows between text box and sheet
   dishesUp(s) {
-    const top = dishes()[0]?.getBoundingClientRect().top,
+    const top = this.dishes()[0]?.getBoundingClientRect().top,
       low = this.cb[1] + this.cb[3],
       pop = this.box(s.s)[1];
     if (!top) return null;
-    return this.scrollTo(clamp(scrollY + clamp(170 - (pop - 6 - top + 11), 0, Math.max(0, top - low - 17)), 0, this.maxY()));
+    return this.scrollTo(clamp(this.top() + clamp(170 - (pop - 6 - top + 11), 0, Math.max(0, top - low - 17)), 0, this.maxY()));
   }
   // The dishes that the filter changes: the first row, as far as the popup and the text box leave it free. Nothing if there is no room
   listBox(s) {
-    const L = dishes().map((e) => e.getBoundingClientRect()),
+    const L = this.dishes().map((e) => e.getBoundingClientRect()),
       a = L[0],
       pop = this.box(s.s);
     if (!a) return null;
@@ -1094,7 +1130,7 @@ class Stage {
     for (const [i, a] of s.acts.entries()) {
       const { p, b } = this.chip(a);
       if (!(await this.press(p, b, { hold: i ? 0 : V.jumpPause }))) return;
-      $(a.q)?.click();
+      this.tap(a, i);
       this.mark(i, V[a.wait]);
       this.leap(this.beside(a), V.backTime * 0.75, V.jumpHeight * (this.ph ? 0.4 : 0.5));
       await this.wait(V[a.wait]);
@@ -1573,14 +1609,14 @@ class Stage {
         this.glide(bar, { transform: ["scaleX(.5)", "none"] }, 700, IO);
       };
     if (s.scroll) {
-      if (!this.measure(s.s) || find(s.s.q[0]) === find(pre.s.q[0])) {
+      if (!this.measure(s.s) || this.find(s.s.q[0]) === this.find(pre.s.q[0])) {
         half();
         return false;
       } // no place without a count today
       this.G = this.gs = null;
       this.paint();
       half();
-      const y = Math.max(scrollY, this.yEnd(s.s));
+      const y = Math.max(this.top(), this.yEnd(s.s));
       await Promise.all([this.scrollTo(y), this.frame(s.s)]);
       if (dead()) return false;
       const seen = (g) => this.measure(g)?.[1] > 62,
@@ -1687,16 +1723,28 @@ const css = () =>
    begin() the pages as a new visitor sees them, always with the same content (it gives back a function that puts everything back), redraw(), show(page),
    open(link), shut() every popup, panel(up) and unpick() on the map, clean() the menu without filters, ahead() loads the pictures and
    builds the map while the welcome card is read, warm() only the map,
+   pictures() whether to try the tour from pictures, pause() the pages stay as they are (it gives back a function like begin()),
    started() so that it doesn't come by itself again */
 let starting = null;
 export const startTour = (ui) => (starting ??= openTour(ui).finally(() => { starting = null; }));
-async function openTour(ui) {
+async function openTour(real) {
   if ($("#tour")) return;
   await css();
-  const from = ui.S.tab,
-    back = await ui.begin(),
-    has = ui.has(),
-    can = [1, 2, 3, 4, 5, 6, 7].filter((n) => (n === 4 ? has.dishes : n > 5 || has.places));
+  // The pages the tour runs on: the real ones, or on an iPhone pictures of them (js/tour/pictures.js)
+  let ui, from, back, set;
+  const take = async (pictures) => {
+    set = pictures;
+    ui = set ? set.ui : real;
+    back = await ui.begin();
+    from = ui.S.tab;
+  };
+  const steps = () => {
+    const has = ui.has();
+    return [1, 2, 3, 4, 5, 6, 7].filter((n) => (n === 4 ? has.dishes : n > 5 || has.places));
+  };
+  const pictures = real.pictures() && (await import("./js/tour/pictures.js").catch(() => null));
+  await take(pictures && pictures.fits() ? pictures.pictureTour(Stage, real) : null);
+  const can = steps();
   const dlg = el("dialog", "tour", document.body),
     over = new AbortController(),
     on = (type, fn, where = window) => where.addEventListener(type, fn, { capture: true, passive: false, signal: over.signal });
@@ -1715,8 +1763,16 @@ async function openTour(ui) {
         i = route.indexOf(n);
       return n === 0 ? (d > 0 ? route[0] : 0) : n >= END ? (d > 0 ? END : route.at(-1)) : (route[i + d] ?? (d > 0 ? END : 0));
     },
-    go(n) {
+    async go(n) {
       if (app.n === SHUT) return null;
+      if (n > 0 && n < SHUT && app.wait) {
+        // Started before the pictures were there: the welcome card stays until they are
+        const k = (app.asked = (app.asked || 0) + 1);
+        dlg.classList.add("t-loads");
+        await app.wait;
+        dlg.classList.remove("t-loads");
+        if (app.n === SHUT || k !== app.asked) return null;
+      }
       if (n > 0 && n <= N && !app.route.includes(n)) app.route = app.full;
       if (n > 0 && n <= N) {
         ui.started();
@@ -1778,7 +1834,7 @@ async function openTour(ui) {
     app.go(app.next(d));
   };
   const build = (n) => {
-    const s = new Stage(ui, app, dlg),
+    const s = new (set?.Stage || Stage)(ui, app, dlg),
       old = app.stage;
     if (old) {
       old.stop();
@@ -1910,14 +1966,34 @@ async function openTour(ui) {
       H = dlg.clientHeight;
     if (W === s.W0 && Math.abs(H - s.H0) < 120) {
       s.H0 = H;
+      s.sized();
       if (s.cd) s.cb = [s.cd.e.offsetLeft, s.cd.e.offsetTop, s.cd.e.offsetWidth, s.cd.e.offsetHeight];
       return;
     }
     clearTimeout(turn);
     turn = setTimeout(() => {
-      if (app.n !== SHUT) build(app.n);
+      if (app.n === SHUT) return;
+      if (set && !pictures.fits()) live();
+      else build(app.n);
     }, 200);
   });
+  // The real pages after all: the pictures couldn't be loaded, or the phone was turned
+  const live = async () => {
+    back({});
+    await take(null);
+    if (app.n === SHUT) return;
+    app.full = steps();
+    app.drawn = false;
+    await build(app.n);
+    ui.ahead();
+  };
   build();
+  if (set)
+    app.wait = set.ready.then(async (ok) => {
+      if (app.n === SHUT) return;
+      if (ok) app.stage.lay();
+      else await live();
+      app.wait = null;
+    });
   app.go(0)?.then(() => app.n !== SHUT && ui.ahead());
 }

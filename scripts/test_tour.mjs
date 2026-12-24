@@ -39,6 +39,7 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 await new Promise((ok) => server.once("listening", ok));
 const URL0 = `http://localhost:${server.address().port}/`;
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const PHONE = { width: 390, height: 844 },
   DESKTOP = { width: 1440, height: 900 };
 const problems = [];
@@ -57,7 +58,8 @@ const WEAK = `{
 }`;
 
 /* ---- One page, with what a visitor and this test do on it ---- */
-async function visitor(name, { size = PHONE, still = true, map = true, time = noon } = {}) {
+// iphone: the tour from pictures of the pages
+async function visitor(name, { size = PHONE, still = true, map = true, time = noon, iphone = false } = {}) {
   const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }),
     phone = size.width <= 760; // a dead proxy: other sites stay out of it
   const ctx = await browser.newContext({
@@ -67,11 +69,12 @@ async function visitor(name, { size = PHONE, still = true, map = true, time = no
     hasTouch: phone,
     deviceScaleFactor: SHOTS ? 1 : 0.5,
     reducedMotion: still ? "reduce" : "no-preference",
+    ...(iphone && { userAgent: IPHONE }),
   });
   await ctx.addInitScript(map ? WEAK : NOMAP);
   if (time) await ctx.addInitScript(clock(time));
   const page = await ctx.newPage(),
-    v = { page, phone, where: name };
+    v = { page, phone, iphone, where: name };
   v.check = (ok, what) => {
     count++;
     if (!ok) problems.push(`${v.where}: ${what}`);
@@ -103,7 +106,10 @@ async function visitor(name, { size = PHONE, still = true, map = true, time = no
       if (!e) throw new Error(`nothing to click: ${x}`);
       e.click();
     }, q);
-  v.press = (a) => click(`#tour [data-a="${a}"]`);
+  v.press = async (a) => {
+    await click(`#tour [data-a="${a}"]`);
+    if (/^(start|quick)$/.test(a) && v.iphone && !v.slow) await page.waitForFunction(() => document.querySelector("#tour")?.dataset.step !== "0", null, { polling: 20, timeout: 15000 }); // the pictures are there
+  };
   v.click = click;
   v.start = async () => {
     await click("#menuBtn");
@@ -114,7 +120,7 @@ async function visitor(name, { size = PHONE, still = true, map = true, time = no
     page.waitForFunction(
       () => {
         const t = document.querySelector("#tour");
-        return t?.dataset.step && !t.classList.contains("busy");
+        return t?.dataset.step && !t.classList.contains("busy") && !t.classList.contains("t-loads");
       },
       null,
       { polling: 30, timeout: 45000 },
@@ -155,6 +161,9 @@ const look = (v) =>
     return {
       f,
       over,
+      pictures: !!document.querySelector("#tour .t-pages"),
+      pop: stage.pop?.p.q, // the open one of the pictures, and what a tap has changed on it
+      taps: stage.pop?.changed.map((e) => +e.style.opacity),
       second: stage.G && stage.G.slice(2, 4),
       ring: stage.draw * stage.ring1,
       man: m,
@@ -180,6 +189,12 @@ async function good(v, n, no, of) {
   v.check(s.focus === "next", `the focus is on ${s.focus}`);
   if (n > 1) v.check(/^Close the /.test(s.hit), `the button in the frame says "${s.hit}"`);
   const open = OPEN[n] || (n === 5 && (v.phone ? "#mv:not(.sidehid) .mside" : "#mlist .li.on"));
+  v.check(s.pictures === v.iphone, s.pictures ? "it shows pictures" : "it doesn't show pictures");
+  if (v.iphone) {
+    v.check(!!s.pop === n > 1, `the popup ${s.pop} is open`);
+    if (n === 4) v.check(s.taps.join() === "1,1" && (s.H < 600 || (s.second?.[0] > 90 && s.second[1] > 70)), `after the taps: ${s.taps}, the frame around the dishes ${s.second}`);
+    return;
+  }
   if (open) v.check(await v.page.locator(open).count(), `${open} isn't open`);
   if (n === 4) {
     v.check(await v.page.locator('#bsheet .tchip.out[data-tchip="mensaHide:beef"]').count(), "beef isn't left out");
@@ -190,9 +205,9 @@ async function good(v, n, no, of) {
 /* ---- The parts ---- */
 const ALL = [1, 2, 3, 4, 5, 6, 7];
 // Every step by keyboard, there and back, and the end card
-async function keyboard(size) {
-  const name = size === PHONE ? "phone, keyboard" : "desktop, keyboard",
-    v = await visitor(name, { size }),
+async function keyboard(size, iphone) {
+  const name = iphone ? "iphone, keyboard" : size === PHONE ? "phone, keyboard" : "desktop, keyboard",
+    v = await visitor(name, { size, iphone }),
     key = (k) => v.page.keyboard.press(k);
   await v.open();
   await v.start();
@@ -259,8 +274,8 @@ async function keyboard(size) {
 }
 // The other sizes, without the 3D model (as in a browser that can't show it) and with Animations switched off in the settings.
 // The window changes its size in the middle, too
-async function sizes(name, list) {
-  const v = await visitor(name, { size: list[0], map: false, still: false });
+async function sizes(name, list, iphone) {
+  const v = await visitor(name, { size: list[0], map: false, still: false, iphone });
   for (const s of list) {
     await v.size(s);
     v.phone = s.width <= 760;
@@ -282,15 +297,17 @@ async function sizes(name, list) {
   await v.size({ width: a.height, height: a.width });
   await v.page.waitForTimeout(400);
   v.phone = a.height <= 760;
+  v.iphone = false; // held sideways an iPhone shows the live tour, at the same step
+  if (iphone) await v.page.waitForFunction(() => !document.querySelector("#tour .t-pages"), null, { timeout: 8000 });
   await v.done();
   await good(v, 7, 7, 7);
   await v.end();
 }
 // With all the motion: the quick tour as it is, on the phone with the real map, where the two meet
-async function motion(size) {
-  const name = size === PHONE ? "phone, motion" : "desktop, motion",
+async function motion(size, iphone) {
+  const name = iphone ? "iphone, motion" : size === PHONE ? "phone, motion" : "desktop, motion",
     map = size === PHONE,
-    v = await visitor(name, { size, still: false, map });
+    v = await visitor(name, { size, still: false, map, iphone });
   await v.open();
   await v.start();
   await v.press("quick");
@@ -300,7 +317,7 @@ async function motion(size) {
     await v.page.waitForTimeout(100);
     v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
     if (n === 5 && map)
-      met = await v.page.waitForSelector("html.tour-mate #tour .t-spark", { state: "attached", timeout: 40000 }).then(
+      met = await v.page.waitForSelector("#tour .t-mate.busy ~ .t-fx .t-spark", { state: "attached", timeout: 40000 }).then(
         () => true,
         () => false,
       ); // the sparks of the high five
@@ -353,9 +370,9 @@ async function motion(size) {
   await v.end();
 }
 // Escape at every step, and the button in the frame that closes and opens again
-async function leaving(size) {
-  const name = size === PHONE ? "phone, escape" : "desktop, escape",
-    v = await visitor(name, { size, map: false });
+async function leaving(size, iphone) {
+  const name = iphone ? "iphone, escape" : size === PHONE ? "phone, escape" : "desktop, escape",
+    v = await visitor(name, { size, map: false, iphone });
   await v.open("#mensa");
   await v.page.evaluate(() => scrollTo(0, 700));
   const state = () =>
@@ -415,9 +432,9 @@ async function leaving(size) {
   await v.end();
 }
 // Somebody with filters, another campus and another day: all of it is back afterwards, and nothing was written meanwhile
-async function untouched(size) {
-  const name = size === PHONE ? "phone, own settings" : "desktop, own settings",
-    v = await visitor(name, { size, map: false });
+async function untouched(size, iphone) {
+  const name = iphone ? "iphone, own settings" : size === PHONE ? "phone, own settings" : "desktop, own settings",
+    v = await visitor(name, { size, map: false, iphone });
   const mine = {
     theme: "light",
     uni: "eth",
@@ -462,12 +479,15 @@ async function untouched(size) {
   await v.press("start");
   await v.page.waitForTimeout(40);
   await v.done();
-  v.check((await v.page.textContent("#todayL")) === "Today", "the tour doesn't show today");
-  v.check(!(await v.page.locator("#main .only").count()), "the tour shows only one university");
+  if (iphone) v.check((await page()) === shown, `the page under the pictures changed: ${await page()}`);
+  else {
+    v.check((await v.page.textContent("#todayL")) === "Today", "the tour doesn't show today");
+    v.check(!(await v.page.locator("#main .only").count()), "the tour shows only one university");
+  }
   await v.press("next");
   await v.page.waitForTimeout(40);
   await v.done();
-  v.check(/All/.test(await v.page.textContent(".trh .cmp")), "the tour shows one campus");
+  if (!iphone) v.check(/All/.test(await v.page.textContent(".trh .cmp")), "the tour shows one campus");
   await v.click('#tour [data-a=go][data-n="4"]');
   await v.page.waitForTimeout(60);
   await v.done();
@@ -665,11 +685,111 @@ async function fixed(size) {
   await v.end();
 }
 
+// The pictures: every frame is where the live tour has it, they come only with the tour, in the right mode, and when they don't come
+// the live tour takes over
+async function pictures() {
+  const name = "iphone, pictures",
+    frames = async (v) => {
+      const L = [];
+      await v.open("#home", { theme: "dark" });
+      await v.start();
+      await v.press("start");
+      for (const n of ALL) {
+        await v.page.waitForTimeout(40);
+        await v.done();
+        if (n === 5) await v.page.waitForTimeout(300);
+        L.push(await v.page.evaluate(() => { const { stage } = document.querySelector("#tour"); return [stage.F, stage.X, stage.cb].map((b) => b.slice(0, 4).map(Math.round)); }));
+        if (n < 7) await v.press("next");
+      }
+      return L;
+    };
+  const live = await visitor("phone, frames", { map: false }), v = await visitor(name, { iphone: true, map: false }), asked = [];
+  v.page.on("request", (r) => /img\/tour\//.test(r.url()) && asked.push(r.url()));
+  await v.open("#home", { theme: "light" });
+  await v.page.waitForTimeout(500);
+  v.check(!asked.length, `they are loaded before the tour: ${asked}`);
+  const [a, b] = [await frames(live), await frames(v)];
+  // Step 1 scrolls: there only the size counts. The menu of the real page has a line of test mode
+  const size = ([x, , w, h]) => [x, w, h], far = (p, q) => p.some((n, i) => Math.abs(n - q[i]) > 2);
+  for (const n of ALL) {
+    v.where = `${name}, step ${n}`;
+    const [[f, m, c], [f2, m2, c2]] = [a[n - 1], b[n - 1]];
+    v.check(!far(size(f).slice(0, n === 6 ? 2 : 3), size(f2)) && (n === 1 || Math.abs(f[1] - f2[1]) <= 2) && !far([m[0]], [m2[0]]) && !far(c, c2), `the frame is ${f2}, on the real page ${f}; he stands at ${m2}, there at ${m}`);
+  }
+  v.where = `${name}, modes`;
+  v.check(asked.length > 25 && asked.every((u) => /\/en\/(dark\/|boxes\.json)/.test(u)), `for a dark page it asks for ${asked.filter((u) => !/dark/.test(u))}`);
+  asked.length = 0;
+  await v.open("#home");
+  await v.start();
+  await v.press("start");
+  await v.done();
+  v.check(asked.some((u) => /light\/map-1/.test(u)) && asked.some((u) => /dark\/study-1/.test(u)) && !asked.some((u) => /dark\/map|light\/study/.test(u)), `without a theme: ${asked}`);
+  await v.page.keyboard.press("Escape");
+  await v.gone();
+  // Slow: the tour waits for them. Broken: the live one, from the card he is at
+  v.where = `${name}, slow`;
+  await v.page.route("**/study-2.webp*", async (route) => { await new Promise((ok) => setTimeout(ok, 1500)); await route.continue(); });
+  await v.open("#home");
+  await v.start();
+  v.slow = true;
+  await v.press("quick");
+  v.slow = false;
+  v.check(await v.page.evaluate(() => document.querySelector("#tour.t-loads")?.dataset.step === "0"), "it doesn't wait for its pictures");
+  await v.done();
+  await v.page.waitForTimeout(60);
+  await good(v, 1, 1, 3);
+  await v.page.keyboard.press("Escape");
+  await v.gone();
+  for (const [what, handle] of [["one is missing", (route) => route.fulfill({ status: 404 })], ["one is broken", (route) => route.fulfill({ contentType: "image/webp", body: "no picture" })]]) {
+    v.where = `${name}, ${what}`;
+    v.iphone = true;
+    await v.page.unroute("**/study-2.webp*");
+    await v.page.route("**/study-2.webp*", handle);
+    await v.open("#home");
+    await v.start();
+    await v.press("start");
+    await v.page.waitForFunction(() => document.querySelector("#tour")?.dataset.step === "1", null, { timeout: 8000 });
+    await v.done();
+    v.iphone = false;
+    await good(v, 1, 1, 7);
+    await v.press("next");
+    await v.page.waitForTimeout(40);
+    await v.done();
+    await good(v, 2, 2, 7);
+    await v.press("skip");
+    await v.gone();
+    v.check((await v.page.evaluate(() => document.documentElement.className + document.querySelectorAll("dialog[open], #bsheet").length)) === "still0", "something of it is left");
+  }
+  await live.end();
+  await v.end();
+}
+
 const PARTS = [
   ["desktop motion", () => motion(DESKTOP)],
   ["phone motion", () => motion(PHONE)],
   ["desktop keyboard", () => keyboard(DESKTOP)],
   ["phone keyboard", () => keyboard(PHONE)],
+  ["iphone motion", () => motion(PHONE, true)],
+  ["iphone keyboard", () => keyboard(PHONE, true)],
+  ["iphone escape", () => leaving(PHONE, true)],
+  ["iphone own settings", () => untouched(PHONE, true)],
+  ["iphone pictures", pictures],
+  [
+    "iphone sizes",
+    () =>
+      sizes(
+        "iphone, sizes",
+        [
+          { width: 375, height: 553 }, // an iPhone SE with the bars of Safari
+          { width: 320, height: 568 },
+          { width: 375, height: 667 },
+          { width: 390, height: 664 },
+          { width: 393, height: 852 },
+          { width: 430, height: 932 },
+        ].reverse(),
+        true,
+      ),
+  ],
   ["phone fixed", () => fixed(PHONE)],
   ["desktop fixed", () => fixed(DESKTOP)],
   ["phone new", () => byItself(PHONE)],

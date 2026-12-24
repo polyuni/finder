@@ -4,7 +4,7 @@
 //   - code, styles, icons: the saved copy at once, refreshed in the background (each deploy has new ?v= addresses)
 //   - photos of the study places, dishes and food trucks, from ETH's, the mensas' and Craftplaces' servers: the saved copy
 //     at once, see "Photos"
-// Nothing else of other sites: the sync service is left alone.
+// Nothing else of other sites: the sync service is left alone. Nor the pictures of the guided tour on iPhones (img/tour).
 const CACHE = "rf-v1";
 
 // The font (Nunito, on this site) is saved at once, both parts, so text looks the same offline from the first visit
@@ -127,7 +127,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const site = PHOTO_SITES.find(({ from }) => req.url.startsWith(from));
   if (site) return e.respondWith(photo(req, e, site).catch(() => fetch(req)));
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin || url.pathname.includes("/img/tour/")) return; // the tour's pictures are looked at once: not kept
   const page = req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/");
   // the data: always asked for when online (GitHub Pages lets the browser keep files 10 minutes), but sent only when it is
   // new; saved under its plain address

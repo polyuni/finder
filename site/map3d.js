@@ -192,9 +192,9 @@ const MAP3D = (() => {
     }
     fly(o, now) { Object.assign(this.g, o); this.clamp(); if (now || this.o.calm) Object.assign(this.c, this.g); this.dirty = true; }
     clamp() { const M = this.q.M, g = this.g; g.x = Math.max(-M.w / 2 + 120, Math.min(M.w / 2 - 120, g.x)); g.y = Math.max(-M.d / 2 + 120, Math.min(M.d / 2 - 120, g.y)); g.d = Math.max(260, Math.min(this.o.still ? 9e3 : 4200, g.d)); g.tilt = Math.max(20, Math.min(78, g.tilt)); }
-    // Its canvas is only made anew when it has another size. On phones, and in the tour, it has fewer pixels
+    // Its canvas is only made anew when it has another size. o.ratio: pixels per point, for pictures (scripts/render_tour.mjs). On phones, and in the tour, it has fewer pixels
     size(w, h, shift = [0, 0]) {
-      const ratio = Math.min(devicePixelRatio, this.o.small || this.rest ? 1.5 : 2);
+      const ratio = this.o.ratio || Math.min(devicePixelRatio, this.o.small || this.rest ? 1.5 : 2);
       if (w !== this.w || h !== this.h || ratio !== this.ratio) { this.ratio = ratio; this.R.setDrawingBufferSize(w, h, ratio); }
       this.w = w; this.h = h; this.shift = shift; this.cam.aspect = w / h; if (shift[0] || shift[1]) this.cam.setViewOffset(w, h, -shift[0], -shift[1], w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.dirty = true;
     }

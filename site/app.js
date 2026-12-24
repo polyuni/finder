@@ -3240,7 +3240,7 @@ document.addEventListener("error", (e) => {
 }, true);
 
 /* ---- Fresh data every minute; another device's hearts come in with it ---- */
-const quiet = () => { badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
+const quiet = () => { if (paused) { dropped = true; return; } badge(); head(); if (sheet.open || prefs.open || $(".sl input:active") || playT) return; const main = $("#main");
   if (S.tab === "map") return keepFocus(main, mapTime);
   if (["home", "saved", "predict", "lab"].includes(S.tab)) { if (drawn.get(main) !== V[S.tab]()) render(); else if (S.tab === "home") bandPaint(false); }
   else if (S.tab === "study" && !!$(".pgn") !== examOn()) render("-"); // a new day began or ended exam mode
@@ -3346,6 +3346,21 @@ const TRIED = ["uni", "area", "bf", "mra", "mbf", "max", "maxp", "meal", "more",
 const NEWCOMER = { uni: "", area: "", bf: "", mra: "", mbf: "", max: 100, maxp: 20, more: false, live: false, mmore: false, mapk: "study", mapc: "Zentrum", mapb: null,
   at: "HG", geo: null, sort: "near", msort: "near", mmv: "dishes", exam: "auto", pg: 0, snow: null };
 // Its content is always the same (js/tour/content.js): the live data waits meanwhile. Without it the tour shows the live data
+// On an iPhone or iPad (each browser there is Safari inside) the tour runs on pictures of the pages, where it is shown as on a phone
+const isIOS = () => /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const tourPictures = () => { const kind = globalThis.testMode?.tour(); return kind ? kind === "pictures" : isIOS() && smallMap(); };
+// The pages stay as they are under the pictures: nothing of them is updated or drawn meanwhile
+let paused = false;
+const tourPause = () => {
+  tourUndo = ({ to, left } = {}) => {
+    tourUndo = null; store.trial = null; paused = false; E3?.still(false);
+    if (to) { history.replaceState(null, "", `#${to}`); show(to); scrollTo({ top: 0, behavior: "instant" }); }
+    if (left) showWhen(); // the browser's Back drew another page under them
+    if (dropped) { dropped = false; refresh(); }
+  };
+  store.trial = new Map(); paused = true; loads++; E3?.still(true);
+  return tourUndo;
+};
 let tourUndo = null;
 const tourBegin = async () => {
   const shows = await (await import("./js/tour/content.js")).tourContent();
@@ -3405,7 +3420,8 @@ const tourShows = () => { document.documentElement.classList.add("tour-shows"); 
 const tourUi = {
   S,
   minutes: (b) => walk(S.at, b),
-  begin: tourBegin,
+  map3d: () => E3, // for scripts/render_tour.mjs
+  begin: tourBegin, pause: tourPause, pictures: tourPictures,
   // While the welcome card is read
   ahead() {
     if (thrifty()) return;

@@ -17,7 +17,7 @@ Small changes only. Everything else is the original code.
 - **Map popups:** name and status on the first line, seats and type on the second; long names are cut with "…".
 - **Home-screen app:** pull down to refresh, and the data refreshes by itself when the app is reopened.
 - **Add to phone** (`site/addapp.js`, phone only): a banner on Home and a strip on Classrooms and the Map show how to add the app to the home screen. Once closed, the how-to comes back after an hour, never in the installed app or after "I've added it". It is always in Settings (Phone app), with a switch that turns the reminders off.
-- **Guided tour** (`site/tour.js`): a little green figure walks over the real pages and shows how to find a free seat, lunch and the way there, in 3 or 7 steps. See [Guided tour](#guided-tour).
+- **Guided tour** (`site/tour.js`): a little green figure walks over the pages and shows how to find a free seat, lunch and the way there, in 3 or 7 steps. See [Guided tour](#guided-tour).
 - **Saved (♥):** save libraries, lounges and rooms with the heart; they come first when they have space, show as ♥ pins on the map and are listed under Saved with your ♥ dishes. Saved places, ♥ dishes and dish ratings sync across devices. Optional sync across devices with a sync code (see [Favourites sync](#favourites-sync)).
 - **Robustness:** UZH's library sensors are skipped quickly when UZH's server doesn't answer, and publishing is retried once when GitHub is slow.
 
@@ -85,13 +85,14 @@ site/                 index.html: the page with the header, the search, the icon
                       mensa-plan.js: what the mensas serve on a day and when, predicted menus, closed until when
                       dish-when.js: when a dish is on again (published menu, or a prediction), the last time, how often
                       sync.js: hearts and ratings on several devices, by a sync code
-                      clock.js: the one clock, every time read goes through it; seasons.js: the seasons and events,
+                      clock.js: the one clock, every time read goes through it (realMs: for what is remembered, also right during the tour); seasons.js: the seasons and events,
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
                       addapp.js: "Add the app to your phone", when and what it shows
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
                       photos.js: the photos: smaller ones, what is in view first, at hand on the next page, loaded ahead
-                      tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself
+                      tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself; js/tour/: what it shows (content.js,
+                      content.json) and the tour from pictures for iPhones (pictures.js)
                       sw.js: the copy for offline, and the photos kept on the device
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       privacy.html (privacy.js, privacy.css): the privacy page
@@ -100,13 +101,14 @@ site/                 index.html: the page with the header, the search, the icon
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
                       lamps.js, station.js (Hauptbahnhof), shelters.js, atmosphere.js (sun, weather, rain),
                       trees.js (tree colors, bare trees), falling.js (petals, leaves), lakeside.js (summer by the lake),
-                      snowmen.js (snowmen and Christmas trees), geometry.js and mesh.js (helpers)
+                      snowmen.js (snowmen and Christmas trees), geometry.js and mesh.js (helpers), pieces.js (long calculations in pieces)
                       js/outdoor/: "Outside" on the map, loaded only when a switch is on. main.js (the switches, what is loaded when), data.js (velo
                       parking, fountains), sharing.js (sharedmobility.ch), pins.js (all pins on one canvas, close ones joined), popup.js, icons.js.
                       It knows the map only through view(), so it works with another one too (outsideUi in app.js)
                       js/test/: test mode, see docs/TESTING.md
 site/img/             b, bd: a picture of each building (day, night); c, cd: of each campus; h: the photos at the top of the pages;
-                      model/: the 3D models. The night pictures are made with scripts/render_night.html
+                      model/: the 3D models. The night pictures are made with scripts/render_night.html; tour/: the pages for the
+                      guided tour on iPhones, made with scripts/render_tour.mjs
 site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share), both MIT, loaded when they are needed
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
@@ -118,6 +120,7 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       truck_links.txt (websites), truck_info.json (menus, photos)
                       closures: closures.py (--check), closure_issue.py and closure_pr.sh (from an issue to a pull request)
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
+                      the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures), measure_tour.mjs (how smoothly it runs)
                       test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally
 .github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
                       read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
@@ -158,12 +161,37 @@ high-fives the figure on the map, while a text box says what the button is for.
   never again. Never on a link to a place or the map, and never while something else is open. People who already use the app don't get it.
 - **Start it yourself:** ⋮ menu, "Take the tour"; Settings, About; or add `#tour` to the address.
 - **Skip** or Escape ends it at any time; arrow keys, the bars at the top and a swipe on the text box change the step.
-- **It changes nothing:** it shows the pages without your filters and for now, and afterwards your page, filters, campus and picked day are as they were
-  (`tourBegin` in `app.js`; what it taps is never stored). What it remembers about you (visits, turned down, started) stays on the device.
-- A step without anything to show is left out: the menu step on days without menus, the steps about study places if their data is missing.
-  Without 3D graphics the map step has no high five. With "reduce motion", or Animations off, everything jumps.
+- **It always shows the same:** a Wednesday in May at 11:00 with a full menu, every campus, no filters, the figure at the ETH main building. So it
+  works on a holiday and at night, too. The content is `site/js/tour/content.json`, in the format of `data/`; `app.js` reads it like its own files
+  (`tourBegin`), and its clock stands still meanwhile (`showMoment` in `clock.js`). `node scripts/make_tour_content.mjs` makes it from the places,
+  rooms and mensas in `site/data`; the counts, bookings and most dishes are invented. If it can't be loaded, the tour shows the live data.
+- **It changes nothing:** afterwards your page, filters, campus, picked day, map view and data are as they were (`tourEnd` in `app.js`; what it taps
+  is never stored). What it remembers about you (visits, turned down, started) stays on the device.
+- Without 3D graphics the map step has no high five. With "reduce motion", or Animations off, everything jumps.
 - `site/tour.js`: the times and distances at the top (`V`) are tuned by hand; the steps with their texts are `desktopSteps` and `phoneSteps`.
   Each step names the elements it frames, so if a class or a button there changes, change it here too: `node scripts/test_tour.mjs` finds it.
+
+**So that it runs smoothly** only transform, translate and opacity move, and the frame, the dimming and the dots are on one canvas; everything is
+measured once before it moves. Whoever adds something to the tour: move it with `glide` (the browser does it by itself) or `tw` (each frame), and never
+animate a size, a place or a color. While the welcome card is read, the pictures of the first pages are loaded and the map is built and drawn once,
+in small pieces (`js/map/pieces.js`). During the tour nothing on the map moves by itself, so it is only drawn again when the view changes or the figure walks.
+`node scripts/measure_tour.mjs` says for each step how long the frames took and how often the map was drawn; `--site=` measures another copy of the site.
+
+**On an iPhone** (and an iPad as narrow as a phone; every browser there is Safari inside) the same tour runs on pictures of the pages
+(`site/js/tour/pictures.js`), because Safari can't move it and the real pages smoothly at the same time. Same steps, texts and high five. Only the
+pages and popups are pictures; the text box, the figure and the frames are not. The pictures come with the welcome card (about 1.4 MB, in the
+mode the pages have) and are ready before the first step; if they can't be loaded, or the phone is turned, the live tour takes over at the same step.
+`sw.js` doesn't keep them.
+
+After a change of the design, of a step on phones or of the content, make them again and look at them. It takes two minutes and needs Playwright:
+
+```
+node scripts/render_tour.mjs en        # → site/img/tour/en/: dark/, light/ and boxes.json (where everything is on them)
+```
+
+It opens the live tour in Chromium, takes each page and popup apart and measures the frames, so nothing has to be typed in. The first argument is
+the language, one folder each; `--no-photos` leaves out ETH's photos of the rooms and dishes. `scripts/test_tour_content.mjs` finds a missing
+picture, `scripts/test_tour.mjs` a frame that isn't where the live tour has it.
 
 ## Trends tab
 

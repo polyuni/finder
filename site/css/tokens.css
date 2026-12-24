@@ -3,9 +3,10 @@
    Every colored background has a paired text color:
    --accent/--on-accent, --selected/--on-selected, --tick/--on-tick, --link-bg/--link,
    --fav-bg/--fav, --fav/--on-fav, --here-bg/--here, --here/--on-here (a dish at one mensa only), --warn-bg/--warn, --danger-bg/--danger,
-   --h1..2/--on-h-lo, --h3..5/--on-h-hi. Each pair has a contrast of at least 4.5:1 */
+   --h1..2/--on-h-lo, --h3..5/--on-h-hi. Each pair has a contrast of at least 4.5:1
+   .tour[data-mode]: the guided tour from pictures, which shows a light map over a dark page */
 
-:root {
+:root, .tour[data-mode=light] {
   --gap: 16px;
   --radius: 20px;
   --radius-lg: 24px;
@@ -74,7 +75,7 @@
   color-scheme: light;
 }
 
-:root[data-mode=dark] {
+:root[data-mode=dark], .tour[data-mode=dark] {
   --bg: #0e1311;
   --surface: #161d1a;
   --surface-2: #1f2a25;

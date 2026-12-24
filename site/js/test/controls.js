@@ -129,6 +129,7 @@ export const CONTROLS = [
 
   { group: "Guided tour" },
   { id: "tour", label: "Tour", options: [["", "Real"], ["new", "New visitor"], ["third", "Said no, third visit"], ["done", "Finished"]], then: tour, hint: "Sets the state once and opens the start page. Real: it doesn’t come by itself in test mode." },
+  { id: "tourpages", label: "Runs on", options: [["", "Automatic (iPhone: pictures)"], ["pictures", "Pictures of the pages"], ["live", "The real pages"]], then: () => {}, hint: "Counts for the next start. Pictures only in a window like a phone held upright." },
   { fire: "tournow", label: "Show now", run: (app) => app.ACT.tour() },
   { fire: "tourreset", label: "Forget the choice", run: (app) => { appSet("tour", TOUR.new()); app.toast("Forgotten: it comes again when the start page opens"); } },
 ];

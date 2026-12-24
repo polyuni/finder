@@ -136,7 +136,8 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | It never comes by itself again | started, or skipped twice | Guided tour, Tour: Finished |
 | The tour itself | ⋮ menu, Settings (About), or `#tour` in the address | Guided tour, Show now |
 | The tour with everything jumping instead of moving | "reduce motion" on the device, or Animations off | You and your device, Reduce motion |
-| The tour without the menu step, which is left out | no menus today | Data files: Missing, Applies to: Menus, then Guided tour, Show now |
+| The tour from pictures instead of the real pages | on an iPhone, or an iPad as narrow as a phone | Guided tour, Runs on: Pictures, then Show now, in a window like a phone held upright (Phone: iPhone does the same) |
+| What the tour shows | always the same Wednesday at 11:00, also in the night, on a holiday and without data | any Clock, then Guided tour, Show now |
 | Its map step without the high five | no WebGL | You and your device, 3D map: Can't be shown |
 | Every popup (date, location, building, menu, filters, sort, Settings, About, details, rating, heart, map) | a tap | Popups |
 | Short message at the bottom | many actions | Notifications: Short message |
@@ -190,7 +191,7 @@ Check all controls for errors (needs Playwright and data in `site/data`):
 node scripts/test_testmode.mjs
 ```
 
-The guided tour has a check of its own: every step on phones, tablets and desktops, by keyboard and with reduced motion, that it leaves everything as it was, and when it comes by itself. About a minute, needs the same.
+The guided tour has a check of its own: both kinds (the real pages, and pictures of them as on an iPhone), every step on phones, tablets and desktops, by keyboard and with reduced motion, that it always shows the same, that it leaves everything as it was, also after a skip in each step, and when it comes by itself. About a minute, needs the same.
 
 ```bash
 node scripts/test_tour.mjs              # ONLY=phone runs a part of it, a folder as argument gets screenshots
@@ -211,7 +212,7 @@ The reminder "Test mode still included: remove before release" in the footer and
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
 2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
-4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`.
+4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`. In `tourPictures` leave only `isIOS() && smallMap()`.
 5. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
 6. `site/seasons.js`: change `globalThis.testMode?.season() || seasonInAddress()` to `seasonInAddress()`, and drop the mentions of test mode in the comments. `scripts/test_logic.mjs`: delete the lines with `globalThis.testMode` under "Seasons".
 7. `site/sun.js`: change `{ ...sunPosition(date), ...globalThis.testMode?.sun() }` to `sunPosition(date)` and `sun.lamps ?? lampLevel(…)` to `lampLevel(…)`, and drop the comment about test mode. `site/sync.js`: drop "also in test mode" from the comment above `newRev`.
