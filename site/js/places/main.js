@@ -4,7 +4,7 @@
 // and paint() fills them in. They stay or become empty when there is nothing to say, the service is off, or the day is over.
 // A report never changes what the site itself says of a place: not its state, not the order, filters, suggestions or the map.
 import { keepFocus } from "../../focus.js";
-import { kindsOf, known, learn as learnAll, myReport, myStars, ratingOf, refresh, reportsOf, sendReport, sendStars } from "./data.js";
+import { kindsOf, known, learn as learnAll, myReport, myStars, ratingOf, refresh, reportsOf, sendReport, sendStars, zurichDay } from "./data.js";
 
 /* ---- Every text. {n}: how many, {avg}: the average ---- */
 const TEXT = {
@@ -47,7 +47,10 @@ const KIND = {
 };
 
 /* ---- What fills the spots ---- */
-let ui = null, message = null; // message: the answer to the last tap, { el: the spot it stands in, about: "stars" or "report", text, bad }
+// message: the answer to the last tap, { el: the spot it stands in, about: "stars" or "report", text, bad, day: gone with the day }
+let ui = null, message = null;
+const say = (el, about, text, bad = false) => { message = { el, about, text, bad, day: zurichDay() }; };
+const said = (el) => (message?.el === el && message.day === zurichDay() ? message : null);
 const fill = (text, values) => ui.esc(text.replace(/\{(\w+)\}/g, (_, name) => values[name]));
 const count = (text, n, values = {}) => fill(n === 1 ? text.one : text.other, { n, ...values });
 const button = (act, text) => `<button class="btn sm" type="button" data-act="${act}" data-k="${act === "sayundo" ? "sayreport" : act}">${text}</button>`; // data-k: for the focus
@@ -58,15 +61,15 @@ function starsHtml(key) {
   const r = ratingOf(key); if (!r) return "";
   return `<span class="wpill">${ui.ic("star")}<span aria-hidden="true">${avgShort(r)}</span><span class="vh">${count(TEXT.onCard, r.n, { avg: avgText(r) })}</span></span>`;
 }
-function rateHtml(key, said) {
+function rateHtml(key, answer) {
   const r = ratingOf(key), waits = sending?.key === key ? sending.stars : null, mine = waits ?? myStars(key);
-  const text = waits != null ? line(TEXT.sending) : said?.about === "stars" ? line(said.text, said.bad) : line(mine ? count(TEXT.mine, mine) : TEXT.hint);
+  const text = waits != null ? line(TEXT.sending) : answer?.about === "stars" ? line(answer.text, answer.bad) : line(mine ? count(TEXT.mine, mine) : TEXT.hint);
   return `<div class="tch"><b>${TEXT.rate}</b><small>${r ? count(TEXT.average, r.n, { avg: avgText(r) }) : TEXT.unrated}</small></div>
     ${ui.stars(mine, (n) => `data-act="saystar" data-k="say${n}" data-v="${n}"`)}
     <div class="sayrow">${text}${mine && waits == null ? button("sayunrate", TEXT.remove) : ""}</div>`;
 }
-function reportHtml(key, said) {
-  const mine = myReport(key), text = said?.about === "report" ? line(said.text, said.bad) : line(mine ? KIND[mine].mine : TEXT.wrong);
+function reportHtml(key, answer) {
+  const mine = myReport(key), text = answer?.about === "report" ? line(answer.text, answer.bad) : line(mine ? KIND[mine].mine : TEXT.wrong);
   return `<div class="sayrow">${text}${mine ? button("sayundo", TEXT.undo) : button("sayreport", TEXT.report)}</div>`;
 }
 // Reports are about today: nothing of them while the page shows another day
@@ -80,8 +83,8 @@ const PARTS = {
     const L = ui.today(key) ? reportsOf(key) : [];
     return L.length ? `<div class="saynote" role="note">${ui.ic("group")}<div>${L.map(([kind, n]) => `<b>${fill(KIND[kind].many, { n })}</b>`).join("")}<small>${TEXT.source}</small></div></div>` : "";
   },
-  box(key, said) {
-    const parts = [key.startsWith("space:") && rateHtml(key, said), ui.today(key) && reportHtml(key, said)].filter(Boolean);
+  box(key, answer) {
+    const parts = [key.startsWith("space:") && rateHtml(key, answer), ui.today(key) && reportHtml(key, answer)].filter(Boolean);
     return parts.length ? `<div class="tcard">${parts.join("")}</div>` : "";
   },
 };
@@ -90,10 +93,10 @@ const painted = new WeakMap(); // what each spot has
 function paint(root = document) {
   if (!ui) return;
   for (const el of root.querySelectorAll("[data-said]")) {
-    const { said, key } = el.dataset, isNew = !painted.has(el), html = known() && !ui.busy() ? PARTS[said](key, message?.el === el ? message : null) : "";
+    const { said: part, key } = el.dataset, isNew = !painted.has(el), html = known() && !ui.busy() ? PARTS[part](key, said(el)) : "";
     if (isNew ? html : painted.get(el) !== html) keepFocus(el, () => { el.innerHTML = html; });
     painted.set(el, html);
-    if (isNew && said === "box" && html) refresh().then((more) => { if (more) paint(); }); // a popup that opens
+    if (isNew && part === "box" && html) refresh().then((more) => { if (more) paint(); }); // a popup that opens
   }
 }
 
@@ -104,7 +107,7 @@ async function sendRating(b, stars) {
   const el = spotOf(b), { key } = el.dataset; if (sending) return;
   sending = { key, stars }; message = null; paint();
   const how = await sendStars(key, stars, ui.device());
-  sending = null; message = { el, about: "stars", text: how === "ok" ? (stars ? TEXT.thanks : TEXT.removed) : TEXT[how], bad: how !== "ok" };
+  sending = null; say(el, "stars", how === "ok" ? (stars ? TEXT.thanks : TEXT.removed) : TEXT[how], how !== "ok");
   paint(); focusIn(el, `[data-k=say${stars || 1}]`);
 }
 // The button that was tapped may be gone: the keyboard goes on next to it
@@ -141,7 +144,7 @@ async function send() {
   const how = await sendReport(key, kind, ui.device());
   Object.assign(mine, { waits: false, text: how === "ok" ? "" : TEXT[how] });
   if (how === "ok") {
-    message = { el, about: "report", text: reportsOf(key).some(([k]) => k === kind) ? TEXT.joined : TEXT.first };
+    say(el, "report", reportsOf(key).some(([k]) => k === kind) ? TEXT.joined : TEXT.first);
     if (asked === mine) popup.close();
     paint(); focusIn(el, "[data-k=sayreport]");
   } else if (asked === mine) { drawPopup(); focusIn(popup, "[data-k=saysend]"); }
@@ -149,7 +152,7 @@ async function send() {
 async function takeBack(b) {
   const el = spotOf(b); b.disabled = true;
   const how = await sendReport(el.dataset.key, null, ui.device());
-  b.disabled = false; message = { el, about: "report", text: how === "ok" ? TEXT.undone : TEXT[how], bad: how !== "ok" };
+  b.disabled = false; say(el, "report", how === "ok" ? TEXT.undone : TEXT[how], how !== "ok");
   paint(); focusIn(el, "[data-k=sayreport]");
 }
 

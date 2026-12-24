@@ -156,7 +156,8 @@ async function part(name, step) {
       }
       if (id === "said") {
         const tags = () => page.$$eval("#res .saytag", (L) => [...new Set(L.map((e) => e.textContent))].join()), want = SAID[v] || ["", ""];
-        await page.waitForTimeout(300); await goTo("#rooms", 250); const rooms = await tags(); await goTo("#study", 250); const places = await tags(), stars = await page.locator("#res .ph .wpill").count();
+        if (v && v !== "off") { await goTo("#place-0", 200); await page.waitForSelector('#sheet [data-said="box"] .tcard', { timeout: 15000 }).catch(() => { /* said below */ }); await page.evaluate(() => document.querySelector("#sheet [data-act=close]").click()); await page.waitForTimeout(300); } // the made-up answer is there
+        await goTo("#rooms", 250); const rooms = await tags(); await goTo("#study", 250); const places = await tags(), stars = await page.locator("#res .ph .wpill").count();
         check(places === want[0] && rooms === want[1], `${where}: study places say "${places}", classrooms "${rooms}"`);
         check(stars > 0 === !["", "none", "off"].includes(v), `${where}: ${stars} cards with an average`);
         await goTo("#place-0", 300); const box = () => page.evaluate(() => document.querySelector('#sheet [data-said="box"]').textContent.replace(/\s+/g, " "));
