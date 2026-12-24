@@ -435,7 +435,7 @@ Steps to switch it on: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LO
 
 ## Languages
 
-English, German (Swiss spelling, "du"), French ("vous"), Italian ("tu") and simplified Chinese. The first of the browser's languages that the site
+English, German (Swiss spelling, "du"), French and Italian ("tu") and simplified Chinese. The first of the browser's languages that the site
 has decides, until somebody picks one in Settings (Appearance) or in the ⋮ menu; then the page loads again. Only the file of the language in use is
 loaded.
 
@@ -453,6 +453,7 @@ loaded.
   don't fit.
 - **Not translated:** names of places, courses, people and dishes, what the food trucks and closures say in their own words, test mode, the owner's
   page and the emails of the login.
+- **Which word for what,** and how each language is written: [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ## Settings
 

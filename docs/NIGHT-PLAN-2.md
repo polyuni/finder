@@ -12,6 +12,8 @@ The list for the second overnight run (23 to 24 December 2026). A box is ticked 
 - [x] 8. Languages ([PR 73](https://github.com/polyuni/finder/pull/73))
 - [x] Morning summary at the top of [NIGHT.md](NIGHT.md)
 
+Changed by the owner while task 8 was running: French says "tu", not "vous".
+
 ---
 
 Overnight run. I'm asleep: never ask anything. Pick the safer option, write

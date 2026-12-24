@@ -65,7 +65,7 @@ const code = Object.fromEntries(files.map((f) => [f, read(`site/${f}`)])), all =
 const valuesIn = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), tagsIn = (text) => [...text.matchAll(/<\/?\w+/g)].map((m) => m[0]).sort();
 const formsOf = (text) => (typeof text === "string" ? { other: text } : text);
 const LOOKS = { // what no text of a language has
-  de: [/ß/, /"/, /„|“/, /[\wäöü,«] (Sie|Ihnen|Ihre?[mnrs]?)\b/], fr: [/"/, /[^\s\u00a0\u202f{]([?!;])(?!\w)/, /(?<![\p{L}-])(tu|tes|ton|ta)(?![\p{L}-])/u], it: [/"/, /\bvoi\b/], zh: [/"/, /[\u4e00-\u9fff] [\u4e00-\u9fff]/, /[，。！？] /, /[\u4e00-\u9fff][,.!?](?!\w)/],
+  de: [/ß/, /"/, /„|“/, /[\wäöü,«] (Sie|Ihnen|Ihre?[mnrs]?)\b/], fr: [/"/, /[^\s\u00a0\u202f{]([?!;])(?!\w)/, /(?<![\p{L}-])(vous|votre|vos|(?!(?:assez|chez)(?!\p{L}))\p{L}{2,}ez)(?![\p{L}])/iu], it: [/"/, /\bvoi\b/], zh: [/"/, /[\u4e00-\u9fff] [\u4e00-\u9fff]/, /[，。！？] /, /[\u4e00-\u9fff][,.!?](?!\w)/],
 };
 const report = [];
 for (const language of Object.keys(LANGUAGES).filter((x) => x !== "en")) {
@@ -100,6 +100,7 @@ for (const language of Object.keys(LANGUAGES).filter((x) => x !== "en")) {
     const file = `site/i18n/privacy/${language}.json`; if (!existsSync(new URL(file, root))) { assert.ok(!wanted.includes(language), `${file} is missing`); continue; }
     const own = json(file), missing = [...sentences].filter((text) => !(text in own)), old = Object.keys(own).filter((text) => !sentences.has(text));
     assert.deepEqual(old, [], `${file}: not on the page any more`); if (wanted.includes(language)) assert.deepEqual(missing, [], `${file}: missing`); else if (missing.length) report.push(`${language}, privacy page: ${missing.length} of ${sentences.size} missing`);
+    for (const [, mine] of Object.entries(own)) for (const like of LOOKS[language] ?? []) if (language === "fr" || language === "de") assert.doesNotMatch(mine.replace(/<[^>]*>/g, "|"), like, file);
     const inside = (text) => [...text.matchAll(/<[^>]*>/g)].map((m) => m[0]).sort(); for (const [text, mine] of Object.entries(own)) assert.deepEqual(inside(mine), inside(text), `${file}: other tags in "${mine}"`);
   }
 }
