@@ -1517,5 +1517,21 @@
     "guessLast": "前一节课的教室未知。按你最后已知的位置 {from} 计算。",
     "guessNext": "前一节课的教室未知。按你接下来要去的 {from} 计算。",
     "now": "现在"
+  },
+  "reason": {
+    "christmas": "圣诞节",
+    "newYear": "新年",
+    "easter": "复活节",
+    "labourDay": "劳动节",
+    "ascension": "耶稣升天节",
+    "whitsun": "圣灵降临节",
+    "nationalDay": "瑞士国庆日",
+    "ethDay": "ETH 日",
+    "renovation": "装修",
+    "construction": "施工",
+    "maintenance": "维护",
+    "excursion": "员工出游",
+    "summer": "夏季",
+    "building": "楼宇维护"
   }
 }

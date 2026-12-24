@@ -2131,6 +2131,7 @@ dialog.low .scin .schx { top: 4px; right: 4px; box-shadow: none; }
   html:not([lang=en]) .pgh h1 { font-size: 24px; }
   html:not([lang=en]) .pgh .long h1 { font-size: 21px; }
   html:not([lang=en]) .wt b { font-size: 14px; }
+  html:not([lang=en]) .ttpage .hero h1 { font-size: 27px; }
   html:not([lang=en]) .ffoot .btn { min-width: 0; padding: 0 10px; font-size: 14px; }
   html:not([lang=en]) #mv .mnear > .sic, html:not([lang=en]) #mv .mnear .spill .sm > .i:first-child { display: none; }
 }

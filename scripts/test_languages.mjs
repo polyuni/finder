@@ -46,13 +46,19 @@ const code = Object.fromEntries(files.map((f) => [f, read(`site/${f}`)])), all =
   const CODE = /^\{\}[/{}]|:\{\}|\.c?\{\}|^\{\}\.json|\{\}px|^(occ|meter|pin|t-pop|Bearer|sync|no picture|content\.json|boxes\.json|uniform|vec3|#include|\\nvI|800 11px)\b|Standard Time$|^\.\.?\/|^[A-Z0-9]{2,3}( [A-Z0-9]{2,3}){9}|\{\}: not in the tour|^#include/;
   const ELSEWHERE = { // names in the menus, in the data or of streets, texts of errors, unused parts
     "allergens.js": /./, "mensa.js": /./, "seasons.js": /./, "js/outdoor/sharing.js": /^(Lime|Voi|Dott|Bolt|Bird|Velospot|Carvelo|Nextbike|Donkey Republic)$/, "js/dayplan/plan.js": /^(Hönggerberg|Irchel|Oerlikon) \S+$/, "privacy.js": /./, "sync.js": /^no favourites saved/,
-    "logic.js": /strasse|gasse|-Strasse|steig|weg\b|-Platz|Polyterrasse|Tierspital|Careum|^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$|as usual$|than usual$|min walk$/, "trucks.js": /food truck foodtruck$/,
+    "logic.js": /strasse|gasse|-Strasse|steig|weg\b|-Platz|Polyterrasse|Tierspital|Careum|^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$|as usual$|than usual$|min walk$|^(New Year|Labour Day|National Day|ETH Day|Construction work|Building maintenance|Staff excursion)$/, "trucks.js": /food truck foodtruck$/,
     "app.js": /^(No usual level for the rest|\{\}, \{\}% full|classrooms free for an hour|study places there|at \{\}$|All$|Day before|Next day|A place to try|\d\. |Instead of|One day at a time|Quick steps|The three answers|Rows instead|All filters in|\{\}Open the sheet|In \d h|Evening|No live count|\{\} free until|No free classroom now|No menu now|<li>No live|Room$|Filling up|Full$|Many free|A few|None$|Open$|Save$|\{\} mensa|\{\} in a sheet|On a phone this|Show study places|When are you going)/,
   };
   const left = Object.entries(code).filter(([f]) => f.endsWith(".js")).flatMap(([f, src]) => textsIn(src).filter(({ text }) => !NAMES.test(text) && !CODE.test(text) && !ELSEWHERE[f]?.test(text)).map(({ line, text }) => `site/${f}:${line} ${text}`));
   assert.deepEqual(left, [], "texts in the code: they belong into site/i18n/");
   // the search itself works
   assert.deepEqual(textsIn('x(`<b title="Tap here">${a ? "Not open" : `Open ${b}`}</b> now`); // No text\nconst r = /"Not one"/, c = "btn sm";').map((x) => x.text), ["Tap here", "now", "Not open", "Open {}"]);
+}
+
+/* ---- Why something is closed: the notes our own script writes are said in the language of the site ---- */
+{
+  const names = read("scripts/draft_closures.py").match(/^ETH_NAMES = [\s\S]*?^HOLIDAYS = |^ZB_NAMES = [\s\S]*?^[A-Z_]+ = /gm).join("\n"), notes = new Set([...names.matchAll(/: "([A-Z][^"]*)"/g)].map((m) => m[1])), known = code["logic.js"].match(/const KNOWN = \{([\s\S]*?)\};/)[1];
+  assert.ok(notes.size > 10); assert.deepEqual([...notes].filter((note) => !/^(Sechseläuten|Knabenschiessen)$/.test(note) && !new RegExp(`(^|\\W)"?${note}"?: "`).test(known)), [], "notes of scripts/draft_closures.py that KNOWN in site/logic.js doesn't have");
 }
 
 /* ---- Each language: the same texts, the same values and tags in them, all forms for one and many ---- */

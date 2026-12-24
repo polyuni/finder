@@ -5,7 +5,8 @@
 //
 // The pictures are B.width (390) px wide and scaled to the width of the window. What is fixed to the top or the bottom of the window, or
 // takes a share of its height (popups), has its place as [a, b]: a + b * the height of the window. The script measures that at several heights.
-const LANGUAGE = "en";
+import { lang } from "../i18n.js";
+
 const WAIT = 12e3; // ms: pictures that take longer than this aren't waited for
 const MIN = 1.25; // height by width, from here on the window is high enough
 
@@ -185,6 +186,6 @@ export function pictureTour(Stage, real) {
     redraw() {}, open() {}, unpick() {},
     shut() { ui.stage.shut(); }, panel() {}, clean() { ui.stage.wipe(); },
   };
-  const ready = Promise.race([load(LANGUAGE), sleep(WAIT)]).then((pics) => { ui.pics = pics || null; return !!pics; }, (e) => { console.warn(e); return false; });
+  const ready = Promise.race([load(lang), sleep(WAIT)]).then((pics) => { ui.pics = pics || null; return !!pics; }, (e) => { console.warn(e); return false; });
   return { ui, Stage: stageOf(Stage), ready };
 }

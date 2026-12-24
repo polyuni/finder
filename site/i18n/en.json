@@ -1652,5 +1652,21 @@
     "guessLast": "The room before this isn’t known. Planned from {from}, your last known place.",
     "guessNext": "The room before this isn’t known. Planned from {from}, where you go next.",
     "now": "Now"
+  },
+  "reason": {
+    "christmas": "Christmas",
+    "newYear": "New Year",
+    "easter": "Easter",
+    "labourDay": "Labour Day",
+    "ascension": "Ascension",
+    "whitsun": "Whitsun",
+    "nationalDay": "National Day",
+    "ethDay": "ETH Day",
+    "renovation": "Renovation",
+    "construction": "Construction work",
+    "maintenance": "Maintenance",
+    "excursion": "Staff excursion",
+    "summer": "Summer",
+    "building": "Building maintenance"
   }
 }

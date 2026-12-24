@@ -1652,5 +1652,21 @@
     "guessLast": "Der Raum davor ist nicht bekannt. Geplant ab {from}, deinem letzten bekannten Ort.",
     "guessNext": "Der Raum davor ist nicht bekannt. Geplant ab {from}, wohin du als Nächstes gehst.",
     "now": "Jetzt"
+  },
+  "reason": {
+    "christmas": "Weihnachten",
+    "newYear": "Neujahr",
+    "easter": "Ostern",
+    "labourDay": "Tag der Arbeit",
+    "ascension": "Auffahrt",
+    "whitsun": "Pfingsten",
+    "nationalDay": "Nationalfeiertag",
+    "ethDay": "ETH-Tag",
+    "renovation": "Umbau",
+    "construction": "Bauarbeiten",
+    "maintenance": "Wartung",
+    "excursion": "Personalausflug",
+    "summer": "Sommer",
+    "building": "Gebäudewartung"
   }
 }

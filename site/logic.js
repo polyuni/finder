@@ -95,8 +95,12 @@ export function openingOn(list, date, place) {
 
 // Why it is closed, short enough for a card: the note ("closed over Christmas": "Christmas"), else a word for the reason
 const NOTE_MAX = 24, REASONS = { holiday: tx("closed.reasonHoliday"), renovation: tx("closed.reasonRenovation"), exam: tx("closed.reasonExam") };
+// The notes that scripts/draft_closures.py writes (ETH_NAMES and the others there): said in the language of the site. Other notes stay as they are
+const KNOWN = { Christmas: "christmas", "New Year": "newYear", Easter: "easter", "Labour Day": "labourDay", Ascension: "ascension", Whitsun: "whitsun", "National Day": "nationalDay",
+  "ETH Day": "ethDay", Renovation: "renovation", "Construction work": "construction", Maintenance: "maintenance", "Building maintenance": "building", "Staff excursion": "excursion", Summer: "summer" };
 export const closureWord = ({ note, reason }) => {
   const s = note.replace(/^closed\b\s*/i, "").replace(/^(over|for|during|due to|because of)\s+(the\s+)?/i, "");
+  if (KNOWN[s]) return tx(`reason.${KNOWN[s]}`);
   return s && s.length <= NOTE_MAX ? s[0].toUpperCase() + s.slice(1) : REASONS[reason] || "";
 };
 

@@ -1652,5 +1652,21 @@
     "guessLast": "L’aula prima è sconosciuta. Calcolato da {from}, il tuo ultimo luogo noto.",
     "guessNext": "L’aula prima è sconosciuta. Calcolato da {from}, dove vai dopo.",
     "now": "Adesso"
+  },
+  "reason": {
+    "christmas": "Natale",
+    "newYear": "Capodanno",
+    "easter": "Pasqua",
+    "labourDay": "Festa del lavoro",
+    "ascension": "Ascensione",
+    "whitsun": "Pentecoste",
+    "nationalDay": "Festa nazionale",
+    "ethDay": "Giornata dell’ETH",
+    "renovation": "Ristrutturazione",
+    "construction": "Lavori",
+    "maintenance": "Manutenzione",
+    "excursion": "Gita del personale",
+    "summer": "Estate",
+    "building": "Lavori all’edificio"
   }
 }

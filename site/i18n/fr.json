@@ -1652,5 +1652,21 @@
     "guessLast": "La salle d’avant est inconnue. Calculé depuis {from}, votre dernier lieu connu.",
     "guessNext": "La salle d’avant est inconnue. Calculé depuis {from}, où vous allez ensuite.",
     "now": "Maintenant"
+  },
+  "reason": {
+    "christmas": "Noël",
+    "newYear": "Nouvel An",
+    "easter": "Pâques",
+    "labourDay": "Fête du Travail",
+    "ascension": "Ascension",
+    "whitsun": "Pentecôte",
+    "nationalDay": "Fête nationale",
+    "ethDay": "Journée de l’ETH",
+    "renovation": "Rénovation",
+    "construction": "Travaux",
+    "maintenance": "Maintenance",
+    "excursion": "Sortie du personnel",
+    "summer": "Été",
+    "building": "Entretien du bâtiment"
   }
 }
