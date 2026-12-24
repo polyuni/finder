@@ -1,61 +1,20 @@
 // The form for feedback, requests and problems. app.js loads this when somebody opens it: in Settings, or by the link #feedback. Both are
 // there only once the service says that it takes messages (features() in js/service.js).
 // What is typed is kept on the device until it has arrived (data.js): after a failure, a closed popup or a new start it is still there.
+import { number, texts } from "../i18n.js";
 import { keepAbove } from "../../focus.js";
 import { cleanText, draft, dropDraft, keepDraft, KINDS, lengthOf, mistakes, MOST, sendMessage } from "./data.js";
 
-/* ---- Every text. {n}: a number, {page}: a page of the site, {email}: the address somebody typed ---- */
-const TEXT = {
-  title: "Write a message",
-  who: "Only the person who runs this site can read it.",
-  what: "What is it?",
-  text: "Your message",
-  count: "{n} of 2,000",
-  left: "{n} characters left",
-  over: "{n} characters too many",
-  email: "Your email",
-  optional: "Only if you want an answer",
-  emailWhy: "It is used for the answer and nothing else, and deleted after 6 months at the latest.",
-  wherePhone: "Also send: “{page}”, on a phone",
-  whereDesktop: "Also send: “{page}”, on a computer",
-  whereWhy: "The page you are on. It helps to find a problem.",
-  sent: "Only what you see here is kept. You don’t have to say who you are.",
-  privacy: "Privacy",
-  trap: "Leave this empty",
-  send: "Send",
-  sending: "Sending…",
-  close: "Close",
-  thanks: "Thank you!",
-  arrived: "Your message has arrived.",
-  answer: "If it needs an answer, that comes to {email}.",
-  again: "Write another",
-  done: "Done",
-  laterOk: "Thank you! Your message has arrived",
-  laterFailed: "Your message couldn’t be sent. It is still in the form",
-};
-const KIND = {
-  feedback: { icon: "msg", name: "Feedback", hint: "What do you like, what not?" },
-  request: { icon: "spark", name: "Request", hint: "What is missing? What would help you?" },
-  problem: { icon: "alert", name: "Problem", hint: "What went wrong, and where?" },
-};
+/* ---- Every text is in site/i18n/, section "message". {n}: a number, {page}: a page of the site, {email}: the address somebody typed ---- */
+const TEXT = texts("message");
+const KIND = Object.fromEntries(Object.entries({ feedback: "msg", request: "spark", problem: "alert" }).map(([kind, icon]) => [kind, { icon, ...texts(`message.${kind}`) }]));
 // What is wrong with a field, or why a message didn't go
-const WRONG = {
-  empty: "Please write something first.",
-  short: "That’s very short. Please write at least 10 characters.",
-  long: "That’s too long. At most 2,000 characters can be sent.",
-  text: "This text can’t be sent. Please write 10 to 2,000 characters.",
-  links: "Please use at most 3 links, otherwise it looks like spam.",
-  email: "This doesn’t look like an email address. Check it, or leave it empty.",
-  failed: "Your message couldn’t be sent. Check your connection and try again. Your text stays here.",
-  often: "There were many messages just now. Please try again in 10 minutes. Your text stays here.",
-  today: "There were too many messages today. Please try again tomorrow. Your text stays here.",
-};
+const WRONG = texts("message.wrong");
 const FIELD = { empty: "text", short: "text", long: "text", text: "text", links: "text", email: "email" }; // where it is said, else above "Send"
 
 let ui = null, popup = null, opened = 0, page = null, waits = false;
 const $ = (q) => popup.querySelector(q);
 const fill = (text, values) => ui.esc(text.replace(/\{(\w+)\}/g, (_, name) => values[name]));
-const number = (n) => n.toLocaleString("en-US");
 
 /* ---- What it looks like. It is drawn once when it opens: later only the parts that change, so that nobody loses the cursor ---- */
 const chip = (kind, on) => `<button class="chip" type="button" data-act="fbkind" data-v="${kind}" aria-pressed="${on}">${ui.ic(KIND[kind].icon)}${KIND[kind].name}</button>`;

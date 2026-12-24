@@ -257,11 +257,11 @@ export const BUILDINGS = {
 // the address where that is how the university itself names the building. Others just show their code.
 export const BUILDING_NAMES = {
   MM: "Polyterrasse", HPI: "Wolfgang-Pauli-Strasse 14", OCT: "Binzmühlestrasse 130", MEN: "UZH Mensa, Künstlergasse 10",
-  HG: "Main building", CAB: "Universitätstrasse 6", CHN: "Universitätstrasse 16", GLC: "Gloriastrasse 37/39",
+  HG: tx("place.main"), CAB: "Universitätstrasse 6", CHN: "Universitätstrasse 16", GLC: "Gloriastrasse 37/39",
   HCI: "Chemistry, Vladimir-Prelog-Weg", HIL: "Stefano-Franscini-Platz 5", HIT: "Wolfgang-Pauli-Strasse 27",
   IFW: "Haldeneggsteig 4", LEE: "Leonhardstrasse 21", LFW: "Universitätstrasse 2", ML: "Sonneggstrasse 3",
   NO: "Sonneggstrasse 5", RZ: "Clausiusstrasse 59",
-  KOL: "UZH main building", KO2: "Karl-Schmid-Strasse 4", RAI: "Rämistrasse 74", RAK: "Rämistrasse 73",
+  KOL: tx("place.uzhMain"), KO2: "Karl-Schmid-Strasse 4", RAI: "Rämistrasse 74", RAK: "Rämistrasse 73",
   SOC: "Rämistrasse 69", SOD: "Schönberggasse 9", SOF: "Schönberggasse 1", TEL: "Rämistrasse 78",
   HAH: "Häldeliweg 2", PET: "Pestalozzistrasse 50", PLM: "Plattenstrasse 14", KAB: "Kantonsschulstrasse 3",
   KUM: "Künstlergasse 15", GLT: "Gloriastrasse 12b", AND: "Andreasstrasse 15", BIN: "Binzmühlestrasse 14",

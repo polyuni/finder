@@ -10,7 +10,7 @@ export const LANGUAGES = { en: "English", de: "Deutsch", fr: "Français", it: "I
 export const READY = ["en"]; // complete, so it can be chosen: the script in index.html has the same list
 const LOCALES = { en: "en-GB", de: "de-CH", fr: "fr-CH", it: "it-CH", zh: "zh-CN" }; // for numbers, dates and the choice between one and many
 
-const isText = (value) => typeof value === "string" || "other" in value;
+const isText = (value) => typeof value === "string" || (typeof value.other === "string" && Object.keys(value).every((form) => ["one", "two", "few", "many", "other"].includes(form)));
 function flat(tree, path = "", all = {}) {
   for (const [name, value] of Object.entries(tree)) { if (isText(value)) all[path + name] = value; else flat(value, `${path}${name}.`, all); }
   return all;
@@ -24,12 +24,21 @@ function use(language, tree, fallback = {}) {
 }
 // The text of a key. values: { name: value }, put in as they are: what comes from somebody else is escaped before
 export function t(key, values) {
-  const found = words[key] ?? english[key] ?? key, text = typeof found === "string" ? found : found[plurals.select(values.n)] ?? found.other;
+  const found = words[key] ?? english[key] ?? key, text = typeof found === "string" ? found : oneOrMany(found, values.n);
   return values ? text.replace(/\{(\w+)\}/g, (all, name) => (name in values ? values[name] : all)) : text;
 }
 
 // A word that stands alone elsewhere, now in the middle of a line: "Contains milk". German nouns keep their capital
 export const inText = (word) => (lang === "de" ? word : word.toLowerCase());
+
+// A text with one and many, for n. For modules that put the values in themselves
+export const oneOrMany = (text, n) => (typeof text === "string" ? text : text[plurals.select(n)] ?? text.other);
+// A whole section as { name: text }, without the sections in it, for modules that keep their texts together
+export function texts(section) {
+  const all = {}, from = section.length + 1;
+  for (const [key, text] of Object.entries({ ...english, ...words })) if (key.startsWith(`${section}.`) && !key.includes(".", from)) all[key.slice(from)] = text;
+  return all;
+}
 
 /* ---- Numbers, dates and lists as the language writes them ---- */
 const formats = new Map();
@@ -55,7 +64,7 @@ export async function wordsReady() {
   }
   document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
 }
-// Fixed texts of a page: data-t="key" for what is in it, data-t-label="key" for its aria-label, data-t-title, data-t-placeholder and data-t-content
+// Fixed texts of a page: data-t="home.best" for what is in it, data-t-label="home.best" for its aria-label, data-t-title, data-t-placeholder and data-t-content
 // in the same way. English is in the page already
 const PARTS = { t: (e, text) => { e.innerHTML = text; }, tLabel: "aria-label", tTitle: "title", tPlaceholder: "placeholder", tContent: "content" };
 export function fillPage(root = document) {

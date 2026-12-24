@@ -2,7 +2,7 @@
 //   key :: text with ${name=expression}      every place in FILE where it stands
 //   + key :: one || many                     only into the file (use a raw change for the code)
 //   <<< old === new >>>                      a raw change (blocks over several lines)
-import { readFileSync, writeFileSync } from "node:fs"; import { lex } from "./lex.mjs";
+import { readFileSync, writeFileSync } from "node:fs"; import { lex } from "../../../scripts/code_texts.mjs";
 const [file, specFile, T = "tx"] = process.argv.slice(2), root = "/home/user/finder-8/", EN = `${root}site/i18n/en.json`;
 let src = readFileSync(root + file, "utf8"); const words = JSON.parse(readFileSync(EN, "utf8")), errors = [];
 const put = (key, text) => { const path = key.split("."), last = path.pop(); let at = words; for (const p of path) at = at[p] ??= {}; const same = JSON.stringify(at[last]) === JSON.stringify(text); if (at[last] !== undefined && !same) { errors.push(`${key} is already "${JSON.stringify(at[last])}"`); return false; } at[last] = text; return true; };

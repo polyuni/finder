@@ -2,6 +2,7 @@
 // or has left a switch on, and gives it what it may use of the app and the map (see start()). Another map, a flat one for
 // example, only has to answer view().
 import { nowMs } from "../../clock.js";
+import { t } from "../i18n.js";
 import { count, nearest, readOutdoor } from "./data.js";
 import { ASK_EVERY, ageText, askSharing, isLive, stillThere } from "./sharing.js";
 import { addIcons } from "./icons.js";
@@ -11,9 +12,9 @@ import { bodyHtml, listHtml, popupHtml, shortOf } from "./popup.js";
 // The switches. A new one (car parking, step-free entrances, defibrillators) is an entry here, and a list of points
 // in lists() below
 const KINDS = [
-  { id: "velo", name: "Velo parking", icon: "bike", off: "Racks around the campuses" },
-  { id: "water", name: "Fountains", icon: "drop", off: "And whether it is drinking water" },
-  { id: "share", name: "Bikes and scooters", icon: "scooter", off: "To rent, live from sharedmobility.ch" },
+  { id: "velo", name: t("outside.velo"), icon: "bike", off: t("outside.veloOff") },
+  { id: "water", name: t("outside.water"), icon: "drop", off: t("outside.waterOff") },
+  { id: "share", name: t("outside.share"), icon: "scooter", off: t("outside.shareOff") },
 ];
 const FILE = "data/outdoor.json", AGAIN = 60e3; // a file that didn't load is asked for again after a minute
 const TICK = 10e3, ANSWER = 12e3; // how often it looks whether it is time to ask, and how long an answer may take
@@ -25,7 +26,7 @@ const live = new Map(); // campus → { list, at: when the last good answer came
 const ids = new Map(), seen = new Map(); // a point's key → its number in the address (#map-out-3) → the point
 
 const icons = Object.fromEntries(KINDS.map((k) => [k.id, k.icon]));
-const iconOf = (p) => (p.kind === "share" && !p.types.every((t) => t === "E-scooter") ? "bike" : icons[p.kind]);
+const iconOf = (p) => (p.kind === "share" && !p.types.every((type) => type === "EScooter") ? "bike" : icons[p.kind]);
 const numbered = (p) => {
   if (!ids.has(p.key)) ids.set(p.key, ids.size + 1);
   const full = Object.assign(p, { icon: iconOf(p) }, app.flat(p.pos)); seen.set(ids.get(p.key), full);
@@ -87,22 +88,22 @@ function retell() {
 }
 
 /* ---- The switches ---- */
-const NONE = "Not available right now";
+const NONE = t("common.notNow");
 const isWaiting = (id) => (id === "share" ? !liveHere() || (liveHere().busy && !liveHere().list) : waiting || (!outdoor && !fileFails));
 function stateOf(id) {
   const kind = KINDS.find((k) => k.id === id); if (!on.has(id)) return kind.off;
-  if (isWaiting(id)) return "Loading…";
+  if (isWaiting(id)) return t("common.loading");
   if (id === "share") {
     const { list, at, fails } = liveHere(), newest = list?.length ? Math.max(...list.map((p) => p.at)) : at, old = !isLive({ at: newest }, nowMs());
     if (!list || (fails && old)) return NONE;
-    return old ? `Not live, last data ${ageText(newest, nowMs())}` : `${here(id).length || "None"} on this campus, ${ageText(newest, nowMs())}`;
+    return old ? t("outside.oldData", { ago: ageText(newest, nowMs()) }) : here(id).length ? t("outside.onCampus", { n: here(id).length, ago: ageText(newest, nowMs()) }) : t("outside.noneOnCampus", { ago: ageText(newest, nowMs()) });
   }
   if (!lists()[id]) return NONE;
-  const best = nearest(here(id), (p) => app.away(p.pos).m); if (!best) return "None near this campus";
-  return `Nearest: ${[app.away(best.pos).text, shortOf(best, nowMs())].filter(Boolean).join(", ")}`;
+  const best = nearest(here(id), (p) => app.away(p.pos).m); if (!best) return t("outside.noneNear");
+  return t("outside.nearest", { what: [app.away(best.pos).text, shortOf(best, nowMs())].filter(Boolean).join(", ") });
 }
 const switchHtml = ({ id, name, icon }) => `<button type="button" class="srow" role="switch" data-act="outswitch" data-v="${id}" data-k="out:${id}" aria-checked="${on.has(id)}"><span class="sic gr">${app.ic(icon)}</span><span class="st"><b>${name}</b><small data-ostate="${id}">${app.esc(stateOf(id))}</small></span><i class="sw2" aria-hidden="true"></i></button>`;
-const switchesHtml = () => `<h3>Outside</h3><div class="scard outs">${KINDS.map(switchHtml).join("")}</div>`;
+const switchesHtml = () => `<h3>${t("outside.title")}</h3><div class="scard outs">${KINDS.map(switchHtml).join("")}</div>`;
 const read = () => { on = new Set(app.saved().filter((id) => KINDS.some((k) => k.id === id))); };
 
 /* ---- Popups ---- */
@@ -110,7 +111,7 @@ const ui = () => ({ ...app, now: nowMs });
 // "Velo parking: 2 min, 40 places": the closest one to a building
 function lineOf(b) {
   const best = on.has("velo") && nearest(outdoor?.velo, (p) => app.away(p.pos, b).m, NEAR_HOUSE); if (!best) return "";
-  return `${app.ic("bike")}Velo parking: ${[app.away(best.pos, b).text, shortOf(best)].filter(Boolean).join(", ")}`;
+  return `${app.ic("bike")}${t("outside.veloNear", { what: [app.away(best.pos, b).text, shortOf(best)].filter(Boolean).join(", ") })}`;
 }
 const open = (p) => app.go(`#map-out-${ids.get(p.key)}`);
 

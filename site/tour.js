@@ -4,6 +4,8 @@
 // hands over what it may use of the app (ui, see startTour). When it comes by itself: tour-due.js. Its look: tour.css.
 // The figure, the way everything moves and all numbers were tuned by hand in a clickable reference: keep them.
 
+import { t as tx } from "./js/i18n.js";
+
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
 const V = {
   walkSpeed: 700,        // px per second, desktop
@@ -105,48 +107,48 @@ const dishes = () => $$("#res .card.dc").filter(shown),
    The tour from pictures (js/tour/pictures.js) finds a spot by its selector, or by the name of its function: so those have names
    pop k: how it opens, q: what opens. solo: the button gets no frame of its own. c, c0: where the text box is (c0: until it opens) */
 const TAPS = `<div class="t-taps">
-  <div class="t-tp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 13 5 5L20 6"/></svg><small>Tap once</small><b>Only beef</b><u></u></div>
-  <div class="t-tp no2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg><small>Tap twice</small><b>No beef</b><u></u></div></div>`;
-const NL = "“No\u00a0live\u00a0data”";
+  <div class="t-tp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 13 5 5L20 6"/></svg><small>${tx("tour.tapOnce")}</small><b>${tx("tour.onlyBeef")}</b><u></u></div>
+  <div class="t-tp no2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg><small>${tx("tour.tapTwice")}</small><b>${tx("tour.noBeef")}</b><u></u></div></div>`;
+const NL = tx("full.noLive").replaceAll(" ", "\u00a0");
 const BEEF = "#bsheet [data-tchip='mensaHide:beef']";
 const CAMPUS = ".trh .cmp",
   FILTERS = ".trh [data-act=fsheet]";
 
 const desktopSteps = (inList) => [null,
-  { p: "Study places", h: "See how full it is", t: `Only a few libraries have sensors that count people live. Green has plenty of room, orange is filling up. All other places say ${NL}.`,
+  { p: tx("page.study"), h: tx("tour.s1"), t: tx("tour.t1", { label: NL }),
     page: "study", rest: [CAMPUS, 95], pre: { s: spot(firstCard, 10, 26), g: spot(countedLine, [10, 11, 11, 11], 14) }, scroll: 1, s: spot(noCount, 10, 26), g: spot(liveAbove, 10, 26) },
-  { p: "Study places", h: "Choose your campus", t: "Tap “All campuses” to see one campus, only ETH or only UZH. Or search for a building.",
-    page: "study", rest: [CAMPUS, 95], s: spot("#bsheet", 8, 28), b: spot(CAMPUS, [10, 3, 9, 7], 20), x: "#bsheet .pkx", what: "campus list", pop: { k: "pop", q: "#bsheet" } },
-  { p: "Study places", h: "Open a place", t: "Tap any card to see more: free seats, the trend today and the way there.",
+  { p: tx("page.study"), h: tx("tour.s2"), t: tx("tour.t2"),
+    page: "study", rest: [CAMPUS, 95], s: spot("#bsheet", 8, 28), b: spot(CAMPUS, [10, 3, 9, 7], 20), x: "#bsheet .pkx", what: "campus", pop: { k: "pop", q: "#bsheet" } },
+  { p: tx("page.study"), h: tx("tour.s3"), t: tx("tour.t3"),
     page: "study", rest: [CAMPUS, 95], s: spot("#sheet", 3, 30), b: spot(firstCard, 10, 26), solo: 1, x: "#sheet [data-act=close]", c: "bl", what: "place", pop: { k: "side", q: "#sheet" } },
-  { p: "Mensa", h: "See today’s menu and filter it", t: "Every dish with its price and mensa. In Filters, tap a dish type:", x2: TAPS,
+  { p: tx("page.mensa"), h: tx("tour.s4"), t: tx("tour.t4"), x2: TAPS,
     page: "mensa", rest: [FILTERS, 87.5], pre: { s: spot(firstDish, 10, 30), wait: "s4Menu" }, s: spot("#bsheet", 4, 26), b: spot(FILTERS, 6, 26), x: "#bsheet .bsx", c: "mid", what: "filters",
     list: 30, pop: { k: "pop", q: "#bsheet" }, acts: [{ q: BEEF, wait: "s4Once" }, { q: BEEF, wait: "s4Twice" }] },
-  { p: "Map", h: "See it all on the map", t: "The number shows how full a building is. Tap one in the list for its free seats and the way there.",
+  { p: tx("page.map"), h: tx("tour.s5"), t: tx("tour.t5"),
     page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot(inList, 6, 26), b: spot(inList, 6, 24), solo: 1, x: "#mlist .li.on .xph", what: "card", pop: { k: "expand", q: "#mlist .li.on" } },
-  { p: "Map", h: "Find more settings here", t: "Some pages have extra settings in the ⋮ menu. On the map, you can turn snow and animations on or off.",
+  { p: tx("page.map"), h: tx("tour.s6"), t: tx("tour.t6"),
     page: "map", s: spot("#dmenu", 4, 24), b: spot("#menuBtn", [8, 7, 8, 5], 25), what: "menu", pop: { k: "pop", q: "#dmenu" } },
-  { p: "Every page", h: "Plan for later", t: "Tap Today to pick another day or time. Every page then shows how it will be.",
-    page: "home", s: spot("#bsheet", [5, 2, 5, 5], 26), b: spot("#todayBtn", 6, 25), x: "#bsheet .bsx", what: "date and time", pop: { k: "pop", q: "#bsheet" } },
+  { p: tx("tour.everyPage"), h: tx("tour.s7"), t: tx("tour.t7"),
+    page: "home", s: spot("#bsheet", [5, 2, 5, 5], 26), b: spot("#todayBtn", 6, 25), x: "#bsheet .bsx", what: "when", pop: { k: "pop", q: "#bsheet" } },
 ];
 /* step 4 on phone: the sheet only opens halfway, so the dishes behind it stay visible */
 const phoneSteps = () => [null,
-  { p: "Study places", h: "See how full it is", t: `Only a few libraries have sensors that count people live. Green has room, orange is filling up. The others say ${NL}.`,
+  { p: tx("page.study"), h: tx("tour.s1"), t: tx("tour.t1Phone", { label: NL }),
     page: "study", rest: [CAMPUS, 84], pre: { s: spot(firstCard, 8, 24), g: spot(countedLine, [8, 8, 10, 5], 12), st: (b) => [b[0] + b[2] + 23, b[1] + b[3] - 5] }, scroll: 1, s: spot(noCount, 8, 24), g: spot(countAbove, [10, 9, 10, 9], 14) },
-  { p: "Study places", h: "Choose your campus", t: "Tap “All” to see one campus, only ETH or only UZH. You can also search for a building.",
-    page: "study", rest: [CAMPUS, 84], s: spot(["#bsheet .pkuni", "#bsheet .pks"], [8, 7, 8, 10], 24), b: spot(CAMPUS, 4, 26), solo: 1, x: "#bsheet .pkx", what: "campus list", pop: { k: "sheet", q: "#bsheet" } },
-  { p: "Study places", h: "Open a place", t: "Tap any card to see more: free seats, the trend today and the way there.",
+  { p: tx("page.study"), h: tx("tour.s2"), t: tx("tour.t2Phone"),
+    page: "study", rest: [CAMPUS, 84], s: spot(["#bsheet .pkuni", "#bsheet .pks"], [8, 7, 8, 10], 24), b: spot(CAMPUS, 4, 26), solo: 1, x: "#bsheet .pkx", what: "campus", pop: { k: "sheet", q: "#bsheet" } },
+  { p: tx("page.study"), h: tx("tour.s3"), t: tx("tour.t3"),
     page: "study", rest: [CAMPUS, 84], s: spot("#sheet", [-4, -3, -4, -4], 28), b: spot(firstCard, 8, 24), solo: 1, x: "#sheet [data-act=close]", what: "place", pop: { k: "sheet", q: "#sheet" } },
-  { p: "Mensa", h: "See today’s menu and filter it", t: "In Filters, tap a dish type:", x2: TAPS,
+  { p: tx("page.mensa"), h: tx("tour.s4"), t: tx("tour.t4Phone"), x2: TAPS,
     page: "mensa", rest: [FILTERS, 97], pre: { s: spot(firstDish, [8, 8, 8, 4], 26), wait: "s4Menu" }, s: spot("#bsheet", [-5, 2, -5, -4], 28), b: spot(FILTERS, 4, 24), solo: 1, c: 12, c0: "sheet", x: "#bsheet .bsx",
     end: (b) => [b[0] + b[2] - 33, b[1] + 2], what: "filters", list: 24, pop: { k: "sheet", q: "#bsheet", half: 368 }, acts: [{ q: BEEF, wait: "s4Once" }, { q: BEEF, wait: "s4Twice" }] },
-  { p: "Map", h: "See it all on the map", t: "The number shows how full a building is. Pull up the panel for the list and other campuses.",
+  { p: tx("page.map"), h: tx("tour.s5"), t: tx("tour.t5Phone"),
     page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot("#mv .mside", [-5, -5, -5, -5], 26), b: spot(["#mv .mhide", "#mv .mside"], [-4, 3, -4, -3], 26), solo: 1, tp: "#mv .mhide", drag: 1, x: "#mv .mhide", c: 12, what: "panel",
     pop: { k: "sheet", q: "#mv .mside" } },
-  { p: "Map", h: "Find more settings here", t: "Some pages have extra settings in the ⋮ menu. Here you can turn snow and animations off.",
+  { p: tx("page.map"), h: tx("tour.s6"), t: tx("tour.t6Phone"),
     page: "map", s: spot("#dmenu", 4, 24), b: spot("#menuBtn", [8, 7, 8, 5], 25), what: "menu", pop: { k: "pop", q: "#dmenu" } },
-  { p: "Every page", h: "Plan for later", t: "Tap the calendar at the top to pick another day or time, on every page.",
-    page: "home", s: spot("#bsheet", [-5, 6, -5, -5], 28), b: spot("#todayBtn", 6, 25), c: 74, x: "#bsheet .bsx", what: "date and time", pop: { k: "sheet", q: "#bsheet" } },
+  { p: tx("tour.everyPage"), h: tx("tour.s7"), t: tx("tour.t7Phone"),
+    page: "home", s: spot("#bsheet", [-5, 6, -5, -5], 28), b: spot("#todayBtn", 6, 25), c: 74, x: "#bsheet .bsx", what: "when", pop: { k: "sheet", q: "#bsheet" } },
 ];
 const N = 7,
   END = N + 1,
@@ -1270,11 +1272,11 @@ class Stage {
     const bars = route
       .map(
         (i, j) =>
-          `<button type="button" class="t-bb" data-a="go" data-n="${i}" aria-label="Step ${j + 1}: ${this.steps[i].h}"${i === n ? ' aria-current="step"' : ""}><s>${j < no ? "<u></u>" : ""}</s></button>`,
+          `<button type="button" class="t-bb" data-a="go" data-n="${i}" aria-label="${tx("tour.stepName", { n: j + 1, name: this.steps[i].h })}"${i === n ? ' aria-current="step"' : ""}><s>${j < no ? "<u></u>" : ""}</s></button>`,
       )
       .join("");
-    return `<i class="t-bg"></i><div class="t-in"><div class="t-bars">${bars}</div><p class="t-k">${s.p}, step ${no} of ${route.length}</p><h2 id="tour-h">${s.h}</h2><p class="t-t" id="tour-t">${s.t}</p>${s.x2 || ""}
-      <div class="t-row"><button type="button" class="t-no" data-a="skip">Skip</button><span></span>${n !== route[0] ? '<button type="button" data-a="back">Back</button>' : ""}<button type="button" class="t-go" data-a="next"><u class="t-pr"></u><i class="t-on"></i><b>${n === route.at(-1) ? "Finish" : "Next"}</b></button></div></div>`;
+    return `<i class="t-bg"></i><div class="t-in"><div class="t-bars">${bars}</div><p class="t-k">${tx("tour.progress", { page: s.p, n: no, of: route.length })}</p><h2 id="tour-h">${s.h}</h2><p class="t-t" id="tour-t">${s.t}</p>${s.x2 || ""}
+      <div class="t-row"><button type="button" class="t-no" data-a="skip">${tx("tour.skip")}</button><span></span>${n !== route[0] ? `<button type="button" data-a="back">${tx("tour.back")}</button>` : ""}<button type="button" class="t-go" data-a="next"><u class="t-pr"></u><i class="t-on"></i><b>${n === route.at(-1) ? tx("tour.finish") : tx("tour.next")}</b></button></div></div>`;
   }
   // Where it stands: on phones at the bottom ("sheet") or so many px from the top, on wider screens in one of three places
   cardAt(e, key, width = 380) {
@@ -1390,8 +1392,7 @@ class Stage {
       ph = this.ph,
       { full, quick, route } = this.app,
       more = full.length - quick.length;
-    const steps = (n) => `${n} step${n === 1 ? "" : "s"}`,
-      ic = (d) =>
+    const ic = (d) =>
         `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
     for (const [k, v] of [
       ["role", "dialog"],
@@ -1401,12 +1402,12 @@ class Stage {
       m.setAttribute(k, v);
     m.innerHTML = end
       ? `<svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="32" fill="var(--selected)"/><path d="m21 33 8 8 15-17" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>
-      <h2 id="tour-h">That’s it, you’re ready</h2><p id="tour-t">To see the tour again, open the ⋮ menu and tap “Take the tour”.</p><button type="button" class="t-go" data-a="find">Find a place to study</button>
-      ${route === quick && more ? `<button type="button" class="t-full" data-a="rest">Show me the other ${steps(more)}</button>` : ""}<button type="button" class="t-no" data-a="start">Start again</button>`
+      <h2 id="tour-h">${tx("tour.ready")}</h2><p id="tour-t">${tx("tour.readyText")}</p><button type="button" class="t-go" data-a="find">${tx("head.study")}</button>
+      ${route === quick && more ? `<button type="button" class="t-full" data-a="rest">${tx("tour.others", { n: more })}</button>` : ""}<button type="button" class="t-no" data-a="start">${tx("tour.restart")}</button>`
       : `<svg aria-hidden="true" width="64" height="64" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="var(--accent)"/><g class="t-lens" transform="translate(1 1)"><circle cx="19" cy="19" r="11" stroke-width="3.5"/><path d="M28.1 28.2 37.5 37.2" stroke-width="6"/></g></svg>
-      <h2 id="tour-h">Welcome to Room Finder</h2><p id="tour-t">A one-minute tour shows you how to find:</p>
-      <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}A free seat</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}Lunch</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}The way there</li></ul>
-      ${quick.length ? `<button type="button" class="t-go" data-a="quick">Quick tour, ${steps(quick.length)}</button>` : ""}<button type="button" class="t-full" data-a="start">Full tour, ${steps(full.length)}</button><button type="button" class="t-no" data-a="done">Skip</button>`;
+      <h2 id="tour-h">${tx("tour.welcome")}</h2><p id="tour-t">${tx("tour.welcomeText")}</p>
+      <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}${tx("tour.seat")}</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}${tx("mensa.lunch")}</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}${tx("tour.way")}</li></ul>
+      ${quick.length ? `<button type="button" class="t-go" data-a="quick">${tx("tour.quick", { n: quick.length })}</button>` : ""}<button type="button" class="t-full" data-a="start">${tx("tour.full", { n: full.length })}</button><button type="button" class="t-no" data-a="done">${tx("tour.skip")}</button>`;
     const h = m.offsetHeight;
     if (!ph) {
       m.style.left = `${(this.W0 - m.offsetWidth) / 2}px`;
@@ -1643,7 +1644,7 @@ class Stage {
     this.hit.hidden = !s.pop;
     if (s.pop) {
       this.place(this.hit, this.box(s.b));
-      this.hit.setAttribute("aria-label", `${this.isOpen ? "Close" : "Open"} the ${s.what}`);
+      this.hit.setAttribute("aria-label", tx(`tour.${this.isOpen ? "close" : "open"}.${s.what}`));
     }
   }
   async show(s) {
@@ -1757,7 +1758,7 @@ async function openTour(real) {
     over = new AbortController(),
     on = (type, fn, where = window) => where.addEventListener(type, fn, { capture: true, passive: false, signal: over.signal });
   dlg.id = "tour";
-  dlg.setAttribute("aria-label", "Guided tour");
+  dlg.setAttribute("aria-label", tx("tour.title"));
   document.documentElement.classList.add("tour-on");
   dlg.showModal();
   const app = {

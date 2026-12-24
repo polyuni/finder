@@ -4,7 +4,7 @@ import { esc, ic } from "../../logic.js";
 import { weekdayOf } from "./days.js";
 import * as data from "./data.js";
 import { hoursOf, inView, sideBySide } from "./week.js";
-import { clock, count, dayFull, dayLong, dayNumber, dayShort, fill, monthLong, nameOf, NEWS, plain, slotTime, spanOf, TEXT, timeOf, typeOf, weekdayShort } from "./texts.js";
+import { clock, count, dayFull, dayLong, dayNumber, dayShort, fill, nameOf, NEWS, plain, slotTime, spanOf, TEXT, timeOf, typeOf, weekdayShort, weekSpan } from "./texts.js";
 
 const HOUR = 60; // px of an hour, the same as --tth in timetable.css
 // name: what tells it apart from the others, so that the keyboard finds it again
@@ -57,10 +57,7 @@ export const asksHtml = (asks) => `<section class="ttasks"><h2 id="ttasks" tabin
 const lookButton = (name, isList, see) => `<button type="button" data-act="ttlook" data-v="${isList ? "list" : "week"}" data-k="ttlook-${isList}" aria-pressed="${see.asList === isList}">${name}</button>`;
 const switchHtml = (see) => `<div class="subs" role="group" aria-label="${TEXT.look}">${lookButton(see.isPhone ? TEXT.asDay : TEXT.asWeek, false, see)}${lookButton(TEXT.asList, true, see)}</div>`;
 // "22 to 26 February 2027", "29 March to 2 April 2027"
-export function weekName(days) {
-  const [from, to] = [days[0], days.at(-1)], isOneMonth = from.slice(0, 7) === to.slice(0, 7);
-  return fill(TEXT.week, { from: isOneMonth ? dayNumber(from) : monthLong(from), to: dayFull(to) });
-}
+export const weekName = (days) => weekSpan(days[0], days.at(-1));
 function noteHtml(see) {
   const first = data.firstDay(), last = data.lastDay(); if (!first) return "";
   const text = see.today < first ? fill(TEXT.starts, { day: dayLong(first) }) : see.today > last ? fill(TEXT.ended, { day: dayLong(last) }) : "";

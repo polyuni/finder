@@ -241,7 +241,7 @@ const T = await import("../site/js/timetable/data.js");
 /* ---- Nothing of it can get out: no way to send anything in its code, not counted, no words in a reported error ---- */
 const at = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), "utf8"), files = readdirSync(new URL("../site/js/timetable/", import.meta.url)), code = Object.fromEntries(files.map((name) => [name, at(`js/timetable/${name}`)]));
 {
-  assert.equal(files.length, 10); const all = Object.values(code).join("\n"), known = ["../../logic.js", "../../clock.js", "../../focus.js"];
+  assert.equal(files.length, 10); const all = Object.values(code).join("\n"), known = ["../i18n.js", "../../logic.js", "../../clock.js", "../../focus.js"];
   assert.doesNotMatch(all.replace(/\/\/.*$/gm, ""), /\bfetch\b|sendBeacon|XMLHttpRequest|WebSocket|EventSource|importScripts|\bimport\(|new Image|console\.|document\.cookie|sessionStorage|indexedDB|\bopen\("|postMessage|location\./);
   for (const [, from] of all.matchAll(/^import .* from "([^"]+)"/gm)) assert.ok(known.includes(from) || files.includes(from.slice(2)), `js/timetable/ imports ${from}`);
   assert.deepEqual([...all.matchAll(/localStorage\.\w+\("(\w+)"/g)].map((m) => m[1]).filter((k) => k !== "lessons"), []); for (const other of ["sync.js", "js/feedback/data.js", "js/feedback/main.js", "js/hits/main.js", "js/hits/data.js", "js/login/data.js", "js/service.js", "profiles.js"]) assert.doesNotMatch(at(other), /lessons|timetable\/(?!\b)/, `${other} knows of what is kept`);

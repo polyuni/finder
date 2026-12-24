@@ -4,6 +4,7 @@
 // Two questions: "identify" says what is around a point ({ geometry: { x, y }, attributes: { provider_id, vehicle_type, … } }), 50 at a
 // time; "providers" says how old the data of each provider is (some are hours behind) and its website. Neither has free places,
 // battery or range; only the files with every bike of a provider in Switzerland do.
+import { t } from "../i18n.js";
 import { count, place, text } from "./data.js";
 
 const API = "https://api.sharedmobility.ch/v1/sharedmobility/";
@@ -21,7 +22,7 @@ const PAGE = 50, AT_ONCE = 5, MOST_PAGES = 20;
 const SAME_SPOT = 20; // metres: a single bike this close to a station of its provider is counted there already
 
 /* ---- What is shown ---- */
-const TYPES = { "Bike": "Bike", "E-Bike": "E-bike", "CargoBike": "Cargo bike", "E-CargoBike": "E-cargo bike", "E-Scooter": "E-scooter" };
+const TYPES = { "Bike": "Bike", "E-Bike": "EBike", "CargoBike": "CargoBike", "E-CargoBike": "ECargoBike", "E-Scooter": "EScooter" }; // the names: site/i18n/, "outside.type"
 // A place that also has cars or mopeds is left out. "Other" says nothing (Velospot has it at every station)
 const typesOf = (list) => {
   const all = [list].flat().filter((t) => t && t !== "Other");
@@ -83,7 +84,7 @@ export const isLive = (v, now) => now - v.at <= LIVE_FOR;
 export const stillThere = (list, now) => list.filter((v) => v.station || isLive(v, now));
 export const ageText = (at, now) => {
   const m = Math.floor((now - at) / 60e3), h = Math.round(m / 60);
-  return m < 1 ? "just now" : m === 1 ? "1 minute ago" : m < 120 ? `${m} minutes ago` : h < 48 ? `${h} hours ago` : `${Math.round(h / 24)} days ago`;
+  return m < 1 ? t("outside.justNow") : m < 120 ? t("outside.minutesAgo", { n: m }) : h < 48 ? t("outside.hoursAgo", { n: h }) : t("day.daysAgo", { n: Math.round(h / 24) });
 };
 // The provider's app for this phone, else its website, else any app of it. "" if the data has none
 export const linkOf = ({ links }, phone) => links[phone] || links.web || links.ios || links.android;

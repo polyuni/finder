@@ -30,7 +30,7 @@ From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with 
    sed -n '/^```diff server/,/^```$/p' docs/MOVE.md | sed '1d;$d' | git apply
    sed -i "s#HASHES#$(python3 -I deploy/csp.py site | paste -sd' ')#; s#SYNC_URL\"#$(sed -nE 's/^export const SYNC_URL = "([^"]+)".*/\1/p' site/sync.js)\"#" deploy/docker-web/Caddyfile
    ```
-   Worked: `grep Content-Security deploy/docker-web/Caddyfile` shows four `sha256-…` and an address ending in `workers.dev`, and `git diff --summary` lists `mode change` for `scripts/*.sh`. (The installer makes these scripts executable. If git doesn't know that, the first `git pull` that touches one of them stops.) Commit and merge.
+   Worked: `grep Content-Security deploy/docker-web/Caddyfile` shows six `sha256-…` and an address ending in `workers.dev`, and `git diff --summary` lists `mode change` for `scripts/*.sh`. (The installer makes these scripts executable. If git doesn't know that, the first `git pull` that touches one of them stops.) Commit and merge.
 
    From then on: whoever changes an inline `<script>` or `on…="…"` in the pages also puts the new hash from `python3 -I deploy/csp.py site` into the Caddyfile. `deploy/build.sh` stops if one is missing. A new host for pictures goes into `img-src` and on `site/privacy.html`; if `site/sw.js` keeps its photos (`PHOTO_SITES`), into `connect-src` too. A new address the page reads data from (like `api.sharedmobility.ch` for the shared bikes) goes into `connect-src`.
 
@@ -249,7 +249,7 @@ index 0000000..529bba8
 +  sed -i -E "s#from \"(\.\.?/[a-z./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js js/timetable/*.js js/dayplan/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\.\./app\.js\"#\"../app.js?v=$v\"#" js/start.js
-+  sed -i -E "s#\"i18n/\"\+l\+\"\.json\"#\"i18n/\"+l+\".json?v=$v\"#; s#stamp:\"\"#stamp:\"?v=$v\"#" index.html
++  sed -i -E "s#data-stamp=\"\"#data-stamp=\"?v=$v\"#" index.html privacy.html
 +  sed -i -E "s#\"\./(map3d|tour)\.js\"#\"./\1.js?v=$v\"#g" app.js
 +  sed -i -E "s#\"\./js/buddy/main\.js\"#\"./js/buddy/main.js?v=$v\"#" buddy.js
 +  sed -i -E "s#\"\./js/(outdoor|places|feedback|login|timetable|dayplan)/main\.js\"#\"./js/\1/main.js?v=$v\"#" app.js

@@ -1,7 +1,7 @@
 // PolyUni Room Finder: one page for study places, classrooms, the mensas, a 3D campus map and trends.
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
-import { dateText, listText, number, t as tx, weekdayName } from "./js/i18n.js";
+import { dateText, lang, LANGUAGES, READY, t as tx, weekdayName } from "./js/i18n.js";
 import { esc, ic, iso, BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, openingOn, hoursMayDiffer, HOLIDAY_NOTE, minutesLeft, closingText, tooLate, hoursText } from "./logic.js";
 import { nowMs, nowDate, realMs, showMoment } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
@@ -2731,6 +2731,7 @@ const set = (k, v) => {
   if (k === "mapc" || k === "mapk") S.mapb = null;
   if (k === "tr" || k === "mapk") leaveWeekend();
   if (k === "exam") store.set("examMode", v);
+  if (k === "lang") return speak(v);
   if (k === "sort") store.set("ssort", v);
   if (k === "rsort") store.set("rsort", v);
   if (k === "msort") store.set("msort", v);
@@ -2806,12 +2807,16 @@ const psel = (k, options) => `<span class="psel"><select data-set="${k}" data-k=
 // Phones only: how to add the app, and a switch for the banner, strips and pop-up that remind of it
 const remindRow = () => `<button type="button" class="srow" role="switch" data-act="addremind" aria-checked="${addApp.reminds()}"><span class="sic or">${ic("bell")}</span><span class="st"><b>${tx("settings.remind")}</b><small>${tx("settings.remindText")}</small></span><i class="sw2"></i></button>`;
 const appRows = () => `<div class="scard">${srow("phone", "gr", tx("settings.addApp"), ic("go"), "addhow")}${addApp.inApp() ? "" : remindRow()}</div>`;
+/* ---- The language (js/i18n.js), in Settings and in the menu: only those that are complete. The page loads again in the other one ---- */
+const languages = () => Object.entries(LANGUAGES).filter(([k]) => READY.includes(k) || k === lang);
+const languageRow = () => languages().length < 2 ? "" : `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${psel("lang", opt(languages(), lang))}</label>`;
+const speak = (language) => { if (language === lang || !LANGUAGES[language]) return; store.set("lang", language); location.reload(); };
 const prefsHtml = () => {
   const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))),
     th = store.get("theme", "auto") || "auto", n = nsaved(), pg = S.ppage && hasPpage(S.ppage) ? S.ppage : sync.SYNC_URL ? "sync" : "look";
   const sec = (id, h, body) => `<section class="pg" id="p${id}" data-pg="${id}"><div class="psh"><h3>${h}</h3></div>${body}</section>`;
   return `<div class="in pset" data-on="${pg}" tabindex="-1">${X0}<nav class="pnav"><h2 id="pt">${tx("settings.title")}</h2>${PPAGES.filter(([k]) => hasPpage(k)).map(([k, t, i]) => `<button type="button" data-act="ppage" data-v="${k}" aria-pressed="${pg === k}">${ic(i)}${t}</button>`).join("")}</nav><div class="pbody"><h2 class="pt2">${tx("settings.title")}</h2><form method="dialog" onsubmit="return false">
-  ${sec("look", tx("settings.look"), `<small class="cap">${tx("look.caps")}</small><div class="scard">${srow("moon", "vi", tx("look.theme"), `<span class="seg" role="group" aria-label="${tx("look.theme")}">${[["auto", "refresh", tx("look.auto")], ["light", "sun", tx("look.light")], ["dark", "moon", tx("look.dark")]].map(([v, i, t]) => `<button type="button" data-act="theme" data-v="${v}" aria-label="${t}" aria-pressed="${th === v}">${ic(i)}</button>`).join("")}</span>`)}</div>
+  ${sec("look", tx("settings.look"), `<small class="cap">${tx("look.caps")}</small><div class="scard">${srow("moon", "vi", tx("look.theme"), `<span class="seg" role="group" aria-label="${tx("look.theme")}">${[["auto", "refresh", tx("look.auto")], ["light", "sun", tx("look.light")], ["dark", "moon", tx("look.dark")]].map(([v, i, t]) => `<button type="button" data-act="theme" data-v="${v}" aria-label="${t}" aria-pressed="${th === v}">${ic(i)}</button>`).join("")}</span>`)}${languageRow()}</div>
     <small class="cap">${tx("filter.capsShow")}</small><div class="scard"><label class="srow"><span class="sic gr">${ic("book")}</span><span class="st"><b>${tx("settings.universities")}</b></span>${psel("uni", opt([["", tx("head.bothUnis")], ["eth", tx("settings.onlyEth")], ["uzh", tx("settings.onlyUzh")]], S.uni))}</label><label class="srow"><span class="sic vi">${ic("quiet")}</span><span class="st"><b>${tx("settings.exam")}</b><small>${tx("settings.examText")}</small></span>${psel("exam", opt([["auto", tx("settings.auto")], ["on", tx("settings.on")], ["off", tx("settings.off")]], S.exam))}</label><label class="srow"><span class="sic or">${ic("coin")}</span><span class="st"><b>${tx("settings.prices")}</b></span>${psel("pg", opt(PRICEGROUPS.map((g, i) => [i, g]), S.pg))}</label><label class="srow"><span class="sic or">${ic("fork")}</span><span class="st"><b>${tx("settings.trucks")}</b></span><input type="checkbox" class="switch" data-trucks${trucksOn() ? " checked" : ""}></label></div>
     <small class="cap">${tx("settings.capsFavorites")}</small><div class="scard">${srow("heart", "pk", tx("sort.fav"), `${n ? `<em class="cnt">${n}</em>` : ""}${ic("go")}`, "saved")}</div>${S.uni === "uzh" ? "" : `<small class="cap">${tx("settings.capsLegi")}</small><div class="scard">${legi("row")}</div>`}`)}
   ${smallMap() ? sec("app", tx("settings.phoneApp"), appRows()) : ""}
@@ -3019,11 +3024,13 @@ const ACT = {
     const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark",
       row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`,
       tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${languages().length < 2 ? "" : row("language", "globe", tx("look.language"), `<em>${LANGUAGES[lang]}</em>`, ' data-for="menu"')}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
     b.setAttribute("aria-expanded", "true");
     $("#dmenu button").focus({ preventScroll: true });
   },
   prefs() { openPrefs(); },
+  language() { sheetOpen(`<h3>${tx("look.language")}</h3><div class="slist langs">${languages().map(([k, name]) => `<button type="button" data-act="speak" data-v="${k}" lang="${k === "zh" ? "zh-Hans" : k}" aria-pressed="${k === lang}"><span class="sic gr">${ic("globe")}</span><span><b>${name}</b></span>${k === lang ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button>`).join("")}</div>`, "sm", $("#menuBtn")); },
+  speak(b) { sheetClose(); speak(b.dataset.v); },
   about() { S.ppage = "about"; openPrefs("pabout"); },
   ppage(b) {
     S.ppage = b.dataset.v;
