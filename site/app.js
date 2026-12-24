@@ -12,7 +12,7 @@ import { ALLERGENS, TRACES, allergenNote, isAllergenKey, keyOf, leftOut } from "
 import { mensaPlan } from "./mensa-plan.js";
 import { dishWhen } from "./dish-when.js";
 import * as sync from "./sync.js";
-import { askService, features, learnFeatures } from "./js/service.js";
+import { askService, features, learnFeatures, loginOn } from "./js/service.js";
 import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
@@ -1038,7 +1038,7 @@ const askRatings = async () => {
   if (!answer?.ratings || typeof answer.ratings !== "object") return; // the service has no ratings: your own stars
   for (const k of Object.keys(RAT)) delete RAT[k];
   Object.assign(RAT, answer.ratings); learnFeatures(answer);
-  usePlaces(answer.places).catch((e) => console.warn(e));
+  usePlaces(answer.places).catch((e) => console.warn(e)); useLogin().catch((e) => console.warn(e));
 };
 const devId = () => {
   let v = store.get("dev", "");
@@ -2767,8 +2767,8 @@ const syncHtml = () => {
   const code = sync.syncCode(), h = sync.history().slice(0, 5), name = (k) => esc(k.slice(k.indexOf(":") + 1));
   return `<section class="pg" data-pg="sync" id="syncsec"><div class="psh"><h3>Sync</h3>${code ? `<span class="ok2"><i></i>Connected</span>` : ""}</div>${code ? `<small class="cap">SYNC CODE</small><div class="codebox"><code>${esc(code)}</code><button class="btn blt" type="button" data-act="copycode">${ic("card")}Copy</button></div>${kv("Last synced", sync.lastSynced() ? stamp(new Date(sync.lastSynced())) : "Not yet")}<p class="fnote">Enter this code in Settings on your other device to get the same saved places, hearts and ratings. Anyone who knows the code can see and change your hearts, nothing else.</p>
     ${h.length ? `<small class="cap">RECENT CHANGES</small><div class="kvl">${h.map((e) => kv(`${e.from === "here" ? "" : "Other device: "}${e.note ? esc(e.note) : [...e.add.map((k) => `Favorited ${name(k)}`), ...e.del.map((k) => `Removed ${name(k)}`)].join(", ")}`, stamp(new Date(e.t)))).join("")}</div>` : ""}
-    <div class="pbtns">${vers.length ? `<button class="btn blt" type="button" data-act="undo">${ic("refresh")}Undo last change</button>` : ""}<button class="btn ort" type="button" data-act="syncoff">${ic("x")}Stop syncing on this device</button></div>`
-  : `<p class="fnote">Keep the same saved places, hearts and ratings on your phone and computer. No account: one code connects your devices.</p><div class="pbtns"><button class="btn main" type="button" data-act="syncnew">${ic("refresh")}Create a sync code</button></div><form class="join" data-join><label class="pks"><input name="code" placeholder="Code from another device, e.g. blue-tiger-4821" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="btn blt" type="submit">Connect</button></form>`}${syncErr ? `<p class="err">${esc(syncErr)}</p>` : ""}</section>`;
+    <div class="pbtns">${vers.length ? `<button class="btn blt" type="button" data-act="undo">${ic("refresh")}Undo last change</button>` : ""}${loginPart?.isIn() ? "" : `<button class="btn ort" type="button" data-act="syncoff">${ic("x")}Stop syncing on this device</button>`}</div>`
+  : `<p class="fnote">Keep the same saved places, hearts and ratings on your phone and computer. No account: one code connects your devices.</p><div class="pbtns"><button class="btn main" type="button" data-act="syncnew">${ic("refresh")}Create a sync code</button></div><form class="join" data-join><label class="pks"><input name="code" placeholder="Code from another device, e.g. blue-tiger-4821" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="btn blt" type="submit">Connect</button></form>`}${syncErr ? `<p class="err">${esc(syncErr)}</p>` : ""}${loginPart && loginOn() ? loginPart.html() : ""}</section>`;
 };
 // What the update couldn't get (data/health.json), without its reasons
 const dataProblems = () => {
@@ -2829,9 +2829,10 @@ const openPrefs = (to) => {
   if (!prefs.open) { prefs.showModal(); $(".pset", prefs).focus({ preventScroll: true }); /* not the X: iPhones draw a ring around it */ }
   if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" });
   if (buddy) buddy.opened();
+  if (loginPart) loginPart.opened();
   if (sync.syncOn()) sync.versions().then((v) => {
     vers = v || [];
-    if (prefs.open && vers.length && !$("[data-act=undo]", prefs)) { const y = prefs.scrollTop; prefs.innerHTML = prefsHtml(); prefs.scrollTop = y; }
+    if (vers.length && !$("[data-act=undo]", prefs)) reprefs();
   }).catch(() => {});
 };
 const reprefs = () => { if (prefs.open) { const y = prefs.scrollTop; keepFocus(prefs, () => { prefs.innerHTML = prefsHtml(); }); prefs.scrollTop = y; } };
@@ -3289,7 +3290,12 @@ const stale = () => {
   document.body.classList.toggle("hasstale", show);
   el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="Close">${ic("x")}</button><div class="pvh"><b>Notifications</b>${off ? "" : `<button type="button" data-act="stalehide">Dismiss all</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? "You’re offline" : "Data may be out of date"}</b><small>${off ? `These are the numbers from ${stamp(t)}.` : `Last update ${stamp(t)}. Live numbers may be off.`}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}Refresh now</button>`}</div></div>`;
 };
-const pullFavs = async () => { try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch { return false; } };
+const pullFavs = async () => {
+  try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch (e) {
+    if (e.code === "gone") syncErr = "This sync code was changed or deleted on another device. Your favorites are still on this one.";
+    return false;
+  }
+};
 const refresh = async () => { if (!await load()) return; index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
 for (const net of ["online", "offline"]) addEventListener(net, () => { stale(); legiAgain(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
@@ -3349,6 +3355,18 @@ const usePlaces = async (now) => {
     Object.assign(ACT, said.actions);
   }
   said?.learn(features().places ? now : null);
+};
+
+/* ---- Login by email (js/login/), in Settings, Sync: null while LOGIN in js/service.js is off or the service doesn't have it, then nothing
+   of it is loaded or shown ---- */
+let loginPart = null;
+const useLogin = async () => {
+  if (!loginOn() || loginPart) return;
+  loginPart = await (await import("./js/login/main.js")).start({
+    esc, ic, typing, toast: (t) => toast(t), changed: () => reprefs(),
+    synced() { syncErr = ""; favs = new Set(store.get("favs", [])); quiet(); head(); },
+  });
+  Object.assign(ACT, loginPart.actions); if (!typing()) reprefs();
 };
 
 /* ---- Feedback (js/feedback/): a form, loaded when somebody opens it in Settings or by the link #feedback (privacy.html). Nothing of it

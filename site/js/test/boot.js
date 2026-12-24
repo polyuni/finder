@@ -7,9 +7,10 @@ import { fakeDevice } from "./device.js";
 import { buildPanel, connectPanel } from "./panel.js";
 import { fakeSun } from "./map.js";
 import { buddySwitch } from "./buddy.js";
+import { loginSwitch } from "./login.js";
 
 sandboxStorage(); fakeNetwork(); fakeDevice();
 if (!raw.get("test:app:tour")) appSet("tour", { done: true }); // the guided tour only comes by itself when the panel asks for it
-globalThis.testMode = { now, season: () => fake("season"), sun: fakeSun, buddy: buddySwitch, tour: () => fake("tourpages"), connect: connectPanel };
+globalThis.testMode = { now, season: () => fake("season"), sun: fakeSun, buddy: buddySwitch, login: loginSwitch, tour: () => fake("tourpages"), connect: connectPanel };
 window.setLook?.(); // light or dark, as chosen in test mode
 if (document.querySelector("#main")) buildPanel();
