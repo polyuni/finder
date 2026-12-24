@@ -136,6 +136,7 @@ async function failures(width) {
   await slowly(async () => { await v.says(/Your email/); await page.locator("#lgEmail").click(); await page.keyboard.type("lea@exam"); }); await page.keyboard.type("ple.ch"); check(await page.inputValue("#lgEmail") === "lea@example.ch", `the address became ${await page.inputValue("#lgEmail")}`);
   service.env.DB.exec("UPDATE day_counts SET n = 5 WHERE what = 'login-code'"); await v.press("#lgSend"); await v.says(/We sent a code/);
   await slowly(async () => { await v.says(/We sent a code/); await v.type(code().slice(0, 3)); }); await page.keyboard.type(code().slice(3)); await v.says(/^Logged in with your email/); await v.press("[data-act=lgout]"); await v.says(/^The same/);
+  await v.press("[data-act=syncnew]"); await page.waitForSelector("#syncsec .codebox"); check(!await v.there("[data-act=undo]"), "Undo would bring back the list of another sync code"); await v.press("[data-act=syncoff]");
   // and when the site brings itself up to date
   await page.fill("#lgEmail", "half@exam"); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await v.wait(600); check(await page.inputValue("#lgEmail") === "half@exam" && await v.focus() === "#lgEmail", "what was typed is gone"); await v.ctx.close();
 }

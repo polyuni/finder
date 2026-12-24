@@ -3364,7 +3364,7 @@ const useLogin = async () => {
   if (!loginOn() || loginPart) return;
   loginPart = await (await import("./js/login/main.js")).start({
     esc, ic, typing, toast: (t) => toast(t), changed: () => reprefs(),
-    synced(done = true) { if (done) syncErr = ""; favs = new Set(store.get("favs", [])); quiet(); head(); },
+    synced(done = true) { if (done) { syncErr = ""; vers = []; } favs = new Set(store.get("favs", [])); quiet(); head(); },
   });
   Object.assign(ACT, loginPart.actions); if (!typing()) reprefs();
 };
