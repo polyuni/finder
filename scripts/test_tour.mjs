@@ -388,6 +388,42 @@ async function late(iphone) {
   v.check(/2/.test((await v.page.textContent("#nsaved")) || ""), `the hearts are gone: ${await v.page.textContent("#nsaved")}`);
   await v.end();
 }
+// Started on the map, at another campus: the map of the tour is built while the first steps are read, not when step 5 opens. And after
+// the graphics card was away for a moment it is drawn again
+async function fromMap() {
+  const v = await visitor("desktop, from the map", { size: DESKTOP, still: false });
+  await v.open("#map", { at: "HIL" });
+  await v.page.waitForSelector("#mv.ready", { state: "attached", timeout: 60000 });
+  await v.start();
+  await v.page.waitForTimeout(3000); // somebody reads the welcome card
+  await v.press("start");
+  const built = () => !!document.querySelector("#tour")?.stage.ui.map3d()?.S.zentrum;
+  v.check(!(await v.page.evaluate(built)), "the map of Zentrum was already there");
+  await v.done();
+  v.check(
+    await v.page.waitForFunction(built, null, { timeout: 40000 }).then(
+      () => true,
+      () => false,
+    ),
+    "the map isn't prepared during step 1",
+  );
+  await v.page.evaluate(() => (window.map = document.querySelector("#tour").stage.ui.map3d()));
+  await v.press("skip");
+  await v.gone();
+  await v.page.waitForSelector("#mv.ready", { state: "attached", timeout: 60000 });
+  const again = await v.page.evaluate(async () => {
+    const { R } = window.map,
+      lose = R.getContext().getExtension("WEBGL_lose_context");
+    lose.loseContext();
+    await new Promise((ok) => setTimeout(ok, 300));
+    R.shadowMap.needsUpdate = false;
+    const seen = new Promise((ok) => R.domElement.addEventListener("webglcontextrestored", () => ok(R.shadowMap.needsUpdate)));
+    lose.restoreContext();
+    return seen;
+  });
+  v.check(again, "the shadows aren't drawn again after the graphics card was away");
+  await v.end();
+}
 // Turned while the pictures are still on their way: the live tour starts, and the buttons work
 async function turnedEarly() {
   const v = await visitor("iphone, turned early", { map: false, iphone: true });
@@ -937,6 +973,7 @@ const PARTS = [
         { width: 1920, height: 1080 },
       ]),
   ],
+  ["desktop from map", fromMap],
   ["phone late", () => late(false)],
   ["iphone late", () => late(true)],
   ["iphone turned early", turnedEarly],
