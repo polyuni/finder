@@ -1,5 +1,5 @@
 // What the page of the timetable looks like: text in, HTML out. Every value goes through esc() or fill(): it comes from somebody's file.
-// see: what is shown now { today, minute, monday, day, days, isPhone, asList, most, turns, allCourses }, see main.js
+// see: what is shown now { today, minute, monday, day, days, isPhone, asList, dayWidth, most, turns, allCourses }, see main.js
 import { esc, ic } from "../../logic.js";
 import { weekdayOf } from "./days.js";
 import * as data from "./data.js";
@@ -57,29 +57,30 @@ function noteHtml(see) {
 }
 const barHtml = (see) => `<div class="ttbar"><div class="ttnav">${icon("left", "ttprev", TEXT.before)}<h2 id="ttweek" tabindex="-1">${weekName(see.days)}</h2>${icon("right", "ttnext", TEXT.after)}</div>
   <div class="ttbar2">${see.isThisWeek ? "" : button(TEXT.now, "ttnow")}${switchHtml(see)}</div></div>${noteHtml(see)}`;
-const daysHtml = (see) => `<div class="ttdays" role="group" aria-label="${TEXT.days}">${see.days.map((date) => `<button type="button" data-act="ttday" data-v="${date}" data-k="ttday-${date}" aria-pressed="${date === see.day}" aria-label="${dayLong(date)}"${date === see.today ? ' class="now"' : ""}><small>${weekdayShort(weekdayOf(date))}</small><b>${dayNumber(date)}</b><i${data.lessonsOn(date).length ? "" : " hidden"}></i></button>`).join("")}</div>`;
+const daysHtml = (see) => `<div class="ttdays" role="group" aria-label="${TEXT.days}">${see.days.map((date) => `<button type="button" data-act="ttday" data-v="${date}" data-k="ttday-${date}" aria-pressed="${date === see.day}" aria-label="${dayLong(date)}"${date === see.today ? ' class="tttoday"' : ""}><small>${weekdayShort(weekdayOf(date))}</small><b>${dayNumber(date)}</b><i${data.lessonsOn(date).length ? "" : " hidden"}></i></button>`).join("")}</div>`;
 
 /* ---- A lesson ---- */
 const labelOf = (x) => [typeOf(x), nameOf(x), dayLong(x.date), timeOf(x), x.room || TEXT.noRoom, x.who].filter(Boolean).join(", ");
 const about = (x) => `data-act="ttslot" data-key="${esc(x.key)}" data-date="${x.date}" data-k="${esc(`${x.key}|${x.date}`)}"`;
-const lines = (x, isThin) => `<small class="ttt">${[typeOf(x), isThin && !x.allDay ? clock(x.start) : timeOf(x)].filter(Boolean).join(" · ")}</small><b>${esc(nameOf(x))}</b><span class="ttr${x.room ? "" : " no"}">${esc(x.room || TEXT.noRoom)}</span>${x.who ? `<span class="ttw">${esc(x.who)}</span>` : ""}`;
+// lang: only so that a long word is cut with a hyphen. Read out is the label of the button
+const lines = (x, px) => `<small class="ttt">${[typeOf(x), px < 115 && x.type ? "" : px < 175 ? clock(x.start) : timeOf(x)].filter(Boolean).join(" · ")}</small><b lang="de">${esc(nameOf(x))}</b><span class="ttr${x.room ? "" : " no"}">${esc(x.room || TEXT.noRoom)}</span>${x.who ? `<span class="ttw">${esc(x.who)}</span>` : ""}`;
 const isOver = (x, see) => x.date < see.today || (x.date === see.today && (x.allDay ? 1440 : x.end) <= see.minute);
-function blockHtml({ lesson: x, left, width }, from, see) {
+function blockHtml({ lesson: x, left, width }, from, see, strip) {
   const top = (x.start / 60 - from) * HOUR, height = Math.max(28, (Math.min(x.end, 1440) - x.start) / 60 * HOUR - 2), size = height < 50 ? " low" : height < 84 ? " mid" : "";
-  return `<button type="button" class="ttb ttc${x.color}${size}${isOver(x, see) ? " over" : ""}" ${about(x)} aria-label="${esc(labelOf(x))}" style="top:${top.toFixed(1)}px;height:${height.toFixed(1)}px;left:${(left * 100).toFixed(2)}%;width:${(width * 100).toFixed(2)}%"><span class="ttin">${lines(x, !see.isPhone && width < 1)}</span></button>`;
+  return `<button type="button" class="ttb ttc${x.color}${size}${isOver(x, see) ? " over" : ""}" ${about(x)} aria-label="${esc(labelOf(x))}" style="top:${top.toFixed(1)}px;height:${height.toFixed(1)}px;left:calc((100% - ${strip}px) * ${left.toFixed(4)});width:calc((100% - ${strip}px) * ${width.toFixed(4)})"><span class="ttin">${lines(x, (see.dayWidth - strip) * width)}</span></button>`;
 }
-// Lessons at the same time that have no room beside each other: arrows, as on ETH's own page
-const turnHtml = (id, view, top) => (view.more ? `<div class="ttturn" style="top:${top.toFixed(1)}px" role="group" aria-label="${fill(TEXT.more, { n: view.more })}">${[["", -1, TEXT.left, view.first === 0], [' class="right"', 1, TEXT.right, view.first === view.more]].map(([side, step, label, off]) =>
-  `<button type="button"${side} data-act="ttturn" data-v="${id}" data-step="${step}" data-k="ttturn${step}-${id}" aria-label="${label}"${off ? ' aria-disabled="true"' : ""}>${ic("left")}</button>`).join("")}</div>` : "");
+// Lessons at the same time that have no room beside each other: an arrow at their right edge shows the next ones, and then the first again
+const STRIP = 30; // px
+const turnHtml = (id, { first, more }, top, height) => (more ? `<button type="button" class="ttturn" data-act="ttturn" data-v="${id}" data-to="${first === more ? 0 : first + 1}" data-k="ttturn-${id}" aria-label="${fill(TEXT.more, { n: more })}" style="top:${top.toFixed(1)}px;height:${height.toFixed(1)}px"><b>+${more}</b>${ic("left")}</button>` : "");
 function dayHtml(date, hours, see) {
   const lessons = data.lessonsOn(date), groups = sideBySide(lessons).map((group) => ({ ...group, id: `${date}-${group.start}` }));
-  const blocks = groups.map((group) => { const view = inView(group, see.most, see.turns[group.id] ?? 0); return view.items.map((x) => blockHtml(x, hours.from, see)).join("") + turnHtml(group.id, view, (group.start / 60 - hours.from) * HOUR); }).join("");
+  const blocks = groups.map((group) => { const view = inView(group, see.most, see.turns[group.id] ?? 0); return view.items.map((x) => blockHtml(x, hours.from, see, view.more ? STRIP : 0)).join("") + turnHtml(group.id, view, (group.start / 60 - hours.from) * HOUR, (Math.min(group.end, 1440) - group.start) / 60 * HOUR - 2); }).join("");
   const now = date === see.today && see.minute >= hours.from * 60 && see.minute < hours.to * 60 ? `<div class="ttnowline" id="ttnowline" style="top:${((see.minute / 60 - hours.from) * HOUR).toFixed(1)}px"><span class="vh">${fill(TEXT.nowAt, { time: clock(see.minute) })}</span></div>` : "";
-  return `<section class="ttcol${date === see.today ? " now" : ""}" aria-label="${dayLong(date)}${date === see.today ? `, ${TEXT.today}` : ""}">${blocks}${now}${lessons.length ? "" : `<p class="vh">${TEXT.freeDay}</p>`}</section>`;
+  return `<section class="ttcol${date === see.today ? " tttoday" : ""}" aria-label="${dayLong(date)}${date === see.today ? `, ${TEXT.today}` : ""}">${blocks}${now}${lessons.length ? "" : `<p class="vh">${TEXT.freeDay}</p>`}</section>`;
 }
 // Whole days stand above the hours
 const wholeHtml = (days, see) => (days.some((date) => data.lessonsOn(date).some((x) => x.allDay)) ? `<div class="ttwhole"><span class="tthours">${TEXT.allDay}</span>${days.map((date) => `<div>${data.lessonsOn(date).filter((x) => x.allDay).map((x) => `<button type="button" class="ttb ttc${x.color}${isOver(x, see) ? " over" : ""}" ${about(x)} aria-label="${esc(labelOf(x))}"><b>${esc(nameOf(x))}</b></button>`).join("")}</div>`).join("")}</div>` : "");
-const headHtml = (days, see) => `<div class="tthead" aria-hidden="true"><span></span>${days.map((date) => `<span${date === see.today ? ' class="now"' : ""}>${weekdayShort(weekdayOf(date))} <b>${dayNumber(date)}</b></span>`).join("")}</div>`;
+const headHtml = (days, see) => `<div class="tthead" aria-hidden="true"><span></span>${days.map((date) => `<span${date === see.today ? ' class="tttoday"' : ""}>${weekdayShort(weekdayOf(date))} <b>${dayNumber(date)}</b></span>`).join("")}</div>`;
 
 // Nothing in the days shown: where the next lessons are
 function emptyHtml(days, see) {

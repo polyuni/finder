@@ -17,7 +17,7 @@
 .ttbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .ttic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
 .ttic .i { width: 20px; height: 20px; }
-:is(.ttic, .ttturn button).right .i { transform: scaleX(-1); }
+.ttic.right .i { transform: scaleX(-1); }
 .ttnew { padding: 3px 10px; border-radius: var(--pill); background: var(--selected); color: var(--on-selected); font-size: 12px; font-weight: 800; }
 .ttonly { display: flex; align-items: flex-start; gap: 8px; margin: 14px 2px 0; font-size: 13.5px; color: var(--text-muted); }
 .ttonly .i { flex: none; width: 16px; height: 16px; margin-top: 2px; }
@@ -79,7 +79,7 @@
 .tthead>:not(:first-child), .ttwhole>div, .ttcol { flex: 1 1 0; min-width: 0; }
 .tthead { padding-bottom: 8px; font-size: 14px; font-weight: 700; text-align: center; color: var(--text-muted); }
 .tthead b { margin-left: 3px; font-size: 17px; font-weight: 800; color: var(--text); }
-.tthead .now b { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.tthead .tttoday b { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .ttwhole { padding-bottom: 8px; }
 .ttwhole>div { display: grid; align-content: start; gap: 4px; padding: 0 3px; }
 .ttwhole .tthours { font-size: 12px; font-weight: 700; color: var(--text-muted); }
@@ -88,13 +88,13 @@
 .ttgrid .tthours span { height: var(--tth); padding: 5px 0 0 11px; }
 .ttcol { position: relative; border-left: 1px solid var(--border); background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--tth) - 1px), var(--border) calc(var(--tth) - 1px) var(--tth)); }
 .ttgrid>.tthours { background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--tth) - 1px), var(--border) calc(var(--tth) - 1px) var(--tth)); }
-.ttcol.now { background-color: color-mix(in srgb, var(--accent) 7%, transparent); }
+.ttcol.tttoday { background-color: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 /* ---- A lesson. Its lines stand in a column that wraps: what has no room is left out as a whole, never cut through ---- */
 .ttb { position: absolute; padding: 0 2px; text-align: left; color: var(--tct); }
 .ttin { display: flex; flex-flow: column wrap; align-content: flex-start; column-gap: 16px; height: 100%; padding: 6px 9px 5px 11px; border-left: 4px solid var(--tct); border-radius: 10px; background: var(--tcb); color: var(--tct); overflow: hidden; }
 .ttin>* { flex: none; width: 100%; overflow: hidden; line-height: 1.25; }
-.ttin b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 14px; font-weight: 800; hyphens: auto; }
+.ttin b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 14px; font-weight: 800; hyphens: auto; hyphenate-limit-chars: 12 4 4; }
 .ttin :is(small, .ttr, .ttw) { white-space: nowrap; text-overflow: ellipsis; }
 .ttin small { font-size: 12px; font-weight: 700; }
 .ttr { font-size: 13px; font-weight: 800; }
@@ -104,16 +104,17 @@
 .ttb.low .ttin { padding-block: 4px 3px; }
 .ttb.low .ttt { display: none; }
 .ttb.low .ttin b { -webkit-line-clamp: 1; font-size: 13px; }
-.ttb.over .ttin { opacity: .62; }
+/* what is over steps back, but can still be read */
+.ttb.over .ttin, .ttwhole .ttb.over { background: color-mix(in srgb, var(--tcb) 40%, var(--surface)); }
+.ttb.over .ttin { border-left-color: color-mix(in srgb, var(--tct) 45%, var(--surface)); }
 .ttb:focus-visible { outline: 0; }
 .ttb:focus-visible .ttin { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: hover) { .ttb:hover .ttin { box-shadow: var(--sh); } }
 .ttwhole .ttb { position: static; width: 100%; padding: 5px 9px; border-radius: 9px; background: var(--tcb); font-size: 12.5px; line-height: 1.25; }
-.ttturn { position: absolute; z-index: 2; left: 0; right: 0; display: flex; justify-content: space-between; margin-top: 30px; pointer-events: none; }
-.ttturn button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: var(--sh); pointer-events: auto; }
-.ttturn button::before { content: ""; position: absolute; width: 44px; height: 44px; }
-.ttturn button[aria-disabled] { visibility: hidden; }
-.ttturn .i { width: 16px; height: 16px; }
+.ttturn { position: absolute; right: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 27px; border-radius: 10px; background: var(--track); color: var(--text); }
+.ttturn b { font-size: 12px; font-weight: 800; }
+.ttturn .i { width: 17px; height: 17px; transform: scaleX(-1); }
+.ttturn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ttnowline { position: absolute; z-index: 1; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--danger); pointer-events: none; }
 .ttnowline::before { content: ""; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
 .ttempty { position: absolute; z-index: 2; left: 50%; top: 190px; display: grid; justify-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); padding: 20px 26px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--sh); transform: translateX(-50%); }
@@ -126,7 +127,7 @@
 .ttdays small { font-size: 12px; font-weight: 700; color: var(--text-muted); }
 .ttdays b { font-size: 17px; font-weight: 800; line-height: 1.15; }
 .ttdays i { position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); }
-.ttdays .now b { color: var(--accent); }
+.ttdays .tttoday b { color: var(--accent); }
 .ttdays [aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .ttdays [aria-pressed=true] :is(small, b) { color: inherit; }
 .ttdays [aria-pressed=true] i { background: var(--on-accent); }
@@ -142,6 +143,7 @@
 .ttrow>div { flex: 1; min-width: 0; }
 .ttrow button { display: block; min-height: 28px; text-align: left; font-size: 15px; color: var(--text); }
 .ttrow button b { font-weight: 800; }
+.ttrow.over button { color: var(--text-muted); }
 .ttrow p { margin: 0; font-size: 14px; color: var(--text-muted); }
 .ttrow p a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -210,7 +212,7 @@
   .ttnav { justify-content: space-between; }
   .ttnav h2 { flex: 1; min-width: 0; }
   .ttbar2 { justify-content: space-between; }
-  .ttbar2 .subs { margin-left: auto; }
+  .ttbar2 .subs { margin: 0 0 0 auto; }
   .ttgrid .tthours span { padding-left: 6px; font-size: 12px; }
   #ttswipe { touch-action: pan-y; }
   .ttask { padding: 16px 14px; }

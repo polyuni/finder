@@ -97,6 +97,11 @@ async function part(name, step) {
     expired: [/We sent a code/, /doesn’t work any more/], down: [/We sent a code/, /The service doesn’t answer/], in: [/Logged in with your email/], other: [/Switch to your account’s sync code\?/],
   };
   const SAID = { closed: ["3 reported: closed", ""], full: ["4 reported: full", ""], broken: ["5 reported: no Wi-Fi", ""], locked: ["", "3 reported: locked"] };
+  // The timetable: what its page says at that time
+  const TABLE = {
+    before: /22 to 26 February 2027.*Your first lesson is on Monday 22 February/, week: /12 to 16 April 2027.*Now, 14:05/, free: /29 March to 2 April 2027.*No lessons this week.*Next lessons: 5 Apr/,
+    saturday: /19 to 24 April 2027.*Excursion to the Cheese Cellar/, ended: /Your last lesson was on Friday 4 June.*Last lessons: 4 Jun/, none: /Bring your timetable/, "": /Bring your timetable/,
+  };
   const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
 
   if (step === "safety") {
@@ -205,6 +210,10 @@ async function part(name, step) {
         }
         await page.evaluate(() => { document.querySelector("dialog[open]")?.close(); });
       }
+      if (id === "timetable") {
+        const text = () => page.evaluate(() => document.querySelector("#tt")?.textContent.replace(/\s+/g, " ")); await page.waitForFunction((like) => new RegExp(like).test(document.querySelector("#tt")?.textContent.replace(/\s+/g, " ")), (name === "phone" && v === "saturday" ? /19 to 24 April 2027.*Excursion/ : name === "phone" && v === "free" ? /29 March to 2 April 2027.*No lessons on this day.*Next lessons: 5 Apr/ : TABLE[v]).source, { timeout: 15000 }).catch(() => { /* said below */ });
+        check((name === "phone" && v === "free" ? /No lessons on this day.*Next lessons: 5 Apr/ : TABLE[v]).test(await text()), `${where}: the page says "${(await text())?.slice(0, 300)}"`); await goTo("#study", 100);
+      }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");
         check(text === (v === "on" ? "Exam session: quiet places first" : ""), `${where}: under the title "${text}"`);
@@ -266,7 +275,7 @@ async function part(name, step) {
   await setClock("noon");
   for (const id of half(await page.$$eval("[data-tfire]", (L) => L.map((e) => e.dataset.tfire)))) {
     where = `${name}, button ${id}`; await openPanel(); await page.evaluate((x) => document.querySelector(`[data-tfire="${x}"]`).click(), id); await page.waitForTimeout(500);
-    const look = () => page.evaluate(() => [document.querySelector("dialog[open]")?.id, document.querySelector("#bsheet")?.className, document.querySelector("#dmenu") && "menu", document.querySelector("#stale:popover-open") && "bell", document.querySelector("#toast.on")?.textContent, document.querySelector("#main .none-yet h2, #hits .none, #mlist .li.on b")?.textContent, document.querySelector("#nowBtn:not([hidden])") && "back to now"].filter(Boolean).join(" + "));
+    const look = () => page.evaluate(() => [document.querySelector("dialog[open]")?.id, document.querySelector("#bsheet")?.className, document.querySelector("#dmenu") && "menu", document.querySelector("#stale:popover-open") && "bell", document.querySelector("#toast.on")?.textContent, document.querySelector("#main .ttsay, #main .none-yet h2, #hits .none, #mlist .li.on b")?.textContent, document.querySelector("#nowBtn:not([hidden])") && "back to now"].filter(Boolean).join(" + "));
     let seen = await look(); for (let i = 0; i < 12 && !seen; i++) { await page.waitForTimeout(200); seen = await look(); }
     if (process.env.VERBOSE) console.log(where, "→", seen);
     check(seen || ["back", "filtersback", "photos"].includes(id), `button ${id} shows nothing`); check(!/Nothing here to open/.test(seen), `button ${id} finds nothing to open`);

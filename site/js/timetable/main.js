@@ -22,8 +22,8 @@ function see() {
   const at = nowDate(), today = iso(at), minute = at.getHours() * 60 + at.getMinutes(), isPhone = ui.isPhone();
   const monday = page.monday || weekToOpen(today, data.firstDay(), has), days = daysOf(monday, has);
   const day = days.includes(page.day) ? page.day : days.includes(today) ? today : days.find(has) ?? days[0];
-  const width = Math.min(1280, document.documentElement.clientWidth - (isPhone ? 36 : 48)) - (isPhone ? 46 : 58);
-  return { ...page, today, minute, isPhone, monday, days, day, isThisWeek: monday === mondayOf(today), most: Math.max(1, Math.floor(width / (isPhone ? 1 : days.length) / NARROW)) };
+  const width = Math.min(1280, document.documentElement.clientWidth - (isPhone ? 36 : 48)) - (isPhone ? 46 : 58), dayWidth = width / (isPhone ? 1 : days.length);
+  return { ...page, today, minute, isPhone, monday, days, day, isThisWeek: monday === mondayOf(today), dayWidth, most: Math.max(1, Math.floor(dayWidth / NARROW)) };
 }
 
 /* ---- Drawing ---- */
@@ -127,7 +127,7 @@ export const actions = {
   ttgo(b) { turnTo(mondayOf(b.dataset.v), b.dataset.v); $("#ttweek")?.focus({ preventScroll: true }); },
   ttday(b) { turnTo(see().monday, b.dataset.v); },
   ttlook(b) { page.asList = b.dataset.v === "list"; draw(); },
-  ttturn(b) { if (b.getAttribute("aria-disabled")) return; const id = b.dataset.v; page.turns[id] = Math.max(0, (page.turns[id] ?? 0) + +b.dataset.step); draw(); },
+  ttturn(b) { page.turns[b.dataset.v] = +b.dataset.to; draw(); },
   ttslot(b) { popup.openLesson(b.dataset.key, b.dataset.date ?? ""); },
   ttcourse(b) { popup.openCourse(b.dataset.v); },
   ttshow(b) { const isKept = data.setCourse(b.dataset.v, { hide: false }); orFull(isKept, TEXT.shownNow); },

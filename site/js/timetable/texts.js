@@ -28,7 +28,7 @@ export const TEXT = {
   freeWeek: "No lessons this week", freeDay: "No lessons on this day",
   next: "Next lessons: {day}", last: "Last lessons: {day}",
   noRoom: "No room yet", noName: "Without a title", allDay: "All day",
-  left: "Others at the same time, back", right: "Others at the same time, next", more: "{n} more at the same time",
+  more: "{n} more at the same time: show the next",
   today: "Today", nowAt: "Now, {time}",
 
   // which times
