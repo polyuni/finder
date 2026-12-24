@@ -1,6 +1,6 @@
 """PolyUni Room Finder's small API: anonymous visit statistics, the same as Poly+Uni Agenda's.
 
-  POST /api/hit                 a hit from the page (see stats.py). Always 204.
+  POST /api/hit                 a hit from the page, or a bundle {"hits": [...]} (see stats.py). Always 204.
   GET  /api/stats?days=30       the statistics page (password: Caddy's basic_auth, see deploy/docker-web/Caddyfile)
   GET  /api/stats?day=2026-11-07  one past day
 """
@@ -60,7 +60,9 @@ def hit():
                 del _hits[k]
     try:
         d = json.loads(raw)
-        if isinstance(d, dict):
+        if isinstance(d, dict) and isinstance(d.get("hits"), list):
+            STATS.bundle(request.headers.get("User-Agent", ""), d["hits"])
+        elif isinstance(d, dict):
             STATS.hit(ip, request.headers.get("User-Agent", ""), d)
     except Exception:
         pass

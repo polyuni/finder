@@ -47,7 +47,8 @@ ACTIONS = {
 }
 # first visit of the day: when this browser was last here (the page keeps only that date, on the phone)
 RETURNS = {"new": "First visit ever", "week": "Back within a week", "older": "Back after more than a week"}
-COUNTERS = ("ref", "search", "filter", "click", "building", "action", "device", "hour", "campaign", "lang", "return")
+COUNTERS = ("ref", "search", "filter", "click", "building", "action", "device", "hour", "campaign", "lang", "return", "page", "error", "failed")
+DEVICES = {"phone": "Phone", "tablet": "Tablet", "desktop": "Computer"}  # as the page says it, by the size of the screen
 
 
 class Stats:
@@ -126,6 +127,34 @@ class Stats:
             else:
                 return
             self.dirty = True
+
+    def bundle(self, ua: str, hits: list) -> None:
+        """Count what the page sends when somebody leaves it: {"hits": [...]}, made by site/js/hits/, the same as the Worker
+        takes at POST /hits (sync/worker.js). The browser itself says whether it was here today ("first"), so nothing is made
+        of the address. Bots are ignored."""
+        if not ua or BOT.search(ua):
+            return
+        with self.lock:
+            day = self._today()
+            for h in [h for h in hits[:20] if isinstance(h, dict)]:
+                kind = h.get("t")
+                if kind == "view" and re.fullmatch(r"[a-z]{2,20}", str(h.get("page", ""))):
+                    n = h["n"] if type(h.get("n")) is int and 0 < h["n"] <= 20 else 1
+                    day["views"] += n
+                    self._bump(day, "page", h["page"], n)
+                elif kind == "first" and h.get("device") in DEVICES:
+                    day["visitors"] += 1
+                    self._bump(day, "device", DEVICES[h["device"]])
+                    self._bump(day, "hour", f"{datetime.now().hour:02d}")
+                    if h.get("app") is True:
+                        self._bump(day, "action", ACTIONS["home_open"])
+                elif kind == "error":
+                    self._bump(day, "error", f"{h.get('at', '')} {h.get('what', '')}")
+                elif kind == "failed":
+                    self._bump(day, "failed", h.get("file", ""))
+                else:
+                    continue
+                self.dirty = True
 
     def _flusher(self) -> None:
         """Background thread: write to disk every 20 seconds."""

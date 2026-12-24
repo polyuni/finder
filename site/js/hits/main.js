@@ -3,7 +3,7 @@
 // Nothing says who it was. The only thing kept on the device is the day of the last visit ("countedOn"), so that the first one of a day
 // can be told from the others, and "countOff" once somebody has switched the counting off in Settings.
 // Nothing is counted or sent: in test mode, on localhost, during the guided tour, with "Do Not Track" or "Global Privacy Control" on,
-// or while the service doesn't take it. What a hit looks like is in data.js; api/stats.py of the later server takes the same ones.
+// or while the service doesn't take it. The later server (api/server.py, /api/hit) takes the same bundles.
 import { realMs } from "../../clock.js";
 import { SYNC_URL } from "../../sync.js";
 import { askService, features, learnFeatures } from "../service.js";

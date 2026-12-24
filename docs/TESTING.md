@@ -93,6 +93,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | "Sending…", also when the form is closed and opened again meanwhile | a slow connection | Messages (Feedback): Sending takes 5 s |
 | "Your message couldn't be sent", "There were too many messages today": the text stays, also after a reload | no connection, 200 messages from everybody on a day | Messages (Feedback): Sending fails, Too many today |
 | Nothing about messages anywhere; `#feedback` says that they can't be sent right now | an older sync service, one without the table, or one that can't be reached | Messages (Feedback): Service without it, or Sync: Service can't be reached |
+| Settings, About: "Count my visits" | the sync service with its table for counted visits | none: it shows once the real service counts. In test mode nothing is ever counted or sent |
 | Weather box on the map: clear, cloudy, rain, heavy rain, snow, possible fog, dry | `weather.json`, now and today only | 3D map, Weather |
 | Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |
 | No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |

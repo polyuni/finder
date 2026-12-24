@@ -80,9 +80,9 @@ New: Settings has a form for feedback, requests and problems (10 to 2,000 charac
 - The steps of 2/8 aren't done yet: do them with the files of this branch or a later one, and you are finished. The database then has one table more, `feedback`.
 - They are done: (1) Storage & Databases > D1 > `polyuni` > Console: paste all of `sync/schema.sql` again, Execute. What is there stays. The tab Tables must list `feedback`. (2) Workers & Pages > polyuni-sync > Edit code: replace everything with `sync/worker.js`, Deploy.
 
-**Check that it works:** open the site, Settings, Feedback, write a message. It must be in the Console (next point). The line for the browser's console from 2/8 must say `{places: true, feedback: true}`.
+**Check that it works:** open the site, Settings, Feedback, write a message. It must be in the Console (next point). The line for the browser's console from 2/8 must say `{places: true, feedback: true, hits: true}`.
 
-**Read the messages** until the owner's page of 4/8 is there: D1 > `polyuni` > Console, one line at a time.
+**Read the messages** on the [dashboard](#48-owner-dashboard), or in D1 > `polyuni` > Console, one line at a time.
 - New ones, the newest first: `SELECT id, day, kind, text, email, page, device FROM feedback WHERE state = 'new' ORDER BY id DESC LIMIT 50;`
 - Done with number 12: `UPDATE feedback SET state = 'done' WHERE id = 12;`
 - Delete number 12: `DELETE FROM feedback WHERE id = 12;`
@@ -102,6 +102,43 @@ Nobody is told when a message comes: look now and then. Treat every text and lin
 - A message goes after 365 days, an email address after 180 days, with the first visit of a day.
 - At most 200 messages a day from everybody together, 10 from one address in 10 minutes. After that the form says so and keeps the text.
 - The same text twice on a day is one message. Whoever fills in the hidden field is told that all went well.
+
+## 4/8: Owner dashboard
+
+New: `site/admin/dashboard.html`, only for you: visitors and views, pages, devices, errors, failed requests, uptime, age of the data, ratings, reports, and the messages from the form (answer, mark as done, delete). Nothing links to it. **Look at it now, without any setup:** `https://polyuni.github.io/finder/admin/dashboard.html?demo=1` once it is merged (invented numbers).
+
+The site now counts its visits, and the privacy page says so. No cookies, no IP address, no browser, no number per person: only totals per day.
+
+**Deploy steps** (Cloudflare dashboard)
+1. The steps of 2/8 with the files of this branch or a later one. If they are done already: D1 > `polyuni` > Console: paste all of `sync/schema.sql` again, Execute (the tab Tables must list `hits` and `checks`), then Workers & Pages > polyuni-sync > Edit code: replace everything with `sync/worker.js`, Deploy. Counting starts now.
+2. Make a key. In any browser: F12, Console, paste this line, and save the 40 characters in your password manager:
+   `[...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("")`
+3. polyuni-sync > Settings > Variables and Secrets > Add. Type: **Secret** (not Text). Name: `ADMIN_KEY`. Value: the key. Deploy.
+4. polyuni-sync > Settings > Trigger Events > Add > Cron Triggers: `*/10 * * * *`. Without it "Uptime" and "Age of the data" say "Not set up".
+5. Open `https://polyuni.github.io/finder/admin/dashboard.html`, type the key. Tick "Stay signed in" only on your own device.
+
+**Change the key:** steps 2 and 3 again with the same name. The old one stops working at once. **Switch the page off:** delete the secret. **Stop counting:** in the D1 Console `DROP TABLE hits;`
+
+**Check that it works**
+- The line for the browser's console from 2/8 says `{places: true, feedback: true, hits: true}`.
+- Open the site on your phone, two pages, go to another app. Reload the dashboard: 1 visitor, 2 views.
+- After 10 minutes Uptime shows 100%. Every run is listed at Cloudflare too: the Worker > Settings > Trigger Events > the trigger.
+- Write a message in the form, mark it as done, delete it.
+- Your own visits count too. Settings, About, "Count my visits" switches them off per device.
+
+**What the free plan carries:** 100,000 rows written a day. The first visit of a day with two pages writes 4 rows, a later visit with one page 2. The counting may use 60,000, that is about 15,000 first visits with two pages a day, or 30,000 later ones. Above that the counting stops until midnight (the dashboard says so), and the site, ratings, reports, messages and sync go on. The check every 10 minutes writes about 150 rows a day. KV isn't used, except to read the dishes' ratings.
+
+**The later server** takes the same bundles at `/api/hit`: views, first visits with the kind of device, errors, failed files (`api/stats.py`, README "Stats"). Not taken over there: uptime, ratings, reports and messages, they stay with the Worker.
+
+**Your decision:** visits are counted without asking, because nothing in it points to a person. The site keeps the day of the last visit on the device for it. If you would rather ask first, tell me; it is off for everybody whose browser sends "Do Not Track" or "Global Privacy Control".
+
+**Not tested:** the real Worker, D1, secret and cron trigger (it ran against the real `worker.js` and `schema.sql` with a pretend KV and D1). The names in Cloudflare's menus are from memory. Safari and real phones: on an iPhone, check that the visit from "Check that it works" arrives. A real screen reader.
+
+**Assumptions**
+- The picture of the layout didn't arrive, so the tiles are arranged after the text of the plan.
+- Top 5: the most rated study places, because all pages have their own bars already.
+- The change in % compares full days, without today, and only once the time before was counted too.
+- An error or a failed file counts once per visit. Dish ratings are counted per day from now on, for the tile "Ratings".
 
 # Open points
 
