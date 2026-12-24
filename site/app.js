@@ -637,8 +637,8 @@ const dayBars = (s) => {
 const card = (s, eager, big) => {
   const t = S.t, p = pctAt(s, t), c = closedAt(s, t);
   return `<article class="card pc${big ? " big1" : ""}${c ? " off" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}${c ? "" : closing("place", s.i, "pic")}${saidSpot("stars", s.key)}</div>
-    <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>
-    ${c ? "" : holidayLine("study", s.uni, viewDate())}${c ? shutLine(s, c) : s.pct != null || (!isNow(t) && p != null) ? examLine(s) + occ(s, t) : noLive(s)}${saidSpot("short", s.key)}${big ? dayBars(s) : ""}</div></article>`;
+    <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>${saidSpot("short", s.key)}
+    ${c ? "" : holidayLine("study", s.uni, viewDate())}${c ? shutLine(s, c) : s.pct != null || (!isNow(t) && p != null) ? examLine(s) + occ(s, t) : noLive(s)}${big ? dayBars(s) : ""}</div></article>`;
 };
 // card without a count: opening hours and seats, and a quiet "No live data" label instead of an empty bar
 // empty state buttons: clear the filters; "Reset to now" when another day or time is picked
@@ -3317,7 +3317,10 @@ const useBuddy = async () => {
 let said = null;
 const usePlaces = async (now) => {
   if (features().places && !said) {
-    said = (await import("./js/places/main.js")).start({ esc, ic, stars: starBtns, device: devId, busy: () => !!store.trial });
+    said = (await import("./js/places/main.js")).start({
+      esc, ic, stars: starBtns, device: devId, busy: () => !!store.trial,
+      today: (key) => (key.startsWith("room:") ? D.days[S.day] : viewDate()) === todayIso(), // which day the page shows it for
+    });
     Object.assign(ACT, said.actions);
   }
   said?.learn(features().places ? now : null);

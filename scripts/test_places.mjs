@@ -1,6 +1,7 @@
 // node scripts/test_places.mjs
 // Ratings and reports of places: the routes of the Worker (sync/worker.js) on the real tables (sync/schema.sql). Nothing goes over the
-// network. Without the SQLite of Node (before 22.5) the part with the database is left out, and the last line says so.
+// network. Then the site's side (site/js/places/data.js, site/js/service.js) with this same Worker.
+// Without the SQLite of Node (before 22.5) the parts with the database are left out, and the last line says so.
 import assert from "node:assert/strict";
 import { fakeD1, fakeKv, SCHEMA } from "./fake_cloudflare.mjs";
 
@@ -41,7 +42,7 @@ for (const [m, path] of [["POST", "/places"], ["DELETE", "/places"], ["GET", "/p
 for (const path of ["/places/", "/places/more", "/places/constructor", "/places/rate/x", "/placesx"]) assert.equal((await call("GET", path)).status, 404, path);
 
 const db = await fakeD1();
-if (db) await withDatabase();
+if (db) { await withDatabase(); await siteSide(); }
 
 async function withDatabase() {
   /* ---- A database without the tables, or one that fails: also only off ---- */
@@ -158,6 +159,68 @@ async function withDatabase() {
   worker = await freshWorker(); at += DAY; const { batch } = db;
   db.batch = async (list) => { if (list.length === 2 && db.stop) { db.stop = false; throw new Error("D1_ERROR: limit"); } return batch(list); }; db.stop = true;
   assert.equal((await call("GET", "/ratings")).json.features.places, true); assert.equal(db.stop, false); db.batch = batch;
+}
+
+/* ---- The site's side ---- */
+async function siteSide() {
+  const kept = new Map(), sent = []; let broken = null; // broken: what fetch does instead of asking the Worker
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
+  globalThis.fetch = async (url, init = {}) => {
+    sent.push(`${init.method || "GET"} ${new URL(url).pathname}`); if (broken) return broken();
+    return worker.fetch(new Request(url, { method: init.method, headers: { ...init.headers, Origin: SITE }, body: init.body }), env);
+  };
+  const mine = (key) => JSON.parse(kept.get(key) ?? "null");
+  at = Date.parse("2026-12-20T10:00:00Z"); env = { FAVS: fakeKv(), DB: await fakeD1() }; worker = await freshWorker();
+  const { askService, features, learnFeatures } = await import("../site/js/service.js"), P = await import("../site/js/places/data.js"), me = device(1);
+
+  // what is on: nothing until the service says so, an older one never does
+  assert.deepEqual(features(), {});
+  for (const old of [undefined, null, {}, { ratings: {} }, { features: "yes" }]) { learnFeatures(old); assert.ok(!features().places); }
+  let r = await askService("/ratings"); learnFeatures(r.answer); assert.equal(features().places, true); P.learn(r.answer.places);
+  assert.ok(P.known()); assert.equal(P.ratingOf(HG), null); assert.deepEqual(P.reportsOf(HG), []); assert.equal(P.myStars(HG), 0); assert.equal(P.myReport(HG), null);
+
+  // stars: kept once they have arrived
+  assert.equal(await P.sendStars(HG, 4, me), "ok"); await rate(2, HG, 5);
+  assert.deepEqual(P.ratingOf(HG), { avg: 4, n: 1 }); assert.equal(P.myStars(HG), 4); assert.deepEqual(mine("placeStars"), { [HG]: 4 });
+  assert.equal(await P.sendStars(HG, 3, me), "ok"); assert.deepEqual(P.ratingOf(HG), { avg: 4, n: 2 }); assert.equal(P.myStars(HG), 3);
+  const offline = () => { throw new TypeError("Failed to fetch"); }, says = (status, body = "{}") => () => new Response(body, { status });
+  for (const [how, want] of [[offline, "failed"], [says(500, "<html>"), "failed"], [says(403), "failed"], [says(503), "failed"], [says(429), "many"]]) {
+    broken = how; assert.equal(await P.sendStars(HG, 1, me), want); assert.equal(await P.sendReport(HG, "closed", me), want);
+    assert.equal(P.myStars(HG), 3, "what didn't arrive isn't kept"); assert.equal(P.myReport(HG), null); assert.deepEqual(P.ratingOf(HG), { avg: 4, n: 2 });
+  }
+  broken = null; const online = Object.getOwnPropertyDescriptor(globalThis, "navigator"), n = sent.length;
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: false } });
+  assert.equal(await P.sendStars(HG, 1, me), "failed"); assert.equal(sent.length, n, "offline nothing is even tried"); Object.defineProperty(globalThis, "navigator", online);
+  assert.equal(await P.sendStars(HG, 0, me), "ok"); assert.equal(P.myStars(HG), 0); assert.deepEqual(P.ratingOf(HG), { avg: 5, n: 1 }); assert.deepEqual(mine("placeStars"), {});
+
+  // reports: your own is known at once, the line only from 2 on
+  assert.equal(await P.sendReport(HG, "closed", me), "ok"); assert.equal(P.myReport(HG), "closed"); assert.deepEqual(P.reportsOf(HG), []);
+  await report(2, HG, "closed"); await report(3, HG, "wifi"); await report(4, HG, "wifi"); await report(5, HG, "wifi");
+  at += 60e3; assert.equal(await P.refresh(), false, "a minute later what is known is new enough"); at += 2 * 60e3; assert.equal(await P.refresh(), true); assert.equal(await P.refresh(), false);
+  assert.deepEqual(P.reportsOf(HG), [["wifi", 3], ["closed", 2]], "the most first");
+  assert.equal(await P.sendReport(HG, null, me), "ok"); assert.equal(P.myReport(HG), null); assert.deepEqual(P.reportsOf(HG), [["wifi", 3]]);
+  assert.equal(await P.sendReport(ROOM, "locked", me), "ok"); await report(2, ROOM, "locked"); at += 3 * 60e3; await P.refresh(); assert.deepEqual(P.reportsOf(ROOM), [["locked", 2]]);
+
+  // over at midnight in Zurich, also while the page stays open and without asking again; your own too. Winter, summer, and the nights in between
+  for (const [before, after] of [["2026-12-23T22:59:59Z", "2026-12-23T23:00:00Z"], ["2027-03-27T22:59:59Z", "2027-03-27T23:00:00Z"], ["2027-03-28T21:59:59Z", "2027-03-28T22:00:00Z"], ["2027-07-01T21:59:59Z", "2027-07-01T22:00:00Z"], ["2027-10-31T22:59:59Z", "2027-10-31T23:00:00Z"]]) {
+    at = Date.parse(before); worker = await freshWorker(); P.learn((await call("GET", "/places")).json);
+    await report(7, HG, "full"); assert.equal(await P.sendReport(HG, "full", me), "ok");
+    assert.deepEqual([P.reportsOf(HG), P.myReport(HG)], [[["full", 2]], "full"], before);
+    at = Date.parse(after); const asked = sent.length; assert.deepEqual([P.reportsOf(HG), P.myReport(HG)], [[], null], after); assert.equal(sent.length, asked);
+    assert.deepEqual(P.ratingOf(HG), { avg: 5, n: 1 }, "the stars stay");
+    assert.equal(await P.sendReport(ROOM, "locked", me), "ok"); assert.deepEqual([P.reportsOf(HG), P.myReport(ROOM)], [[], "locked"], "the new day starts empty");
+  }
+
+  // whatever a service answers, only numbers and known kinds get through
+  const day = P.zurichDay(), odd = (reports, ratings = {}) => { P.learn({ day, ratings, reports }); };
+  odd({ [HG]: { closed: 1, full: "3", wifi: 2.5, power: null, noise: -4, "<img onerror=x>": 9, locked: 5, other: 2 } }); assert.deepEqual(P.reportsOf(HG), [["other", 2]]);
+  for (const x of [null, "closed", 5, ["closed"], []]) { odd({ [HG]: x }); assert.deepEqual(P.reportsOf(HG), []); }
+  for (const x of [null, 4, [], ["<b>", 3], [9, 3], [4], [4, 0], [NaN, 2], { avg: 4 }]) { odd({}, { [HG]: x }); assert.equal(P.ratingOf(HG), null); }
+  for (const x of [{}, { day }, { ratings: [], reports: [] }]) { P.learn(x); assert.deepEqual(P.reportsOf(HG), []); assert.equal(P.ratingOf(HG), null); }
+  for (const x of [null, undefined, "x", []]) { P.learn(x); assert.ok(!P.known()); assert.equal(await P.refresh(), false); }
+  // and what somebody changed in the browser's storage
+  for (const x of ["{", "5", "[]", '{"space:HG E 30.7":"<b>"}', '{"space:HG E 30.7":9}']) { kept.set("placeStars", x); assert.equal(P.myStars(HG), 0); }
+  for (const x of ["{", "null", `{"day":"${day}"}`, `{"day":"${day}","kinds":{"${HG}":"<b>"}}`, `{"day":"${day}","kinds":{"${HG}":"locked"}}`]) { kept.set("placeReports", x); assert.equal(P.myReport(HG), null); }
 }
 
 console.log(db ? "places ok" : "places ok, but without the database: this Node has no node:sqlite");

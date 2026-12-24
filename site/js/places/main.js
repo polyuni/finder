@@ -6,7 +6,7 @@
 import { keepFocus } from "../../focus.js";
 import { kindsOf, known, learn as learnAll, myReport, myStars, ratingOf, refresh, reportsOf, sendReport, sendStars } from "./data.js";
 
-/* ---- Every text. {n}: how many, {avg}: the average, {place}: its name ---- */
+/* ---- Every text. {n}: how many, {avg}: the average ---- */
 const TEXT = {
   rate: "Rate this place",
   average: { one: "{avg} on average, 1 rating", other: "{avg} on average, {n} ratings" },
@@ -18,15 +18,39 @@ const TEXT = {
   sending: "Sending…",
   thanks: "Thank you! Your rating counts.",
   removed: "Your rating is removed.",
+  wrong: "Something wrong here today?",
+  report: "Report",
+  title: "Report a problem",
+  which: "What is wrong?",
+  rules: "It counts for today only. Others see it once 2 people report the same.",
+  send: "Send report",
+  first: "Thank you! Others see it once 2 people report the same.",
+  joined: "Thank you! Others see it for the rest of the day.",
+  undo: "Take it back",
+  undone: "Your report is taken back.",
+  source: "From people who use this site. Not official.",
+  close: "Close",
   failed: "This couldn’t be sent, so it doesn’t count yet. Check your connection and try again.",
   many: "That’s a lot for now, so it wasn’t sent. Please try again later.",
 };
 
+// For each kind: its icon, its name to choose, what others see in a popup and on a card, and what you see after you sent it.
+// Never for fewer than 2 people, so there is no text for one
+const KIND = {
+  closed: { icon: "clock", name: "Closed", many: "{n} people reported: closed today", short: "{n} reported: closed", mine: "You reported: closed today." },
+  full: { icon: "group", name: "Full", many: "{n} people reported: full today", short: "{n} reported: full", mine: "You reported: full today." },
+  wifi: { icon: "live", name: "No Wi-Fi", many: "{n} people reported: no Wi-Fi today", short: "{n} reported: no Wi-Fi", mine: "You reported: no Wi-Fi today." },
+  power: { icon: "sock", name: "No power", many: "{n} people reported: no power today", short: "{n} reported: no power", mine: "You reported: no power today." },
+  noise: { icon: "loud", name: "Too noisy", many: "{n} people reported: too noisy today", short: "{n} reported: too noisy", mine: "You reported: too noisy today." },
+  other: { icon: "alert", name: "Something else is broken", many: "{n} people reported: something else is broken today", short: "{n} reported: a problem", mine: "You reported: something else is broken today." },
+  locked: { icon: "lock", name: "Room was locked", many: "{n} people reported: locked today", short: "{n} reported: locked", mine: "You reported: locked today." },
+};
+
 /* ---- What fills the spots ---- */
-let ui = null, message = null; // message: the last answer to a tap, { el: the spot it stands in, text, bad }
+let ui = null, message = null; // message: the answer to the last tap, { el: the spot it stands in, about: "stars" or "report", text, bad }
 const fill = (text, values) => ui.esc(text.replace(/\{(\w+)\}/g, (_, name) => values[name]));
 const count = (text, n, values = {}) => fill(n === 1 ? text.one : text.other, { n, ...values });
-const button = (act, text, icon = "") => `<button class="btn sm" type="button" data-act="${act}">${icon && ui.ic(icon)}<span>${text}</span></button>`;
+const button = (act, text) => `<button class="btn sm" type="button" data-act="${act}" data-k="${act === "sayundo" ? "sayreport" : act}">${text}</button>`; // data-k: for the focus
 const line = (text, bad = false) => `<p class="xs${bad ? " bad" : ""}" role="status">${text}</p>`;
 
 const avgText = (r) => r.avg.toFixed(1), avgShort = (r) => avgText(r).replace(".0", ""); // as at the dishes
@@ -36,18 +60,29 @@ function starsHtml(key) {
 }
 function rateHtml(key, said) {
   const r = ratingOf(key), waits = sending?.key === key ? sending.stars : null, mine = waits ?? myStars(key);
-  const text = waits != null ? line(TEXT.sending) : said ? line(said.text, said.bad) : line(mine ? count(TEXT.mine, mine) : TEXT.hint);
+  const text = waits != null ? line(TEXT.sending) : said?.about === "stars" ? line(said.text, said.bad) : line(mine ? count(TEXT.mine, mine) : TEXT.hint);
   return `<div class="tch"><b>${TEXT.rate}</b><small>${r ? count(TEXT.average, r.n, { avg: avgText(r) }) : TEXT.unrated}</small></div>
     ${ui.stars(mine, (n) => `data-act="saystar" data-k="say${n}" data-v="${n}"`)}
     <div class="sayrow">${text}${mine && waits == null ? button("sayunrate", TEXT.remove) : ""}</div>`;
 }
+function reportHtml(key, said) {
+  const mine = myReport(key), text = said?.about === "report" ? line(said.text, said.bad) : line(mine ? KIND[mine].mine : TEXT.wrong);
+  return `<div class="sayrow">${text}${mine ? button("sayundo", TEXT.undo) : button("sayreport", TEXT.report)}</div>`;
+}
+// Reports are about today: nothing of them while the page shows another day
 const PARTS = {
   stars: starsHtml,
-  short: () => "",
-  note: () => "",
+  short(key) {
+    const [most] = ui.today(key) ? reportsOf(key) : [];
+    return most ? `<span class="saytag">${ui.ic("group")}<span>${fill(KIND[most[0]].short, { n: most[1] })}</span></span>` : "";
+  },
+  note(key) {
+    const L = ui.today(key) ? reportsOf(key) : [];
+    return L.length ? `<div class="saynote" role="note">${ui.ic("group")}<div>${L.map(([kind, n]) => `<b>${fill(KIND[kind].many, { n })}</b>`).join("")}<small>${TEXT.source}</small></div></div>` : "";
+  },
   box(key, said) {
-    const stars = key.startsWith("space:") ? rateHtml(key, said) : "";
-    return stars && `<div class="tcard">${stars}</div>`;
+    const parts = [key.startsWith("space:") && rateHtml(key, said), ui.today(key) && reportHtml(key, said)].filter(Boolean);
+    return parts.length ? `<div class="tcard">${parts.join("")}</div>` : "";
   },
 };
 
@@ -69,15 +104,65 @@ async function sendRating(b, stars) {
   const el = spotOf(b), { key } = el.dataset; if (sending) return;
   sending = { key, stars }; message = null; paint();
   const how = await sendStars(key, stars, ui.device());
-  sending = null; message = { el, text: how === "ok" ? (stars ? TEXT.thanks : TEXT.removed) : TEXT[how], bad: how !== "ok" };
-  paint();
+  sending = null; message = { el, about: "stars", text: how === "ok" ? (stars ? TEXT.thanks : TEXT.removed) : TEXT[how], bad: how !== "ok" };
+  paint(); focusIn(el, `[data-k=say${stars || 1}]`);
+}
+// The button that was tapped may be gone: the keyboard goes on next to it
+const focusIn = (el, to) => { if (el.isConnected && !el.contains(document.activeElement)) el.querySelector(to)?.focus({ preventScroll: true }); };
+
+/* ---- Reports: a small popup to choose what is wrong. A tap only picks, "Send report" sends it ---- */
+let popup = null, asked = null; // asked: { el, key, kind, waits, text } while it is open
+const chip = (kind) => `<button class="chip" type="button" data-act="saykind" data-k="${kind}" data-v="${kind}" aria-pressed="${asked.kind === kind}">${ui.ic(KIND[kind].icon)}${KIND[kind].name}</button>`;
+function drawPopup() {
+  const { key, kind, waits, text, place } = asked;
+  keepFocus(popup, () => {
+    popup.innerHTML = `<div class="scin"><button class="schx" type="button" data-act="close" aria-label="${TEXT.close}">${ui.ic("x")}</button>
+      <div class="sch"><div class="st"><h2 id="sayTitle">${TEXT.title}</h2><p class="scl">${ui.esc(place)}</p></div></div>
+      <div class="chips" role="group" aria-label="${TEXT.which}">${kindsOf(key).map(chip).join("")}</div>
+      <p class="scn${text ? " bad" : ""}" role="status">${text || TEXT.rules}</p>
+      <div class="scft"><button type="button" class="scok" data-act="saysend" data-k="saysend"${kind && !waits ? "" : " disabled"}>${waits ? TEXT.sending : TEXT.send}</button></div></div>`;
+  });
+}
+function openPopup(b) {
+  if (!popup) {
+    popup = Object.assign(document.createElement("dialog"), { className: "prefs scope", id: "sayPopup" });
+    popup.setAttribute("aria-labelledby", "sayTitle");
+    popup.addEventListener("click", (e) => { if (e.target === popup) popup.close(); });
+    popup.addEventListener("close", () => { asked = null; });
+    document.body.append(popup);
+  }
+  const el = spotOf(b), { key } = el.dataset, kinds = kindsOf(key);
+  asked = { el, key, place: document.querySelector("#st")?.textContent || "", kind: kinds.length === 1 ? kinds[0] : "", waits: false, text: "" };
+  message = null; drawPopup(); popup.showModal();
+}
+async function send() {
+  const { el, key, kind } = asked, mine = asked; if (mine.waits || !kind) return;
+  Object.assign(mine, { waits: true, text: "" }); drawPopup();
+  const how = await sendReport(key, kind, ui.device());
+  Object.assign(mine, { waits: false, text: how === "ok" ? "" : TEXT[how] });
+  if (how === "ok") {
+    message = { el, about: "report", text: reportsOf(key).some(([k]) => k === kind) ? TEXT.joined : TEXT.first };
+    if (asked === mine) popup.close();
+    paint(); focusIn(el, "[data-k=sayreport]");
+  } else if (asked === mine) { drawPopup(); focusIn(popup, "[data-k=saysend]"); }
+}
+async function takeBack(b) {
+  const el = spotOf(b); b.disabled = true;
+  const how = await sendReport(el.dataset.key, null, ui.device());
+  b.disabled = false; message = { el, about: "report", text: how === "ok" ? TEXT.undone : TEXT[how], bad: how !== "ok" };
+  paint(); focusIn(el, "[data-k=sayreport]");
 }
 
 export const actions = {
   saystar: (b) => sendRating(b, +b.dataset.v),
   sayunrate: (b) => sendRating(b, 0),
+  sayreport: openPopup,
+  saykind(b) { Object.assign(asked, { kind: b.dataset.v, text: "" }); drawPopup(); },
+  saysend: send,
+  sayundo: takeBack,
 };
 
 export function learn(now) { learnAll(now); paint(); }
-// app: esc, ic, stars(how many, attributes of a button), device() the random number, busy() while the tour shows the pages
+// app: esc, ic, stars(how many, attributes of a button), device() the random number, today(key): does the page show today,
+// busy(): the tour shows the pages
 export function start(app) { ui = app; return { learn, paint, actions }; }

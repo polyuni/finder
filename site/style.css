@@ -2039,7 +2039,24 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 .said .dstars button .i { width: 30px; height: 30px; }
 .sayrow { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 40px; }
 .sayrow .xs { flex: 1; margin: 0; }
-.sayrow .xs.bad { color: var(--danger); font-weight: 700; }
+.sayrow .xs.bad, .scope .scn.bad { color: var(--danger); font-weight: 700; }
+.sayrow:not(:first-child):last-child { padding-top: 10px; border-top: 1px solid var(--border); }
+/* reports: plain and with a dashed line, so that they don't look like what the site itself says (.shuttag, .wtag) */
+.saytag, .saynote { border: 1px dashed var(--text-muted); background: var(--surface-2); color: var(--text); }
+.saytag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 8px; padding: 3px 10px 3px 8px; border-radius: 13px; font-size: 12px; font-weight: 800; line-height: 1.3; }
+.saytag .i { flex: none; width: 14px; height: 14px; }
+.row>.said { grid-column: 1 / -1; }
+.row>.said .saytag { margin: 0; }
+.saynote { display: flex; gap: 10px; margin: 10px 0; padding: 10px 12px; border-radius: 14px; }
+.saynote .i { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.saynote b { display: block; font-size: 14px; font-weight: 800; }
+.saynote small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+/* what is wrong? */
+#sayPopup .chips { flex-wrap: wrap; max-width: none; margin: 0; padding: 0; overflow: visible; }
+#sayPopup .chip { height: 44px; padding: 0 16px; gap: 8px; border: 1.5px solid var(--border); font-size: 14.5px; }
+#sayPopup .chip[aria-pressed=true] { border-color: var(--tick); }
+#sayPopup .chip .i { flex: none; width: 17px; height: 17px; }
+#sayPopup .scn { text-align: left; }
 @media (max-width: 760px) {
   .ph>.said .wpill { bottom: 8px; left: 8px; }
 }
