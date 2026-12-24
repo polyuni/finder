@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="dark">
+<html lang="en" data-mode="dark" data-stamp="">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
@@ -13,6 +13,7 @@ window.setLook = () => {
 };
 setLook();
 </script>
+<script>/* the language, as in index.html. The texts of this page are in i18n/privacy/; English is in the page itself */{const all=["en","de","fr","it","zh"],ready=["en","de","fr","it","zh"],r=document.documentElement,stamp=r.dataset.stamp||"";window.pickWords=(own,from="i18n/privacy/")=>{let k=own||"";try{k=k||JSON.parse(localStorage.getItem("lang"))||""}catch(e){}const l=all.includes(k)?k:[...(navigator.languages||[])].map((x)=>x.slice(0,2).toLowerCase()).find((x)=>ready.includes(x))||"en";r.lang=l==="zh"?"zh-Hans":l;if(l!=="en")r.dataset.words="";const file=l==="en"?Promise.resolve({}):fetch(from+l+".json"+stamp).then((x)=>{if(!x.ok)throw new Error(l+".json: "+x.status);return x.json()});file.catch(()=>{});window.pickedWords={lang:l,file,stamp}};pickWords()}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="style.css">
@@ -25,7 +26,9 @@ setLook();
      "Delete everything on this device" deletes; scripts/test_logic.mjs fails when the site keeps one that isn't there.
      data-buddy: shown only once the study buddy is switched on (site/buddy.js); data-feedback: only while the service takes
      messages, data-nofeedback: only while it doesn't; data-hits and data-nohits: the same for counting visits; data-login and
-     data-nologin: for the login by email, which is switched off (LOGIN in site/js/service.js) (privacy.js) -->
+     data-nologin: for the login by email, which is switched off (LOGIN in site/js/service.js) (privacy.js).
+     Other languages: site/i18n/privacy/<language>.json has each sentence of this page with its translation. A sentence that changes here has to
+     change there too, else it stays English (scripts/test_languages.mjs fails) -->
 <main class="prv">
   <a class="btn sm" href="./#home">Back to Room Finder</a>
   <h1>Privacy</h1>
@@ -53,7 +56,7 @@ setLook();
     <p>In the storage of this browser. It stays until you delete it. Some browsers also delete it by themselves when you haven’t been here for a while.</p>
     <ul class="prvlist">
       <li><b>Favorites</b> Saved study places, classrooms and food trucks, and your hearts and stars for dishes.</li>
-      <li><b>Settings</b> For example the theme, your home base, the price group, the map’s effects, what “Outside” on the map shows, and that you allowed your location (not where you were).</li>
+      <li><b>Settings</b> For example the theme, the language, your home base, the price group, the map’s effects, what “Outside” on the map shows, and that you allowed your location (not where you were).</li>
       <li><b>Filters and searches</b> What you picked on each page, your filter profiles, and the last 6 things you opened from the search.</li>
       <li><b>Reminders</b> When the tour and “Add the app to your phone” were shown, and when you were last here, so that they don’t keep coming back.</li>
       <li><b>Places you rated or reported</b> The stars you gave to study places, and what you reported today.</li>
@@ -70,7 +73,7 @@ setLook();
     <details>
       <summary>Names in the browser’s storage</summary>
       <p><b>Favorites</b> <code class="stored">favs</code> <code class="stored">dishes</code> <code class="stored">dishesAt</code> <code class="stored">dishSplit</code></p>
-      <p><b>Settings</b> <code class="stored">theme</code> <code class="stored">uni</code> <code class="stored">examMode</code> <code class="stored">priceGroup</code> <code class="stored">showTrucks</code> <code class="stored">outside</code> <code class="stored">homeMode</code> <code class="stored">at</code> <code class="stored">geoOk</code> <code class="stored">snow</code> <code class="stored">weather</code> <code class="stored">seasons</code> <code class="stored">still</code> <code class="stored">trendWeekend</code></p>
+      <p><b>Settings</b> <code class="stored">theme</code> <code class="stored">lang</code> <code class="stored">uni</code> <code class="stored">examMode</code> <code class="stored">priceGroup</code> <code class="stored">showTrucks</code> <code class="stored">outside</code> <code class="stored">homeMode</code> <code class="stored">at</code> <code class="stored">geoOk</code> <code class="stored">snow</code> <code class="stored">weather</code> <code class="stored">seasons</code> <code class="stored">still</code> <code class="stored">trendWeekend</code></p>
       <p><b>Filters and searches</b> <code class="stored">spaceF</code> <code class="stored">roomF</code> <code class="stored">mensaHide</code> <code class="stored">sprof</code> <code class="stored">rprof</code> <code class="stored">mprof</code> <code class="stored">tprof</code> <code class="stored">ssort</code> <code class="stored">rsort</code> <code class="stored">msort</code> <code class="stored">mmv</code> <code class="stored">savedTab</code> <code class="stored">recent</code></p>
       <p><b>Reminders</b> <code class="stored">tour</code> <code class="stored">addApp</code></p>
       <p><b>Timetable</b> <code class="stored">lessons</code></p>

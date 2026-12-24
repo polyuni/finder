@@ -1,5 +1,6 @@
 // The timetable (site/js/timetable/): reading calendar files, weekly slots, an older and a newer file, what is kept, what is said. No page needed.
 // Every course, lecturer and number here is invented.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { BYTES_MOST, cleanText, readCalendar, readLine, textOf, linesOf } from "../site/js/timetable/ics.js";
@@ -240,7 +241,7 @@ const T = await import("../site/js/timetable/data.js");
 /* ---- Nothing of it can get out: no way to send anything in its code, not counted, no words in a reported error ---- */
 const at = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), "utf8"), files = readdirSync(new URL("../site/js/timetable/", import.meta.url)), code = Object.fromEntries(files.map((name) => [name, at(`js/timetable/${name}`)]));
 {
-  assert.equal(files.length, 10); const all = Object.values(code).join("\n"), known = ["../../logic.js", "../../clock.js", "../../focus.js"];
+  assert.equal(files.length, 10); const all = Object.values(code).join("\n"), known = ["../i18n.js", "../../logic.js", "../../clock.js", "../../focus.js"];
   assert.doesNotMatch(all.replace(/\/\/.*$/gm, ""), /\bfetch\b|sendBeacon|XMLHttpRequest|WebSocket|EventSource|importScripts|\bimport\(|new Image|console\.|document\.cookie|sessionStorage|indexedDB|\bopen\("|postMessage|location\./);
   for (const [, from] of all.matchAll(/^import .* from "([^"]+)"/gm)) assert.ok(known.includes(from) || files.includes(from.slice(2)), `js/timetable/ imports ${from}`);
   assert.deepEqual([...all.matchAll(/localStorage\.\w+\("(\w+)"/g)].map((m) => m[1]).filter((k) => k !== "lessons"), []); for (const other of ["sync.js", "js/feedback/data.js", "js/feedback/main.js", "js/hits/main.js", "js/hits/data.js", "js/login/data.js", "js/service.js", "profiles.js"]) assert.doesNotMatch(at(other), /lessons|timetable\/(?!\b)/, `${other} knows of what is kept`);
@@ -260,7 +261,7 @@ const at = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), "
 /* ---- Texts: every one is used, every button does something ---- */
 {
   const { COLOR, TEXT, TYPE, WHY, fill } = await import("../site/js/timetable/texts.js"), others = Object.entries(code).filter(([name]) => name !== "texts.js").map(([, text]) => text).join("\n") + code["texts.js"].split("/* ---- Values")[1];
-  assert.deepEqual(Object.keys(TEXT).filter((name) => !new RegExp(`TEXT\\.${name}\\b`).test(others)), [], "texts nobody shows"); assert.deepEqual([...others.matchAll(/TEXT\.(\w+)/g)].map((m) => m[1]).filter((name) => !(name in TEXT)), [], "texts that are missing"); assert.equal(COLOR.length, T.COLORS); for (const type of T.TYPES) assert.ok(TYPE[type]);
+  assert.deepEqual(Object.keys(TEXT).filter((name) => !new RegExp(`TEXT\\.${name}\\b|\\bt\\("table\\.${name}"`).test(others)), [], "texts nobody shows"); assert.deepEqual([...others.matchAll(/TEXT\.(\w+)/g)].map((m) => m[1]).filter((name) => !(name in TEXT)), [], "texts that are missing"); assert.equal(COLOR.length, T.COLORS); for (const type of T.TYPES) assert.ok(TYPE[type]);
   const quoted = new Set([...others.matchAll(/"(tt[a-z]+)"/g)].map((m) => m[1])), done = `${code["main.js"]}${code["popup.js"]}`, noAction = ["ttfile", "ttred"];
   const acts = [...quoted].filter((name) => !noAction.includes(name) && !new RegExp(`(class|id)="${name}"`).test(others)); assert.ok(acts.length > 20, `${acts.length} buttons`); for (const act of acts) assert.match(done, new RegExp(`\\b${act}\\(b?\\)`), `${act} does nothing`);
   for (const why of ["empty", "nocalendar", "cut", "noevents", "unreadable", "old", "many", "big", "full", "read"]) assert.ok(WHY[why]); assert.equal(fill("{a} {b}", { a: "<b>&\"'" }), "&#60;b&#62;&#38;&#34;&#39; ");

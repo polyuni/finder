@@ -1,6 +1,7 @@
 // node scripts/test_feedback.mjs
 // The messages from the form under Settings: the route of the Worker (sync/worker.js) on the real tables (sync/schema.sql), then the site's
 // side (site/js/feedback/data.js) with this same Worker. Nothing goes over the network. Without the SQLite of Node (before 22.5) the parts with the database are left out, and the last line says so.
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { fakeD1, fakeKv, SCHEMA } from "./fake_cloudflare.mjs";
 

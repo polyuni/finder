@@ -1,4 +1,5 @@
 // node scripts/test_outdoor.mjs: "Outside" on the map (site/js/outdoor/): reading each source, old data, joining the pins
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BUILDINGS, campusOf, distance } from "../site/logic.js";
@@ -29,8 +30,8 @@ const station = { provider_id: "velospot", provider_name: "Velospot", id: "velos
 const providers = [{ provider_id: "dott_zurich", last_updated: NOW / 1000 - 30 }, { provider_id: "velospot", url: "https://www.velospot.info/customer/public", last_updated: NOW / 1000 - 120 }, { provider_id: "lime_zurich", url: "http://li.me", last_updated: NOW / 1000 }];
 const geometry = { x: 8.548, y: 47.37642, spatialReference: { wkid: 4326 } }, one = (attributes, g = geometry) => ({ geometry: g, attributes }), read = (L) => readSharing(L, providers, NOW);
 const [s, v] = read([one(station), one(scooter)]);
-assert.deepEqual([s.station, s.name, s.provider, s.bikes, s.at, s.types, linkOf(s, "ios")], [true, "Predigerplatz", "Velospot", 9, NOW - 2 * MIN, ["Bike", "E-bike"], "https://www.velospot.info/customer/public"]);
-assert.deepEqual([v.station, v.types, v.provider, v.at, v.pos], [false, ["E-scooter"], "Dott", NOW - MIN / 2, [47.37642, 8.548]]);
+assert.deepEqual([s.station, s.name, s.provider, s.bikes, s.at, s.types, linkOf(s, "ios")], [true, "Predigerplatz", "Velospot", 9, NOW - 2 * MIN, ["Bike", "EBike"], "https://www.velospot.info/customer/public"]);
+assert.deepEqual([v.station, v.types, v.provider, v.at, v.pos], [false, ["EScooter"], "Dott", NOW - MIN / 2, [47.37642, 8.548]]);
 assert.deepEqual(["ios", "android", ""].map((phone) => new URL(linkOf(v, phone)).hostname), ["apps.apple.com", "play.google.com", "apps.apple.com"]);
 // the names people know, a station's code isn't a name, https only
 const [lime] = read([one({ ...station, provider_id: "lime_zurich", provider_name: "Lime City partners from Partners::RegionFeedMediator", station_name: "vap11182", id: 7 })]);
@@ -77,7 +78,7 @@ const app = { esc: (x) => String(x).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(
 const words = (p) => popupHtml(1, p, app).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 assert.match(words(s), /Predigerplatz Velospot 9 bikes free Bike, E-bike Updated 2 minutes ago .* 2 min walk From HG Source: sharedmobility.ch Open Velospot Route/);
 assert.match(words(v), /E-scooter Dott, free to take Updated just now .* Open Dott/); assert.doesNotMatch(words(lime), /Open Lime/); assert.match(words(lime), /Lime station 9 bikes/); // no https address in the data: no button
-assert.match(words({ ...s, bikes: 1, types: ["E-scooter", "E-bike"] }), /1 vehicle free/); assert.match(words({ ...s, bikes: 2, types: ["E-scooter"] }), /2 e-scooters free/);
+assert.match(words({ ...s, bikes: 1, types: ["EScooter", "EBike"] }), /1 vehicle free/); assert.match(words({ ...s, bikes: 2, types: ["EScooter"] }), /2 e-scooters free/);
 clock = later; assert.match(words(s), /Not live Last data 18 minutes ago/); assert.doesNotMatch(words(s), /9 bikes/); assert.equal(shortOf(s, clock), "Not live");
 assert.match(words({ ...v, gone: true }), /Somebody may have taken it/); clock = NOW;
 assert.match(words(velo[0]), /Velo parking 40 places Covered Free of charge 2 min walk/); assert.match(words(velo[1]), /Number of places not known 2 min/); assert.match(words(velo[2]), /Source: OpenStreetMap/);

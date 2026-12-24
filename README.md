@@ -76,6 +76,8 @@ site/                 index.html: the page with the header, the search, the icon
                       (button, chip, card, popup, header) near the end; what comes later wins
                       app.js: the pages (V: a whole page, R: its list), the popups with details (DETAIL), what each button does
                       (ACT), the map's panel and labels, search, settings
+                      i18n/: every text, one file per language; js/i18n.js: t("section.key") and dates, numbers and lists;
+                      js/start.js: waits for the language, then loads app.js (see "Languages")
                       logic.js: helpers without a page: opening hours, closures, exam hours, forecasts, buildings, dates, icons
                       mensa.js: dishes: names, tags, hearts and ratings, hidden ones
                       trucks.js: food trucks: which ones, whether they are there, card, row, popup, pin on the map
@@ -431,6 +433,28 @@ These are written from memory and weren't tried, the order says nothing: check t
 
 Steps to switch it on: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LOGIN_SECRET` afterwards:** every account hangs on it.
 
+## Languages
+
+English, German (Swiss spelling, "du"), French and Italian ("tu") and simplified Chinese. The first of the browser's languages that the site
+has decides, until somebody picks one in Settings (Appearance) or in the ⋮ menu; then the page loads again. Only the file of the language in use is
+loaded.
+
+- **Change a text:** in `site/i18n/en.json` and in the other files under the same key. `{n}` and other values in braces stay as they are. A text for
+  one and for many: `{"one": "{n} place", "other": "{n} places"}`.
+- **A new text** never goes into the code: put it into all files and use `t("section.key", { name: value })` (`tx` in files where `t` is a time), or
+  `data-t="section.key"` in `index.html`. Values from other people are escaped before.
+- **The privacy page** has its English in `privacy.html`; `site/i18n/privacy/<language>.json` has each sentence with its translation. A sentence that
+  changes there has to change here too.
+- **A new language:** its code and name in `LANGUAGES` and `LOCALES` (`site/js/i18n.js`) and in `all` of the small script at the top of `index.html`
+  and `privacy.html`, the two files, and the tour's pictures (`node scripts/render_tour.mjs <language>`; without them iPhones get the live tour). Only
+  when it is complete, and looked at, also in `READY` and in `ready` of both scripts: until then nobody can choose it.
+- `node scripts/test_languages.mjs` fails for a text that is missing, that nobody uses, that still stands in the code, or whose values don't fit.
+  `node scripts/test_languages_browser.mjs - de` opens every page, popup and state of test mode in German and finds English that is left and words that
+  don't fit.
+- **Not translated:** names of places, courses, people and dishes, what the food trucks and closures say in their own words, test mode, the owner's
+  page and the emails of the login.
+- **Which word for what,** and how each language is written: [docs/LANGUAGES.md](docs/LANGUAGES.md).
+
 ## Settings
 
 In the ⋮ menu at the top right. Everything is saved on the device (localStorage), nothing on a server, except what you sync, your stars (for the average), your reports (for a day) and the messages you send.
@@ -438,7 +462,7 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 - **Sync**: the code that connects your devices, the last changes, undo.
 - **Study buddy**: only when it is [switched on](#study-buddy-off).
 - **Email login** (under Sync): only when it is [switched on](#email-login-off).
-- **Appearance**: the look (Default: every page dark, only the map light, whatever the system says; Light or Dark: all of them), one or both
+- **Appearance**: the [language](#languages), the look (Default: every page dark, only the map light, whatever the system says; Light or Dark: all of them), one or both
   universities, exam mode, the price group for the mensas, food trucks, and your favorites.
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
 - **Location**: live location, or a home base for the walking times.
@@ -478,6 +502,8 @@ node scripts/test_dayplan_browser.mjs    # its page in the browser (needs Playwr
 node scripts/test_timetable_browser.mjs  # its page in the browser: phones and desktop, fingers, keyboard, harmful files, nothing is sent (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
+node scripts/test_languages.mjs          # every text is there in every language, and none stands in the code
+node scripts/test_languages_browser.mjs  # the languages in the browser: nothing English is left, everything fits (needs Playwright and data)
 node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known
 node scripts/test_photos.mjs             # smaller photos, and the photos kept on the device
 node scripts/check_paths.mjs             # 3D map: nothing drives or walks through walls, water, the ground or each other

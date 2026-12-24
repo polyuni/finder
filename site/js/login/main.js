@@ -1,74 +1,20 @@
 // "Log in with your email" in Settings, Sync, next to the sync code. app.js loads this only while LOGIN in js/service.js is on and the
 // service has it too. It shows one of these: the field for the address, the field for the code, logged in, or a question.
+import { t, texts } from "../i18n.js";
 import { askCode, asked, deleteAccount, digitsOf, dropAsked, isOld, join, logout, logoutEverywhere, look, looksLikeEmail, session, typeCode, where } from "./data.js";
 import { realMs } from "../../clock.js";
 import { syncCode } from "../../sync.js";
 
-/* ---- Every text. {email}: the address somebody typed, {time}: 0:45, {n}: a number, {mine} and {code}: sync codes ---- */
-const TEXT = {
-  cap: "EMAIL LOGIN",
-  intro: "The same without remembering a code: log in with your email on each device. You get a code by email, no password.",
-  email: "Your email",
-  send: "Send me a code",
-  sending: "Sending…",
-  kept: "Your address is only used to send the code. It isn’t kept.",
-  privacy: "Privacy",
-  sent: "We sent a code to {email}. It works for 10 minutes. If you don’t see it, look in the spam folder.",
-  code: "Code from the email, 6 digits",
-  login: "Log in",
-  checking: "Checking…",
-  again: "Send a new code",
-  againIn: "New code in {time}",
-  change: "Use another email",
-  codeSent: "A new code is on its way",
-  in: "Logged in with your email",
-  inHint: "On another device, log in with the same email",
-  out: "Log out",
-  everywhere: "Log out everywhere",
-  remove: "Delete my account",
-  cancel: "Cancel",
-  loggedIn: "Logged in",
-  loggedOut: "Logged out. Your favorites are still on this device",
-  removed: "Your account is deleted",
-  ended: "You were logged out. Your favorites are still on this device.",
-  apart: "This device isn’t connected to your account yet. The sync service didn’t answer.",
-  connect: "Connect",
-  connecting: "Connecting…",
-  working: "One moment…",
-};
+/* ---- Every text is in site/i18n/, section "login". {email}: the address somebody typed, {time}: 0:45, {n}: a number, {mine} and {code}: sync codes ---- */
+const TEXT = texts("login");
 // The questions: a title, what happens, and the buttons (text and action). The last one changes nothing
 const ASK = {
-  other: {
-    title: "Switch to your account’s sync code?",
-    text: "Your account uses the code {code}, this device uses {mine}. If you switch, the favorites of both are kept. Other devices with {mine} go on as before, without this one.",
-    buttons: [["Switch, keep all favorites", "lgjoin", "main"], ["Not now, log out", "lgout", "blt"]],
-  },
-  everywhere: {
-    title: "Log out everywhere?",
-    text: "For example when you lost a device. All your devices are logged out, this one too, and your sync code changes: whoever has the old one can’t see or change your favorites any more. What is on a device stays there. Then log in again where you need it.",
-    buttons: [["Log out everywhere", "lgalldo", "ort"], [TEXT.cancel, "lgcancel", "blt"]],
-  },
-  remove: {
-    title: "Delete your account?",
-    text: "You can keep syncing with the sync code, without an account. Or also delete what is saved online under this code: then every device with the code stops syncing, also those of other people you gave it to. In both cases your favorites stay on your devices.",
-    buttons: [["Delete the account, keep syncing", "lgremovekeep", "ort"], ["Delete the account and the online copy", "lgremoveall", "ort"], [TEXT.cancel, "lgcancel", "blt"]],
-  },
+  other: { ...texts("login.ask.other"), buttons: [[t("login.ask.other.join"), "lgjoin", "main"], [t("login.ask.other.notNow"), "lgout", "blt"]] },
+  everywhere: { ...texts("login.ask.everywhere"), buttons: [[t("login.ask.everywhere.all"), "lgalldo", "ort"], [TEXT.cancel, "lgcancel", "blt"]] },
+  remove: { ...texts("login.ask.remove"), buttons: [[t("login.ask.remove.keep"), "lgremovekeep", "ort"], [t("login.ask.remove.both"), "lgremoveall", "ort"], [TEXT.cancel, "lgcancel", "blt"]] },
 };
 // What went wrong, in the words of the service (sync/worker.js) or of data.js
-const WRONG = {
-  email: "This doesn’t look like an email address. Please check it.",
-  code: "The code has 6 digits.",
-  wrong: "This code is wrong. You can try {n} more times.",
-  wrongLast: "This code is wrong. You can try once more.",
-  tries: "Too many wrong codes. Send a new one.",
-  expired: "This code doesn’t work any more. Send a new one.",
-  wait: "A code was sent less than a minute ago. Look in your inbox, or try again in a minute.",
-  mailbox: "This email already got 5 codes today. Please try again tomorrow, or use a sync code.",
-  often: "There were too many tries just now. Please try again in 10 minutes.",
-  today: "No more codes can be sent today. Please try again tomorrow, or use a sync code.",
-  send: "The email couldn’t be sent. Check the address and try again in a minute.",
-  failed: "The service doesn’t answer. Check your connection and try again.",
-};
+const WRONG = texts("login.wrong");
 
 let ui = null, busy = false, bad = "", question = ""; // bad: what is said to be wrong, question: "everywhere", "remove"
 let typed = "", digits = "", sentTo = ""; // what is in the fields, and the address a code was sent to: then the field for the code is there

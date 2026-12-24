@@ -6,6 +6,7 @@
 //     that are closer than 200 m would make one zone of the whole Zentrum). The circle covers them all, and 100 m more
 // The circles still overlap: which one was left matters, see "place" in sync/worker.js.
 // The ids are in people's phones: look at the difference before committing a new file.
+import "./words.mjs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BUILDINGS, campusOf, distance } from "../site/logic.js";

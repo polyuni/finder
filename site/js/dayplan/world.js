@@ -83,7 +83,7 @@ function mealsOn(date, app) {
 /* ---- The day ---- */
 // facts: what somebody should know about the day as a whole, for the lines above the plan
 export function worldOf(date, app) {
-  const isPast = date < app.today(), empty = { places: [], rooms: null, meals: [], noMeals: "" }, isToday = date === app.today(), base = { date, isPast, isToday, liveSlot: isToday ? Math.floor(app.minute() / HALF) : null, buildingOf, walk: app.walk };
+  const isPast = date < app.today(), empty = { places: [], rooms: null, meals: [], noMeals: "" }, isToday = date === app.today(), base = { date, isPast, isToday, liveSlot: isToday ? Math.floor(app.minute() / HALF) : null, buildingOf: (room) => { const b = buildingOf(room); return b && app.hasBuilding(b) ? b : ""; /* without the file of the buildings nobody knows the way */ }, walk: app.walk };
   if (isPast) return { ...base, ...empty, facts: { shut: [], differs: false, noMenus: false, noRooms: false, noLevels: false } };
   const places = placesOn(date, app), rooms = roomsOn(date, app), { plan } = app.raw(), isWeek = weekdayOf(date) < 5, mensas = app.mensas().filter((m) => m.meal === "lunch" && app.ofUni(m));
   return {

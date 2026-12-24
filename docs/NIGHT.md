@@ -1,8 +1,56 @@
 # Night of 23 to 24 December 2026
 
-Work in progress, the plan is in [NIGHT-PLAN-2.md](NIGHT-PLAN-2.md).
+All 8 tasks of [the plan](NIGHT-PLAN-2.md) are built. Every pull request has passed all tests.
 
-**Missing attachment:** `dashboard_layout.png` did not arrive. The dashboard (task 4) is made from the text in the plan. The other three files were there.
+## 1. Merge
+
+Tasks 1 to 7 are merged already: 65, 66, 68, 69, 70, 71, 72. One is left:
+
+- [73](https://github.com/polyuni/finder/pull/73) **Languages:** German, French, Italian and Chinese beside English. It also has this summary, and a fix for the publishing step (files with a digit in their name got no version).
+
+Afterwards look at the published site once: from the machine I worked on it can't be reached, so I have only seen a local copy built with the same steps.
+
+## 2. Deploy steps, all in one place (Cloudflare)
+
+Do them once, with the files from after the merge of 73. The site works without them too: what needs the Worker stays hidden.
+
+1. Storage & Databases > D1 > Create database, name `polyuni` (skip it if you have made it already).
+2. The database > Console: paste all of `sync/schema.sql`, Execute. It can be done again at any time, nothing is lost.
+3. Workers & Pages > polyuni-sync > Settings > Bindings > Add > D1 database: variable `DB`, database `polyuni`. `FAVS` stays.
+4. The same Worker > Edit code: replace everything with `sync/worker.js`, Deploy.
+5. Make a key for the dashboard ([4/8](#48-owner-dashboard), step 2) and save it: Settings > Variables and Secrets > Add, type **Secret**, name `ADMIN_KEY`.
+6. Settings > Trigger Events > Add > Cron Trigger: `*/10 * * * *`.
+7. Settings > Observability: Workers Logs stay off.
+
+How to see that it works: "Check that it works" in 2/8, 3/8 and 4/8 below. The login needs a mail service and a domain of your own: only if you want it, the steps are in [5/8](#58-email-code-login-switched-off).
+
+## 3. Check yourself first
+
+- **iPhone:** the full tour once, and the map. I had no iPhone, no Safari and no real graphics card.
+- **Your timetable:** open your file, choose your exercise times, look at one normal week. Then the day plan for a day of it.
+- **Your languages:** read a few pages. Two readers corrected my texts, but no native speaker has seen them.
+- **The dashboard:** `admin/dashboard.html?demo=1` shows it with invented numbers, before any deploy step.
+- **Login and all special cases:** `?test=1` at the end of the address, then choose in the panel.
+
+## 4. Decisions only you can make
+
+- **Photos from ETH in this public repo:** the English pictures of the iPhone tour contain some. Without them: `node scripts/render_tour.mjs en --no-photos`, then commit `site/img/tour`. The other languages have none.
+- **Name and contact:** the site only offers the form. The Swiss data protection act may ask for a name and an address ([3/8](#38-feedback)).
+- **Counting visits:** without asking first, because nothing in it points to a person. If you would rather ask, tell me.
+- **Before release:** test mode, `noindex` and `robots.txt` are still as they were. I didn't touch them.
+
+## 5. Texts I'm not sure about
+
+The names of the buttons on iPhone and Android, some rare allergens, the kinds of lessons and the word for "quiet": the table is in [8/8](#88-languages). The privacy page in the other languages is only a translation of the English one.
+
+## 6. Not finished, not tested
+
+- Nothing of the plan is left out. `dashboard_layout.png` never arrived, so the tiles of the dashboard follow your text.
+- Not tested anywhere: the real Worker with its database, secrets and cron trigger; real emails; Safari itself and real phones; a screen reader; a real week of the semester with menus and bookings (the data ends in the holidays).
+- Your real timetable was only read on the machine I worked on. No course, lecturer or number of it is in the repo, the tests or the pictures.
+
+Each task has its own part below, with details, limits and assumptions.
+
 
 ## 1/8: Tour and phone map
 
@@ -217,6 +265,58 @@ New: Settings, Day plan, "Your day" (or `#dayplan`). It uses the lessons you kep
 - How full it is right now only counts for somebody who gets there now; otherwise it is the forecast, and says so.
 - Which suggestion you picked is forgotten when you leave the page.
 
+## 8/8: Languages
+
+New: the site speaks English, German, French, Italian and simplified Chinese. The browser's language decides at first; Settings, Appearance and the ⋮ menu have a switch. Every text is in `site/i18n/`, about 1,370 per language, and 134 more for the privacy page. How to change a text: README, "Languages". **No deploy steps.**
+
+**Not translated, on purpose:** names of places, courses, people and dishes, what food trucks and closures say in their own words ("Quiet floors P1–P3"), test mode, your dashboard, the emails of the login.
+
+**Please check**
+- Read a few pages in your own language. I wrote the texts, and two more readers (also Claude) went through every one of them and corrected about 260. No native speaker has seen them yet.
+- The privacy page in the other languages: only a translation of the English one, no lawyer has seen it.
+- Which word stands for what: [LANGUAGES.md](LANGUAGES.md). Change a word there and tell me, and it changes everywhere.
+
+**Texts I'm not sure about**
+
+| Where | German | French | Italian | Chinese |
+|---|---|---|---|---|
+| Names of the buttons on an iPhone ("Add app to phone"). Only the German and the Chinese name of the first could be confirmed | Zum Home-Bildschirm, Mehr anzeigen | Sur l’écran d’accueil, Afficher plus | Aggiungi alla schermata Home, Mostra altro | 添加到主屏幕, 查看更多 |
+| The same in Chrome on Android; Google changes them often | Zum Startbildschirm hinzufügen | Ajouter à l’écran d’accueil | Aggiungi a schermata Home | 添加到主屏幕 |
+| Study places | Lernplätze | Places de travail | Posti studio | 自习地点 |
+| "Quiet" in Trends means "not full" | ruhig | calme | tranquillo | 不挤 |
+| Lecture hall | Hörsaal | Auditoire | Auditorio | 阶梯教室 |
+| Kinds of lessons (ETH's letters) | Repetitorium (R) | Répétitoire (R), Travail de diplôme (D) | Laboratorio (P), Colloquium (K), Lavoro di diploma (D) | 讲座课 (V), 讲座与习题 (G) |
+| Lernphase | Lernphase | Révisions | Fase di studio | 复习周 |
+| Rare allergens: please have somebody check them who needs them | Grünkern | Amidonnier, Engrain, Épeautre vert | Farro dicocco, Farro monococco, Spelta verde | 斯佩尔特小麦, 羽扇豆, 芥末 (also the word for wasabi) |
+| E-scooter | E-Trottinett | Trottinette électrique | Monopattino elettrico | 电动滑板车 |
+| Lunch and dinner in French: "midi" and "soir", because "dîner" means something else in Switzerland and in France | | Repas de midi, Repas du soir | | |
+| Names of mensas in a sentence, without an article | | Seulement à Polyterrasse | Solo a Polyterrasse | |
+| Only the masculine form fits the button | | Étudiants, Enseignant, Connecté | Studenti, Docente | |
+| Certainty of a forecast; counter of a mensa | Sicherheit 80%; am Buffet | | | |
+
+**Tested**
+- German and Chinese: every page, popup, filter, error message and empty state, settings, the form, timetable, day plan and the whole tour, at 320 px, 390 px and on a desktop, in light and dark. A test looks for English that is left and for words that don't fit; I looked at the pictures.
+- French and Italian: all pages, popups and settings on a phone and a desktop.
+- All: no key missing or too much, the same values in every text, the switch works and is remembered.
+- English: all texts of 1,574 states compared with before. Two things differ, both on purpose: the menu has the row "Language", and the allergens of a dish are in English ("Eggs" instead of "Ei").
+
+- All tests of the site pass. One check of test mode ("Day plan = short: not kept") failed once and passed in the four runs after it; I didn't find out why. It concerns only the test panel.
+
+**Loading speed**, the list of study places on a slow phone (4 Mbit/s, a processor four times slower, middle of 9 loads): before 2.03 s, now 2.15 s in English, 2.15 to 2.28 s in the other languages. The first words come after 0.73 s instead of 0.64 s; in the other languages after 1.1 to 1.2 s, because the page waits for its texts instead of showing English first. A visitor loads one language file, 18 to 20 KB.
+
+**Not tested:** Safari with another language than English (only the tour's engine is the same), a screen reader reading them out, real phones set to these languages.
+
+**Assumptions**
+- French says "tu", as you asked later. The privacy page too.
+- Somebody with a browser in traditional Chinese gets simplified Chinese, not English.
+- Times stay "14:00" and percent "80%" in all languages, as in Switzerland.
+- The allergens of a dish are now shown in the language of the site, in English too ("Eggs" instead of "Ei"). A name the site doesn't know stays as in the menu.
+- The tour's pictures for iPhones in the four new languages are made without the photos of ETH's servers: the safer choice until you have decided about them (1/8). With photos: `node scripts/render_tour.mjs de`, then `fr`, `it` and `zh`.
+- Changing the language loads the page again.
+- A reader wanted Italian "Andamento", I kept "Trend" on the small tile of the map: the longer word is cut off there.
+
+**Found on the way and fixed:** without the file of the buildings the day plan showed nonsense walking times ("146250000 min"); now it says that it doesn't know where the room is. Words left out of the mensa menus can also be separated with Chinese commas.
+
 # Open points
 
 What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, all merged). Finished parts are deleted here; they are in the pull requests.
@@ -256,7 +356,6 @@ What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, a
 - Study places in building BSS stay hidden: it has no coordinates, and it seems to be ETH's building in Basel.
 - The 14 hour columns in Trends, Classrooms, are 20 px wide on a phone. More would be a redesign.
 - What the sync service keeps under a code can't be deleted by the user, only by you when they write a message. Else it goes about 13 months after the last change. The login of 5/8 has a button for it, once it is switched on.
-- The map's frame rate: a smaller shadow map, fewer pixels on phones and at most 60 frames per second on 120 Hz phones would help, but the first two would be visible.
 - `trends.json` is built and health-checked, but no page reads it. The Trends page uses `forecast.json` only ([UNUSED.md](UNUSED.md)).
 - The README says the "out of date" notice comes after 40 minutes, the site uses 60. It also says the installer installs jq and goaccess, it doesn't.
 

@@ -5,6 +5,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - **On:** open the site with `?test=1`, e.g. https://polyuni.github.io/finder/?test=1. It stays on in that browser until **Exit test mode**.
 - **The panel:** the TEST button at the right edge opens it, the X minimizes it. The number on the button is how many fakes are on; "Active fakes" lists them, each with an X.
 - **Reset everything:** all fakes off, and what you changed while testing is forgotten.
+- **Languages:** pick one in Settings, as always; in test mode the choice is kept for test mode only. The panel stays English.
 - **Safe to use:** the app reads your real settings, but what you change in test mode (hearts, ratings, filters, settings) goes to separate `test:…` keys. Nothing is sent to the sync service or to everyone's ratings.
 
 ## What can be tested
@@ -253,7 +254,7 @@ The reminder "Test mode still included: remove before release" in the footer and
 
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
 2. Move `site/js/test/timetable-example.js` to `scripts/` and change its address in `scripts/test_timetable.mjs`, `scripts/test_timetable_browser.mjs` and `scripts/test_dayplan_browser.mjs`. Delete `site/js/test/`, `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
-3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
+3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `site/js/start.js`: `.then(() => globalThis.testStart …)` goes. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`. In `tourPictures` leave only `isIOS() && smallMap()`.
 5. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/js/service.js`: change `(globalThis.testMode?.login() ?? LOGIN)` to `LOGIN`, drop the comment behind it, and delete the lines with `testMode` in `scripts/test_login.mjs` (`theSwitch`). `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
 6. `site/seasons.js`: change `globalThis.testMode?.season() || seasonInAddress()` to `seasonInAddress()`, and drop the mentions of test mode in the comments. `scripts/test_logic.mjs`: delete the lines with `globalThis.testMode` under "Seasons".

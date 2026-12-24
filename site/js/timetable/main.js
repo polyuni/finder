@@ -1,6 +1,7 @@
 // The page of the timetable (#timetable, opened in Settings). app.js loads this only then. The parts: ics.js and rules.js read a file, slots.js
 // makes weekly slots out of it, data.js keeps them in this browser and is what other pages use, week.js works out what stands where, view.js is
 // what is seen, popup.js the popups, texts.js every text. Nothing here is sent anywhere, and no error may name something of the file.
+import { sentences } from "../i18n.js";
 import { nowDate } from "../../clock.js";
 import { keepFocus } from "../../focus.js";
 import * as data from "./data.js";
@@ -101,7 +102,7 @@ async function take(file) {
   const notes = ["skipped", "rules", "zones"].filter((name) => result[name]).map((name) => count(name, result[name])), asks = data.asks().filter((a) => !a.isHidden && (!a.isAsked || a.isNew));
   const texts = [plain(TEXT.read, { lessons: count("lessons", result.lessons) }), ...(result.isFirst || result.changes.length ? [] : [TEXT.newsNone]), ...notes];
   Object.assign(page, { said: { texts }, monday: "", day: "", turns: {}, isAsking: asks.length > 0 && (result.isFirst || asks.some((a) => a.isNew)) });
-  draw(page.isAsking ? "#ttasks" : data.news() ? "#ttnews" : "#ttweek"); say(texts.join(" ")); toTop();
+  draw(page.isAsking ? "#ttasks" : data.news() ? "#ttnews" : "#ttweek"); say(sentences(...texts)); toTop();
 }
 function refuse(why) {
   page.said = { bad: true, texts: [WHY[why] ?? WHY.read, ...(data.hasTimetable() ? [TEXT.kept] : [])] };

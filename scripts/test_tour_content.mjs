@@ -1,5 +1,6 @@
 // What the guided tour shows (site/js/tour/content.json) and its pictures for iPhones (site/img/tour/): is everything there that the
 // steps need? How it moves and what it leaves behind: scripts/test_tour.mjs, in a browser.   node scripts/test_tour_content.mjs
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { BUILDINGS, distance } from "../site/logic.js";

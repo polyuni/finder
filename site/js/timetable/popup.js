@@ -1,5 +1,6 @@
 // The popups of the timetable: a lesson (its room, its course, what can be changed), a course, a course made by hand, and the question before
 // everything is deleted. All in one <dialog> that looks like the site's other popups. Values from the file go through esc() or fill().
+import { joined } from "../i18n.js";
 import { esc, ic } from "../../logic.js";
 import { keepAbove } from "../../focus.js";
 import * as data from "./data.js";
@@ -56,7 +57,7 @@ function lessonHtml(slot, { whole, date }) {
   const room = whole ? "" : roomField(slot.room, isOther ? fill(TEXT.roomFile, { room: slot.fileRoom }) : TEXT.roomOwn);
   const hide = slot.isHidden ? `<button type="button" class="scrm ttok" data-act="ttunhide">${TEXT.show}</button>` : `<button type="button" class="scrm" data-act="tthide">${TEXT.hide}</button>`;
   return shell({
-    title: esc(nameOf(slot)), sub: [typeOf(slot), slotTime(slot)].filter(Boolean).join(", "), color, foot: hide + saveButton,
+    title: esc(nameOf(slot)), sub: joined(typeOf(slot), slotTime(slot)), color, foot: hide + saveButton,
     body: factsHtml(slot, date) + scopeHtml(whole) + room + datesHtml(slot, whole) + colors(color),
   });
 }

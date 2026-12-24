@@ -3,48 +3,17 @@
 //   <div class="said" data-said="stars | short | note | box" data-key="space:…"></div>
 // and paint() fills them in. They stay or become empty when there is nothing to say, the service is off, or the day is over.
 // A report never changes what the site itself says of a place: not its state, not the order, filters, suggestions or the map.
+import { oneOrMany, texts } from "../i18n.js";
 import { keepFocus } from "../../focus.js";
 import { kindsOf, known, learn as learnAll, myReport, myStars, ratingOf, refresh, reportsOf, sendReport, sendStars, zurichDay } from "./data.js";
 
-/* ---- Every text. {n}: how many, {avg}: the average ---- */
-const TEXT = {
-  rate: "Rate this place",
-  average: { one: "{avg} on average, 1 rating", other: "{avg} on average, {n} ratings" },
-  onCard: { one: "Rated {avg} of 5 by 1 person", other: "Rated {avg} of 5 by {n} people" },
-  unrated: "No ratings yet",
-  hint: "Tap a star. Nobody sees that it was you.",
-  mine: { one: "You gave it 1 star.", other: "You gave it {n} stars." },
-  remove: "Remove my rating",
-  sending: "Sending…",
-  thanks: "Thank you! Your rating counts.",
-  removed: "Your rating is removed.",
-  wrong: "Something wrong here today?",
-  report: "Report",
-  title: "Report a problem",
-  which: "What is wrong?",
-  rules: "It counts for today only. Others see it once 2 people report the same.",
-  send: "Send report",
-  first: "Thank you! Others see it once 2 people report the same.",
-  joined: "Thank you! Others see it for the rest of the day.",
-  undo: "Take it back",
-  undone: "Your report is taken back.",
-  source: "From people who use this site. Not official.",
-  close: "Close",
-  failed: "This couldn’t be sent, so it doesn’t count yet. Check your connection and try again.",
-  many: "That’s a lot for now, so it wasn’t sent. Please try again later.",
-};
+/* ---- Every text is in site/i18n/, section "said". {n}: how many, {avg}: the average ---- */
+const TEXT = texts("said");
 
 // For each kind: its icon, its name to choose, what others see in a popup and on a card, and what you see after you sent it.
 // Never for fewer than 2 people, so there is no text for one
-const KIND = {
-  closed: { icon: "clock", name: "Closed", many: "{n} people reported: closed today", short: "{n} reported: closed", mine: "You reported: closed today." },
-  full: { icon: "group", name: "Full", many: "{n} people reported: full today", short: "{n} reported: full", mine: "You reported: full today." },
-  wifi: { icon: "live", name: "No Wi-Fi", many: "{n} people reported: no Wi-Fi today", short: "{n} reported: no Wi-Fi", mine: "You reported: no Wi-Fi today." },
-  power: { icon: "sock", name: "No power", many: "{n} people reported: no power today", short: "{n} reported: no power", mine: "You reported: no power today." },
-  noise: { icon: "loud", name: "Too noisy", many: "{n} people reported: too noisy today", short: "{n} reported: too noisy", mine: "You reported: too noisy today." },
-  other: { icon: "alert", name: "Something else is broken", many: "{n} people reported: something else is broken today", short: "{n} reported: a problem", mine: "You reported: something else is broken today." },
-  locked: { icon: "lock", name: "Room was locked", many: "{n} people reported: locked today", short: "{n} reported: locked", mine: "You reported: locked today." },
-};
+const KIND = Object.fromEntries(Object.entries({ closed: "clock", full: "group", wifi: "live", power: "sock", noise: "loud", other: "alert", locked: "lock" })
+  .map(([kind, icon]) => [kind, { icon, ...texts(`said.${kind}`) }]));
 
 /* ---- What fills the spots ---- */
 // message: the answer to the last tap, { el: the spot it stands in, about: "stars" or "report", text, bad, day: gone with the day }
@@ -52,7 +21,7 @@ let ui = null, message = null;
 const say = (el, about, text, bad = false) => { message = { el, about, text, bad, day: zurichDay() }; };
 const said = (el) => (message?.el === el && message.day === zurichDay() ? message : null);
 const fill = (text, values) => ui.esc(text.replace(/\{(\w+)\}/g, (_, name) => values[name]));
-const count = (text, n, values = {}) => fill(n === 1 ? text.one : text.other, { n, ...values });
+const count = (text, n, values = {}) => fill(oneOrMany(text, n), { n, ...values });
 const button = (act, text) => `<button class="btn sm" type="button" data-act="${act}" data-k="${act === "sayundo" ? "sayreport" : act}">${text}</button>`; // data-k: for the focus
 const line = (text, bad = false) => `<p class="xs${bad ? " bad" : ""}" role="status">${text}</p>`;
 
