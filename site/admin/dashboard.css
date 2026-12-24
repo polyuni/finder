@@ -1,0 +1,152 @@
+/* The owner's page (dashboard.html). Colors only from css/tokens.css; .panel, .btn, .cnt and .psel come from style.css.
+   What the charts are drawn with: c1 the accent, c2 blue, c3 violet, c4 yellow. Three devices need three that can be told apart, also by
+   somebody who doesn't see red and green alike; next to each stands its name with its number */
+.db { width: min(1360px, 100% - 48px); min-height: 100vh; margin: 0 auto; border-radius: 0; padding: calc(32px + env(safe-area-inset-top)) 0 calc(56px + env(safe-area-inset-bottom)); }
+.db h1 { font-size: 34px; font-weight: 900; }
+.db h1:focus, .db h2:focus { outline: 0; }
+.dbhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 24px; }
+.dbhead > div:first-child { flex: 1 1 320px; min-width: 0; }
+.dbsub { margin-top: 6px; font-size: 14.5px; color: var(--text-muted); }
+.dbctl, .dbspans { display: flex; flex-wrap: wrap; gap: 8px; }
+.db .btn.sm[aria-pressed=true] { background: var(--selected); color: var(--on-selected); }
+.db .btn:disabled { opacity: .5; }
+.dbhint { font-size: 13.5px; font-weight: 600; color: var(--text-muted); }
+.dbwait { padding: 48px 0; font-weight: 700; color: var(--text-muted); text-align: center; }
+.dbdemo, .dbproblem { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 12px 16px; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; }
+.dbdemo { background: var(--warn-bg); color: var(--warn); }
+.dbdemo a { text-decoration: underline; }
+.dbdemo .i { margin-top: 2px; }
+.dbproblem { background: var(--danger-bg); color: var(--danger); }
+
+.dbkey { max-width: 460px; margin: 8vh auto 0; padding: 24px; }
+.dbkey > label:first-child { display: block; margin-bottom: 8px; font-weight: 800; }
+.dbkey input:not([type=checkbox]) { display: block; width: 100%; height: var(--control-h); padding: 0 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: 16px; }
+.dbkey .dbhint { margin-top: 10px; }
+.dbstay { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 10px 0; font-size: 15px; font-weight: 700; cursor: pointer; }
+.dbstay input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.dbkey .btn { width: 100%; }
+
+/* ---- The tiles ---- */
+.dbgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); transition: opacity .2s; }
+.dbgrid[aria-busy] { opacity: .5; }
+.db .tile { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px; }
+.tile.wide2 { grid-column: span 2; }
+.tile.wide3 { grid-column: span 3; }
+.tile h2 { margin-bottom: 8px; font-size: 14.5px; font-weight: 800; letter-spacing: 0; color: var(--text-muted); }
+.figure { font-size: 38px; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
+.delta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; font-size: 13px; }
+.delta > span { padding: 2px 9px; border-radius: var(--pill); background: var(--surface-2); color: var(--text); font-weight: 800; }
+.delta > .none { padding: 2px 0; background: none; color: var(--text-muted); font-weight: 600; }
+.delta > .up { background: var(--selected); color: var(--on-selected); }
+.delta > .bad { background: var(--danger-bg); color: var(--danger); }
+.delta small, .note, .empty { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 8px; }
+.note .i { width: 16px; height: 16px; color: var(--accent); }
+.note.bad, .note.bad .i { color: var(--danger); }
+.spark + .note { margin-top: auto; padding-top: 10px; }
+.empty { margin: 8px 0; }
+.avg { display: inline-flex; align-items: center; gap: 4px; }
+.db .avg .i { width: 15px; height: 15px; fill: var(--star); color: var(--star); }
+.avg b { color: var(--text); }
+
+/* ---- Charts ---- */
+.c1 { --c: var(--accent); }
+.c2 { --c: var(--link); }
+.c3 { --c: var(--here); }
+.c4 { --c: var(--star); }
+.spark { display: block; width: 100%; height: auto; margin-top: 14px; --c: var(--accent); }
+.db .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.db .area { fill: var(--c); fill-opacity: .1; }
+.spark .pt { fill: var(--c); }
+.spark .good { fill: var(--accent); }
+.spark .bad { fill: var(--danger); }
+.spark .none { fill: var(--track); }
+.keys { display: flex; gap: 18px; margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.keys span { display: inline-flex; align-items: center; gap: 8px; }
+.keys i, .tip i { width: 16px; height: 3px; border-radius: 2px; background: var(--c); }
+.lines { position: relative; min-height: 200px; touch-action: pan-y; }
+.lines svg { display: block; max-width: 100%; }
+.lines text { font-size: 12px; font-weight: 600; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+.lines .gridline { stroke: var(--border); stroke-width: 1; }
+.cross line { stroke: var(--text-muted); stroke-width: 1; }
+.cross circle { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+.tip { position: absolute; top: 4px; left: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); box-shadow: var(--sh); font-size: 13px; color: var(--text); white-space: nowrap; pointer-events: none; }
+.tip small { display: block; color: var(--text-muted); }
+.tip span { display: flex; align-items: center; gap: 7px; }
+.db details { margin-top: 10px; font-size: 14px; }
+.db summary { width: fit-content; padding: 11px 0; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+.scroll { max-height: 280px; overflow: auto; }
+.scroll table { width: 100%; max-width: 420px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.scroll :is(th, td) { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--border); text-align: right; }
+.scroll th { font-weight: 700; }
+.scroll th:first-child { text-align: left; }
+
+.ring { width: min(168px, 100%); margin: 6px auto 14px; }
+.ring circle { fill: none; stroke: var(--c); stroke-width: 11; }
+.ring .track { stroke: var(--track); }
+.ring text { text-anchor: middle; fill: var(--text); }
+.ring .big { font-size: 17px; font-weight: 900; }
+.ring .small { font-size: 8.5px; font-weight: 700; fill: var(--text-muted); }
+.legend li { display: flex; align-items: center; gap: 9px; padding: 4px 0; font-size: 14.5px; font-weight: 600; }
+.legend i { width: 11px; height: 11px; border-radius: 50%; background: var(--c); }
+.legend b { margin-left: auto; }
+
+.bars li { display: grid; grid-template-columns: minmax(0, 128px) 1fr minmax(44px, max-content); align-items: center; gap: 12px; padding: 5px 0; font-size: 14.5px; font-weight: 600; }
+.bars .nm { overflow-wrap: anywhere; line-height: 1.25; }
+.bars .track { height: 12px; border-radius: 0 4px 4px 0; background: none; }
+.bars .track i { display: block; min-width: 2px; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.tile:not(.wide2) .bars li { grid-template-columns: 1fr max-content; }
+.tile:not(.wide2) .bars .track { grid-column: 1 / -1; grid-row: 2; height: 8px; }
+.top { counter-reset: place; }
+.top li { display: grid; grid-template-columns: 22px 1fr max-content; gap: 0 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; font-weight: 700; line-height: 1.3; counter-increment: place; }
+.top li::before { content: counter(place); color: var(--text-muted); }
+.top li:last-child, .rows li:last-child { border: 0; }
+.top .nm, .rows b { overflow-wrap: anywhere; }
+.top small { grid-column: 2 / -1; font-size: 13px; color: var(--text-muted); }
+.rows li { display: grid; gap: 1px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; line-height: 1.35; }
+.rows small { font-size: 13px; color: var(--text-muted); }
+.rows code { font: 600 13.5px/1.45 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+/* ---- The messages ---- */
+.db .dbinbox { margin-top: var(--gap); padding: 20px; }
+.ihead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 10px; }
+.ihead h2 { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; }
+.ifilter { display: flex; flex-wrap: wrap; gap: 8px; }
+.db .psel { max-width: none; }
+.db .psel select { height: 40px; padding: 0 34px 0 14px; border: 0; border-radius: var(--radius-sm); background: var(--track); color: var(--text); font-size: 13px; font-weight: 800; appearance: none; }
+.msgs { margin-top: 12px; }
+.msgs table { width: 100%; border-collapse: collapse; }
+.msgs th { padding: 8px 14px 8px 0; font-size: 13px; font-weight: 800; color: var(--text-muted); text-align: left; }
+.msgs td { padding: 14px 14px 14px 0; border-top: 1px solid var(--border); vertical-align: top; font-size: 15px; }
+.msgs .mday { white-space: nowrap; font-weight: 700; }
+.msgs .text { width: 50%; }
+.msgs .text p { max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msgs .isnew .text p { font-weight: 700; }
+.msgs small, .nobody { font-size: 13px; color: var(--text-muted); }
+.msgs .mail { max-width: 220px; overflow-wrap: anywhere; font-size: 14px; }
+.msgs .mact { padding-right: 0; }
+.msgs .mact .btn { margin: 0 4px 6px 0; }
+.sure { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 800; }
+.db .btn.danger { background: var(--danger-bg); color: var(--danger); }
+.db .btn.answer { background: var(--link-bg); color: var(--link); }
+
+@media (max-width: 1100px) {
+  .dbgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile.wide3 { grid-column: span 2; }
+}
+/* A phone: two small tiles next to each other, everything else on its own; each message is a card */
+@media (max-width: 760px) {
+  .db { width: calc(100% - 28px); padding-top: calc(22px + env(safe-area-inset-top)); }
+  .db h1 { font-size: 30px; }
+  .dbgrid { gap: 12px; }
+  .tile:is(.wide2, .wide3), .tile:has(.ring, .top, .rows, .bars) { grid-column: 1 / -1; }
+  .db .tile { padding: 14px; }
+  .figure { font-size: 28px; }
+  .db .dbinbox { padding: 16px; }
+  .msgs :is(table, tbody, tr, td) { display: block; }
+  .msgs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .msgs tr { display: grid; grid-template-columns: 1fr max-content; gap: 8px 12px; padding: 14px 0; border-top: 1px solid var(--border); }
+  .msgs td { padding: 0; border: 0; }
+  .msgs :is(.text, .mail, .mact) { grid-column: 1 / -1; width: auto; max-width: none; }
+}

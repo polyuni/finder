@@ -730,7 +730,8 @@ assert.equal(wx(null, "Zentrum", { forced: "fog" }).sky, "fog");
 assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(forcedSky("?weather=hail"), null); assert.equal(forcedSky(""), null);
 { // the privacy page names everything the site keeps in the browser (test mode's "test:…" keys are temporary and not on it)
   const site = new URL("../site/", import.meta.url), textOf = (file) => readFileSync(new URL(file, site), "utf8");
-  const files = readdirSync(site, { recursive: true }).filter((f) => /\.(js|html)$/.test(f) && !/^(data|vendor|js\/test)\//.test(f));
+  // the owner's page (admin/dashboard*) keeps the owner's key, nothing of a visitor
+  const files = readdirSync(site, { recursive: true }).filter((f) => /\.(js|html)$/.test(f) && !/^((data|vendor|js\/test)\/|admin\/dashboard)/.test(f));
   const page = textOf("privacy.html"), named = new Set([...page.matchAll(/class="stored">(\w+)</g)].map((m) => m[1])), kept = new Map();
   for (const file of files) {
     const code = textOf(file), keep = (list) => { for (const [, key] of list) kept.set(key, file); };
