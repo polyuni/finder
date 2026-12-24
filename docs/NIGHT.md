@@ -319,27 +319,58 @@ New: the site speaks English, German, French, Italian and simplified Chinese. Th
 
 # Tour: walking speed, language, Reduce Motion
 
-Branch `tour-motion-language`, one pull request at the end. "Continue" means: read this list and go on with the next step.
+Branch `tour-motion-language`. "Continue" means: read this list and go on with the next step.
 
-**Done**
-- Part 1: on desktops he walks at 900 px per second in the two map steps (`walkSpeedMap` in `V`, `site/tour.js`). Compared with the old tour, step by step: only these walks changed.
-- Part 2: the language at the top right of the welcome card. After a change the page loads again and the card is there at once, also when the tour came by itself. The language is really kept, everything else of the tour isn't.
-- Part 3: `site/js/tour/motion.js` decides which tour runs, for the live tour and the one from pictures. The box on the welcome card (`site/js/tour/welcome.js`), the switch "All animations", how to turn it off for each kind of device, and the change without a reload. The timetable follows Animations when it was set by hand. The texts are in all five languages.
-- Part 4: the Reduce Motion tour. Its values are in `LESS`, right below `V` in `site/tour.js`. Compared movement by movement: the normal tour is the same as before, on phones, iPhones (pictures) and desktops, except the faster walks. The scripts run each step at once with `globalThis.tourAtOnce = true`.
+**1. Finished: everything.** Pull request: [74](https://github.com/polyuni/finder/pull/74), not merged.
+- He walks faster in the two map steps, on desktops only.
+- The language can be changed on the welcome card.
+- With Reduce Motion a real tour runs, not a slideshow. The welcome card says that it is on and how to turn it off.
+- Each part works in all five languages, on pictures (iPhone) and on the real pages.
+- All tests pass: 3,873 checks of the tour, and languages, test mode, timetable, tour pictures and logic. `main` had nothing new.
+- Open: nothing of the plan. Next step: you try it (4.), then merge.
 
-**Open**
-- New tests in scripts/test_tour.mjs
-- Part 5: the tour in each language, on pictures and live
-- Test mode, README, docs/TESTING.md, tests, pictures in docs/tour-motion, pull request
+**2. What changed, and where you can tune it**
+- `site/tour.js`, at the top. `walkSpeedMap: 900` in `V` is the new walking speed. All values of the Reduce Motion tour are in `LESS`, right below it. No old value has changed.
+- `site/js/tour/motion.js` decides which tour runs. `site/js/tour/welcome.js` has the language and the box.
+- I compared the normal tour with the old one, movement by movement (1,299 of them). It is the same on phones and iPhones. On desktops only the walks in the map steps are different.
+- The timetable now follows Animations, too, when it was set by hand.
+- Scripts run the steps at once with `globalThis.tourAtOnce = true`.
+- Pictures: [docs/tour-motion](tour-motion).
 
-**Next step:** the new tests.
+**3. Assumptions**
+- Where he walks faster, his steps get longer, not quicker (75 px instead of 58). So it still looks like walking.
+- After a change of the language the card is there at once, without coming in again.
+- Step 1 with Reduce Motion: the page fades out and in at the new place. A true crossfade would need a copy of the live page.
+- The high five with Reduce Motion: he comes in as big as the figure on the map, so nothing has to grow. Then he waits 0.7 s, so that you see the other one wave.
+- Step 4 with Reduce Motion: he hops on the right end of "Beef", so that he can get off it in one short hop.
+- The switch "All animations" also makes the map move as in the normal tour, only during the tour.
+- The box says "«Bewegung reduzieren» ist eingeschaltet" also on Android and Windows, where the setting has another name.
 
-**Assumptions**
-- Where he walks faster, his steps get longer instead of quicker (75 px instead of 58), so that it still looks like walking.
-- After a change of the language the card is there without its entrance: it was open already.
-- Step 1 (and each time the page would scroll more than 40 px): the page fades out and in at the new place. A real crossfade of the live page would need a copy of it.
-- The high five with Reduce Motion: he comes in as big as the figure on the map, so nothing has to grow. Afterwards he waits 0.7 s, so that the wave goodbye is seen.
-- With Reduce Motion he jumps on the right part of a dish type in step 4, so that he can get off it in one short hop.
+**Settings paths**
+- The help sites of Apple, Google and Microsoft are blocked on this machine. I could only read what a web search shows of them.
+- Seen there: iPhone, Mac, Android and Windows in English, Per-App Settings in English, Windows in German and Chinese, Mac in French and Chinese, and "Réduire les animations" on the iPhone.
+- Not checked, please look at a real device: the iPhone's path in German and Italian, and "Mouvement" in French; the Mac's path in German, and "Movimento" in Italian; Windows in French and Italian; Android in all languages but English.
+- Not checked: "Per-App Settings" in German («App-spezifische Einstellungen»), French («Réglages par app»), Italian («Impostazioni per app») and Chinese (“按 App 启用设置”). These names come from other websites or from memory.
+- In Chinese the newest iPhones say 无障碍, older ones 辅助功能. The text names both.
+
+**Other bugs I found and didn't fix**
+- Outside the tour, with Animations off on a desktop: a building opened in the map's list scrolls into view one second late (`whenOpen` in `site/app.js` takes the wrong element).
+- With Reduce Motion on and Animations switched on by hand, leaves, petals and seasonal snow still don't fall on the map (`lessMotion()` in `site/app.js`).
+- iPhone, step 1 of the normal tour: Next is only about 70% full when he is done. The guess counts the way before the page has scrolled.
+
+**4. Try this**
+- iPhone, Safari: the full tour with Reduce Motion off. It should be as before.
+- iPhone, Reduce Motion on: the box, "How to turn it off", do it, come back. Does the box change by itself? Then the tour with the switch on, and with it off.
+- iPhone, app on the home screen: change the language on the welcome card. Does the card come back? Are the pictures in the new language?
+- iPhone, airplane mode: change the language. The message must be over the card.
+- iPhone SE or another small one: open "How to turn it off" and scroll the card with a finger.
+- Computer: the quick tour. Is 900 right for the walk to the map and to the other figure?
+- Computer: Reduce Motion on (Windows: Animation effects off), then the full tour, mainly step 5.
+
+**5. Not tested**
+- A real iPhone, iPad, Android phone, Mac or Windows computer, and Safari itself. All tests ran in Chromium; `test_tour_webkit_browser.mjs` needs WebKit, which isn't on this machine.
+- A real screen reader, and the iPhone's own list of languages that opens from the select.
+- No native speaker has read the new texts.
 
 # Open points
 
