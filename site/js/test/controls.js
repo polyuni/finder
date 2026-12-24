@@ -103,6 +103,7 @@ export const CONTROLS = [
   { id: "closing", label: "Closing", options: [["", "Real"], ["50", "In 50 min"], ["10", "In 10 min"], ["closed", "Just closed"]], then: "data", hint: "Study places, mensas and food trucks. For the mensas set the clock to Weekday noon." },
   { id: "ratings", label: "Everyone’s ratings", options: [["", "Real"], ["none", "None"], ["some", "Every dish rated"]], then: "reload" },
   { id: "said", label: "Place ratings and reports", options: [["", "Real"], ["none", "None yet"], ["rated", "Every place rated"], ["one", "1 report (not shown yet)"], ["closed", "3 reported: closed"], ["full", "4 reported: full"], ["broken", "Reported: Wi-Fi, power, noise, other"], ["locked", "3 reported: room locked"], ["fails", "Sending fails"], ["many", "Limit reached"], ["off", "Service without it"]], then: "reload", hint: "Study places and classrooms, on their cards and in their popups. Only while they show today: set the clock to a weekday." },
+  { id: "feedback", label: "Messages (Feedback)", options: [["", "Real"], ["on", "Sending works"], ["slow", "Sending takes 5 s"], ["fails", "Sending fails"], ["many", "Too many today"], ["off", "Service without it"]], then: "reload", hint: "Settings, Feedback, or #feedback. Nothing is ever sent. Real: there if the real service has it." },
 
   { group: "3D map" },
   { id: "weather", label: "Weather", options: [["", "Real"], ["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Light rain"], ["heavy_rain", "Heavy rain"], ["snow", "Snow"], ["fog", "Possible fog"], ["stale", "Older than 30 minutes"], ["missing", "Missing"]], then: "data", hint: "On the map, for now only: not with another time picked." },
@@ -178,6 +179,7 @@ export const BUTTONS = [
     ["sort", "Sort by", (app) => press(app, "#study", '[data-act="sortmenu"]')],
     ["prefs", "Settings", (app) => app.ACT.prefs()],
     ["about", "About", (app) => app.ACT.about()],
+    ["message", "Write a message", (app) => app.ACT.feedback()],
     ["place", "Study place", (app) => app.go("#place-0")],
     ["room", "Classroom", (app) => app.go("#room-0")],
     ["bld", "Building", (app) => app.go("#bld-HG")],

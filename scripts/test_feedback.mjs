@@ -1,6 +1,6 @@
 // node scripts/test_feedback.mjs
-// The messages from the form under Settings: the route of the Worker (sync/worker.js) on the real tables (sync/schema.sql). Nothing goes
-// over the network. Without the SQLite of Node (before 22.5) the parts with the database are left out, and the last line says so.
+// The messages from the form under Settings: the route of the Worker (sync/worker.js) on the real tables (sync/schema.sql), then the site's
+// side (site/js/feedback/data.js) with this same Worker. Nothing goes over the network. Without the SQLite of Node (before 22.5) the parts with the database are left out, and the last line says so.
 import assert from "node:assert/strict";
 import { fakeD1, fakeKv, SCHEMA } from "./fake_cloudflare.mjs";
 
@@ -36,7 +36,7 @@ for (const from of ["https://evil.example", "null", null, "https://polyuni.githu
 for (const from of [SITE, "http://localhost:8765"]) { const o = await call("OPTIONS", "/feedback", undefined, { from }); assert.deepEqual([o.status, o.cors], [204, from]); }
 
 const db = await fakeD1();
-if (db) await withDatabase();
+if (db) { await withDatabase(); await siteSide(); }
 
 async function withDatabase() {
   /* ---- A database without the tables, with those of before the feedback only, or one that fails: off, and the rest as it was ---- */
@@ -144,6 +144,58 @@ async function withDatabase() {
   assert.equal(await texts({ most: 2 }), "fourth,third"); assert.equal(await texts({ most: 2, before: ids[1] }), "second,first"); assert.equal(await texts({ state: "' OR 1=1 --" }), "");
   assert.equal(await inbox.remove(db, ids[3]), 1); assert.equal(await inbox.remove(db, ids[3]), 0); assert.equal(await inbox.removeFrom(db, "kim@example.ch"), 2); assert.equal(await texts(), "fourth");
   assert.equal(await inbox.removeFrom(db, null), 0, "not all those without an address"); await send({ text: "Another message" }); assert.ok(last().id > ids[0], "a number is never used again");
+}
+
+/* ---- The site's side ---- */
+async function siteSide() {
+  const kept = new Map(), sent = []; let broken = null, full = false; // broken: what fetch does instead of asking the Worker; full: nothing can be stored
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { if (full) throw new Error("QuotaExceededError"); kept.set(k, String(v)); }, removeItem: (k) => kept.delete(k) };
+  globalThis.fetch = async (url, init = {}) => {
+    sent.push([`${init.method || "GET"} ${new URL(url).pathname}`, init.body && JSON.parse(init.body)]); if (broken) return broken();
+    return worker.fetch(new Request(url, { method: init.method, headers: { ...init.headers, Origin: SITE }, body: init.body }), env);
+  };
+  env = { FAVS: fakeKv(), DB: await fakeD1() }; worker = await freshWorker(); const rows = () => env.DB.rows("feedback");
+  const F = await import("../site/js/feedback/data.js"), { features, learnFeatures } = await import("../site/js/service.js");
+  const message = (more) => ({ kind: "feedback", text: TEXT, email: "", ...more }), long = () => ({ opened: performance.now() - 9000 });
+
+  // off until the service says so, and with an older one
+  for (const old of [undefined, {}, { ratings: {} }, { features: { places: true } }]) { learnFeatures(old); assert.ok(!features().feedback); }
+  learnFeatures((await call("GET", "/ratings")).json); assert.equal(features().feedback, true);
+
+  // the rules here and in the Worker are the same ones: what the form lets through arrives, letter for letter, and what it stops would have been refused
+  const texts = ["", "  ", "123456789", "1234567890", " 123456789 ", "a".repeat(2000), "a".repeat(2001), "🙂".repeat(9), "🙂".repeat(2000), "🙂".repeat(2001), "\u200b".repeat(20), "\u3164".repeat(20), "Line\r\nLine\rLine\u2028Line", "One\n\n\n \n\nTwo and more", "tab\tand\u00a0space\u0000\u202e", "half \ud83d an emoji",
+    "https://a.ch https://b.ch https://c.ch", "https://a.ch https://b.ch https://www.c.ch www.d.ch", "HTTP://A.CH,HTTP://B.CH,HTTP://C.CH,HTTP://D.CH", "<b>bold</b> & \"quotes\"", "👩‍💻 with a computer, ❤️"];
+  const emails = ["", " ", "kim", "kim@example.ch", " kim@example.ch\u200b", "kim@example", "kim@example.ch, lee@example.ch", "a b@example.ch", "kim@example.ch\nx@example.ch", "k.o'neil+x@student.example-uni.ch", `${"a".repeat(65)}@example.ch`, `kim@${"a".repeat(250)}.ch`];
+  for (const [text, email] of [...texts.map((x) => [x, ""]), ...emails.map((x) => [TEXT, x])]) {
+    env.DB.exec("DELETE FROM feedback"); worker = await freshWorker();
+    const { text: badText, email: badEmail } = F.mistakes({ text, email }), here = badText ? { empty: "text", short: "text", long: "text" }[badText] || badText : badEmail || "ok";
+    const there = says(await send({ text, email }))[1]; assert.equal(there === true ? "ok" : there, here, JSON.stringify([text.slice(0, 40), email.slice(0, 40)]));
+    const how = await F.sendMessage(message({ text, email }), long()); assert.equal(how, here, "and what it says about it");
+    if (here === "ok") { assert.equal(rows().length, 1); assert.equal(rows()[0].text, F.cleanText(text)); assert.equal(rows()[0].email, F.cleanText(email) || null); assert.equal(F.lengthOf(text), [...rows()[0].text].length); }
+  }
+  assert.deepEqual(F.mistakes({ text: "", email: "kim" }), { text: "empty", email: "email" }, "both are said at once");
+
+  // what goes over the network: only what somebody typed and chose, and for how long the form was open
+  sent.length = 0; await F.sendMessage(message(), long()); assert.equal(sent.length, 1); assert.equal(sent[0][0], "POST /feedback"); assert.deepEqual(Object.keys(sent[0][1]).sort(), ["kind", "open", "text"]);
+  await F.sendMessage(message({ email: "kim@example.ch", kind: "problem" }), { ...long(), where: { page: "map", device: "phone" } }); assert.deepEqual({ ...sent[1][1], open: 0 }, { kind: "problem", text: TEXT, email: "kim@example.ch", page: "map", device: "phone", open: 0 });
+  // somebody whose text was still there is faster than the service allows: the form waits instead of being refused
+  env.DB.exec("DELETE FROM feedback"); assert.equal(await F.sendMessage(message(), { opened: performance.now() - 2900 }), "ok"); assert.ok(sent.at(-1)[1].open >= 3000); assert.equal(rows().length, 1);
+  // the field that nobody sees
+  assert.equal(await F.sendMessage(message({ text: "Buy something here" }), { ...long(), trap: "x" }), "ok"); assert.equal(rows().length, 1);
+
+  // it can't be sent
+  const says2 = (status, body = "{}") => () => new Response(body, { status });
+  for (const [how, want] of [[() => { throw new TypeError("Failed to fetch"); }, "failed"], [says2(500, "<html>"), "failed"], [says2(200, "<html>"), "failed"], [says2(200), "failed"], [says2(403), "failed"], [says2(404), "failed"], [says2(503), "failed"], [says2(400), "failed"], [says2(400, '{"why":"<b>"}'), "failed"], [says2(400, '{"why":"fast"}'), "failed"],
+    [says2(400, '{"why":"links"}'), "links"], [says2(429), "today"], [says2(429, '{"why":"today"}'), "today"], [says2(429, '{"why":"often"}'), "often"]]) { broken = how; assert.equal(await F.sendMessage(message(), long()), want); }
+  broken = null;
+
+  // the message that isn't sent yet
+  const none = { kind: "feedback", text: "", email: "" }; assert.deepEqual(F.draft(), none);
+  F.keepDraft({ kind: "problem", text: " It is\nwhite ", email: "kim@" }); assert.deepEqual(F.draft(), { kind: "problem", text: " It is\nwhite ", email: "kim@" }); assert.deepEqual([...kept.keys()], ["feedback"]);
+  F.keepDraft({ kind: "problem", text: " \n", email: "" }); assert.deepEqual(F.draft(), none); assert.equal(kept.size, 0, "emptied: nothing is kept");
+  F.keepDraft(message()); F.dropDraft(); assert.equal(kept.size, 0);
+  full = true; F.keepDraft(message()); full = false; assert.equal(kept.size, 0, "nothing can be stored: no error");
+  for (const x of ["{", "null", "5", "[]", '"x"', '{"kind":"<b>","text":5,"email":{}}']) { kept.set("feedback", x); assert.deepEqual(F.draft(), none, x); }
 }
 
 console.log(db ? "feedback ok" : "feedback ok, but without the database: this Node has no node:sqlite");

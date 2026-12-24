@@ -88,6 +88,11 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Reports are over at midnight, also while the page stays open; nothing of them on another day | the date in Zurich | the same choices, with the clock at 23:59, then wait a minute; or Another day: Next weekday |
 | "This couldn't be sent", "That's a lot for now" | no connection, a limit | Place ratings and reports: Sending fails, Limit reached |
 | No stars and no Report button anywhere | an older sync service, or one without the database | Place ratings and reports: Service without it |
+| Settings, Feedback; the link in About; the link `#feedback`; "Messages" and "Contact" on the privacy page | the sync service with its table for messages | Messages (Feedback): Sending works |
+| "Thank you!" after a message | it has arrived | Messages (Feedback): Sending works |
+| "Sending…", also when the form is closed and opened again meanwhile | a slow connection | Messages (Feedback): Sending takes 5 s |
+| "Your message couldn't be sent", "There were too many messages today": the text stays, also after a reload | no connection, 200 messages from everybody on a day | Messages (Feedback): Sending fails, Too many today |
+| Nothing about messages anywhere; `#feedback` says that they can't be sent right now | an older sync service, one without the table, or one that can't be reached | Messages (Feedback): Service without it, or Sync: Service can't be reached |
 | Weather box on the map: clear, cloudy, rain, heavy rain, snow, possible fog, dry | `weather.json`, now and today only | 3D map, Weather |
 | Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |
 | No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |
