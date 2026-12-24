@@ -303,6 +303,19 @@ async function sizes(name, list, iphone) {
   await good(v, 7, 7, 7);
   await v.end();
 }
+// The welcome card has to be seen while it goes: looks at it in every frame, "seen" is how clear it was once it had moved
+const watchCard = (v) =>
+  v.page.evaluate(() => {
+    const card = document.querySelector("#tour .t-modal");
+    window.seen = 0;
+    const look = () => {
+      if (!card.isConnected) return;
+      const c = getComputedStyle(card);
+      if (c.transform !== "none") window.seen = Math.max(window.seen, +c.opacity);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
 // With all the motion: the quick tour as it is, on the phone with the real map, where the two meet
 async function motion(size, iphone) {
   const name = iphone ? "iphone, motion" : size === PHONE ? "phone, motion" : "desktop, motion",
@@ -310,12 +323,14 @@ async function motion(size, iphone) {
     v = await visitor(name, { size, still: false, map, iphone });
   await v.open();
   await v.start();
+  await watchCard(v);
   await v.press("quick");
   let met = false;
   for (const [i, n] of [1, 4, 5].entries()) {
     v.where = `${name}, quick ${n}`;
     await v.page.waitForTimeout(100);
     v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
+    if (!i) v.check((await v.page.evaluate(() => window.seen)) > 0.3, "the welcome card vanishes instead of moving away");
     if (n === 5 && map)
       met = await v.page.waitForSelector("#tour .t-mate.busy ~ .t-fx .t-spark", { state: "attached", timeout: 40000 }).then(
         () => true,
