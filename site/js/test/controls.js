@@ -5,6 +5,7 @@
 import { fake, now, iso, raw, appSet, appGet, appGone, appReal } from "./state.js";
 import { SAMPLE_CODE } from "./network.js";
 import { FRIEND } from "./buddy.js";
+import { loginState } from "./login.js";
 import { examSessions } from "./data.js";
 import { effects, leaveOut, seasonEffects } from "./map.js";
 
@@ -119,6 +120,7 @@ export const CONTROLS = [
   { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"], ["saver", "Data saver"], ["slow", "Very slow (2G)"]], then: connection },
   { id: "saved", label: "Saved (♥)", options: [["", "Real"], ["none", "Nothing saved"], ["some", "Some places and dishes"]], then: saved },
   { id: "sync", label: "Sync", options: [["", "Real"], ["off", "Not connected"], ["on", "Connected, with changes"], ["down", "Service can’t be reached"]], then: syncState },
+  { id: "login", label: "Email login", options: [["", "Real"], ["on", "On"], ["sent", "Code sent"], ["wrong", "Code wrong"], ["tries", "Too many wrong codes"], ["expired", "Code too old"], ["limit", "No more codes today"], ["in", "Logged in"], ["other", "Logged in, another sync code"], ["ended", "Logged out elsewhere"], ["down", "Can’t be reached"]], then: loginState, hint: "Real: switched off for now. Settings, Sync. No email is sent; every code works but 000000." },
   { id: "buddy", label: "Study buddy", options: [["", "Real"], ["on", "On"], ["friend", "On, a friend is at a library"], ["paused", "On, the friend has paused"]], then: studyBuddy, hint: "Real: switched off for now. Settings, Study buddy; links made here only work here." },
   { id: "exam", label: "Exam mode", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: examMode, hint: "Real: as chosen in Settings. Automatic needs a day in an exam session, see Clock." },
   { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },

@@ -1,0 +1,29 @@
+/* "Log in with your email" in Settings, Sync (js/login/main.js loads this together with itself, only while the login is switched on) */
+#login :is(p, b) { overflow-wrap: anywhere; }
+#login .fnote { margin: 4px 0 0; }
+.pset .lgform { align-items: flex-end; }
+.lgfield { flex: 1; min-width: 0; }
+.lgfield label { display: block; margin: 0 2px 6px; font-size: 14px; font-weight: 700; color: var(--text); }
+.pset .lgform .pks { border: 1px solid var(--text-muted); }
+.pset .lgform .pks:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); }
+.pset .lgform .pks:has([aria-invalid=true]) { border-color: var(--danger); outline-color: var(--danger); }
+.pset .lgform :is(.btn, .pks) { height: 48px; min-height: 0; border-radius: 12px; }
+#lgCode { font-weight: 800; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+#lgCode::placeholder { font-weight: 600; }
+.lgbad { margin: 8px 0 0; font-size: 14px; }
+.lgbad:empty { display: none; }
+#login .lgsmall { margin-top: 8px; font-size: 13px; }
+.lgsmall a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+#login [aria-disabled=true] { opacity: 1; color: var(--text-muted) !important; background: var(--surface-2) !important; cursor: default; }
+#lgIn { border-radius: 17px; } /* the outline follows the card */
+#login :is(#lgIn, #lgAsk):focus { outline: 0; }
+#login :is(#lgIn, #lgAsk):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lgask { padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); color: var(--text); }
+.lgask b { font-size: 15px; font-weight: 800; }
+.lgsync { white-space: nowrap; font-weight: 700; }
+.lgask p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--text); }
+#syncsec .pbtns:empty { display: none; }
+#login .pbtns .btn { height: auto; margin: 0; padding-block: 10px; white-space: normal; text-align: center; }
+@media (max-width: 760px) {
+  .pset .lgform { align-items: stretch; }
+}

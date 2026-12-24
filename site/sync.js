@@ -46,7 +46,8 @@ async function call(method, code, body) {
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error(`sync ${method}: ${res.status}`);
+  // 410: whoever has the account of this code deleted or changed it (js/login/), so nobody can use it any more
+  if (!res.ok) throw Object.assign(new Error(`sync ${method}: ${res.status}`), res.status === 410 && { code: "gone" });
   return res.json();
 }
 
@@ -72,7 +73,9 @@ let running = Promise.resolve(false), initial = false; // initial: the first rou
 function sync(force = false) { // force: upload even with nothing queued (a new code must exist online at once)
   running = running.catch(() => false).then(async () => {
     if (!syncOn()) return false;
-    const code = syncCode(), remote = await call("GET", code);
+    const code = syncCode(), left = () => syncCode() !== code; // left: another code or none since then, so this answer is no longer wanted
+    const remote = await call("GET", code).catch((e) => { if (e.code === "gone" && !left()) disconnect(); throw e; });
+    if (left()) return false;
     // The online copy is gone (expired after ~13 months without a change, or lost): this device still has
     // its favourites, so upload them again instead of taking the empty list.
     if (!remote.updated && read("favsRev", null) && read("favs", []).length && !read("favsOps", []).length)
@@ -89,6 +92,7 @@ function sync(force = false) { // force: upload even with nothing queued (a new 
     if (ops.length || dops.length || force) {
       list = [...apply(new Set(list), ops)]; rev = newRev();
       await call("PUT", code, likesOn ? { favs: list, updated: rev, likes } : { favs: list, updated: rev });
+      if (left()) return false;
       // drop only the changes that were sent (a tap during the upload stays queued for the next round)
       write("favsOps", read("favsOps", []).slice(ops.length));
       if (likesOn) write("dishOps", read("dishOps", []).slice(dops.length));
@@ -146,9 +150,8 @@ export function changed(key, on) {
   return sync();
 }
 
-// Start syncing with a new code: this device's favourites become the shared list.
-export async function create() {
-  const code = newCode();
+// Start syncing with a new code (or one that has nothing saved): this device's favourites become the shared list.
+export async function create(code = newCode()) {
   write("syncCode", code); write("favsRev", null); write("likesSeeded", false); write("dishOps", []);
   write("favsOps", read("favs", []).map((k) => [k, true]));
   initial = true;
@@ -161,7 +164,7 @@ export async function create() {
 // A code nobody has saved (a typo, or one unused for over a year) is refused with error.code "unknown",
 // instead of quietly starting a new, empty list that the other device never sees.
 export async function connect(code) {
-  const remote = await call("GET", code); // throws on a network error: stay unsynced
+  const remote = await call("GET", code).catch((e) => { if (e.code === "gone") return {}; throw e; }); // throws on a network error: stay unsynced
   if (!remote.updated) throw Object.assign(new Error("no favourites saved under this code"), { code: "unknown" });
   write("syncCode", code); write("favsRev", null); write("likesSeeded", false); write("dishOps", []);
   write("favsOps", read("favs", []).map((k) => [k, true]));
@@ -189,6 +192,7 @@ export function restore(favs, when) {
   return sync();
 }
 
+export const KEYS = ["syncCode", "syncedAt", "favsRev", "favsOps", "syncLog", "dishOps", "likesSeeded"]; // all this device keeps of it
 export function disconnect() {
-  for (const k of ["syncCode", "syncedAt", "favsRev", "favsOps", "syncLog", "dishOps", "likesSeeded"]) localStorage.removeItem(k);
+  for (const k of KEYS) localStorage.removeItem(k);
 }

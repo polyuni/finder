@@ -24,7 +24,7 @@ const says = ({ status, json }) => [status, json.why ?? json.sent ?? json.error]
 
 /* ---- Without the database: off, a clean answer, and everything older goes on ---- */
 {
-  const r = await call("GET", "/ratings"); assert.deepEqual([r.status, r.json], [200, { ratings: {}, features: { places: false, feedback: false, hits: false } }]);
+  const r = await call("GET", "/ratings"); assert.deepEqual([r.status, r.json], [200, { ratings: {}, features: { places: false, feedback: false, hits: false, login: false } }]);
   const s = await send(); assert.deepEqual([s.status, s.json, s.cors], [503, { error: "not available" }, SITE]);
 }
 
@@ -43,12 +43,12 @@ async function withDatabase() {
   const before = SCHEMA.slice(0, SCHEMA.indexOf("/* The messages from the form")); assert.ok(before.includes("place_report_totals") && !/TABLE IF NOT EXISTS feedback/.test(before));
   for (const [broken, places] of [[await fakeD1(""), false], [await fakeD1(before), true], [Object.assign(await fakeD1(), { broken: true }), false]]) {
     env.DB = broken; worker = await freshWorker();
-    const r = await call("GET", "/ratings"); assert.equal(r.status, 200); assert.deepEqual(r.json.features, { places, feedback: false, hits: false }); assert.equal(!!r.json.places, places);
+    const r = await call("GET", "/ratings"); assert.equal(r.status, 200); assert.deepEqual(r.json.features, { places, feedback: false, hits: false, login: false }); assert.equal(!!r.json.places, places);
     assert.deepEqual(says(await send()), [503, "not available"]);
   }
 
   env.DB = db; worker = await freshWorker();
-  assert.deepEqual((await call("GET", "/ratings")).json.features, { places: true, feedback: true, hits: true });
+  assert.deepEqual((await call("GET", "/ratings")).json.features, { places: true, feedback: true, hits: true, login: false });
   const rows = () => db.rows("feedback"), last = () => rows().at(-1), clear = () => db.exec("DELETE FROM feedback");
 
   /* ---- What is kept, and what never is ---- */
@@ -131,7 +131,7 @@ async function withDatabase() {
   at += DAY; worker = await freshWorker(); await call("GET", "/ratings"); const quiet = db.written; await call("GET", "/ratings"); assert.equal(db.written, quiet, "once a day is enough");
   // nothing can be written any more (a limit of D1): then the form is off
   await send({ text: "Still there" }); at += DAY; db.full = true;
-  assert.deepEqual((await call("GET", "/ratings")).json.features, { places: true, feedback: false, hits: true }); assert.deepEqual(says(await send()), [503, "not available"]);
+  assert.deepEqual((await call("GET", "/ratings")).json.features, { places: true, feedback: false, hits: true, login: false }); assert.deepEqual(says(await send()), [503, "not available"]);
   db.full = false; assert.equal((await call("GET", "/ratings")).json.features.feedback, true); assert.equal(last().text, "Still there");
 
   /* ---- For the owner's page: read, mark, delete ---- */

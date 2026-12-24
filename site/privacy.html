@@ -24,7 +24,8 @@ setLook();
 <!-- Check every sentence against the code when something changes. The names under "Names in the browser's storage" are what
      "Delete everything on this device" deletes; scripts/test_logic.mjs fails when the site keeps one that isn't there.
      data-buddy: shown only once the study buddy is switched on (site/buddy.js); data-feedback: only while the service takes
-     messages, data-nofeedback: only while it doesn't; data-hits and data-nohits: the same for counting visits (privacy.js) -->
+     messages, data-nofeedback: only while it doesn't; data-hits and data-nohits: the same for counting visits; data-login and
+     data-nologin: for the login by email, which is switched off (LOGIN in site/js/service.js) (privacy.js) -->
 <main class="prv">
   <a class="btn sm" href="./#home">Back to Room Finder</a>
   <h1>Privacy</h1>
@@ -33,7 +34,8 @@ setLook();
   <section class="panel">
     <h2>In short</h2>
     <ul class="prvdots">
-      <li>No account, no ads, no cookies.</li>
+      <li data-nologin>No account, no ads, no cookies.</li>
+      <li data-login hidden>You don’t need an account. No ads, no cookies.</li>
       <li data-nohits>Right now your visits aren’t counted. No analytics company is used.</li>
       <li data-hits hidden>Visits are counted: how often each page is opened per day, and what goes wrong. Only totals, nobody can be recognized in them, and no analytics company gets them. <a href="#visits">You can switch it off</a>.</li>
       <li>Your settings, favorites and searches are kept on your device.</li>
@@ -41,6 +43,7 @@ setLook();
       <li>A server keeps only what you sync with a code, the stars you give to dishes and study places, and what you report about a place, until the end of the day.</li>
       <li data-feedback hidden>A message you write in Settings is kept for 12 months at most. Only the person who runs this site can read it.</li>
       <li data-buddy hidden>If you make a study buddy link, it also keeps the name you type and the library you are at.</li>
+      <li data-login hidden>If you log in with your email, your address is used to send you the code. The server doesn’t keep it, only a hash of it.</li>
       <li>As on every website, the servers it uses see your IP address.</li>
     </ul>
   </section>
@@ -58,6 +61,7 @@ setLook();
       <li><b>A random number</b> Made when you first rate or report something, so that each device counts once.</li>
       <li data-hits hidden><b>Counting visits</b> The day of your last visit, so that you count as one visitor on a day. And whether you switched the counting off.</li>
       <li><b>Sync</b> Only with a sync code: the code, your last 20 changes, and those still waiting to be sent. “Stop syncing on this device” in Settings deletes this part.</li>
+      <li data-login hidden><b>Login</b> Only if you log in with your email: a secret number for this login and your account’s sync code, until you log out. While a code is on its way also your email address. It is deleted when you are logged in, after 10 minutes, or on your next visit.</li>
       <li data-buddy hidden><b>Study buddy</b> Your own link with its secret part, your name in it, and the links and names of the friends you added.</li>
       <li><b>Offline copy</b> The pages, pictures and numbers of this site that you opened, so that it also works without a connection. Newer ones replace them.</li>
       <li><b>Photos</b> Photos of study places, dishes and food trucks that you saw, and a few loaded ahead, so that they are there at once and aren’t sent again: at most 210. Those from the month before last are deleted.</li>
@@ -73,6 +77,7 @@ setLook();
       <p><b>A message that isn’t sent yet</b> <code class="stored">feedback</code></p>
       <p><b>Counting visits</b> <code class="stored">countedOn</code> <code class="stored">countOff</code></p>
       <p><b>Sync</b> <code class="stored">syncCode</code> <code class="stored">syncedAt</code> <code class="stored">syncLog</code> <code class="stored">favsRev</code> <code class="stored">favsOps</code> <code class="stored">dishOps</code> <code class="stored">likesSeeded</code></p>
+      <p data-login hidden><b>Login</b> <code class="stored">login</code> <code class="stored">loginAsk</code></p>
       <p data-buddy hidden><b>Study buddy</b> <code class="stored">buddyMe</code> <code class="stored">buddies</code></p>
       <p><b>Wi-Fi test page</b> <code class="stored">wifiTestSamples</code></p>
       <p><b>From older versions of the site, not used any more</b> <code class="stored">compare</code> <code class="stored">digest</code> <code class="stored">emptiest</code> <code class="stored">favFirst</code> <code class="stored">filters</code> <code class="stored">geoAsked</code> <code class="stored">hidden</code> <code class="stored">home</code> <code class="stored">locate</code> <code class="stored">mLoose</code> <code class="stored">mProfile</code> <code class="stored">mProfiles</code> <code class="stored">mview</code> <code class="stored">rProfile</code> <code class="stored">sProfile</code> <code class="stored">truckOpen</code> <code class="stored">startTab</code> <code class="stored">syncHint</code> <code class="stored">tab</code> <code class="stored">timetable</code> <code class="stored">trKind</code> <code class="stored">trPeriod</code> <code class="stored">weekSeen</code></p>
@@ -84,6 +89,7 @@ setLook();
     <ul class="prvdots">
       <li>Write down your sync code if you want your favorites back. Other devices with the code keep theirs.</li>
       <li>Remove your ratings first if they should also go from everyone’s average. Afterwards the site can’t tell which ones were yours.</li>
+      <li data-login hidden>Log out first (Settings, Sync), or delete your account there. Otherwise the server keeps this login for up to 12 months.</li>
       <li data-buddy hidden>Erase your study buddy link first (Settings, Study buddy). Afterwards you can’t.</li>
       <li>Close the site in other tabs.</li>
     </ul>
@@ -99,8 +105,18 @@ setLook();
       <dt>What</dt><dd>Under your code: your saved places and food trucks, your hearts and stars for dishes, and up to 30 earlier versions of your saved places and food trucks.</dd>
       <dt>Who sees it</dt><dd>Anyone who knows the code can see and change it. So share it only with your own devices.</dd>
       <dt>How long</dt><dd>About 13 months after the last change.</dd>
-      <dt>Delete</dt><dd>There is no button for it yet: “Stop syncing” only makes this device forget the code.<span data-feedback hidden> To have it deleted earlier, <a href="./#feedback">write a message</a> with your code in it.</span></dd>
+      <dt>Delete</dt><dd>There is no button for it yet: “Stop syncing” only makes this device forget the code.<span data-login hidden> If you log in with your email there is one: “Delete my account”.</span><span data-feedback hidden> To have it deleted earlier, <a href="./#feedback">write a message</a> with your code in it.</span></dd>
     </dl>
+    <div data-login hidden>
+      <h3>Login with your email</h3>
+      <dl>
+        <dt>What</dt><dd>Not your email address, but a hash of it, made with a secret key: the address can’t be read from it. With it your sync code, the day the account was made and the day it was last used. For each device where you are logged in a hash of its secret number. While a code is on its way a hash of the code, when it was sent, and how many were sent and typed. Also how many codes were sent per day.</dd>
+        <dt>Your address</dt><dd>Your browser sends it when you ask for a code and when you type the code. It isn’t kept or logged. A mail service delivers the code and so sees your address; it may keep for some time what it has sent.<!-- WHEN THE LOGIN IS SWITCHED ON: name the mail service here, with a link to its privacy policy --></dd>
+        <dt>Who sees it</dt><dd>Only the person who runs this site can look at the hashes and sync codes.</dd>
+        <dt>How long</dt><dd>The account until you delete it, or about 13 months after you last used it. A login until you log out, at most 12 months. What belongs to a code until the next day. What is older is deleted by the next visit of anybody.</dd>
+        <dt>Delete</dt><dd>Settings, Sync, “Delete my account”. You choose whether what is saved under your sync code is deleted too. The code itself then stays blocked for 13 months, without anything in it, so that no other device puts its copy back.</dd>
+      </dl>
+    </div>
     <h3>Stars for dishes</h3>
     <dl>
       <dt>What</dt><dd>The dish, your stars and the random number of your device. Also how many ratings came in per day.</dd>
@@ -141,7 +157,7 @@ setLook();
         <dt>Switch it off</dt><dd>In <a href="./#home">the site</a>: Settings, About, “Count my visits”. If your browser asks sites not to track you (“Do Not Track” or “Global Privacy Control”), it is off by itself. What was counted before can’t be taken out, because nothing says what was yours.</dd>
       </dl>
     </div>
-    <p>Against abuse the service counts how many ratings and reports of places<span data-feedback hidden>, and how many messages,</span><span data-hits hidden> and how many counted visits</span> come from one IP address in 10 minutes. This is only in its memory and never written down.<span data-feedback hidden> The form also says for how long it was open. That isn’t kept.</span></p>
+    <p>Against abuse the service counts how many ratings and reports of places<span data-feedback hidden>, and how many messages,</span><span data-hits hidden> and how many counted visits</span><span data-login hidden>, and how many login codes are asked for and typed,</span> come from one IP address in 10 minutes. This is only in its memory and never written down.<span data-feedback hidden> The form also says for how long it was open. That isn’t kept.</span></p>
     <div data-buddy hidden>
       <h3>Study buddy</h3>
       <dl>
@@ -163,7 +179,7 @@ setLook();
     <p>Each of them sees your IP address, which browser you use, and usually that the request comes from this site. What they keep of it is up to them.</p>
     <dl class="prvhosts">
       <dt>GitHub</dt><dd>The site itself with its map, menus and numbers, on every visit and every minute while it is open. GitHub says that it logs and stores the IP address of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">About GitHub Pages</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s privacy statement</a></dd>
-      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-feedback hidden>, and the messages you write</span><span data-hits hidden>, and once per visit what is counted</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
+      <dt>Cloudflare</dt><dd>The sync service: everyone’s average ratings and today’s reports, on every visit, also of this page, every 10 minutes while the site is open and when you open a place, and what you sync, rate or report<span data-login hidden>, your login</span><span data-feedback hidden>, and the messages you write</span><span data-hits hidden>, and once per visit what is counted</span>. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s privacy policy</a></dd>
       <dt>ETH Zurich</dt><dd>Photos of study places and dishes <span>ethz.ch, idapps.ethz.ch</span></dd>
       <dt>FOOD2050</dt><dd>Photos of dishes at UZH’s mensas, in a small size <span>app.food2050.ch</span></dd>
       <dt>Google</dt><dd>The same photos in full size, only if the small ones don’t load <span>storage.googleapis.com</span></dd>

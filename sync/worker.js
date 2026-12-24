@@ -14,7 +14,7 @@
 // Community ratings of mensa dishes (one star rating per device and dish, no account):
 //   GET  /ratings  → {"ratings": {dishKey: [average, count]}}
 //   POST /ratings  ← {"device": "<random id>", "key": dishKey, "r": 0–5}  → {"rating": [average, count]} (0 removes it)
-// The answer of GET /ratings also says what else this Worker can do, {"features": {"places": true, "feedback": true, "hits": true}}, and
+// The answer of GET /ratings also says what else this Worker can do, {"features": {"places": true, "feedback": true, "hits": true, "login": false}}, and
 // carries what GET /places says. An older Worker has no "features": the site then hides all of that.
 //
 // Ratings and reports of places (needs the database). A place is "space:<title>" or "room:<title>", as in the favourites:
@@ -39,6 +39,16 @@
 //   GET  /admin/summary?days=30                     → everything the page shows but the messages
 //   GET  /admin/feedback?state=new&kind=&before=12  → {"messages": [...], "more": false}   (the newest first, 50 at once)
 //   POST /admin/feedback  ← {"do": "done" | "new" | "delete", "id": 12} or {"do": "deleteFrom", "email": "…"}  → {"changed": 1}
+//
+// Login by email (switched off: it needs the secret LOGIN_SECRET and a sending service). It leads a device to the sync code of its account:
+//   POST   /login/start    ← {"email"}  → {"sent": true, "ask": "<32 hex>", "again": 60, "works": 600}   (the same whether there is an account or not)
+//   POST   /login/check    ← {"email", "code": "123456", "ask", "sync"?: "<the code this device has>"}  → {"token": "<64 hex>", "sync": "<the account's code>", "isNew"}
+//   With "Authorization: Bearer <token>":
+//   GET    /login/me       → {"sync"}
+//   POST   /login/out      ← {} or {"everywhere": true}: every session ends, and the account gets a new sync code  → {"out": true}
+//   DELETE /login/account  ← {"synced": true | false}: whether what is saved under the sync code goes too  → {"deleted": true}
+//   What is wrong is in "why": 400 "email", "code"; 401 "wrong" (with "left"), "session"; 410 "expired"; 429 "tries", "wait", "mailbox",
+//   "often", "today"; 502 "send". A sync code that was deleted or replaced this way answers 410 at /favs.
 //
 // Study buddy: "I'm at this library", for whoever has the link (README "Study buddy"; the site has it switched off):
 //   POST   /buddy/new            ← {"name": "Kim"}  → {"write": "<32 hex>", "view": "<32 hex>"}
@@ -224,7 +234,7 @@ function tooOften(who, most) {
 const address = (req) => req.headers.get("CF-Connecting-IP") || "";
 
 // For everybody together per day, so that the free limits of D1 (100,000 rows written a day) hold
-const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200, hits: 60_000 };
+const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200, hits: 60_000, "login-code": 90 }; // login-code: mails sent, set it below the free limit of the sending service
 const dayIsFull = async (db, what) => ((await db.prepare("SELECT n FROM day_counts WHERE day = ? AND what = ?").bind(zurichDay(), what).first("n")) ?? 0) >= DAY_MOST[what];
 const countOne = (db, what, n = 1) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?, ?, ?) ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n").bind(zurichDay(), what, n);
 
@@ -500,7 +510,7 @@ const keepCheck = (db, { state, age }) => {
     .bind(zurichDay(), is("good"), is("slow"), is("failed"), Number(known), age ?? 0, Number(known && age > OLD), Date.now(), state, age).run();
 };
 // What is too old also goes on a day without any visit
-const cleanAll = (db) => Promise.all([dropOldReports, dropOldMessages, dropOldHits].map((drop) => drop(db).catch(() => { /* no table, or a limit of D1: next time */ })));
+const cleanAll = (db) => Promise.all([dropOldReports, dropOldMessages, dropOldHits, dropOldLogins].map((drop) => drop(db).catch(() => { /* no table, or a limit of D1: next time */ })));
 
 /* ---- The owner's page (site/admin/dashboard.html) ----
    The key is the secret ADMIN_KEY of this Worker, at least KEY_LEAST characters. It comes only in a header, never in the address, and only
@@ -580,22 +590,233 @@ async function admin(req, env, url, json) {
   return json(503, { error: "not available", why: "db" });
 }
 
+/* ---- Login by email (switched off) ----
+   Type an email address, get a code of 6 digits, type it: logged in, no password. An account only leads a device to its sync code; the
+   favourites themselves stay under that code, and the code goes on working without any login.
+   It is on only with the secret LOGIN_SECRET (at least SECRET_LEAST characters; never change it: every account hangs on it), a sending
+   service (SENDERS, chosen with the variable LOGIN_SENDER) and the tables. See README, "Email login".
+   What is kept: no email address. An account is an HMAC of it with LOGIN_SECRET, so whoever reads the tables can't try out addresses.
+   Of a code there is only an HMAC together with the address and with "ask", a random number that only the browser that asked for the code
+   has: nobody else can type codes for it, or use up its tries. Of a session there is only the SHA-256. Nothing is logged.
+   Against guessing: each try is counted in the database, in one step, before the code is looked at, so that many at once don't help.
+   Whether an address has an account is only looked up once its code was right: nothing before that can give it away. */
+
+// ==== THE SENDING SERVICE: the only place that sends a mail. One entry here, and its name in the Worker's variable LOGIN_SENDER.
+// mail is { to, subject, text }. It must throw when the service doesn't take the mail, and never log or keep it. README has an example ====
+const SENDERS = {
+  // Only for the tests: the mail goes into a list that they give to the Worker. At Cloudflare there is no such list, so it can't be chosen
+  test: async (env, mail) => { env.TEST_MAILS.push(mail); },
+};
+function senderOf(env) {
+  const name = env.LOGIN_SENDER || "none"; // none: the login is off
+  return Object.hasOwn(SENDERS, name) && (name !== "test" || Array.isArray(env.TEST_MAILS)) ? SENDERS[name] : null;
+}
+const MAIL = {
+  subject: "Your code for PolyUni Finder", // without the code: a subject also shows on a locked phone
+  text: "Your code is {code}\n\nType it on the page where you asked for it. It works once, for 10 minutes. Never tell it to anybody.\n\n"
+    + "You didn't ask for a code? Then somebody typed your address. You can ignore this mail: without the code nobody gets in.\n\n{site}\n",
+};
+const sendCode = (env, email, code) => senderOf(env)(env, { to: email, subject: MAIL.subject, text: MAIL.text.replace("{code}", code).replace("{site}", SITE) });
+// ==== end of the sending service ====
+
+const SECRET_LEAST = 32; // characters
+const CODE_FOR = 10 * 60e3, CODE_AGAIN = 60e3; // ms: how long a code works, and how long until the next one can be sent
+const CODE_TRIES = 5, CODES_A_DAY = 5; // per code, per mailbox
+const CODES_FROM_ADDRESS = 10, TRIES_FROM_ADDRESS = 60; // in 10 minutes: codes asked for, codes typed
+const SESSION_DAYS = 365, ACCOUNT_DAYS = TTL / (24 * 3600);
+const SESSION = /^[0-9a-f]{64}$/;
+
+const loginSecret = (env) => (typeof env.LOGIN_SECRET === "string" ? env.LOGIN_SECRET.trim() : "");
+const canLogin = (env) => !!env.DB && loginSecret(env).length >= SECRET_LEAST && !!senderOf(env);
+// what: so that the hash of one thing is never good for another
+async function keyed(env, what, value) {
+  const bytes = (x) => new TextEncoder().encode(x);
+  const key = await crypto.subtle.importKey("raw", bytes(loginSecret(env)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, bytes(`${what}|${value}`)));
+}
+// Every code as likely as any other: numbers above the last full million are thrown away
+function sixDigits() {
+  const most = Math.floor(2 ** 32 / 1e6) * 1e6;
+  let n;
+  do [n] = crypto.getRandomValues(new Uint32Array(1)); while (n >= most);
+  return String(n % 1e6).padStart(6, "0");
+}
+// The address as it is hashed AND as the mail is sent to: the same text, so that no odd letter leads to somebody else's account
+function readEmail(email) {
+  const clean = typeof email === "string" ? cleanText(email).toLowerCase() : "";
+  return clean.length <= EMAIL_MOST && EMAIL.test(clean) ? clean : null;
+}
+// kim+1@… and kim+2@… arrive in the same mailbox, at Gmail k.im@… too: the limits count for all of them together
+function mailbox(email) {
+  const at = email.lastIndexOf("@"), domain = email.slice(at + 1), name = email.slice(0, at).split("+")[0];
+  return /^(gmail|googlemail)\.com$/.test(domain) ? `${name.replaceAll(".", "")}@gmail.com` : `${name}@${domain}`;
+}
+// Whoever has IPv6 has a whole network of addresses: only its first half counts
+const network = (req) => address(req).split("::")[0].split(":").slice(0, 4).join(":").replace(/(:0)+$/, "");
+
+/* The account's sync code. Those made here have four words instead of two (blueotter-shyfox-4821): longer to type, but nobody has to */
+const CODE_WORDS = [
+  "blue green red gold black white quiet happy brave calm swift lucky sunny misty cosy fresh wild proud kind bold rapid shy snowy windy early late tiny giant noble polar warm quick".split(" "),
+  "tiger otter panda fox koala lynx heron eagle owl ibex zebra llama gecko raven whale bison crane moose swan wolf yak seal mole hare deer goat duck robin camel stork trout horse".split(" "),
+];
+function newSync() {
+  const r = crypto.getRandomValues(new Uint32Array(5)), word = (i) => CODE_WORDS[i % 2][r[i] % 32];
+  return `${word(0)}${word(1)}-${word(2)}${word(3)}-${String(r[4] % 10000).padStart(4, "0")}`;
+}
+// A deleted sync code stays blocked: another device that still has it would otherwise put its copy back online at once. See /favs below
+const GONE = JSON.stringify({ gone: true });
+const isGone = async (kv, sync) => (await kv.get(`favs:${sync}`)) === GONE;
+async function block(kv, sync) {
+  await kv.put(`favs:${sync}`, GONE, { expirationTtl: TTL }).catch(() => kv.delete(`favs:${sync}`)); // no more writing today: at least deleted
+  await kv.delete(`hist:${sync}`);
+}
+const usable = async (kv, sync) => (typeof sync === "string" && CODE.test(sync) && !await isGone(kv, sync) ? sync : null);
+
+const dropOldLogins = (db) => cleanDaily("logins", (day) => db.batch([
+  db.prepare("DELETE FROM login_codes WHERE day < ? AND until < ?").bind(day, Date.now()),
+  db.prepare("DELETE FROM login_sessions WHERE until <= ?").bind(day),
+  db.prepare("DELETE FROM login_accounts WHERE used <= ?").bind(daysAgo(ACCOUNT_DAYS)),
+]));
+const takesLogins = (env) => (canLogin(env) ? dropOldLogins(env.DB).then(() => true, () => false) : Promise.resolve(false));
+
+// One more for everybody together today, in one step. null: the day is full
+const takeOne = (db, what) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?1, ?2, 1) ON CONFLICT (day, what) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n")
+  .bind(zurichDay(), what, DAY_MOST[what]).first("n");
+// The new code takes the place of the old one, in one step, unless one was sent a moment ago or enough were sent today
+const NEW_CODE = `INSERT INTO login_codes (box, who, ask, code, until, tries, sent_at, day, sent) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, 1)
+  ON CONFLICT (box) DO UPDATE SET who = excluded.who, ask = excluded.ask, code = excluded.code, until = excluded.until, tries = 0, sent_at = excluded.sent_at,
+    day = excluded.day, sent = CASE WHEN day = excluded.day THEN sent + 1 ELSE 1 END
+  WHERE sent_at <= excluded.sent_at - ?8 AND (day <> excluded.day OR sent < ?9) RETURNING sent`;
+const codeHash = (env, who, asked, code) => keyed(env, "code", `${who}|${asked}|${code}`);
+
+async function startLogin({ env, req, body, json }) {
+  const many = (why) => json(429, { error: "too many for now", why }), db = env.DB, from = network(req);
+  if (from && tooOften(`login codes from ${from}`, CODES_FROM_ADDRESS)) return many("often");
+  const email = readEmail(body.email);
+  if (!email) return json(400, { error: "expected {email}", why: "email" });
+  if (await dayIsFull(db, "login-code")) return many("today");
+  const box = await keyed(env, "mailbox", mailbox(email)), who = await keyed(env, "account", email);
+  const code = sixDigits(), ask = newToken(), asked = await sha256(ask), now = Date.now(), day = zurichDay(now);
+  const kept = await db.prepare(NEW_CODE).bind(box, who, asked, await codeHash(env, who, asked, code), now + CODE_FOR, now, day, CODE_AGAIN, CODES_A_DAY).first("sent");
+  if (!kept) {
+    const last = await db.prepare("SELECT day, sent FROM login_codes WHERE box = ?").bind(box).first();
+    return many(last?.day === day && last.sent >= CODES_A_DAY ? "mailbox" : "wait");
+  }
+  if (!await takeOne(db, "login-code")) return many("today");
+  try { await sendCode(env, email, code); } catch { return json(502, { error: "the mail could not be sent", why: "send" }); }
+  return json(200, { sent: true, ask, again: CODE_AGAIN / 1000, works: CODE_FOR / 1000 }); // seconds. The same for everybody, account or not
+}
+
+// The code was right: the account of this address, made now if there is none, and a new session
+async function openSession({ env, body }, who) {
+  const db = env.DB, day = zurichDay(), token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const has = await db.prepare("SELECT sync FROM login_accounts WHERE who = ?").bind(who).first("sync");
+  const sync = await usable(env.FAVS, has) ?? await usable(env.FAVS, body.sync) ?? newSync();
+  await db.batch([
+    db.prepare("INSERT INTO login_accounts (who, sync, made, used) VALUES (?1, ?2, ?3, ?3) ON CONFLICT (who) DO UPDATE SET sync = excluded.sync, used = excluded.used").bind(who, sync, day),
+    db.prepare("INSERT INTO login_sessions (session, who, until) VALUES (?, ?, ?)").bind(await sha256(token), who, daysAgo(-SESSION_DAYS)),
+  ]);
+  return { token, sync, isNew: !has };
+}
+async function checkLogin(call) {
+  const { env, req, body, json } = call, db = env.DB, from = network(req), email = readEmail(body.email);
+  if (from && tooOften(`login tries from ${from}`, TRIES_FROM_ADDRESS)) return json(429, { error: "too many for now", why: "often" });
+  if (!email || !text(body.code, /^\d{6}$/) || !text(body.ask, TOKEN)) return json(400, { error: "expected {email, code: 6 digits, ask, sync?}", why: "code" });
+  const tries = () => json(429, { error: "too many wrong codes", why: "tries" }), expired = () => json(410, { error: "this code doesn't work any more", why: "expired" });
+  const box = await keyed(env, "mailbox", mailbox(email)), who = await keyed(env, "account", email), asked = await sha256(body.ask), now = Date.now();
+  const typed = await codeHash(env, who, asked, body.code);
+  const row = await db.prepare("UPDATE login_codes SET tries = tries + 1 WHERE box = ? AND ask = ? AND until > ? AND tries < ? RETURNING code, tries").bind(box, asked, now, CODE_TRIES).first();
+  if (!row) {
+    const left = await db.prepare("SELECT tries FROM login_codes WHERE box = ? AND ask = ? AND until > ?").bind(box, asked, now).first("tries");
+    return left === null ? expired() : tries();
+  }
+  if (!sameHash(row.code, typed)) return row.tries >= CODE_TRIES ? tries() : json(401, { error: "wrong code", why: "wrong", left: CODE_TRIES - row.tries });
+  // Used up, in one step: of two at the same time only one gets in
+  const mine = await db.prepare("UPDATE login_codes SET code = '', until = 0 WHERE box = ? AND ask = ? AND code = ? AND until > ? RETURNING box").bind(box, asked, typed, now).first("box");
+  return mine ? json(200, await openSession(call, who)) : expired();
+}
+
+// Who is logged in with the header "Authorization: Bearer <token>": { session, who, sync, used }, or null
+async function sessionOf(env, req) {
+  const [, token] = (req.headers.get("Authorization") || "").match(/^Bearer +(\S+)$/) || [];
+  if (!SESSION.test(token || "")) return null;
+  return env.DB.prepare("SELECT session, who, sync, used FROM login_sessions JOIN login_accounts USING (who) WHERE session = ? AND until > ?").bind(await sha256(token), zurichDay()).first();
+}
+const withSession = (route) => async (call) => {
+  const me = await sessionOf(call.env, call.req);
+  return me ? route(call, me) : call.json(401, { error: "not logged in", why: "session" });
+};
+
+async function whoAmI({ env, json }, { who, sync: has, used }) {
+  const sync = await usable(env.FAVS, has) ?? newSync(), day = zurichDay(); // another account with the same sync code may have deleted it
+  if (sync !== has || used !== day) await env.DB.prepare("UPDATE login_accounts SET sync = ?, used = ? WHERE who = ?").bind(sync, day, who).run();
+  return json(200, { sync });
+}
+// {everywhere: true}: a device was lost, for example. It still knows the sync code, so the list moves to a new one and the old one is blocked.
+// The new copy first, the database next (the one that can be full), the old copy last: whatever fails, nothing is lost
+async function logoutEverywhere({ env, json }, { who, sync: old }) {
+  const kv = env.FAVS, sync = newSync(), parts = ["favs", "hist"];
+  try {
+    if (!await isGone(kv, old)) for (const part of parts) {
+      const value = await kv.get(`${part}:${old}`);
+      if (value) await kv.put(`${part}:${sync}`, value, { expirationTtl: TTL });
+    }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE login_accounts SET sync = ? WHERE who = ?").bind(sync, who),
+      env.DB.prepare("DELETE FROM login_sessions WHERE who = ?").bind(who),
+    ]);
+  } catch (e) {
+    await Promise.all(parts.map((part) => kv.delete(`${part}:${sync}`))); // a copy that nobody knows of
+    throw e;
+  }
+  await block(kv, old);
+  return json(200, { out: true });
+}
+async function logout(call) {
+  if (call.body.everywhere === true) return withSession(logoutEverywhere)(call);
+  const me = await sessionOf(call.env, call.req);
+  if (me) await call.env.DB.prepare("DELETE FROM login_sessions WHERE session = ?").bind(me.session).run();
+  return call.json(200, { out: true });
+}
+// {synced: true}: also what is saved under the sync code, for every device that uses it
+async function deleteAccount({ env, body, json }, { who, sync }) {
+  if (typeof body.synced !== "boolean") return json(400, { error: "expected {synced: true or false}" });
+  if (body.synced) await block(env.FAVS, sync);
+  await env.DB.batch(["login_accounts", "login_sessions", "login_codes"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE who = ?`).bind(who)));
+  return json(200, { deleted: true });
+}
+
+const LOGIN_ROUTES = {
+  "/login/start": { POST: startLogin }, "/login/check": { POST: checkLogin }, "/login/out": { POST: logout },
+  "/login/me": { GET: withSession(whoAmI) }, "/login/account": { DELETE: withSession(deleteAccount) },
+};
+async function login(req, env, path, json) {
+  const route = Object.hasOwn(LOGIN_ROUTES, path) ? LOGIN_ROUTES[path] : null;
+  if (!route) return unknown(json);
+  if (!Object.hasOwn(route, req.method)) return json(405, { error: "method not allowed" });
+  if (!canLogin(env)) return json(503, { error: "not available" });
+  const body = await smallBody(req);
+  if (!body) return json(400, { error: "expected a small JSON object" });
+  try { return await route[req.method]({ req, env, body, json }); } catch { /* no tables, or a limit of D1 or KV */ }
+  return json(503, { error: "not available" });
+}
+
 // Goes out with GET /ratings: what is on, and its data, so that the site has to ask only once
-async function extras({ DB }) {
-  const [now, messages, counting] = DB ? await Promise.all([allPlaces(DB).catch(() => null), takesMessages(DB), countsHits(DB)]) : [null, false, false];
-  return { features: { places: !!now, feedback: messages, hits: counting }, ...(now && { places: now }) };
+async function extras(env) {
+  const { DB } = env, [now, messages, counting, logins] = DB ? await Promise.all([allPlaces(DB).catch(() => null), takesMessages(DB), countsHits(DB), takesLogins(env)]) : [null, false, false, false];
+  return { features: { places: !!now, feedback: messages, hits: counting, login: logins }, ...(now && { places: now }) };
 }
 
 export default {
   sameHash, inbox, // for their tests (scripts/test_buddy.mjs, test_feedback.mjs)
   async fetch(req, env) {
-    const url = new URL(req.url), isBuddy = url.pathname.startsWith("/buddy/"), isAdmin = url.pathname.startsWith("/admin/");
+    const url = new URL(req.url), isBuddy = url.pathname.startsWith("/buddy/"), isAdmin = url.pathname.startsWith("/admin/"), isLogin = url.pathname.startsWith("/login/");
     const origin = req.headers.get("Origin") || "";
     const allowed = ORIGINS.includes(origin) || (!isAdmin && /^http:\/\/localhost(:\d+)?$/.test(origin));
     const cors = allowed ? {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": isBuddy ? "GET, POST, DELETE" : "GET, PUT, POST",
-      "Access-Control-Allow-Headers": isAdmin ? "Content-Type, Authorization" : "Content-Type",
+      "Access-Control-Allow-Methods": isBuddy || isLogin ? "GET, POST, DELETE" : "GET, PUT, POST",
+      "Access-Control-Allow-Headers": isAdmin || isLogin ? "Content-Type, Authorization" : "Content-Type",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
     } : {};
@@ -610,6 +831,7 @@ export default {
     if (url.pathname === "/feedback") return feedback(req, env, json);
     if (url.pathname === "/hits") return hits(req, env, json);
     if (isAdmin) return admin(req, env, url, json);
+    if (isLogin) return login(req, env, url.pathname, json);
 
     if (new URL(req.url).pathname === "/ratings") {
       const all = JSON.parse((await env.FAVS.get("ratings:all")) || "{}");
@@ -638,7 +860,7 @@ export default {
 
     const m = new URL(req.url).pathname.match(/^\/favs\/([^/]+)(\/history)?$/);
     if (!m || !CODE.test(m[1])) return unknown(json);
-    const key = `favs:${m[1]}`, histKey = `hist:${m[1]}`;
+    const key = `favs:${m[1]}`, histKey = `hist:${m[1]}`, gone = () => json(410, { error: "this sync code was deleted" }); // see "Login by email"
 
     if (m[2]) {
       if (req.method !== "GET") return json(405, { error: "method not allowed" });
@@ -648,6 +870,7 @@ export default {
 
     if (req.method === "GET") {
       const v = await env.FAVS.get(key);
+      if (v === GONE) return gone();
       const value = v ? JSON.parse(v) : { favs: [], updated: 0 };
       return json(200, { ...value, likes: value.likes || { d: {}, at: {} } });
     }
@@ -664,7 +887,8 @@ export default {
       const likes = body.likes;
       if (likes !== undefined && !validLikes(likes)) return json(400, { error: "expected likes: {d: {key: {name, r?, fav?}}, at: {…}}" });
       // the list being replaced goes into the history, if this changes it
-      const old = JSON.parse((await env.FAVS.get(key)) || "null");
+      const was = await env.FAVS.get(key), old = JSON.parse(was || "null");
+      if (was === GONE) return gone();
       const value = { favs: [...new Set(favs)], updated, likes: likes ?? old?.likes ?? { d: {}, at: {} } };
       const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
       if (old?.updated && !same(old.favs, value.favs)) {

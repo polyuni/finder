@@ -1,7 +1,7 @@
-// The privacy page (privacy.html): shows the parts about the study buddy, messages and counting only while there are such, and deletes
+// The privacy page (privacy.html): shows the parts about the study buddy, messages, counting and the login only while there are such, and deletes
 // what this site keeps in the browser. The list of it is the page itself: every <code class="stored">.
 import { buddyOn } from "./buddy.js";
-import { askService, features, learnFeatures } from "./js/service.js";
+import { askService, features, learnFeatures, loginOn } from "./js/service.js";
 
 const $ = (id) => document.getElementById(id);
 const QUESTION = "Delete everything this site keeps on this device? Your settings, favorites and sync code will be gone. This can’t be undone.";
@@ -45,6 +45,7 @@ async function showFeatures() {
   const { answer } = await askService("/ratings"); learnFeatures(answer);
   showParts("feedback", !!features().feedback);
   showParts("hits", features().hits ?? !answer);
+  showParts("login", loginOn());
 }
 
 for (const part of document.querySelectorAll("[data-buddy]")) part.hidden = !buddyOn();
