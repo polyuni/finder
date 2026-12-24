@@ -1,9 +1,9 @@
 // The tour from pictures (iPhone), what scripts/test_tour.mjs doesn't look at: that the published copy finds its files, that the
 // pictures still look like the site (if not: node scripts/render_tour.mjs), that it needs no network once it has begun, that nothing of
 // it stays in memory, and that every page is afterwards as it was.
-// Needs Linux, Playwright and data in site/data:  node scripts/test_tour_pictures_browser.mjs [folder for screenshots of what differs]
+// Needs Linux, Playwright and data in site/data:  node scripts/test_tour_pictures_browser.mjs [folder for screenshots]
 import { createServer } from "node:http";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
@@ -12,9 +12,10 @@ import { extname, join } from "node:path";
 
 const require = createRequire(import.meta.url), SHOTS = process.argv[2];
 let chromium;
-try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(join(execSync("npm root -g").toString().trim(), "playwright"))); }
+try { ({ chromium } = require("playwright")); } catch { try { ({ chromium } = require(join(execSync("npm root -g").toString().trim(), "playwright"))); } catch { /* said below */ } }
 const ROOT = new URL("../", import.meta.url).pathname, BELOW = "/finder/"; // the address on GitHub Pages
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+if (!chromium || !existsSync(join(ROOT, "site/data/spaces.json"))) { console.log(`tour pictures: skipped, missing: ${chromium ? "site/data" : "Playwright"}`); process.exit(0); }
 const problems = []; let count = 0;
 const check = (ok, what) => { count++; if (!ok) problems.push(what); };
 
@@ -81,31 +82,33 @@ async function addresses() {
   await live.context.close();
 }
 
-// The pictures next to the live tour, step by step. Photos and the map don't count: they are never the same
-const look = (v) => v.page.evaluate(() => {
-  const real = !document.querySelector("#tour .t-pages"), box = (e) => { const r = e.getBoundingClientRect(); return [r.left - 3, r.top - 3, r.width + 6, r.height + 6]; };
-  const loose = real ? [...document.querySelectorAll("img, canvas, #mv .gl, #pins, .wxbox, [style*='background-image']")].filter((e) => !e.closest("#tour") && e.getClientRects().length).map(box) : [];
-  return loose;
-});
-const differs = (canvas, a, b, loose) => canvas.evaluate(async ([p, q, boxes]) => {
-  const read = async (data) => { const im = new Image(); im.src = `data:image/png;base64,${data}`; await im.decode(); const c = Object.assign(document.createElement("canvas"), { width: im.width, height: im.height }), g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0); for (const [x, y, w, h] of boxes) g.clearRect(x, y, w, h); return g.getImageData(0, 0, im.width, im.height); };
+// The pictures next to the live tour, step by step. Photos and the map don't count: they are never the same. Compared at a third of
+// the size, so that half a px here or there doesn't matter
+const loose = (v) => v.page.evaluate(() => [...document.querySelectorAll("img, canvas, .nophoto, #mv .gl, #pins")].filter((e) => !e.closest("#tour") && e.getClientRects().length)
+  .map((e) => { const r = e.getBoundingClientRect(); return [r.left - 4, r.top - 4, r.width + 8, r.height + 8]; }));
+const differs = (canvas, a, b, boxes) => canvas.evaluate(async ([p, q, L]) => {
+  const read = async (data) => {
+    const im = new Image(); im.src = `data:image/png;base64,${data}`; await im.decode();
+    const w = Math.round(im.width / 3), h = Math.round(im.height / 3), g = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h); for (const box of L) g.clearRect(...box.map((x) => x / 3)); return g.getImageData(0, 0, w, h).data;
+  };
   const [A, B] = [await read(p), await read(q)]; let all = 0, other = 0;
-  for (let i = 0; i < A.data.length; i += 4) { if (!A.data[i + 3]) continue; all++; if (Math.abs(A.data[i] - B.data[i]) + Math.abs(A.data[i + 1] - B.data[i + 1]) + Math.abs(A.data[i + 2] - B.data[i + 2]) > 120) other++; }
+  for (let i = 0; i < A.length; i += 4) { if (A[i + 3] < 255) continue; all++; if ([0, 1, 2].some((k) => Math.abs(A[i + k] - B[i + k]) > 48)) other++; }
   return Math.round(1000 * other / all) / 10;
-}, [a.toString("base64"), b.toString("base64"), loose]);
+}, [a.toString("base64"), b.toString("base64"), boxes]);
 async function alike(theme) {
   const v = await visitor(), live = await visitor(false), canvas = await (await browser.newContext()).newPage(), found = [];
   for (const x of [v, live]) { await x.open("#home", { theme }); await x.start(); }
   for (let n = 2; n <= 7; n++) { // step 1 scrolls to another place with Animations off
     await v.next(); await live.next(); await v.page.waitForTimeout(600); await live.page.waitForTimeout(600);
-    const loose = await look(live); if (n === 5 || n === 6) loose.push([0, 0, 390, 844]); // without 3D graphics there is no map here: only the popup counts
-    const pop = await v.page.evaluate(() => { const r = document.querySelector("#tour").stage.pop.e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-    const clip = { x: Math.max(0, pop[0]), y: Math.max(0, pop[1]), width: Math.min(390 - Math.max(0, pop[0]), pop[2]), height: Math.min(844 - pop[1], pop[3]) }, on = n === 5 || n === 6;
-    const shot = (x) => x.page.screenshot(on ? { clip } : {}), a = await shot(live), b = await shot(v), share = await differs(canvas, a, b, on ? (await look(live)).map(([x, y, w, h]) => [x - clip.x, y - clip.y, w, h]).filter(([, , w]) => w < 300) : loose);
-    found.push(share); check(share < 3, `step ${n}, ${theme}: ${share}% of the picture isn't as on the site. Run node scripts/render_tour.mjs`);
-    if (SHOTS && share >= 3) { writeFileSync(join(SHOTS, `alike-${theme}-${n}-site.png`), a); writeFileSync(join(SHOTS, `alike-${theme}-${n}-picture.png`), b); }
+    // without 3D graphics there is no map here: at steps 5 and 6 only the popup is compared
+    const [x, y, width, height] = await v.page.evaluate((map) => { if (!map) return [0, 0, innerWidth, innerHeight]; const r = document.querySelector("#tour").stage.pop.e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, n === 5 || n === 6);
+    const boxes = (await loose(live)).filter(([, , w, h]) => w < 380 || h < 500).map(([l, t, w, h]) => [l - x, t - y, w, h]), clip = { x, y, width, height };
+    const a = await live.page.screenshot({ clip }), b = await v.page.screenshot({ clip }), share = await differs(canvas, a, b, boxes);
+    found.push(`${share}%`); check(share < 1.5, `step ${n}, ${theme}: ${share}% of the picture isn't as on the site. Look at it, and run node scripts/render_tour.mjs`);
+    if (SHOTS) { writeFileSync(join(SHOTS, `alike-${theme}-${n}-site.png`), a); writeFileSync(join(SHOTS, `alike-${theme}-${n}-picture.png`), b); }
   }
-  await v.context.close(); await live.context.close(); return found;
+  await v.context.close(); await live.context.close(); return found.join(" ");
 }
 
 // A tour that is over is gone from memory, with its 34 pictures. And every page is as it was, wherever it began
