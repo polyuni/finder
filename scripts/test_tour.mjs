@@ -303,6 +303,17 @@ async function sizes(name, list, iphone) {
   await good(v, 7, 7, 7);
   await v.end();
 }
+// Step 4: the boxes "Tap once" and "Tap twice" light up one after the other
+const watchTaps = (v) =>
+  v.page.evaluate(() => {
+    window.taps = [];
+    const look = () => {
+      const on = [...document.querySelectorAll("#tour .t-tp")].findIndex((e) => e.classList.contains("on"));
+      if (on >= 0 && window.taps.at(-1) !== on) window.taps.push(on);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
 // The welcome card has to be seen while it goes: from the tap on, "seen" is how clear it was in the frames in which it had moved
 const watchCard = (v) =>
   v.page.evaluate(async () => {
@@ -325,6 +336,7 @@ async function motion(size, iphone) {
   await v.open();
   await v.start();
   await watchCard(v);
+  await watchTaps(v);
   await v.press("quick");
   let met = false;
   for (const [i, n] of [1, 4, 5].entries()) {
@@ -340,6 +352,7 @@ async function motion(size, iphone) {
     await v.done();
     await v.page.waitForTimeout(500);
     await good(v, n, i + 1, 3);
+    if (n === 4) v.check((await v.page.evaluate(() => String(window.taps))) === "0,1", "the boxes Tap once, Tap twice don't light up");
     if (!map && !i)
       v.check(
         await v.page.waitForSelector("#tour .t-wig", { timeout: 7000 }).then(

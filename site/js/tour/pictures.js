@@ -70,7 +70,7 @@ const stageOf = (Stage) => class extends Stage {
     return parent.appendChild(this.put(mine, box.map((v) => v * this.z)));
   }
   // Where things are: empty elements with the name of a spot. marks: { name: box, or a list of boxes }
-  mark(marks, parent) {
+  spots(marks, parent) {
     const one = (box) => this.put(el("i", "t-mark", parent), box.map((v) => v * this.z));
     return Object.fromEntries(Object.entries(marks).map(([key, box]) => [key, Array.isArray(box[0]) ? box.map(one) : one(box)]));
   }
@@ -79,11 +79,11 @@ const stageOf = (Stage) => class extends Stage {
   layPage(p) {
     const e = el("div", "t-page", this.land), long = el("div", "t-long", e);
     for (const { src, box } of p.slices) this.img(src, box, long);
-    const marks = this.mark(p.marks, long), changed = this.changes(p.changes, long);
+    const marks = this.spots(p.marks, long), changed = this.changes(p.changes, long);
     const fixed = p.fixed.map(({ key, src, x, top, w, h, marks: m }) => {
       const y = this.from(top), f = this.put(el("div", "t-fixed", e), [x * this.z, y, w * this.z, h * this.z]);
       if (src) this.img(src, [0, 0, w, h], f);
-      Object.assign(marks, this.mark(m, f));
+      Object.assign(marks, this.spots(m, f));
       return { key, e: f, last: top[1] > .95 && y + h * this.z };
     });
     // below the bar at the bottom: the space for the line, in the color of the bar
@@ -97,7 +97,7 @@ const stageOf = (Stage) => class extends Stage {
     for (const { src, box } of p.slices) this.img(src, box, inner);
     // what sticks out of it: the handle of the map's panel
     for (const { src, box } of p.out || []) this.img(src, box, e);
-    return { e, marks: this.mark(p.marks, e), changed: this.changes(p.changes, inner), p };
+    return { e, marks: this.spots(p.marks, e), changed: this.changes(p.changes, inner), p };
   }
 
   /* ---- The pages, for pictureTour's ui ---- */
