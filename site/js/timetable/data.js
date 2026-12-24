@@ -9,6 +9,7 @@
 //                                 start and end in minutes since midnight, room "" when it isn't known. allDay: a whole day, without times
 //   setRoom(lesson.key, "HG E 3") keeps a room for this slot ("" takes it back). It stays when a newer file comes, unless that has a room itself.
 //                                 false: it couldn't be kept
+//   setNoRoom(lesson.key)         somebody was asked for the room and doesn't know it: lesson.noRoom, until there is one
 //   firstDay(), lastDay()         the first and last day with a lesson, null without one
 //   dayFrom("2027-03-27", 1)      the next day with a lesson from this one on (-1: before it), null: none
 //   watch(run)                    run() after every change, also one in another tab
@@ -21,7 +22,7 @@ export const COLORS = 8; // --tt1 to --tt8 in css/tokens.css
 
 /* ---- Kept on the device ----
    slots: as the file has them (slots.js); own: [{ id, course, name, type, who, room, link, wd, start, end, from, to, every }], made by hand;
-   picks: { slot key: { hide, from, to, room, color } }; courses: { course: { hide, from, to, color, tint } }, tint: the color it got by itself;
+   picks: { slot key: { hide, from, to, room, noRoom, color } }; courses: { course: { hide, from, to, color, tint } }, tint: the color it got by itself;
    news: what a newer file changed, until it was read */
 const EMPTY = { v: 1, day: "", slots: [], own: [], picks: {}, courses: {}, news: null };
 const isKept = (all) => all?.v === 1 && Array.isArray(all.slots) && Array.isArray(all.own) && all.slots.every((s) => Array.isArray(s?.dates)) && !!all.picks && !!all.courses;
@@ -48,7 +49,7 @@ const ownSlot = (o) => { const slot = { ...o, no: "", allDay: false, dates: week
 function withChoices(slot) {
   const pick = state.picks[slot.key] ?? {}, course = state.courses[slot.course] ?? {}, from = pick.from || course.from || "", to = pick.to || course.to || "";
   return {
-    ...slot, room: pick.room || slot.room, fileRoom: slot.room, dates: slot.dates.filter((date) => isBetween(date, from, to)), allDates: slot.dates,
+    ...slot, room: pick.room || slot.room, noRoom: !!pick.noRoom && !pick.room && !slot.room, fileRoom: slot.room, dates: slot.dates.filter((date) => isBetween(date, from, to)), allDates: slot.dates,
     color: pick.color || course.color || course.tint || 1, isHidden: !!(course.hide || pick.hide), isCourseHidden: !!course.hide,
   };
 }
@@ -117,7 +118,7 @@ function setPick(all, key, name, value) {
   if (value == null || value === "") delete pick[name]; else pick[name] = value;
   if (Object.keys(pick).length) all[key] = pick; else delete all[key];
 }
-const FIELDS = ["hide", "from", "to", "room", "color"], CLEAN = { hide: (v) => (v == null ? undefined : !!v), room: (v) => cleanText(v, 60), color: (v) => (v >= 1 && v <= COLORS ? +v : undefined), from: (v) => (dayOf(v) == null ? "" : v), to: (v) => (dayOf(v) == null ? "" : v) };
+const FIELDS = ["hide", "from", "to", "room", "noRoom", "color"], CLEAN = { hide: (v) => (v == null ? undefined : !!v), noRoom: (v) => (v ? true : undefined), room: (v) => cleanText(v, 60), color: (v) => (v >= 1 && v <= COLORS ? +v : undefined), from: (v) => (dayOf(v) == null ? "" : v), to: (v) => (dayOf(v) == null ? "" : v) };
 const choose = (all, key, values) => { for (const name of FIELDS) if (name in values) setPick(all, key, name, CLEAN[name](values[name])); };
 // values: { hide, from, to, room, color }, only what changes; "" or null takes it back
 export const setSlot = (key, values) => change((s) => choose(s.picks, key, values));
@@ -125,8 +126,9 @@ export const setCourse = (course, values) => change((s) => choose(s.courses, cou
 export function setRoom(key, room) {
   const own = state.own.find((o) => `own:${o.id}` === key), slot = slotOf(key); if (!slot) return false;
   if (own) return change((s) => { s.own.find((o) => o.id === own.id).room = cleanText(room, 60); });
-  return setSlot(key, { room: cleanText(room, 60) === slot.fileRoom ? "" : room });
+  return setSlot(key, { room: cleanText(room, 60) === slot.fileRoom ? "" : room, noRoom: "" });
 }
+export const setNoRoom = (key) => !!slotOf(key) && setSlot(key, { noRoom: true });
 
 /* ---- Colors: each new course gets the one that is used least ---- */
 const leastUsed = (used) => used.indexOf(Math.min(...used)) + 1;
