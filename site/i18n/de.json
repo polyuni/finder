@@ -1045,7 +1045,41 @@
       "when": "Datum und Zeit schliessen"
     },
     "title": "Geführte Tour",
-    "lunch": "Mittagessen"
+    "lunch": "Mittagessen",
+    "motion": {
+      "on": "«Bewegung reduzieren» ist eingeschaltet",
+      "text": "Dein Gerät schränkt Animationen ein. Willst du alles sehen, schalte es in den Einstellungen aus.",
+      "off": "«Bewegung reduzieren» ist ausgeschaltet. Du siehst alle Animationen.",
+      "all": "Alle Animationen",
+      "allText": "Nur für diese Tour",
+      "how": "So schaltest du es aus",
+      "ios": {
+        "1": "Öffne die Einstellungen.",
+        "2": "Tippe auf «Bedienungshilfen», dann auf «Bewegung».",
+        "3": "Schalte «Bewegung reduzieren» aus.",
+        "4": "Komm hierher zurück."
+      },
+      "iosMore": "Immer noch ein? Schau in den Bedienungshilfen bei «App-spezifische Einstellungen» nach.",
+      "android": {
+        "1": "Öffne die Einstellungen.",
+        "2": "Tippe auf «Bedienungshilfen».",
+        "3": "Schalte aus, was Animationen entfernt oder reduziert.",
+        "4": "Komm hierher zurück."
+      },
+      "mac": {
+        "1": "Öffne die Systemeinstellungen.",
+        "2": "Klicke auf «Bedienungshilfen», dann auf «Bewegung» (in älteren Versionen «Anzeige»).",
+        "3": "Schalte «Bewegung reduzieren» aus.",
+        "4": "Komm hierher zurück."
+      },
+      "windows": {
+        "1": "Öffne die Einstellungen.",
+        "2": "Klicke auf «Barrierefreiheit», dann auf «Visuelle Effekte».",
+        "3": "Schalte «Animationseffekte» ein.",
+        "4": "Komm hierher zurück."
+      },
+      "unknown": "Suche in den Bedienungshilfen deines Geräts nach «Bewegung reduzieren»."
+    }
   },
   "diet": {
     "vegan": "Vegan",

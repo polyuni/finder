@@ -176,7 +176,7 @@ export function pictureTour(Stage, real) {
   const ui = {
     S: { tab: "" }, // "": the real page
     pics: null, stage: null,
-    still: real.still, started: real.started, warm() {}, ahead() {},
+    motion: real.motion, started: real.started, calm() {}, warm() {}, ahead() {},
     has: () => ({ places: true, dishes: true }),
     begin() {
       const back = real.pause();

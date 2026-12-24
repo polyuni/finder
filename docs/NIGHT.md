@@ -324,14 +324,14 @@ Branch `tour-motion-language`, one pull request at the end. "Continue" means: re
 **Done**
 - Part 1: on desktops he walks at 900 px per second in the two map steps (`walkSpeedMap` in `V`, `site/tour.js`). Compared with the old tour, step by step: only these walks changed.
 - Part 2: the language at the top right of the welcome card. After a change the page loads again and the card is there at once, also when the tour came by itself. The language is really kept, everything else of the tour isn't.
+- Part 3: `site/js/tour/motion.js` decides which tour runs, for the live tour and the one from pictures. The box on the welcome card (`site/js/tour/welcome.js`), the switch "All animations", how to turn it off for each kind of device, and the change without a reload. The timetable follows Animations when it was set by hand. The texts are in all five languages.
 
 **Open**
-- Part 3: which tour runs, and the box on the welcome card
 - Part 4: the Reduce Motion tour
-- Part 5: texts in all languages
+- Part 5: the tour in each language, on pictures and live
 - Test mode, README, docs/TESTING.md, tests, pictures in docs/tour-motion, pull request
 
-**Next step:** part 3.
+**Next step:** part 4 (`site/tour.js`). Until it is done, the tour with Reduce Motion is still the slideshow.
 
 **Assumptions**
 - Where he walks faster, his steps get longer instead of quicker (75 px instead of 58), so that it still looks like walking.

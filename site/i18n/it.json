@@ -1066,7 +1066,41 @@
       "when": "Chiudi data e ora"
     },
     "title": "Tour guidato",
-    "lunch": "Il pranzo"
+    "lunch": "Il pranzo",
+    "motion": {
+      "on": "«Riduci movimento» è attivo",
+      "text": "Il tuo dispositivo limita le animazioni. Per vedere tutto, disattivalo nelle impostazioni.",
+      "off": "«Riduci movimento» è disattivato. Vedrai tutte le animazioni.",
+      "all": "Tutte le animazioni",
+      "allText": "Solo per questo tour",
+      "how": "Come disattivarlo",
+      "ios": {
+        "1": "Apri Impostazioni.",
+        "2": "Tocca «Accessibilità», poi «Movimento».",
+        "3": "Disattiva «Riduci movimento».",
+        "4": "Torna qui."
+      },
+      "iosMore": "È ancora attivo? Guarda in «Accessibilità», «Impostazioni per app».",
+      "android": {
+        "1": "Apri Impostazioni.",
+        "2": "Tocca «Accessibilità».",
+        "3": "Disattiva l’opzione che rimuove o riduce le animazioni.",
+        "4": "Torna qui."
+      },
+      "mac": {
+        "1": "Apri Impostazioni di Sistema.",
+        "2": "Fai clic su «Accessibilità», poi su «Movimento» («Schermo» nelle versioni precedenti).",
+        "3": "Disattiva «Riduci movimento».",
+        "4": "Torna qui."
+      },
+      "windows": {
+        "1": "Apri Impostazioni.",
+        "2": "Fai clic su «Accessibilità», poi su «Effetti visivi».",
+        "3": "Attiva «Effetti di animazione».",
+        "4": "Torna qui."
+      },
+      "unknown": "Cerca «Riduci movimento» nelle impostazioni di accessibilità del tuo dispositivo."
+    }
   },
   "diet": {
     "vegan": "Vegano",

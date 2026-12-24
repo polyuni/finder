@@ -5,7 +5,8 @@
 // The figure, the way everything moves and all numbers were tuned by hand in a clickable reference: keep them.
 
 import { lang, t as tx } from "./js/i18n.js";
-import { languageHtml } from "./js/tour/welcome.js";
+import { isLimited, isReduced } from "./js/tour/motion.js";
+import { boxHtml, languageHtml } from "./js/tour/welcome.js";
 
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
 const V = {
@@ -156,6 +157,7 @@ const N = 7,
   END = N + 1,
   SHUT = N + 2,
   QUICKSTEPS = [1, 4, 5];
+const MAIN = ".t-go, .t-full"; // the button of the welcome and the end card that counts
 
 /* ==================== MOTION HELPERS ==================== */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -305,8 +307,11 @@ class Stage {
     g.lineCap = "round";
     return Object.assign(q, { w, h });
   }
-  get still() {
-    return this.ui.still();
+  // Which tour runs, for the next step: the switch and the settings may have changed
+  decide() {
+    this.still = isReduced({ all: this.app.all, ...this.ui.motion() });
+    this.dlg.classList.toggle("t-less", this.still);
+    this.ui.calm(this.still);
   }
 
   /* --- the page below. js/tour/pictures.js puts pictures of the pages in its place and changes only what is in this part --- */
@@ -1417,15 +1422,12 @@ class Stage {
       <h2 id="tour-h">${tx("tour.ready")}</h2><p id="tour-t">${tx("tour.readyText")}</p><button type="button" class="t-go" data-a="find">${tx("head.study")}</button>
       ${route === quick && more ? `<button type="button" class="t-full" data-a="rest">${tx("tour.others", { n: more })}</button>` : ""}<button type="button" class="t-no" data-a="start">${tx("tour.restart")}</button>`
       : `${languageHtml(this.app.languageSelect())}<svg aria-hidden="true" width="64" height="64" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="var(--accent)"/><g class="t-lens" transform="translate(1 1)"><circle cx="19" cy="19" r="11" stroke-width="3.5"/><path d="M28.1 28.2 37.5 37.2" stroke-width="6"/></g></svg>
-      <h2 id="tour-h">${tx("tour.welcome")}</h2><p id="tour-t">${tx("tour.welcomeText")}</p>
-      <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}${tx("tour.seat")}</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}${tx("tour.lunch")}</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}${tx("tour.way")}</li></ul>
+      <h2 id="tour-h">${tx("tour.welcome")}</h2><p id="tour-t" class="t-lead">${tx("tour.welcomeText")}</p>
+      <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}${tx("tour.seat")}</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}${tx("tour.lunch")}</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}${tx("tour.way")}</li></ul><section class="t-box" aria-live="polite" hidden></section>
       ${quick.length ? `<button type="button" class="t-go" data-a="quick">${tx("tour.quick", { n: quick.length })}</button>` : ""}<button type="button" class="t-full" data-a="start">${tx("tour.full", { n: full.length })}</button><button type="button" class="t-no" data-a="done">${tx("tour.skip")}</button>`;
+    this.limitBox();
     const h = m.offsetHeight;
-    if (!ph) {
-      m.style.left = `${(this.W0 - m.offsetWidth) / 2}px`;
-      m.style.top = `${(this.H0 - h) / 2}px`;
-    }
-    $("[data-a]", m).focus({ preventScroll: true }); // the first button: the tour itself, not the language
+    $(MAIN, m).focus({ preventScroll: true }); // the tour itself, not the language
     if (end) {
       this.glide($("path", m), { strokeDashoffset: [1, 0] }, 460, OUT, 300);
       // The party begins once the page behind it is drawn
@@ -1435,6 +1437,51 @@ class Stage {
     const tilt = (a) => `perspective(1400px) rotateX(${a}deg)`;
     this.mv = ph ? [{ transform: `translateY(${h}px)` }, { transform: "none" }] : [{ opacity: 0, transform: tilt(-70) }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: tilt(0) }];
     return this.glide(m, this.mv, 520, SOFT);
+  }
+  // The box about Reduce Motion on the welcome card. Again when that was changed on the device meanwhile. app.limited: undefined if it
+  // was never on, then there is no box; false if it was on and is off now
+  limitBox() {
+    const m = this.md,
+      box = m && $(".t-box", m),
+      { app } = this,
+      now = isLimited(this.ui.motion());
+    if (now || app.limited) app.limited = now;
+    if (box) {
+      const was = box.contains(document.activeElement);
+      box.hidden = app.limited === undefined;
+      box.innerHTML = box.hidden ? "" : boxHtml(app.limited, app.all);
+      if (was) $(MAIN, m).focus({ preventScroll: true });
+    }
+    if (m) this.fit();
+  }
+  // The welcome card with the box fits into the window without scrolling: first with smaller gaps, then without its list. How to turn it
+  // off is closed while that is measured; open, the card may scroll
+  fit() {
+    const m = this.md,
+      box = $(".t-box", m),
+      how = $("#tour-how", m),
+      closed = how?.hidden;
+    m.classList.remove("t-tight", "t-short");
+    if (how) how.hidden = true;
+    for (const smaller of box && !box.hidden ? ["t-tight", "t-short"] : []) if (m.scrollHeight > m.clientHeight) m.classList.add(smaller);
+    if (how) how.hidden = closed;
+    this.centre();
+  }
+  // Wide windows: in the middle. On phones it stands at the bottom
+  centre() {
+    const m = this.md;
+    if (this.ph) return;
+    m.style.left = `${(this.W0 - m.offsetWidth) / 2}px`;
+    m.style.top = `${(this.H0 - m.offsetHeight) / 2}px`;
+  }
+  // "How to turn it off" on the welcome card opens and closes
+  how(b) {
+    const how = $("#tour-how", this.md),
+      open = how.hidden;
+    how.hidden = !open;
+    b.setAttribute("aria-expanded", open);
+    this.centre();
+    if (open) how.scrollIntoView({ block: "nearest" });
   }
   dropModal() {
     const m = this.md,
@@ -1531,6 +1578,7 @@ class Stage {
     await 0;
     if (dead()) return;
     this.finish();
+    this.decide();
     const prev = this.n,
       was = prev > 0 && prev <= N;
     this.n = n;
@@ -1749,7 +1797,8 @@ const css = () =>
         document.head.append(l);
       });
 
-/* ui, from app.js: S the app's state, minutes(building) how far to walk, has() what there is to show, still() nothing may move,
+/* ui, from app.js: S the app's state, minutes(building) how far to walk, has() what there is to show, motion() and onMotion() what says
+   which tour runs (js/tour/motion.js), calm(is) the map under it moves less, too,
    begin() the pages as a new visitor sees them, always with the same content (it gives back a function that puts everything back), redraw(), show(page),
    open(link), shut() every popup, panel(up) and unpick() on the map, clean() the menu without filters, ahead() loads the pictures and
    builds the map while the welcome card is read, warm() only the map,
@@ -1790,6 +1839,7 @@ async function openTour(real, again) {
     route: can,
     n: 0,
     stage: null,
+    all: !!again?.all, // "All animations" on the welcome card, for this tour only
     languageSelect: real.languageSelect,
     next(d) {
       const { route, n } = app,
@@ -1893,6 +1943,7 @@ async function openTour(real, again) {
     hit: () => app.stage.toggle(),
     skip: leave,
     done: leave,
+    how: (b) => app.stage.how(b),
     find: () => app.end("study"),
     quick() {
       app.route = app.quick;
@@ -1920,12 +1971,19 @@ async function openTour(real, again) {
   });
   // Another language on the welcome card: the page loads again, and this card with it
   const speak = async (select) => {
-    const goes = await real.speak(select.value, { say: (text) => app.stage.say(text), leave: () => app.n !== SHUT && real.again({}) });
+    const goes = await real.speak(select.value, { say: (text) => app.stage.say(text), leave: () => app.n !== SHUT && real.again({ all: app.all }) });
     if (!goes) select.value = lang;
   };
   on("change", (e) => {
-    if (ours(e) && e.target.matches("select")) speak(e.target);
+    if (!ours(e)) return;
+    if (e.target.matches("select")) speak(e.target);
+    if (e.target.matches(".switch")) app.all = e.target.checked;
   });
+  // Reduce Motion was changed in the device's settings. Some browsers only say so when somebody comes back to the page, or not at all
+  const motionNow = () => app.n === 0 && app.stage.limitBox();
+  real.onMotion(motionNow, over.signal);
+  on("visibilitychange", motionNow, document);
+  on("pageshow", motionNow);
   on("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopPropagation();
@@ -2022,6 +2080,7 @@ async function openTour(real, again) {
         s.drawDim();
       }
       s.sized();
+      if (s.md) s.fit();
       if (s.cd) s.cb = [s.cd.e.offsetLeft, s.cd.e.offsetTop, s.cd.e.offsetWidth, s.cd.e.offsetHeight];
       if (!dlg.classList.contains("busy")) s.follow();
       return;
