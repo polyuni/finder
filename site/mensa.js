@@ -145,7 +145,7 @@ const SOUP = /supp|soup|5uppe/i;
 const DESSERT = /dessert|mousse|flan|chöpfli|smoothie|pudding|tiramisu|panna cotta|glace|gelato|muffin|kuchen/i;
 const num = (v) => (v === "" || v == null || Number.isNaN(+v) ? null : +v);
 export const tri = (v) => (v === true || v === -1 ? -1 : v === 1 ? 1 : 0); // true: an older "hide"
-export const hideWords = (s) => String(s || "").toLowerCase().split(/[,;\n]+/).map((w) => w.trim()).filter(Boolean);
+export const hideWords = (s) => String(s || "").toLowerCase().split(/[,;，、；\n]+/).map((w) => w.trim()).filter(Boolean);
 function is(d, k, out) {
   if (k === "vegan") return d.veg === 2;
   if (k === "vegi") return out ? d.veg === 1 : d.veg >= 1; // only vegetarian: vegan too; hide vegetarian: vegan stays

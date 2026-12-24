@@ -16,15 +16,15 @@ export const titleOf = (p) => {
 };
 // The number that matters, in a few words; "" if it isn't known
 export const shortOf = (p, now) => {
-  if (p.kind === "velo") return p.n ? t("map.nPlaces", { n: p.n }) : "";
+  if (p.kind === "velo") return p.n ? t("outside.spaces", { n: p.n }) : "";
   if (p.kind === "water") return "";
   if (!isLive(p, now)) return t("outside.notLive");
-  return p.bikes == null ? "" : t("rooms.nFree", { n: p.bikes });
+  return p.bikes == null ? "" : t("outside.nFree", { n: p.bikes });
 };
 
 function facts(p, now) {
   if (p.kind === "velo") return [
-    ["bike", p.n ? t("map.nPlaces", { n: p.n }) : t("outside.noNumber"), p.moto ? t("outside.moto") : ""],
+    ["bike", p.n ? t("outside.spaces", { n: p.n }) : t("outside.noNumber"), p.moto ? t("outside.moto") : ""],
     p.roof != null && ["house", p.roof ? t("outside.covered") : t("outside.notCovered")],
     p.fee != null && ["coin", p.fee ? t("outside.paid") : t("outside.freeOfCharge")],
   ];
@@ -43,7 +43,7 @@ function facts(p, now) {
 export function bodyHtml(p, app) {
   const { esc, ic } = app, far = app.away(p.pos), [url, source] = sourceOf(p);
   const row = ([icon, title, small]) => `<li><span class="sic gr">${ic(icon)}</span><div><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</div></li>`;
-  const rows = [...facts(p, app.now()), ["walk", far.long, t("outside.from", { where: app.from() })]].filter(Boolean).map(row).join("");
+  const rows = [...facts(p, app.now()), far.long && ["walk", far.long, t("outside.from", { where: app.from() })]].filter(Boolean).map(row).join("");
   const under = p.kind !== "share" ? "" : !p.station ? t("outside.freeToTake", { name: p.provider }) : p.name ? p.provider : ""; // else the title has it
   return `<div class="pdh"><h2 id="st" tabindex="-1">${esc(titleOf(p))}</h2></div>${under ? `<p class="xs">${esc(under)}</p>` : ""}
     <ul class="gk">${rows}</ul><p class="xs">${t("outside.source", { link: `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(source)}</a>` })}</p>`;

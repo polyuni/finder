@@ -28,16 +28,23 @@ export function t(key, values) {
   return values ? putIn(text, values) : text;
 }
 // Values into a text, through how() if they need it. "until 3 Jan." at the end of a sentence gets no second full stop
-export const putIn = (text, values, how = String) => text.replace(/\{(\w+)\}(\.(?!\.))?/g, (all, name, stop = "") => {
+export const putIn = (text, values, how = String) => articles(text.replace(/\{(\w+)\}(\.(?!\.))?/g, (all, name, stop = "") => {
   if (!(name in values)) return all;
   const value = how(values[name]); return value.endsWith(".") ? value : value + stop;
-});
+}));
+// Italian says "all’8", "dall’11" and "gli 80", because these numbers begin with a vowel
+const ELIDED = { al: "all’", dal: "dall’", del: "dell’", nel: "nell’", il: "l’", i: "gli ", ai: "agli ", dai: "dagli ", dei: "degli " };
+const articles = (text) => (lang !== "it" ? text : text.replace(/(?<![\p{L}’])(al|dal|del|nel|il|i|ai|dai|dei) (?=(?:8\d{0,2}|11)(?![\d:]|[.,]\d)|1%)/gu, (_, word) => ELIDED[word]));
 // A text that stands alone elsewhere, here as a sentence; and several sentences after each other (Chinese has no space between them)
 export const sentence = (text) => (/[.!?…。！？]$/.test(text) ? text : `${text}${lang === "zh" ? "。" : "."}`);
 export const sentences = (...all) => all.filter(Boolean).map(sentence).join(lang === "zh" ? "" : " ");
 
 // A word that stands alone elsewhere, now in the middle of a line: "Contains milk". German nouns keep their capital
-export const inText = (word) => (lang === "de" ? word : word.toLowerCase());
+export const inText = (word) => (lang === "de" ? word : word.charAt(0).toLowerCase() + word.slice(1));
+// The other way round: "lun. 23" at the start of a line
+export const atStart = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+// What stands between the parts of a line
+export const joined = (...parts) => parts.flat().filter(Boolean).join(lang === "zh" ? "，" : ", ");
 
 // A text with one and many, for n. For modules that put the values in themselves
 export const oneOrMany = (text, n) => (typeof text === "string" ? text : text[plurals.select(n)] ?? text.other);

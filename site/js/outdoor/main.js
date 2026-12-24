@@ -2,7 +2,7 @@
 // or has left a switch on, and gives it what it may use of the app and the map (see start()). Another map, a flat one for
 // example, only has to answer view().
 import { nowMs } from "../../clock.js";
-import { t } from "../i18n.js";
+import { joined, t } from "../i18n.js";
 import { count, nearest, readOutdoor } from "./data.js";
 import { ASK_EVERY, ageText, askSharing, isLive, stillThere } from "./sharing.js";
 import { addIcons } from "./icons.js";
@@ -100,7 +100,7 @@ function stateOf(id) {
   }
   if (!lists()[id]) return NONE;
   const best = nearest(here(id), (p) => app.away(p.pos).m); if (!best) return t("outside.noneNear");
-  return t("outside.nearest", { what: [app.away(best.pos).text, shortOf(best, nowMs())].filter(Boolean).join(", ") });
+  return t("outside.nearest", { what: joined(app.away(best.pos).text, shortOf(best, nowMs())) });
 }
 const switchHtml = ({ id, name, icon }) => `<button type="button" class="srow" role="switch" data-act="outswitch" data-v="${id}" data-k="out:${id}" aria-checked="${on.has(id)}"><span class="sic gr">${app.ic(icon)}</span><span class="st"><b>${name}</b><small data-ostate="${id}">${app.esc(stateOf(id))}</small></span><i class="sw2" aria-hidden="true"></i></button>`;
 const switchesHtml = () => `<h3>${t("outside.title")}</h3><div class="scard outs">${KINDS.map(switchHtml).join("")}</div>`;
@@ -111,7 +111,7 @@ const ui = () => ({ ...app, now: nowMs });
 // "Velo parking: 2 min, 40 places": the closest one to a building
 function lineOf(b) {
   const best = on.has("velo") && nearest(outdoor?.velo, (p) => app.away(p.pos, b).m, NEAR_HOUSE); if (!best) return "";
-  return `${app.ic("bike")}${t("outside.veloNear", { what: [app.away(best.pos, b).text, shortOf(best)].filter(Boolean).join(", ") })}`;
+  return `${app.ic("bike")}${t("outside.veloNear", { what: joined(app.away(best.pos, b).text, shortOf(best)) })}`;
 }
 const open = (p) => app.go(`#map-out-${ids.get(p.key)}`);
 

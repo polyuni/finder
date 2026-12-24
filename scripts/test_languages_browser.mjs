@@ -51,7 +51,7 @@ function judge(language) {
     for (const raw of texts) {
       const text = plain(raw); if (seen.has(text)) continue; seen.add(text); test.count++;
       const key = english.get(text) ?? like.find(([rule]) => rule.test(text))?.[1]; if (key && !mine.has(text) && !KEEP.test(text)) check(false, `English: "${text.slice(0, 100)}" (${key})`);
-      check(!/\{\w+\}|undefined|NaN|\[object/.test(text), `not filled in: "${text.slice(0, 100)}"`); check(!KEY.test(text) || /\.(ch|com|org|js|ics)\b/.test(text), `a key: "${text.slice(0, 100)}"`);
+      check(!/\{\w+\}|undefined|NaN|\[object|\d{6,}(\.\d+)? ?(km|min|分钟)/.test(text), `not filled in: "${text.slice(0, 100)}"`); check(!KEY.test(text) || /\.(ch|com|org|js|ics)\b/.test(text), `a key: "${text.slice(0, 100)}"`);
     }
     for (const text of bad) {
       const id = text.replace(/\d+/g, "0"), said = text.match(/^(?:cut off|out of its button): "(.*)" in /)?.[1]; if (seen.has(id) || (said && (!isOurs(said) || MAY_CUT.test(text)))) continue; seen.add(id); check(false, text);

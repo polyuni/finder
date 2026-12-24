@@ -549,7 +549,8 @@
     "noneHint": "Tap the heart on a study place, a classroom, a dish or a food truck and it waits for you here, on all your synced devices.",
     "offMenu": "Not on the menu this week",
     "count": "Saved, {n}",
-    "removed": "Removed from saved"
+    "removed": "Removed from saved",
+    "added": "Saved"
   },
   "map": {
     "nPlaces": {
@@ -954,7 +955,12 @@
     "noneOnCampus": "None on this campus, {ago}",
     "noneNear": "None near this campus",
     "nearest": "Nearest: {what}",
-    "veloNear": "Velo parking: {what}"
+    "veloNear": "Velo parking: {what}",
+    "spaces": {
+      "one": "{n} place",
+      "other": "{n} places"
+    },
+    "nFree": "{n} free"
   },
   "tour": {
     "failed": "The tour couldn’t be loaded",

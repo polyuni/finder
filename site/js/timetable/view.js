@@ -1,5 +1,6 @@
 // What the page of the timetable looks like: text in, HTML out. Every value goes through esc() or fill(): it comes from somebody's file.
 // see: what is shown now { today, minute, monday, day, days, isPhone, asList, dayWidth, most, turns, allCourses }, see main.js
+import { joined, t } from "../i18n.js";
 import { esc, ic } from "../../logic.js";
 import { weekdayOf } from "./days.js";
 import * as data from "./data.js";
@@ -33,7 +34,7 @@ export function newsHtml(news) {
   if (!news) return "";
   const more = news.n - NEWS_MOST;
   return `<section class="panel ttnews" aria-labelledby="ttnews"><h2 id="ttnews" tabindex="-1">${TEXT.newsTitle}</h2><ul>${news.changes.slice(0, NEWS_MOST).map((c) => `<li>${esc(newsLine(c))}</li>`).join("")}</ul>
-    <p class="ttmute">${more > 0 ? `${fill(TEXT.newsMore, { n: more })} ` : ""}${TEXT.newsKept}</p><div class="ttbtns">${button(TEXT.newsOk, "ttnewsok", "main")}${data.canTakeBack() ? button(TEXT.takeBack, "ttback", "ghost") : ""}</div></section>`;
+    <p class="ttmute">${more > 0 ? `${t("table.newsMore", { n: more })} ` : ""}${TEXT.newsKept}</p><div class="ttbtns">${button(TEXT.newsOk, "ttnewsok", "main")}${data.canTakeBack() ? button(TEXT.takeBack, "ttback", "ghost") : ""}</div></section>`;
 }
 
 /* ---- "Which exercise times do you go to?" ---- */
@@ -75,7 +76,7 @@ function dayButton(date, see) {
 const daysHtml = (see) => `<div class="ttdays" role="group" aria-label="${TEXT.days}">${see.days.map((date) => dayButton(date, see)).join("")}</div>`;
 
 /* ---- A lesson ---- */
-const labelOf = (x) => [typeOf(x), nameOf(x), dayLong(x.date), timeOf(x), x.room || TEXT.noRoom, x.who].filter(Boolean).join(", ");
+const labelOf = (x) => joined(typeOf(x), nameOf(x), dayLong(x.date), timeOf(x), x.room || TEXT.noRoom, x.who);
 const about = (x) => `data-act="ttslot" data-key="${esc(x.key)}" data-date="${x.date}" data-k="${esc(`${x.key}|${x.date}`)}"`;
 const isOver = (x, see) => x.date < see.today || (x.date === see.today && (x.allDay ? 1440 : x.end) <= see.minute);
 const classOf = (x, see) => `ttc${x.color}${isOver(x, see) ? " over" : ""}`;
@@ -146,7 +147,7 @@ export const weekHtml = (see, ui) => `${barHtml(see)}<div class="ttin2">${see.as
 
 /* ---- The courses ---- */
 const slotRow = (s) => `<li><button type="button" class="ttslot${s.isHidden ? " off" : ""}" data-act="ttslot" data-key="${esc(s.key)}" data-k="row|${esc(s.key)}">
-  <span><b>${[typeOf(s), slotTime(s)].filter(Boolean).join(", ")}</b><small>${esc(s.room || TEXT.noRoom)} · ${spanOf(s.dates)}</small></span>${s.isHidden ? `<em>${TEXT.hidden}</em>` : ic("go")}</button></li>`;
+  <span><b>${joined(typeOf(s), slotTime(s))}</b><small>${esc(s.room || TEXT.noRoom)} · ${spanOf(s.dates)}</small></span>${s.isHidden ? `<em>${TEXT.hidden}</em>` : ic("go")}</button></li>`;
 const courseButton = (text, act, c) => button(text, act, "sm", ` data-v="${esc(c.course)}" aria-label="${text}: ${esc(nameOf(c))}"`, `course|${esc(c.course)}`);
 const courseHtml = (c) => `<li class="panel ttcourse ttc${c.color}${c.isHidden ? " off" : ""}"><header><i aria-hidden="true"></i>
   <div><h3>${esc(nameOf(c))}</h3><p>${[c.no, ...c.who].filter(Boolean).map(esc).join(" · ")}</p></div>

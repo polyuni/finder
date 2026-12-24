@@ -37,14 +37,14 @@
     "tomorrow": "Demain"
   },
   "closed": {
-    "checkHours": "Beaucoup de lieux sont fermés {when}. Les heures affichées peuvent être fausses ; vérifie {where}.",
+    "checkHours": "Beaucoup de lieux sont fermés {when}. Les heures affichées peuvent être fausses ; vérifie sur {where}.",
     "ownPage": "la page du lieu",
     "word": "Fermé",
     "bothUnis": "L’ETH et l’UZH sont fermées {until}",
     "oneUni": "{uni} : fermé {until}",
     "holiday": "Jour férié : {text}",
     "reasonHoliday": "Jour férié",
-    "reasonRenovation": "Travaux",
+    "reasonRenovation": "Rénovation",
     "reasonExam": "Examens",
     "mayDiffer": "Jour férié : les horaires peuvent changer",
     "until": "jusqu’au {day}",
@@ -68,8 +68,8 @@
     "ratedByYou": "Tu as donné {stars}. Changer la note",
     "rateName": "Noter {name}",
     "fromRatings": {
-      "one": "{stars} sur {n} avis",
-      "other": "{stars} sur {n} avis"
+      "one": "{stars} d’après {n} avis",
+      "other": "{stars} d’après {n} avis"
     },
     "yourRating": "Ta note",
     "rateDish": "Noter ce plat",
@@ -87,16 +87,19 @@
     "notPublished": "Aucun menu n’est publié pour ce jour.",
     "without": "Sans menu {when}",
     "failed": "Les menus n’ont pas pu être chargés",
-    "more": "Afficher {n} autres mensas",
+    "more": {
+      "one": "Afficher {n} autre mensa",
+      "other": "Afficher {n} autres mensas"
+    },
     "weekend": "Week-end : les menus de la semaine prochaine",
     "dinnerLow": "repas du soir",
     "lunchLow": "repas de midi"
   },
   "page": {
-    "onlyUni": "Seule {uni} est affichée, comme tu l’as réglé.",
+    "onlyUni": "Seule l’{uni} est affichée, comme tu l’as réglé.",
     "bothUnis": "Afficher les deux hautes écoles",
     "study": "Places de travail",
-    "rooms": "Salles libres",
+    "rooms": "Salles",
     "mensa": "Mensa",
     "campusIs": "Campus et bâtiment : {name}",
     "in": "·",
@@ -128,8 +131,11 @@
     "zbNone": "La ZB affiche son comptage sur sa page d’accueil ; il n’y en a pas en ce moment.",
     "nobodyCounts": "Personne ne compte l’occupation en ce moment.",
     "usualNow": "D’habitude occupé à {n}% à cette heure.",
-    "seatsFree": "{n} places libres sur {of}.",
-    "was": "C’était occupé à {n}% à {time}.",
+    "seatsFree": {
+      "one": "{n} place libre sur {of}.",
+      "other": "{n} places libres sur {of}."
+    },
+    "was": "À {time}, c’était occupé à {n}%.",
     "trend": "Évolution {when}",
     "bestTime": "Meilleur moment : {time}",
     "goodToKnow": "Bon à savoir",
@@ -164,7 +170,7 @@
     "usuallyTitle": "D’habitude"
   },
   "common": {
-    "saveName": "Enregistrer {name}",
+    "saveName": "Ajouter {name} aux favoris",
     "filters": "Filtres",
     "resetNow": "Revenir à maintenant",
     "seats": "{n} places",
@@ -193,7 +199,7 @@
     "and": "et"
   },
   "filter": {
-    "anyLevel": "Tous",
+    "anyLevel": "Tout",
     "upTo": "Jusqu’à {n}%",
     "seatsMore": "{n} ou plus",
     "anySize": "Toutes tailles",
@@ -214,7 +220,10 @@
     "only": "Seulement {name}",
     "without": "Sans {name}",
     "clear": "Effacer les filtres",
-    "nOn": "Filtres, {n} actifs",
+    "nOn": {
+      "one": "Filtres, {n} actif",
+      "other": "Filtres, {n} actifs"
+    },
     "show": "Afficher les résultats",
     "count": {
       "one": "{n} filtre actif",
@@ -225,7 +234,7 @@
     "capsFull": "OCCUPATION MAXIMALE",
     "capsSeats": "PLACES",
     "capsRoom": "SALLE",
-    "capsStay": "RESTER",
+    "capsStay": "DURÉE",
     "capsShow": "AFFICHER",
     "allPlaces": "Tous les lieux",
     "countedOnly": "Avec comptage",
@@ -239,7 +248,7 @@
     "allergenNote": "Données des mensas, elles peuvent être fausses ou manquer. En cas d’allergie, demande au comptoir.",
     "tapAllergen": "Touche pour masquer les plats qui en contiennent.",
     "capsWords": "MASQUER LES PLATS AVEC",
-    "wordsExample": "p. ex. Curry, Tagessuppe",
+    "wordsExample": "p. ex. curry, Tagessuppe",
     "words": "Masquer les plats qui contiennent ces mots",
     "mensasOut": "Un ancien filtre écarte certaines mensas.",
     "everyMensa": "Afficher toutes les mensas",
@@ -271,9 +280,9 @@
     "star2": "Bof",
     "star3": "Correct",
     "star4": "Bon",
-    "star5": "Très bon",
-    "where": "{word}. Où cela compte-t-il ?",
-    "tapWhere": "Touche les étoiles, puis choisis où cela compte.",
+    "star5": "J’adore",
+    "where": "{word}. Où est-ce que ça compte ?",
+    "tapWhere": "Touche les étoiles, puis choisis où ça compte.",
     "onlyAtTitle": "Seulement à {name}",
     "onlyHere": "Ce plat ici, nulle part ailleurs",
     "everywhereTitle": "Dans toutes les mensas",
@@ -287,11 +296,11 @@
   },
   "home": {
     "expected": "attendu",
-    "placesFree": "{n} lieux comptés sur {of} ont de la place",
-    "roomsFree": "{n} sur {of} sont libres pendant une heure",
-    "roomsFreeThen": "{n} sur {of} sont libres pendant une heure",
-    "mensasOpen": "{n} mensas sur {of} sont ouvertes",
-    "mensasOpenThen": "{n} mensas sur {of} sont ouvertes",
+    "placesFree": "Lieux comptés avec de la place : {n} sur {of}",
+    "roomsFree": "Libres pendant la prochaine heure : {n} sur {of}",
+    "roomsFreeThen": "Libres pendant une heure : {n} sur {of}",
+    "mensasOpen": "Mensas ouvertes : {n} sur {of}",
+    "mensasOpenThen": "Mensas ouvertes : {n} sur {of}",
     "noCounts": "Pas de comptage en direct en ce moment",
     "weekendRooms": "Week-end : voir les salles libres de lundi",
     "closing": "Les bâtiments ferment",
@@ -321,12 +330,15 @@
   "hours": {
     "dayNight": "Jour et nuit",
     "closedThatDay": "Fermé ce jour-là",
-    "exam": "Heures d’examens {hours}",
+    "exam": "Pendant les examens : {hours}",
     "examUntil": "Heures pendant les examens jusqu’au {day}{days} : {hours}",
     "mealTime": "Heures des repas"
   },
   "rooms": {
-    "nFree": "{n} libres",
+    "nFree": {
+      "one": "{n} libre",
+      "other": "{n} libres"
+    },
     "shorter": "Plus court",
     "longer": "Plus long",
     "freeFor": "Libre pendant au moins",
@@ -355,7 +367,10 @@
     "none": "Aucune salle ne convient",
     "noneHint": "Essaie une durée plus courte, moins de places ou une autre heure.",
     "allIn": "Afficher les {n} salles de {b}",
-    "moreBuildings": "Afficher {n} autres bâtiments",
+    "moreBuildings": {
+      "one": "Afficher {n} autre bâtiment",
+      "other": "Afficher {n} autres bâtiments"
+    },
     "weekend": "Week-end : réservations de la semaine prochaine",
     "nRooms": {
       "one": "{n} salle",
@@ -367,7 +382,7 @@
     "bookedUntil": "Occupée jusqu’à {time}",
     "bookedThatDay": "Occupée ce jour-là",
     "fromNow": "encore {time}",
-    "freeAgain": "De nouveau libre à {time}",
+    "freeAgain": "De nouveau libre dès {time}",
     "seatsSentence": "{n} places.",
     "tables": "Les tables peuvent être déplacées.",
     "freeTimes": "Libre {times}",
@@ -388,7 +403,7 @@
     "countMore": "{n} bâtiments, fais défiler pour en voir plus",
     "title": "Choisir un bâtiment",
     "campus": "Campus et bâtiment",
-    "now": "Maintenant : {name}",
+    "now": "Choisi : {name}",
     "both": "Les deux",
     "search": "Chercher un bâtiment, p. ex. HG ou CAB"
   },
@@ -450,14 +465,14 @@
   },
   "trends": {
     "usually": "d’habitude",
-    "booked": "réservé",
+    "booked": "occupé",
     "measured": "mesuré",
     "bookedAhead": "déjà réservé",
     "forecast": "prévision",
     "quietUntil": "calme jusqu’à {time}",
     "quietAllDay": "calme toute la journée",
     "bestPick": "Meilleur choix",
-    "atMost": "Au maximum aussi occupé pendant que tu restes",
+    "atMost": "Occupation maximale tant que tu restes",
     "allClosed": "Tous les lieux comptés ici sont alors fermés. Essaie un autre jour ou un autre campus.",
     "nothing": "Rien n’est compté aussi longtemps",
     "nothingHint": "Essaie une durée plus courte, plus tôt ou un autre jour.",
@@ -469,9 +484,9 @@
       "other": "Prévision d’après {n} jours passés{marks}"
     },
     "scaleQuiet": "calme",
-    "scaleFull": "plein",
+    "scaleFull": "complet",
     "am": "matin",
-    "pm": "a.-m.",
+    "pm": "aprèm",
     "eve": "soir",
     "allDay": "journée",
     "noData": "pas de données",
@@ -489,8 +504,11 @@
     "freeOn": "Salles libres {day}",
     "allRoomsClosed": "Toutes sont fermées ce jour-là.",
     "outOfOpen": "Sur {n} salles ouvertes, libres pendant au moins une heure. Touche une heure pour les voir.",
-    "outOf": "Sur {n}, libres pendant au moins une heure. Touche une heure pour les voir.",
-    "hourFree": "{time} : {n} salles libres",
+    "outOf": "Sur {n} salles, libres pendant au moins une heure. Touche une heure pour les voir.",
+    "hourFree": {
+      "one": "{time} : {n} salle libre",
+      "other": "{time} : {n} salles libres"
+    },
     "alwaysFree": "Salles presque toujours libres",
     "shareFree": "Part de la semaine où elles sont libres, 08:00 à 18:00, dès 20 places",
     "percentFree": "{n}% libre",
@@ -501,7 +519,7 @@
     "weekBefore": "Semaine précédente",
     "weekAfter": "Semaine suivante",
     "for": "Tendances pour",
-    "percentBooked": "{n}% réservé",
+    "percentBooked": "{n}% occupé",
     "quiet": "calme",
     "moderate": "moyen",
     "busy": "très occupé",
@@ -510,7 +528,10 @@
       "one": "{n} place de travail",
       "other": "{n} places de travail"
     },
-    "nClosed": "{n} fermés",
+    "nClosed": {
+      "one": "{n} fermée",
+      "other": "{n} fermées"
+    },
     "peak": "POINTE",
     "quietest": "PLUS CALME",
     "bookedNext": "Déjà réservé",
@@ -533,11 +554,11 @@
     "notEnough": "Pas encore assez de comptages pour ce jour."
   },
   "predict": {
-    "note": "Les prévisions viennent des comptages des dernières semaines (l’occupation habituelle de chaque demi-heure de chaque jour) et des réservations. Elles sont indicatives, sans garantie.",
+    "note": "Les prévisions viennent des comptages des dernières semaines (l’occupation habituelle de chaque demi-heure de chaque jour de la semaine) et des réservations. Elles sont indicatives, sans garantie.",
     "goText": "De la place maintenant, et d’habitude encore pendant deux heures",
     "why": "{n}% maintenant, au maximum {most}% jusqu’à {time}",
     "weekend": "C’est le week-end : pas de recommandation à partir des comptages.",
-    "none": "Aucun lieu compté près de toi n’a de la place maintenant et ne reste calme pendant deux heures.",
+    "none": "Aucun lieu compté près de toi n’a de place maintenant tout en restant calme pendant deux heures.",
     "fills": "Se remplit plus tard aujourd’hui",
     "fillsText": "Lieux d’habitude complets le {day}",
     "fullUntil": "D’habitude complet dès {by}, de nouveau de la place dès {until}",
@@ -545,11 +566,12 @@
   },
   "saved": {
     "trucks": "Food trucks",
-    "none": "Encore rien d’enregistré",
+    "none": "Pas encore de favoris",
     "noneHint": "Touche le cœur d’une place de travail, d’une salle, d’un plat ou d’un food truck : tu le retrouveras ici, sur tous tes appareils synchronisés.",
     "offMenu": "Pas au menu cette semaine",
     "count": "Favoris, {n}",
-    "removed": "Retiré des favoris"
+    "removed": "Retiré des favoris",
+    "added": "Ajouté aux favoris"
   },
   "map": {
     "nPlaces": {
@@ -557,8 +579,11 @@
       "other": "{n} lieux"
     },
     "oneIs": "L’un est occupé à {n}%",
-    "fromFull": "Occupé dès {n}%",
-    "nOfFree": "{n} libres sur {of}",
+    "fromFull": "Dès {n}% d’occupation",
+    "nOfFree": {
+      "one": "{n} libre sur {of}",
+      "other": "{n} libres sur {of}"
+    },
     "fromPrice": "dès {price}",
     "open": "Ouvert",
     "noDishFits": "Aucun plat ici ne correspond à tes filtres",
@@ -598,8 +623,8 @@
     "no3d": "Ce navigateur ne peut pas afficher le modèle 3D. La liste fonctionne quand même.",
     "model": "Modèle 3D du campus. Les flèches le déplacent, plus et moins zooment, Q et E le tournent.",
     "showPanel": "Afficher le panneau",
-    "youreAt": "Tu es à {name} : {n} min",
-    "youreNear": "Tu es près de {name}"
+    "youreAt": "Tu y es : {name}, {n} min",
+    "youreNear": "Tu es tout près : {name}"
   },
   "band": {
     "title": "Tout le campus d’un coup d’œil",
@@ -617,9 +642,9 @@
     "notThis": "Pas cette semaine",
     "notNext": "Pas la semaine prochaine",
     "notBoth": "Ni cette semaine ni la prochaine",
-    "notAgainThis": "Plus cette semaine",
-    "notAgainNext": "Pas la semaine prochaine",
-    "notAgainBoth": "Plus cette semaine ni la prochaine",
+    "notAgainThis": "Ne revient pas cette semaine",
+    "notAgainNext": "Ne revient pas la semaine prochaine",
+    "notAgainBoth": "Ne revient ni cette semaine ni la prochaine",
     "unknown": "Pas encore connu",
     "onMenu": "Au menu",
     "weekOf": "Semaine du {day}",
@@ -627,8 +652,8 @@
     "notBack": "Il n’est pas revenu comme d’habitude, il n’y a donc pas de prévision.",
     "tooRare": "Servi trop rarement jusqu’ici pour une prévision.",
     "guess": {
-      "one": "La prévision est une estimation d’après le {n} jour où il était au menu depuis le {day}.",
-      "other": "La prévision est une estimation d’après les {n} jours où il était au menu depuis le {day}."
+      "one": "La prévision est une estimation d’après {n} jour au menu depuis le {day}.",
+      "other": "La prévision est une estimation d’après {n} jours au menu depuis le {day}."
     },
     "first": "Première fois",
     "since": "depuis le {day}",
@@ -651,9 +676,9 @@
     "place": "Place de travail, {name}",
     "building": "Bâtiment, {campus}",
     "last": "Ouverts récemment",
-    "places": "Places de travail avec de la place",
+    "places": "Places de travail disponibles",
     "rooms": "Salles libres",
-    "nothing": "Rien trouvé. Essaie un bâtiment comme HG ou un plat comme Curry.",
+    "nothing": "Rien trouvé. Essaie un bâtiment comme HG ou un plat comme curry.",
     "what": "Que cherches-tu ?",
     "label": "Rechercher des lieux, des salles et des plats",
     "placeholder": "Bibliothèque, salle ou plat",
@@ -665,7 +690,7 @@
     "home": "Trouve ta place sur le campus",
     "study": "Trouve une place de travail",
     "rooms": "Trouve une salle libre",
-    "dinner": "Au menu {when} soir",
+    "dinner": "Au menu {when}, le soir",
     "lunch": "Au menu {when} à midi",
     "trends": "Découvre quand c’est calme",
     "predict": "Ce qui est probable aujourd’hui",
@@ -689,10 +714,13 @@
       "other": "{n} lieux ont beaucoup de place en ce moment."
     },
     "noCounts": "Pas de comptage en direct en ce moment. L’occupation habituelle reste disponible.",
-    "studySub": "{n} lieux de {uni}, dont {live} comptés en direct.",
-    "bothUnis": "l’ETH et l’UZH",
+    "studySub": "{uni} : {n} lieux, dont {live} comptés en direct.",
+    "bothUnis": "ETH et UZH",
     "roomsWeekend": "C’est le week-end : voici les salles libres de la semaine prochaine.",
-    "roomsSub": "{n} salles sont libres pendant la prochaine heure.",
+    "roomsSub": {
+      "one": "{n} salle est libre pendant la prochaine heure.",
+      "other": "{n} salles sont libres pendant la prochaine heure."
+    },
     "mensaWeekend": "C’est le week-end : voici les menus de la semaine prochaine.",
     "mensaSub": {
       "one": "{n} mensa est ouverte maintenant.",
@@ -721,20 +749,20 @@
     "copy": "Copier",
     "last": "Dernière synchronisation",
     "notYet": "Pas encore",
-    "codeNote": "Entre ce code dans les paramètres de ton autre appareil pour y retrouver les mêmes lieux enregistrés, cœurs et notes. Toute personne qui connaît le code peut voir et modifier tes cœurs, rien d’autre.",
+    "codeNote": "Entre ce code sur ton autre appareil, dans les paramètres, pour y retrouver les mêmes lieux favoris, cœurs et notes. Toute personne qui connaît le code peut voir et modifier tes cœurs, rien d’autre.",
     "capsChanges": "MODIFICATIONS RÉCENTES",
     "otherDevice": "Autre appareil :",
     "favorited": "{name} ajouté aux favoris",
     "removed": "{name} retiré",
     "undo": "Annuler la dernière",
     "stop": "Ne plus synchroniser ici",
-    "what": "Garde les mêmes lieux enregistrés, cœurs et notes sur ton téléphone et ton ordinateur. Sans compte : un code relie tes appareils.",
+    "what": "Garde les mêmes lieux favoris, cœurs et notes sur ton téléphone et ton ordinateur. Sans compte : un code relie tes appareils.",
     "create": "Créer un code",
     "placeholder": "Code d’un autre appareil, p. ex. blue-tiger-4821",
     "connect": "Connecter",
     "notACode": "Cela ne ressemble pas à un code de synchronisation. Il a trois parties, comme blue-tiger-4821.",
     "synced": "Synchronisé",
-    "unknown": "Aucun appareil n’utilise ce code. Vérifie-le dans les paramètres de ton autre appareil.",
+    "unknown": "Aucun appareil n’utilise ce code. Vérifie-le sur ton autre appareil, dans les paramètres.",
     "failed": "Connexion impossible. Vérifie le code et ta connexion, puis réessaie.",
     "unreachableAgain": "Le service de synchronisation est injoignable. Vérifie ta connexion et réessaie.",
     "unreachable": "Le service de synchronisation est injoignable.",
@@ -749,7 +777,7 @@
     "dish": "♥ ou note : {name}",
     "created": "Code créé sur cet appareil ({count})",
     "joined": "Cet appareil est connecté ({count} maintenant)",
-    "restored": "Liste de {when} rétablie ({count})"
+    "restored": "Liste rétablie : {when} ({count})"
   },
   "settings": {
     "sync": "Synchronisation",
@@ -854,7 +882,7 @@
     "dismiss": "Tout masquer",
     "offline": "Tu es hors ligne",
     "old": "Les données sont peut-être anciennes",
-    "offlineText": "Ce sont les chiffres de {time}.",
+    "offlineText": "Dernier état des chiffres : {time}.",
     "oldText": "Dernière mise à jour {time}. Les chiffres en direct peuvent être faux.",
     "refresh": "Actualiser",
     "oneNew": "Notifications, 1 nouvelle"
@@ -876,7 +904,10 @@
   },
   "outside": {
     "title": "Dehors",
-    "nOn": "Dehors : {n} actifs",
+    "nOn": {
+      "one": "Dehors : {n} actif",
+      "other": "Dehors : {n} actifs"
+    },
     "city": "Ville de Zurich",
     "velo": "Parking à vélos",
     "drinking": "Eau potable",
@@ -954,12 +985,20 @@
     "noneOnCampus": "Aucun sur ce campus, {ago}",
     "noneNear": "Aucun près de ce campus",
     "nearest": "Le plus proche : {what}",
-    "veloNear": "Parking à vélos : {what}"
+    "veloNear": "Parking à vélos : {what}",
+    "spaces": {
+      "one": "{n} place",
+      "other": "{n} places"
+    },
+    "nFree": {
+      "one": "{n} libre",
+      "other": "{n} libres"
+    }
   },
   "tour": {
     "failed": "La visite n’a pas pu être chargée",
     "tapOnce": "Touche une fois",
-    "onlyBeef": "Seulement bœuf",
+    "onlyBeef": "Que du bœuf",
     "tapTwice": "Touche deux fois",
     "noBeef": "Sans bœuf",
     "s1": "Regarde l’occupation",
@@ -970,7 +1009,7 @@
     "t2Phone": "Touche « Tout » pour voir un seul campus, seulement l’ETH ou seulement l’UZH. Tu peux aussi chercher un bâtiment.",
     "s3": "Ouvre un lieu",
     "t3": "Touche une carte pour en voir plus : les places libres, l’évolution du jour et le chemin.",
-    "s4": "Regarde et filtre le menu du jour",
+    "s4": "Regarde et filtre les menus du jour",
     "t4": "Chaque plat avec son prix et sa mensa. Dans Filtres, touche un type de plat :",
     "t4Phone": "Dans Filtres, touche un type de plat :",
     "s5": "Regarde tout sur la carte",
@@ -1110,7 +1149,7 @@
     "sulphites": "Sulfites",
     "lupin": "Lupin",
     "contains": "Contient : {what}",
-    "traces": "Peut contenir des traces : {what}",
+    "traces": "Traces possibles : {what}",
     "unknown": "Allergènes inconnus",
     "tracesUnknown": "Traces inconnues",
     "wheat": "Blé",
@@ -1162,7 +1201,7 @@
     "planAhead": "Le plan ne montre qu’aujourd’hui et les prochains jours.",
     "planUpTo": "Le plan va jusqu’au {day}.",
     "noneFit": "Aucun food truck ne correspond à tes filtres {when}.",
-    "noneDinner": "Pas de food trucks le soir {when}.",
+    "noneDinner": "Pas de food trucks pour le repas du soir {when}.",
     "none": "Pas de food trucks {when}.",
     "title": "Food trucks {when}",
     "notNextDays": "Pas sur le campus ces prochains jours",
@@ -1176,7 +1215,7 @@
     "theirSiteTitle": "Leur site web",
     "plan": "Le plan",
     "photosTitle": "Photos",
-    "from": "depuis {name}",
+    "from": "de {name}",
     "uniClosed": "La haute école est fermée ce jour-là.",
     "irchelSome": "À l’Irchel, tous les food trucks ne viennent pas pendant la période sans cours.",
     "coffee": "Ce food truck n’est pas dans la liste de l’ETH, il vient donc peut-être aussi hors saison.",
@@ -1219,7 +1258,7 @@
     "rules": "Valable aujourd’hui seulement. Les autres le voient dès que 2 personnes signalent la même chose.",
     "send": "Envoyer",
     "first": "Merci ! Les autres le verront dès que 2 personnes signaleront la même chose.",
-    "joined": "Merci ! Les autres le voient jusqu’à ce soir.",
+    "joined": "Merci ! Les autres le voient jusqu’à la fin de la journée.",
     "undo": "Annuler",
     "undone": "Ton signalement est annulé.",
     "source": "Signalé par les personnes qui utilisent ce site. Non officiel.",
@@ -1275,8 +1314,14 @@
     "what": "De quoi s’agit-il ?",
     "text": "Ton message",
     "count": "{n} sur 2000",
-    "left": "encore {n} caractères",
-    "over": "{n} caractères de trop",
+    "left": {
+      "one": "encore {n} caractère",
+      "other": "encore {n} caractères"
+    },
+    "over": {
+      "one": "{n} caractère de trop",
+      "other": "{n} caractères de trop"
+    },
     "email": "Ton e-mail",
     "optional": "Seulement si tu veux une réponse",
     "emailWhy": "Il sert uniquement à la réponse et est supprimé au plus tard après 6 mois.",
@@ -1355,8 +1400,8 @@
       "code": "Le code a 6 chiffres.",
       "wrong": "Ce code est faux. Il te reste {n} essais.",
       "wrongLast": "Ce code est faux. Il te reste un essai.",
-      "tries": "Trop de codes faux. Envoies-en un nouveau.",
-      "expired": "Ce code n’est plus valable. Envoies-en un nouveau.",
+      "tries": "Trop de codes faux. Demande un nouveau code.",
+      "expired": "Ce code n’est plus valable. Demande un nouveau code.",
       "wait": "Un code a été envoyé il y a moins d’une minute. Regarde dans ta boîte de réception ou réessaie dans une minute.",
       "mailbox": "Cette adresse a déjà reçu 5 codes aujourd’hui. Réessaie demain ou utilise un code de synchronisation.",
       "often": "Il y a eu trop d’essais à l’instant. Réessaie dans 10 minutes.",
@@ -1373,12 +1418,12 @@
       },
       "everywhere": {
         "title": "Se déconnecter partout ?",
-        "text": "Par exemple si tu as perdu un appareil. Tous tes appareils sont déconnectés, celui-ci aussi, et ton code de synchronisation change : qui a l’ancien ne peut plus voir ni modifier tes favoris. Ce qui est sur un appareil y reste. Reconnecte-toi ensuite là où tu en as besoin.",
+        "text": "Par exemple si tu as perdu un appareil. Tous tes appareils sont déconnectés, celui-ci aussi, et ton code de synchronisation change : avec l’ancien, plus personne ne peut voir ni modifier tes favoris. Ce qui est sur un appareil y reste. Reconnecte-toi ensuite là où tu en as besoin.",
         "all": "Se déconnecter partout"
       },
       "remove": {
         "title": "Supprimer ton compte ?",
-        "text": "Tu peux continuer à synchroniser avec le code, sans compte. Ou supprimer aussi ce qui est enregistré en ligne sous ce code : alors chaque appareil avec ce code cesse de se synchroniser, aussi ceux d’autres personnes à qui tu l’as donné. Dans les deux cas, tes favoris restent sur tes appareils.",
+        "text": "Tu peux continuer à synchroniser avec le code, sans compte. Ou supprimer aussi ce qui est enregistré en ligne sous ce code : alors chaque appareil avec ce code cesse de se synchroniser, y compris ceux d’autres personnes à qui tu l’as donné. Dans les deux cas, tes favoris restent sur tes appareils.",
         "keep": "Supprimer le compte, garder la synchronisation",
         "both": "Supprimer le compte et la copie en ligne"
       }
@@ -1485,11 +1530,14 @@
     "newsTitle": "Nouveautés de ce fichier",
     "newsNone": "Rien n’a changé depuis le dernier fichier.",
     "newsKept": "Tes choix sont toujours là.",
-    "newsMore": "Et {n} autres changements.",
+    "newsMore": {
+      "one": "Et {n} autre changement.",
+      "other": "Et {n} autres changements."
+    },
     "newsOk": "OK",
     "takeBack": "Annuler",
     "tookBack": "L’ancien fichier est rétabli",
-    "read": "{lessons} trouvés.",
+    "read": "Trouvé : {lessons}.",
     "kept": "Rien n’a été modifié.",
     "count": {
       "lessons": {
@@ -1621,7 +1669,7 @@
     "closes": "Ferme à {time}",
     "noHours": "Heures d’ouverture inconnues",
     "serves": "Service jusqu’à {time}",
-    "there": "Là jusqu’à {time}",
+    "there": "Sur place jusqu’à {time}",
     "level": "Env. {n}% occupé",
     "empty": "Presque vide",
     "levelNow": "{n}% occupé maintenant",
@@ -1636,9 +1684,9 @@
     "truck": "Food truck",
     "dish": "Par exemple {dish}",
     "map": "Voir sur la carte",
-    "noneClosed": "Aucune mensa et aucun food truck n’est ouvert vers midi.",
+    "noneClosed": "Aucune mensa ni aucun food truck n’est ouvert vers midi.",
     "noneFilters": "Rien dans les menus de ce jour ne correspond à tes filtres.",
-    "noneFar": "Aucune mensa et aucun food truck ne tient dans cette pause.",
+    "noneFar": "Aucune mensa ni aucun food truck ne tient dans cette pause.",
     "filters": "Changer les filtres",
     "stay": "Reste ici",
     "stayText": "{n} min, c’est trop court pour aller ailleurs.",

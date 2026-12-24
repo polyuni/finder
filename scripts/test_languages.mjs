@@ -114,4 +114,15 @@ for (const language of Object.keys(LANGUAGES).filter((x) => x !== "en")) {
   assert.equal(oneOrMany({ one: "a", other: "b" }, 1), "a"); assert.equal(oneOrMany("c", 1), "c"); assert.ok("title" in texts("message") && !("wrong.empty" in texts("message")) && "empty" in texts("message.wrong"));
   assert.equal(number(1234.5), "1,234.5"); assert.equal(dateText(new Date(2026, 11, 24, 12), { day: "numeric", month: "short" }), "24 Dec"); assert.equal(weekdayName(0), "Monday"); assert.equal(weekdayName(6, "short"), "Sun"); assert.equal(listText(["a", "b"]), "a and b");
 }
+/* ---- In each language, as the page starts it ---- */
+{
+  globalThis.document = { documentElement: {} }; const start = async (lang) => { globalThis.pickedWords = { lang, file: Promise.resolve(json(`site/i18n/${lang}.json`)), stamp: "" }; await i18n.wordsReady(); };
+  await start("it"); assert.equal(document.documentElement.lang, "it");
+  assert.equal(i18n.t("full.percent", { n: 80 }), "pieno all’80%"); assert.equal(i18n.t("full.percent", { n: 18 }), "pieno al 18%"); assert.equal(i18n.t("closed.until", { day: "8 gen" }), "fino all’8 gen"); assert.equal(i18n.t("mensa.openUntil", { time: "08:00" }), "Aperto fino alle 08:00");
+  const before = /(?<![\p{L}’])(al|dal|del|nel|il|i|ai|dai|dei) (8|11|80|8 gen|1%)(?![\d:])/u; for (const [key, text] of Object.entries(flat(json("site/i18n/it.json")))) for (const n of [8, 11, 80, "8 gen"]) for (const one of Object.values(formsOf(text))) { const said = i18n.putIn(one, Object.fromEntries(valuesIn(one).map((v) => [v, n]))); assert.doesNotMatch(said, before, `${key}: ${said}`); }
+  assert.equal(i18n.inText("Noci del Brasile"), "noci del Brasile"); assert.equal(i18n.atStart("lun 23"), "Lun 23"); assert.equal(i18n.joined("a", "", ["b", null]), "a, b"); assert.equal(i18n.t("rooms.count", { n: 1 }), "1 aula libera");
+  await start("de"); assert.equal(i18n.inText("Milch"), "Milch"); assert.equal(i18n.t("trucks.irchelUntil", { day: "3. Jan." }), "Der Irchel ist bis 3. Jan. geschlossen."); assert.match(i18n.number(1234), /^1['’]234$/);
+  await start("zh"); assert.equal(document.documentElement.lang, "zh-Hans"); assert.equal(i18n.joined("今天", "12:00"), "今天，12:00"); assert.equal(i18n.sentences("甲", "乙。"), "甲。乙。"); assert.equal(i18n.t("rooms.count", { n: 1 }), "1 间空教室");
+  await start("fr"); assert.equal(i18n.t("rooms.count", { n: 0 }), "0 salle libre"); assert.equal(i18n.t("rooms.count", { n: 2 }), "2 salles libres"); await start("en");
+}
 console.log(`languages ok: ${keys.length} texts, ${READY.join(", ")} can be chosen${report.length ? `; ${report.join("; ")}` : ""}`);

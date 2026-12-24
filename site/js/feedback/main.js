@@ -1,7 +1,7 @@
 // The form for feedback, requests and problems. app.js loads this when somebody opens it: in Settings, or by the link #feedback. Both are
 // there only once the service says that it takes messages (features() in js/service.js).
 // What is typed is kept on the device until it has arrived (data.js): after a failure, a closed popup or a new start it is still there.
-import { number, texts } from "../i18n.js";
+import { number, t, texts } from "../i18n.js";
 import { keepAbove } from "../../focus.js";
 import { cleanText, draft, dropDraft, keepDraft, KINDS, lengthOf, mistakes, MOST, sendMessage } from "./data.js";
 
@@ -44,10 +44,10 @@ const thanksHtml = (email) => `<div class="scin fb">${closeButton()}
 const typed = () => ({ kind: $(".chip[aria-pressed=true]").dataset.v, text: $("#fbText").value, email: $("#fbEmail").value });
 let leftSaid = 0;
 function showCount() {
-  const n = lengthOf($("#fbText").value), left = MOST - n, text = fill(left < 0 ? TEXT.over : TEXT.count, { n: number(left < 0 ? -left : n) });
+  const n = lengthOf($("#fbText").value), left = MOST - n, text = left < 0 ? t("message.over", { n: -left }).replace(-left, number(-left)) : fill(TEXT.count, { n: number(n) });
   $("#fbCount").textContent = text; $("#fbCount").classList.toggle("fbbad", left < 0);
   // read out only near the end, and once somebody stops typing
-  clearTimeout(leftSaid); leftSaid = setTimeout(() => { if (popup.open && $("#fbLeft")) $("#fbLeft").textContent = left > 100 ? "" : left < 0 ? text : fill(TEXT.left, { n: left }); }, 800);
+  clearTimeout(leftSaid); leftSaid = setTimeout(() => { if (popup.open && $("#fbLeft")) $("#fbLeft").textContent = left > 100 ? "" : left < 0 ? text : t("message.left", { n: left }); }, 800);
 }
 // why: what is wrong (WRONG), "" for nothing
 function showWrong(field, why) {

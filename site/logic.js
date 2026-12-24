@@ -144,7 +144,7 @@ export function hoursMayDiffer(list, date, uni, places) {
 // What the site says: "until 3 Jan", "Closed until 3 Jan · Christmas", "Opens 4 Jan, 08:00 to 20:00"
 export const dayMonth = (date) => dateText(new Date(`${date}T12:00`), { day: "numeric", month: "short" });
 export const untilText = (c) => (c.to ? tx("closed.until", { day: dayMonth(c.to) }) : "");
-export const closedText = (c) => [c.word || tx("closed.word"), untilText(c)].filter(Boolean).join(" ") + (c.why ? ` · ${c.why}` : "");
+export const closedText = (c) => [c.word || tx("closed.word"), untilText(c)].filter(Boolean).join(lang === "zh" ? "，" : " ") + (c.why ? ` · ${c.why}` : "");
 export const opensText = (c) => (c.reopen ? tx("closed.opens", { day: dayMonth(c.opens), hours: tx("time.span", { from: c.reopen[0], to: c.reopen[1] }) }) : "");
 
 /* ---- Exam hours (data/exam_hours.txt), one per line: first and last day, who, hours, days of the week, a note:

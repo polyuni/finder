@@ -1,6 +1,7 @@
 // What the day plan looks like: the steps of plan.js in, HTML out. Names of courses and rooms come from somebody's file: everything goes
 // through esc() or fill().
 // see: what is shown { date, today, minute, isToday, isPast, facts, asking: the lessons whose room is asked for, buildingOf }, see main.js
+import { joined } from "../i18n.js";
 import { campusOf, closedText, esc, ic } from "../../logic.js";
 import { clock, dayFull, dayLong, dayShort, fill, nameOf, plain, timeOf, typeOf, weekdayLong } from "../timetable/texts.js";
 import { weekdayOf } from "../timetable/days.js";
@@ -55,7 +56,7 @@ function waysText({ there, on, place }, step, see) {
   const start = there.isRide ? "" : place.b === step.from ? TEXT.same : fill(TEXT.walk, { n: there.minutes });
   if (!on || !step.next) return start;
   const to = on.isRide ? campusOf(step.next.b) : step.next.name;
-  return [start, on.isRide ? fill(TEXT.thenRide, { n: on.minutes, to }) : step.next.b === place.b ? fill(TEXT.thenSame, { to }) : fill(TEXT.then, { n: on.minutes, to })].filter(Boolean).join(", ");
+  return joined(start, on.isRide ? fill(TEXT.thenRide, { n: on.minutes, to }) : step.next.b === place.b ? fill(TEXT.thenSame, { to }) : fill(TEXT.then, { n: on.minutes, to }));
 }
 const toFive = (n) => Math.round(n / 5) * 5, floorFive = (n) => Math.floor(n / 5) * 5, ceilFive = (n) => Math.ceil(n / 5) * 5; // nobody leaves at 11:53
 const levelText = (v) => (v < 5 ? TEXT.empty : fill(TEXT.level, { n: toFive(v) }));
