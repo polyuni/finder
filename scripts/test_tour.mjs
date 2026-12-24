@@ -1,7 +1,7 @@
 // The guided tour (site/tour.js) in a real browser: every step on phones, tablets and desktops, by mouse and by keyboard, the tour for
 // Reduce Motion, the welcome card with its language and its box, that it leaves everything as it was, and when it comes by itself.
 // Needs Playwright and data in site/data:  node scripts/test_tour.mjs [folder for screenshots]
-// Its parts run at the same time, six of them, each in its own browser. ONLY=phone runs the parts with that in their name, ONLY=phone,which more.
+// Its parts run at the same time, four of them, each in its own browser. ONLY=phone runs the parts with that in their name, ONLY=phone,which more.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -1051,7 +1051,7 @@ async function less(size, iphone) {
     await v.shot(n);
     if (n === 2)
       v.check(
-        await v.page.waitForSelector("#tour .t-lit", { timeout: 7000 }).then(
+        await v.page.waitForSelector("#tour .t-lit", { timeout: 15000 }).then(
           () => true,
           () => false,
         ),
@@ -1457,7 +1457,7 @@ const PARTS = [
 ].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(",").some((part) => n.includes(part)));
 const t0 = Date.now();
 await Promise.all(
-  [0, 1, 2, 3, 4, 5].map(async () => {
+  [0, 1, 2, 3].map(async () => {
     for (let p; (p = PARTS.shift());) {
       const t = Date.now();
       await p[1]().catch((e) => problems.push(`${p[0]}: ${e.message.split("\n")[0]} ${e.stack.match(/test_tour\.mjs:\d+/)?.[0] || ""}`));

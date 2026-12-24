@@ -239,7 +239,7 @@ Check all controls for errors (needs Playwright and data in `site/data`):
 node scripts/test_testmode.mjs
 ```
 
-The guided tour has a check of its own: both kinds (the real pages, and pictures of them as on an iPhone), every step on phones, tablets and desktops, by keyboard, the tour for Reduce Motion, which of the two runs, the language on the welcome card, the tour in every language, that it always shows the same, that it leaves everything as it was, also after a skip in each step, and when it comes by itself. About three minutes, needs the same.
+The guided tour has a check of its own: both kinds (the real pages, and pictures of them as on an iPhone), every step on phones, tablets and desktops, by keyboard, the tour for Reduce Motion, which of the two runs, the language on the welcome card, the tour in every language, that it always shows the same, that it leaves everything as it was, also after a skip in each step, and when it comes by itself. About four minutes, needs the same.
 
 ```bash
 node scripts/test_tour.mjs              # ONLY=phone runs a part of it, a folder as argument gets screenshots
