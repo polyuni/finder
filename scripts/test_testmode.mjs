@@ -90,6 +90,12 @@ async function part(name, step) {
     many: [NEAREST, NEAREST, /^\d+ on this campus, \d+ minutes ago$/], none: [/^None near/, /^None near/, /^None on this campus/], old: [NEAREST, NEAREST, /^Not live, last data 40 minutes ago$/], down: [NOT, NOT, NOT],
   };
   // what the pages say with each choice: the reports on the cards of study places and on the classrooms
+  // The login by email: what Settings show, and what they say after a code was typed (or an address, if they ask for one)
+  const LOGIN = {
+    on: [/Send me a code/, /We sent a code to a@b\.ch/], limit: [/Send me a code/, /No more codes can be sent today/], ended: [/You were logged out/, /We sent a code to a@b\.ch/],
+    sent: [/We sent a code to kim@example\.ch/, /Logged in with your email|Switch to your account/], wrong: [/We sent a code/, /This code is wrong. You can try 4 more times/], tries: [/We sent a code/, /Too many wrong codes/],
+    expired: [/We sent a code/, /doesn’t work any more/], down: [/We sent a code/, /The service doesn’t answer/], in: [/Logged in with your email/], other: [/Switch to your account’s sync code\?/],
+  };
   const SAID = { closed: ["3 reported: closed", ""], full: ["4 reported: full", ""], broken: ["5 reported: no Wi-Fi", ""], locked: ["", "3 reported: locked"] };
   const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
 
@@ -183,6 +189,21 @@ async function part(name, step) {
           check(({ fails: /couldn’t be sent/, many: /too many messages today/ }[v] || /Thank you!/).test(await text()) && !!kept === ["fails", "many"].includes(v), `${where}: afterwards the form says "${await text()}", and kept is ${kept}`);
         }
         await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); localStorage.removeItem("feedback"); });
+      }
+      if (id === "login") {
+        await page.evaluate(() => { document.querySelector("#menuBtn").click(); document.querySelector("#dmenu [data-act=prefs]").click(); });
+        const says = (like) => page.waitForFunction((x) => new RegExp(x).test(document.querySelector("#login")?.innerText.replace(/\s+/g, " ")), like.source, { timeout: 15000 }).then(() => true, () => false);
+        const [first, then] = LOGIN[v] || [], text = () => page.evaluate(() => document.querySelector("#login")?.innerText);
+        if (v) check(await says(first), `${where}: Settings say "${await text()}"`);
+        else if (/LOGIN = false/.test(await readFile(join(SITE, "js/service.js"), "utf8"))) { // as the site has it
+          await page.waitForTimeout(500); const loaded = await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => /js\/login\/|login\.css/.test(r.name)).length);
+          check(!await page.locator("#login").count() && !loaded, `${where}: still something there, ${loaded} files loaded`);
+        }
+        if (then) {
+          await page.evaluate(() => { const code = document.querySelector("#lgCode"), box = code ?? document.querySelector("#lgEmail"); box.value = code ? "123456" : "a@b.ch"; box.dispatchEvent(new Event("input", { bubbles: true })); if (!code) document.querySelector("#lgSend").click(); });
+          check(await says(then), `${where}: afterwards "${await text()}"`);
+        }
+        await page.evaluate(() => { document.querySelector("dialog[open]")?.close(); });
       }
       if (id === "exam" && v) {
         await goTo("#study", 200); const text = await page.$eval("#main .pgh", (e) => e.nextElementSibling?.matches(".pgn") ? e.nextElementSibling.textContent : "");

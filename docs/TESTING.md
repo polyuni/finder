@@ -127,6 +127,14 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Only the photos in view are loaded: nothing further down, nothing ahead for the other pages (to see in the browser's network tools) | data saver, a very slow connection | Connection: Data saver, Very slow |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
+| Login by email (switched off, `LOGIN` in `site/js/service.js`): Settings, Sync, "Email login": the whole way from the address to "Logged in", log out, log out everywhere, delete the account | the service has it | Email login: On (every code works but 000000) |
+| "We sent a code to …", with the time until the next one can be sent | a code was asked for | Email login: Code sent |
+| "This code is wrong", "Too many wrong codes", "This code doesn't work any more" after typing 6 digits | wrong 5 times; older than 10 minutes, used, or a newer one was sent | Email login: Code wrong, Too many wrong codes, Code too old |
+| "No more codes can be sent today" | 90 codes a day for everybody | Email login: No more codes today |
+| "Switch to your account's sync code?" | this device has another sync code than the account | Email login: Logged in, another sync code |
+| "You were logged out" | logged out everywhere, the account deleted, or 12 months over | Email login: Logged out elsewhere |
+| "The service doesn't answer" after typing a code | no connection | Email login: Can't be reached |
+| The parts about the login on the privacy page (`privacy.html`) | the login is switched on | Email login: On, then open the page |
 | Study buddy (switched off, `BUDDY` in `site/buddy.js`): "Kim is at CAB or LFW" on Home and Study places, a violet label on the map | a friend's link was opened | Study buddy: On, a friend is at a library |
 | "Kim isn't at a library right now" | the friend is away or has paused | Study buddy: On, the friend has paused |
 | Settings, Study buddy: create a link, "I'm here now", pause, new link, erase; the page for the phone (`buddy-setup.html`) with its test button | your own link | Study buddy: On |
@@ -162,6 +170,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 - The photos kept on the device (`sw.js`) follow the real month, whatever the clock here says. To see them load as on a first visit: "Delete everything on this device" on the privacy page.
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
 - Reports of other people that come in while the page is open: the numbers only change by what you tap yourself.
+- A real email with a code, and that the phone offers the code above the keyboard: test mode sends nothing.
 - The study buddy's automations on a real phone, and a link on another device: here everything is answered on this one.
 - An open Settings or details window covers the panel, and so does the guided tour: close it first.
 - "Delete everything on this device" on the privacy page only deletes what you changed while testing, and the offline copy; your real settings stay.
@@ -226,7 +235,7 @@ The reminder "Test mode still included: remove before release" in the footer and
 2. Delete `site/js/test/` (and `site/js/` if it is empty), `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
 4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`. In `tourPictures` leave only `isIOS() && smallMap()`.
-5. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
+5. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/js/service.js`: change `(globalThis.testMode?.login() ?? LOGIN)` to `LOGIN`, drop the comment behind it, and delete the lines with `testMode` in `scripts/test_login.mjs` (`theSwitch`). `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
 6. `site/seasons.js`: change `globalThis.testMode?.season() || seasonInAddress()` to `seasonInAddress()`, and drop the mentions of test mode in the comments. `scripts/test_logic.mjs`: delete the lines with `globalThis.testMode` under "Seasons".
 7. `site/sun.js`: change `{ ...sunPosition(date), ...globalThis.testMode?.sun() }` to `sunPosition(date)` and `sun.lamps ?? lampLevel(…)` to `lampLevel(…)`, and drop the comment about test mode. `site/sync.js`: drop "also in test mode" from the comment above `newRev`.
 8. `.github/workflows/update.yml`: delete the `# TEST MODE` comment and the two `sed` lines below it.
