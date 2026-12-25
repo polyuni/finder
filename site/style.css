@@ -1912,7 +1912,7 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
 .wxout:has(.outbtn.set) .hill { fill: var(--accent); }
 .outbtn { display: flex; align-items: center; gap: 7px; padding: 0 20px 0 4px; border-radius: 0 var(--pill) var(--pill) 0; background: var(--ground); color: var(--on-ground); font-size: 14px; font-weight: 800; pointer-events: auto; }
 .outbtn .i { width: 18px; height: 18px; color: var(--accent); }
-.outbtn:focus-visible { outline-offset: -5px; } /* inside: the pill cuts off what is around it */
+.outbtn:focus-visible { outline-offset: -4px; } /* inside: the pill cuts off what is around it */
 .outbtn em { min-width: 20px; padding: 0 6px; border-radius: var(--pill); font-size: 12px; font-style: normal; line-height: 20px; text-align: center; }
 .wxbox[hidden]+.outbtn { padding-left: 17px; border-radius: var(--pill); }
 .wxtap, .wxsay { display: none; }
@@ -1922,17 +1922,21 @@ dialog.sheet:has(.pd)>.close { position: absolute; top: 12px; left: auto; right:
   .outbtn.set .i { color: var(--on-accent); }
   .outbtn em { background: var(--on-accent); color: var(--accent); }
 }
+@media (min-width: 761px) and (max-width: 860px) {
+  .wxpic { display: none; } /* a small window: else a long word would reach under the list */
+  .hill { margin-left: 0; }
+}
 @media (max-width: 760px) {
   .wxout { right: 16px; top: calc(80px + env(safe-area-inset-top)); display: block; width: 50px; height: auto; border-radius: 18px; overflow: visible; background: var(--surface); box-shadow: var(--sh); pointer-events: auto; }
   .wxbox { display: block; background: none; }
   .wxbox::after { content: ""; display: block; height: 1px; margin: 0 10px; background: var(--border); }
   .sky, .hill, .outbtn>span { display: none; }
-  .wxtap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 60px; border-radius: 17px 17px 0 0; color: var(--text); font-size: 15px; font-weight: 800; line-height: 20px; }
+  .wxtap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 60px; border-radius: 17px 17px 0 0; color: var(--text); font-size: 15px; font-weight: 800; line-height: 20px; -webkit-tap-highlight-color: transparent; }
   .outbtn { position: relative; justify-content: center; width: 100%; height: 50px; padding: 0; border-radius: 0 0 17px 17px; background: none; color: var(--text); }
   .wxbox[hidden]+.outbtn { padding: 0; border-radius: 17px; }
   .outbtn.set { background: var(--selected); }
   .outbtn em { position: absolute; right: 5px; bottom: 5px; min-width: 17px; padding: 0 4px; background: var(--accent); color: var(--on-accent); line-height: 17px; }
-  .wxtap:focus-visible { outline-offset: -5px; }
+  .wxtap:focus-visible { outline-offset: -4px; }
   /* the icons aren't in the middle of their 24 x 24: --x and --y say where their real middle is */
   .wxout .i { width: 22px; height: 22px; transform: translate(calc((12 - var(--x, 12)) / 24 * 100%), calc((12 - var(--y, 12)) / 24 * 100%)); }
   .outbtn .i { --y: 12.75; }
