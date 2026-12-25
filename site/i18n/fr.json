@@ -834,7 +834,7 @@
     "seasonsText": "Fleurs, feuilles d’automne et hiver sur la carte",
     "dayplanText": "Places de travail, repas et trajets entre tes cours",
     "shareText": "Partager PolyUni Finder",
-    "qr": "Code QR",
+    "qr": "Afficher le code QR",
     "scan": "À scanner avec un téléphone",
     "tour": "Faire la visite",
     "tourText": "Un tour d’horizon en une minute",
@@ -884,7 +884,22 @@
     "qrAlt": "Code QR qui ouvre PolyUni Finder",
     "copy": "Copier le lien",
     "failed": "Le code QR n’a pas pu être créé",
-    "copied": "Lien copié"
+    "copied": "Lien copié",
+    "name": "Partager {name}",
+    "appText": "PolyUni Finder : places de travail libres, salles vides et repas à l’ETH et à l’UZH",
+    "email": "E-mail",
+    "notCopied": "Copie impossible",
+    "price": "CHF {price} pour les étudiants",
+    "wasOn": "« {dish} » était au menu le {day} ({mensa}). Voici ce qu’il y a maintenant.",
+    "notOn": "Ce plat n’est plus au menu du {day} ({mensa}). Voici ce qu’il y a.",
+    "gone": {
+      "place": "Cette place de travail n’est plus dans la liste. Voici les autres.",
+      "room": "Cette salle n’est plus dans la liste. Voici les autres.",
+      "bld": "Ce bâtiment n’est plus dans la liste. Voici toutes les salles.",
+      "mensa": "Cette mensa n’est plus dans la liste. Voici les autres.",
+      "dish": "Ce plat n’est plus au menu. Voici ce qu’il y a maintenant.",
+      "truck": "Ce food truck n’est plus dans la liste. Voici ce qu’il y a maintenant."
+    }
   },
   "play": {
     "start": "Faire défiler la journée",
@@ -1778,5 +1793,15 @@
     "excursion": "Sortie du personnel",
     "summer": "Été",
     "building": "Entretien du bâtiment"
+  },
+  "links": {
+    "title": "Accès rapide",
+    "booking": "Inscription aux modules",
+    "catalogue": "Catalogue des cours",
+    "library": "Recherche en bibliothèque",
+    "webmail": "Webmail",
+    "hide": "Masquer l’accès rapide",
+    "hidden": "Tu le retrouves dans les paramètres",
+    "onStart": "Afficher sur la page d’accueil"
   }
 }

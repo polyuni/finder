@@ -19,9 +19,10 @@ const counts = (known) => {
   for (const { id, attributes: a } of data.data) Object.assign(a, { status: "unknown", occupancyPercentage: null }, id in known && { status: "green", occupancyPercentage: known[id], timestamp: new Date().toISOString() });
   return data;
 };
-async function map({ clock = MORNING, known = { [LIBRARY]: 40 }, lang = "en", fakes = {}, outside = [], answer = null, ...how } = {}) {
+async function map({ clock = MORNING, known = { [LIBRARY]: 40 }, lang = "en", fakes = {}, outside = [], answer = null, kept = {}, before = null, ...how } = {}) {
   const state = { clock: { at: Date.parse(clock), since: Date.now() }, ...fakes };
-  const v = await visitor({ ...how, theme: "light", kept: { "test:on": "1", "test:open": "", "test:state": JSON.stringify(state), lang: JSON.stringify(lang), outside: JSON.stringify(outside) } });
+  const v = await visitor({ ...how, theme: "light", kept: { "test:on": "1", "test:open": "", "test:state": JSON.stringify(state), lang: JSON.stringify(lang), outside: JSON.stringify(outside), ...kept } });
+  if (before) await v.ctx.addInitScript(before);
   if (answer) await v.page.route("**/data/outdoor.json*", (r) => r.fulfill(answer));
   await v.page.route("**/data/availability.json*", (r) => r.fulfill({ json: counts(known) })); await v.page.route("**/data/eth_extra.json*", (r) => r.fulfill({ json: {} })); await v.page.route("**/data/closures.txt*", (r) => r.fulfill({ body: "" }));
   await v.open("?test=1#map", 200); await v.page.waitForSelector("#pins .pin[data-pin]", { state: "attached", timeout: 60_000 });
@@ -72,9 +73,35 @@ async function seats(name, how, wants) {
   }
   await v.ctx.close();
 }
+
+/* ---- Animations: a choice by hand counts more than Reduce Motion on the device, and a building opened in the list scrolls into view at once ---- */
+// motion: Reduce Motion on the device; still: what was set by hand, null: nothing
+async function falling(season, motion, still, wants) {
+  const check = checkAt(`${season}, Reduce Motion ${motion ? "on" : "off"}, Animations ${still == null ? "not set" : still ? "off" : "on"} by hand`);
+  const v = await map({ ...PHONE, fakes: { season, ...(motion && { motion: "1" }) }, kept: { ...(still != null && { still: String(still) }) }, before: () => {
+    let mode; Object.defineProperty(globalThis, "testMode", { configurable: true, get: () => mode, set(x) { const { connect } = x; x.connect = (app) => { globalThis.siteApp = app; connect(app); }; mode = x; } });
+  } });
+  await v.page.waitForFunction(() => globalThis.siteApp?.map3d()?.q); await v.wait(300);
+  const state = () => v.page.evaluate(() => { const E = siteApp.map3d(); return { falls: E.falls && !E.o.calm, snow: E.snowy === 1, weather: siteApp.S.wx }; }), seen = await state();
+  for (const [what, want] of Object.entries(wants)) check(seen[what] === want, `${what}: ${seen[what]}`);
+  if (motion && still == null) { await v.page.evaluate(() => siteApp.ACT.still()); const now = await state(); check(now.weather && (season === "winter" ? now.snow : now.falls), `switched on in the menu: ${JSON.stringify(now)}`); } // at once, without loading again
+  await v.ctx.close();
+}
+async function atOnce() {
+  const check = checkAt("opened in the list, Animations off"), known = Object.fromEntries(file("data/availability.json").data.map((x) => [x.id, 40])), v = await map({ ...WIDE, height: 700, known, kept: { still: "true" } }); await v.wait(1500);
+  const took = await v.page.evaluate(async () => {
+    const box = document.querySelector("#mv .msin"), el = [...document.querySelectorAll("#mlist .li:has(.meter)")].at(-1), button = el.querySelector("button"), frame = () => new Promise((ok) => requestAnimationFrame(ok));
+    button.scrollIntoView({ block: "end" }); await frame(); await frame(); const from = performance.now(), hidden = () => el.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom > 1; button.click(); await frame(); const cut = hidden();
+    while (hidden() && performance.now() - from < 3000) await frame();
+    return { cut, ms: Math.round(performance.now() - from) };
+  });
+  check(took.ms < 700, `after ${took.ms} ms, cut off at first: ${took.cut}`); await v.ctx.close();
+}
 const PHONE = { width: 390, height: 844 }, WIDE = { width: 1300, height: 850 };
 await service.fresh();
 const jobs = [
+  ...[["autumn", { falls: true }], ["spring", { falls: true }], ["winter", { snow: true }]].map(([season, on]) => () => falling(season, true, false, { ...on, weather: true })),
+  () => falling("autumn", true, null, { falls: false, weather: false }), () => falling("winter", true, null, { snow: false, weather: false }), () => falling("autumn", false, null, { falls: true, weather: true }), () => falling("autumn", false, true, { falls: false, weather: true }), atOnce,
   () => shortNames("desktop", WIDE), () => shortNames("phone, Chinese", PHONE, "zh"), () => closed(PHONE, "phone"), () => closed(WIDE, "desktop"),
   () => seats("counted", WIDE, [["HG", "40%", null, /^Free seats90 of 150$/], ["LFW", "92 seats", EN.nobody, /^Seats92 total$/]]),
   () => seats("library shut", { ...PHONE, clock: EARLY }, [["HG", `${early} seats`, EN.libraryShut, new RegExp(`^Seats${early} total$`)]]),

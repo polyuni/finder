@@ -819,7 +819,7 @@
     "seasonsText": "Blüten, Herbstlaub und Winter auf der Karte",
     "dayplanText": "Lernplätze, Mittagessen und Wege zwischen deinen Lektionen",
     "shareText": "PolyUni Finder teilen",
-    "qr": "QR-Code",
+    "qr": "QR-Code zeigen",
     "scan": "Mit der Handykamera scannen",
     "tour": "Zur Tour",
     "tourText": "In einer Minute durch die App",
@@ -869,7 +869,22 @@
     "qrAlt": "QR-Code, der PolyUni Finder öffnet",
     "copy": "Link kopieren",
     "failed": "Der QR-Code konnte nicht erstellt werden",
-    "copied": "Link kopiert"
+    "copied": "Link kopiert",
+    "name": "{name} teilen",
+    "appText": "PolyUni Finder: freie Lernplätze, leere Räume und Mittagessen an ETH und UZH",
+    "email": "E-Mail",
+    "notCopied": "Kopieren ging nicht",
+    "price": "CHF {price} für Studierende",
+    "wasOn": "«{dish}» gab es am {day} ({mensa}). Hier siehst du, was es jetzt gibt.",
+    "notOn": "Dieses Gericht steht am {day} nicht mehr auf dem Menü ({mensa}). Hier siehst du, was es gibt.",
+    "gone": {
+      "place": "Dieser Lernplatz ist nicht mehr auf der Liste. Hier sind die anderen.",
+      "room": "Dieser Raum ist nicht mehr auf der Liste. Hier sind die anderen.",
+      "bld": "Dieses Gebäude ist nicht mehr auf der Liste. Hier sind alle Räume.",
+      "mensa": "Diese Mensa ist nicht mehr auf der Liste. Hier sind die anderen.",
+      "dish": "Dieses Gericht steht nicht mehr auf dem Menü. Hier siehst du, was es jetzt gibt.",
+      "truck": "Dieser Foodtruck ist nicht mehr auf der Liste. Hier siehst du, was es jetzt gibt."
+    }
   },
   "play": {
     "start": "Den Tag abspielen",
@@ -1751,5 +1766,15 @@
     "excursion": "Personalausflug",
     "summer": "Sommer",
     "building": "Gebäudewartung"
+  },
+  "links": {
+    "title": "Schnellzugriff",
+    "booking": "Modul&shy;buchung",
+    "catalogue": "Vorlesungs&shy;verzeichnis",
+    "library": "Bibliotheks&shy;suche",
+    "webmail": "Webmail",
+    "hide": "Schnellzugriff ausblenden",
+    "hidden": "Du findest ihn weiterhin in den Einstellungen",
+    "onStart": "Auf der Startseite zeigen"
   }
 }

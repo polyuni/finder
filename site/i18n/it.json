@@ -834,7 +834,7 @@
     "seasonsText": "Fiori, foglie d’autunno e inverno sulla mappa",
     "dayplanText": "Posti studio, pranzo e percorsi tra le lezioni",
     "shareText": "Condividi PolyUni Finder",
-    "qr": "Codice QR",
+    "qr": "Mostra il codice QR",
     "scan": "Inquadralo con la fotocamera del telefono",
     "tour": "Fai il tour",
     "tourText": "Uno sguardo in un minuto",
@@ -884,7 +884,22 @@
     "qrAlt": "Codice QR che apre PolyUni Finder",
     "copy": "Copia il link",
     "failed": "Non è stato possibile creare il codice QR",
-    "copied": "Link copiato"
+    "copied": "Link copiato",
+    "name": "Condividi {name}",
+    "appText": "PolyUni Finder: posti studio liberi, aule vuote e pranzo all’ETH e all’UZH",
+    "email": "E-mail",
+    "notCopied": "Copia non riuscita",
+    "price": "CHF {price} per studenti",
+    "wasOn": "«{dish}» era nel menu di {day} ({mensa}). Ecco cosa c’è adesso.",
+    "notOn": "Questo piatto non è più nel menu di {day} ({mensa}). Ecco cosa c’è.",
+    "gone": {
+      "place": "Questo posto studio non è più nell’elenco. Ecco gli altri.",
+      "room": "Quest’aula non è più nell’elenco. Ecco le altre.",
+      "bld": "Questo edificio non è più nell’elenco. Ecco tutte le aule.",
+      "mensa": "Questa mensa non è più nell’elenco. Ecco le altre.",
+      "dish": "Questo piatto non è più nel menu. Ecco cosa c’è adesso.",
+      "truck": "Questo food truck non è più nell’elenco. Ecco cosa c’è adesso."
+    }
   },
   "play": {
     "start": "Fai scorrere la giornata",
@@ -1778,5 +1793,15 @@
     "excursion": "Gita del personale",
     "summer": "Estate",
     "building": "Lavori all’edificio"
+  },
+  "links": {
+    "title": "Link rapidi",
+    "booking": "Iscrizione ai moduli",
+    "catalogue": "Catalogo dei corsi",
+    "library": "Ricerca in biblioteca",
+    "webmail": "Webmail",
+    "hide": "Nascondi i link rapidi",
+    "hidden": "Li trovi ancora nelle impostazioni",
+    "onStart": "Mostra nella pagina iniziale"
   }
 }

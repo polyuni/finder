@@ -5,7 +5,7 @@ import { t as tx, texts } from "../i18n.js";
 import { deviceKind } from "./motion.js";
 
 // select: the one from Settings (app.js), "" if there is only one language
-export const languageHtml = (select) => select && `<label class="t-lang"><span class="vh">${tx("look.language")}</span>${ic("globe")}${select}</label>`;
+export const languageHtml = (select) => select && `<label class="t-lang"><span class="vh">${tx("look.language")}</span>${select}</label>`;
 
 // How Reduce Motion is switched off on this device: numbered steps, or one sentence if we don't know the device
 function wayHtml() {

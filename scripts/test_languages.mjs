@@ -42,7 +42,7 @@ const code = Object.fromEntries(files.map((f) => [f, read(`site/${f}`)])), all =
 /* ---- Nothing that people read still stands in the code ---- */
 {
   // names, addresses and codes; and the parts of app.js that docs/UNUSED.md lists (the Lab page, hist, LEG, saveBtn)
-  const NAMES = /^(Zentrum|Hönggerberg|Irchel|Oerlikon|ETH|UZH|ETH Zentrum|UZH Zentrum|ETH & UZH|ETH \{\}|UZH, \{\}|UZH \{\}, \{\}|HG E 3|Android|OpenStreetMap|PolyUni Finder|Limmat|CHF \{\}|\{\} km|Hauptgebäude|Escape|Tab|Files|Error|Other|Bike|Both|This|Next|Zentralbibliothek|Study room \{\}|ETH library, reading room|English|Deutsch|Français|Italiano)$/;
+  const NAMES = /^(Zentrum|Hönggerberg|Irchel|Oerlikon|ETH|UZH|ETH Zentrum|UZH Zentrum|ETH & UZH|ETH \{\}|UZH, \{\}|UZH \{\}, \{\}|HG E 3|Android|OpenStreetMap|PolyUni Finder|WhatsApp|Telegram|Moodle|Limmat|CHF \{\}|\{\} km|Hauptgebäude|Escape|Tab|Files|Error|Other|Bike|Both|This|Next|Zentralbibliothek|Study room \{\}|ETH library, reading room|English|Deutsch|Français|Italiano)$/;
   const CODE = /^\{\}[/{}]|:\{\}|\.c?\{\}|^\{\}\.json|\{\}px|^(occ|meter|pin|t-pop|Bearer|sync|no picture|content\.json|boxes\.json|uniform|vec3|#include|\\nvI|800 11px)\b|Standard Time$|^\.\.?\/|^[A-Z0-9]{2,3}( [A-Z0-9]{2,3}){9}|\{\}: not in the tour|^#include/;
   const ELSEWHERE = { // names in the menus, in the data or of streets, texts of errors, unused parts
     "allergens.js": /./, "mensa.js": /./, "seasons.js": /./, "js/outdoor/sharing.js": /^(Lime|Voi|Dott|Bolt|Bird|Velospot|Carvelo|Nextbike|Donkey Republic)$/, "js/dayplan/plan.js": /^(Hönggerberg|Irchel|Oerlikon) \S+$/, "privacy.js": /./, "sync.js": /^no favourites saved/,

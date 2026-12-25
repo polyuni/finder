@@ -735,7 +735,7 @@
     "seasonsText": "地图上的花、秋叶和冬景",
     "dayplanText": "课间的自习地点、午餐和路线",
     "shareText": "分享 PolyUni Finder",
-    "qr": "二维码",
+    "qr": "显示二维码",
     "scan": "用手机相机扫描",
     "tour": "查看导览",
     "tourText": "一分钟快速了解",
@@ -785,7 +785,22 @@
     "qrAlt": "打开 PolyUni Finder 的二维码",
     "copy": "复制链接",
     "failed": "无法生成二维码",
-    "copied": "链接已复制"
+    "copied": "链接已复制",
+    "name": "分享 {name}",
+    "appText": "PolyUni Finder：ETH 和 UZH 的空闲自习地点、空教室和午餐",
+    "email": "邮件",
+    "notCopied": "复制失败",
+    "price": "学生价 CHF {price}",
+    "wasOn": "“{dish}”是 {day} 的菜品（{mensa}）。这里是现在的菜单。",
+    "notOn": "{day} 的菜单上已经没有这道菜（{mensa}）。这里是现有的菜品。",
+    "gone": {
+      "place": "这个自习地点已不在列表中。这里是其他地点。",
+      "room": "这间教室已不在列表中。这里是其他教室。",
+      "bld": "这栋楼已不在列表中。这里是所有教室。",
+      "mensa": "这个食堂已不在列表中。这里是其他食堂。",
+      "dish": "这道菜已不在菜单上。这里是现在的菜单。",
+      "truck": "这辆餐车已不在列表中。这里是现在的菜单。"
+    }
   },
   "play": {
     "start": "播放一整天",
@@ -1595,5 +1610,15 @@
     "excursion": "员工出游",
     "summer": "夏季",
     "building": "楼宇维护"
+  },
+  "links": {
+    "title": "常用链接",
+    "booking": "选课",
+    "catalogue": "课程目录",
+    "library": "图书馆检索",
+    "webmail": "网页邮箱",
+    "hide": "隐藏常用链接",
+    "hidden": "你仍可在设置中找到它们",
+    "onStart": "在首页显示"
   }
 }

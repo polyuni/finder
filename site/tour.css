@@ -142,11 +142,12 @@
 .tour .t-modal .t-full { margin-top: 10px; background: var(--t-btn); }
 .tour .t-modal .t-no { margin-top: 6px; background: none; color: var(--t-soft); }
 /* the language, at the top right */
-.t-lang { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; padding-left: 8px; border-radius: var(--radius-sm); color: var(--t-soft); }
+.t-lang { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; border-radius: var(--radius-sm); color: var(--t-soft); }
 .t-lang:hover { background: var(--t-btn); }
-.t-lang > .i { width: 18px; height: 18px; }
 .t-lang .psel { max-width: none; }
 .t-lang select { appearance: none; height: 44px; padding: 0 28px 0 6px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; font-weight: 700; text-align-last: right; cursor: pointer; field-sizing: content; }
+.t-lang .psel > .flag { left: 8px; }
+.t-lang .psel:has(> .flag) select { padding-left: 38px; }
 .t-lang .psel .i { right: 8px; top: 14px; }
 .t-keys .t-lang select:focus-visible { border-radius: var(--radius-sm); outline-offset: -2px; }
 /* Reduce Motion is on: what to do about it */
@@ -177,6 +178,13 @@
 .tour .t-tight .t-full { margin-top: 8px; }
 .tour .t-tight .t-no { margin-top: 0; }
 .t-modal.t-short > ul { display: none; }
+/* the smallest phones (320 x 568): all of the card without scrolling, and the logo doesn't touch the language */
+@media (max-width: 360px) and (max-height: 600px) {
+  .t-modal:not(.t-short) > svg { width: 48px; height: 48px; }
+  .tour .t-modal :is(.t-go, .t-full) { height: 46px; }
+  .tour .t-modal .t-full { margin-top: 8px; }
+  .tour .t-modal .t-no { margin-top: 0; }
+}
 /* a low window, e.g. a phone held sideways: only what is needed */
 @media (max-height: 520px) {
   .tour .t-modal { padding-top: 22px; padding-bottom: 12px; }

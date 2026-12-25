@@ -326,7 +326,7 @@ assert.ok(HOME_ICON.includes("<svg") && HOME_ICON.includes("home-ico"));
 
   // the page: escaped, https only, a menu with its source and date, one line when nothing is there
   let now = at(12), meal = "lunch", on = true, hide = {}, saved = "", today = DAY;
-  startTrucks({
+  startTrucks({ share: () => "",
     data: () => ft, on: () => on, date: () => now.date, today: () => today, meal: () => meal, moment: () => now, filters: () => ({ uni: "", hide, area: "", inPlace: () => true }),
     closure: never, closedUni: never, closedTag: () => "", closing: (v, how, was) => was, holiday: () => "", heart: (key) => `<button data-save="${key}"></button>`, isSaved: (key) => key === saved,
     away: () => ({ m: 1, text: "8 min", long: "8 min walk" }), allergens: () => "[allergens]", scrolling: () => "auto",

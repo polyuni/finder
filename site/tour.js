@@ -1727,13 +1727,22 @@ class Stage {
         t += 800 + far(x, to) + V.s5Scene + 260 + V.s5After;
         x = to;
       }
-      t += s.scroll ? Math.max(V.s1Scroll, fr(x, s.s)) + 480 : fr(x, s.b);
+      t += s.scroll ? Math.max(V.s1Scroll, this.scrolled(s, () => fr(x, s.s))) + 480 : fr(x, s.b);
     }
     if (s.pop) {
       t += V.jumpPause + jump + Math.max(this.popMs(s), s.drag ? 0 : V.backTime);
       if (s.acts) t += 480 + V.s4Open + V.jumpPause + 2 * jump + V.s4Once + V.s4Twice + V.backTime * 1.1;
     }
     return t;
+  }
+  // Step 1 scrolls while he walks: f measures as if the page was there already (see measure)
+  scrolled(s, f) {
+    const was = this.goal;
+    this.goal = null;
+    this.goal = Math.max(this.top(), this.yEnd(s.s));
+    const ms = f();
+    this.goal = was;
+    return ms;
   }
   // The same with Reduce Motion: there each way takes the same time
   guessLess(s, slid) {

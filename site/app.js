@@ -15,6 +15,10 @@ import { mensaPlan } from "./mensa-plan.js";
 import { dishWhen } from "./dish-when.js";
 import * as sync from "./sync.js";
 import { askService, features, learnFeatures, loginOn } from "./js/service.js";
+import { dishLink, dishOf, mensaLink, mensaOf, placeLink, placeOf, readLink, roomLink, roomOf, siteAddress, slug, wordsOf } from "./js/links.js";
+import { shareActions, shareButton } from "./js/share.js";
+import { flag, flagSelect } from "./js/flags.js";
+import { quickLinks, quickSection } from "./js/quick-links.js";
 import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
@@ -44,7 +48,8 @@ const CAMPUSES = ["Zentrum", "Hönggerberg", "Irchel", "Oerlikon"];
 const mins = (t) => { const m = String(t || "").match(/(\d{1,2})[:.](\d\d)/); return m ? +m[1] * 60 + +m[2] : null; };
 const minsOf = (d) => d.getHours() * 60 + d.getMinutes(); // minutes since midnight
 
-const motion = matchMedia("(prefers-reduced-motion: reduce)"), lessMotion = () => motion.matches; // "Reduce motion" on the device
+// "Reduce motion" on the device. Only for what Animations is until it is set by hand: everything else asks calm or isLimited()
+const motion = matchMedia("(prefers-reduced-motion: reduce)"), lessMotion = () => motion.matches;
 
 /* ---- The clock: the real one. Weekdays only for classrooms and menus; at the weekend the next week is shown. ---- */
 let NOWD = nowDate(), NOW = minsOf(NOWD), WD = (NOWD.getDay() + 6) % 7, NS = Math.floor(NOW / 30);
@@ -435,7 +440,7 @@ const S = {
   mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null,
   tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", lessMotion()),
   seasons: store.get("seasons", true),
-  wx: store.get("weather", !matchMedia("(prefers-reduced-motion: reduce)").matches),
+  wx: store.get("weather", !(lessMotion() && store.get("still", true))),
   fopen: "", geo: null, opts: false, saved: store.get("savedTab", "")
 };
 let favs = new Set(store.get("favs", []));
@@ -536,10 +541,14 @@ const calm = { get matches() { return tourCalm ?? !!S.still; } };
 const showCalm = () => { document.documentElement.classList.toggle("still", calm.matches); if (E3) { E3.o.calm = calm.matches; E3.dirty = true; } };
 document.documentElement.classList.toggle("still", !!S.still);
 const scrolling = () => (calm.matches || store.trial ? "auto" : "smooth"); // in the tour at once: it measures where things are
+// The device limits motion, and Animations wasn't switched on by hand (in the tour: the short one runs): nothing falls on the map by itself
+const isLimited = () => lessMotion() && calm.matches;
+// So are the weather effects, until they are set by hand
+const wxFollows = () => { S.wx = store.get("weather", !isLimited()); };
 // Until Animations is set by hand, it follows the device
 motion.addEventListener("change", () => {
   if (store.get("still", null) != null) return;
-  S.still = lessMotion(); showCalm();
+  S.still = lessMotion(); wxFollows(); showCalm();
 });
 const seen = new IntersectionObserver((L) => {
   for (const e of L) if (e.isIntersecting) { seen.unobserve(e.target); if (e.target.dataset.n) countUp(e.target); else e.target.classList.add("in"); }
@@ -703,6 +712,7 @@ V.home = () => {
     eat = plates(S.md, S.meal).slice(0, 4);
   return `<div class="wrap view">${store.trial ? "" : addBanner}${pals() ? pals().cards() : ""}<div class="now">${tile("study", "book", tx("page.study"), roomy, live.length, "home.placesFree", placesNone() || tx("home.noCounts"))}${tile("rooms", "board", tx("page.rooms"), free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "home.roomsFree" : "home.roomsFreeThen", nowD() > 4 ? tx("home.weekendRooms") : allShut(roomsClosed(allRooms)) || tx("home.closing"))}${tile("mensa", "fork", tx("page.mensa"), mensasOpen, mensasToday.length, S.auto ? "home.mensasOpen" : "home.mensasOpenThen", nowD() > 4 ? tx("home.weekendMenus") : mensasNone() || tx(S.auto ? "home.noMenusToday" : "home.noMenusThen"))}</div>${only()}
     ${one ? `<div class="head sec0"><h2>${S.auto ? tx("home.best") : tx("home.bestAt", { when })}</h2><a class="btn sm" href="#study">${tx("home.allPlaces")}</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>${placesNone() || (live.length ? tx("home.closeBefore") : tx("home.noCountNow"))}</h2><p>${live.length ? "" : META.updated ? tx("home.lastCount", { time: `${hm(minsOf(META.updated))}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${dateText(META.updated)}`}` }) : tx("home.countsFailed")} ${tx("home.placesStill")}</p><div class="nyb"><a class="btn main" href="#study">${tx("home.lookPlaces")}</a>${resetBtn()}</div></div>`}
+    ${store.trial || store.get("quickHid", false) ? "" : quickSection(S.uni)}
     ${bandHtml()}
     ${eat.length ? `<div class="head sec0"><h2>${eatWhen ? tx(dinner ? "home.dinnerOn" : "home.lunchOn", { when: eatWhen }) : tx(dinner ? "home.dinner" : "home.lunch")}</h2><a class="btn sm" href="#mensa">${tx("home.allDishes")}</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(tx(dinner ? "home.dinner" : "home.lunch"), mensasNone() ? sentence(mensasNone()) : tx("home.noPhotos"))}
     ${rooms.length ? `<div class="head sec0"><h2>${tx("home.roomsNear")}</h2><a class="btn sm" href="#rooms">${tx("home.allRooms")}</a></div><section class="bld" style="margin-top:0"><header>${bpic(nearest, "thumb")}<div><h3>${esc(btitle(nearest))}</h3><p>${near(nearest)}, <strong>${tx("rooms.nFree", { n: free.filter((r) => r.b === nearest).length })}</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, time, S.day, 1)).join("")}</ul></section>` : homeNone(tx("home.roomsNear"), allShut(roomsClosed(allRooms)) ? tx("home.roomsClosed") : tx("home.noRoom"))}</div>`;
@@ -1025,7 +1035,7 @@ trucks.startTrucks({
   closure: (v) => truckShut(v), closedUni: (uni, date) => closureOf(date, { b: "", uni }), closedTag: (c) => shutTag(c),
   closing: (v, how, was) => closing("truck", RAW.trucks.visits.indexOf(v), how, was),
   holiday: (uni, date) => holidayLine("trucks", uni, date),
-  heart: (...a) => heart(...a), isSaved: (key) => favs.has(key), away: awayTo, allergens: noAllergens, scrolling: () => scrolling(),
+  heart: (...a) => heart(...a), share: shareButton, isSaved: (key) => favs.has(key), away: awayTo, allergens: noAllergens, scrolling: () => scrolling(),
 });
 // Mensa: "Dishes only" (cards) or "Mensas" (one box per mensa that opens to its dishes)
 // Diet tag tone: fish blue, pork pink, other meat orange, everything else green
@@ -1490,7 +1500,7 @@ const light3 = (now, day, t, weather, fresh) => {
 // Falling snow: as set by hand, else as measured now, else by the season
 const snowOn = () => {
   const w = mapWeather(); if (w?.forced) return w.sky === "snow";
-  return S.snow ?? (w?.sky || w?.rain === 0 ? w.sky === "snow" : !!look3().snowfall && !lessMotion());
+  return S.snow ?? (w?.sky || w?.rain === 0 ? w.sky === "snow" : !!look3().snowfall && !isLimited());
 };
 // The labels on the map are placed again: something they keep clear of has another size
 const replacePins = () => { force3 = 1; if (E3) E3.dirty = true; };
@@ -1619,7 +1629,7 @@ const xcard = (b) => {
   const photo = spotPic(b), places = S.mapk === "study" ? inB("study", b) : [], c = spotShut(b),
     hours = c?.to ? "" : S.mapk === "study" ? openTxt(places) : S.mapk === "rooms" ? "" : "",
     title = spotName(b) === btitle(b) ? bname(b) : spotName(b); // the short name is right before it
-  let top = `<div class="xph">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span></div><div class="bd"><div class="xh"><b><span class="xcode">${spotCode(b)}</span>${esc(title)}</b>${hours ? `<small>${closing("places", b, "", `${ic("clock")}${hours}`)}</small>` : ""}</div>${title === bname(b) ? "" : `<p class="xs">${esc(bname(b))}</p>`}${outsideLine(b)}`;
+  let top = `<div class="xph">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span>${shareButton(sharing.card(b), "shr")}</div><div class="bd"><div class="xh"><b><span class="xcode">${spotCode(b)}</span>${esc(title)}</b>${hours ? `<small>${closing("places", b, "", `${ic("clock")}${hours}`)}</small>` : ""}</div>${title === bname(b) ? "" : `<p class="xs">${esc(bname(b))}</p>`}${outsideLine(b)}`;
   if (!c && S.mapk !== "mensa") top += holidayText(S.mapk, D.b[b].u, S.mapk === "study" ? viewDate() : D.days[S.day], places.length === 1 ? places[0].u : "");
   if (c && S.mapk !== "mensa") return `${top}<div class="xshut">${shutTag(c)}${places.length === 1 && places[0].s ? `<span>${tx("common.seats", { n: places[0].s })}</span>` : ""}${opensLine(c)}</div>${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
   if (S.mapk === "study") {
@@ -1715,7 +1725,7 @@ const paintMap = (fresh) => {
     t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]];
   }
   E3.tint(t, fresh);
-  E3.wear(look3(), !lessMotion());
+  E3.wear(look3(), !isLimited());
   light3(isNow(S.t), S.date || todayIso(), S.t, mapWeather(), fresh);
   E3.snowy = snowOn() ? 1 : 0;
   wxBox();
@@ -1982,7 +1992,7 @@ const showCard = (b) => {
 };
 // Runs fn when the card's fold-out animation is over (or after a second, if there is none)
 const whenOpen = (el, fn) => {
-  const fold = $(".in", el); let t = 0;
+  const fold = $(":scope>.in", el); let t = 0;
   if (store.trial || getComputedStyle(fold).transitionDuration === "0s") return fn(); // in the tour it is open at once
   const end = (e) => { if (e && e.propertyName !== "grid-template-rows") return; clearTimeout(t); fold.removeEventListener("transitionend", end); fn(); };
   fold.addEventListener("transitionend", end); t = setTimeout(end, 1000);
@@ -2009,7 +2019,7 @@ const pick = (b, from) => {
       setTimeout(panelMoved, 380);
     }
   } else if (b && smallMap() && from !== "swipe") {
-    sheetOpen(`<button type="button" class="mpx" data-act="pkclose" aria-label="${tx("common.close")}">${ic("x")}</button><div class="mpop li on" data-li="${b}">${xcard(b)}</div>`, "mpop");
+    sheetOpen(`<button type="button" class="mpx" data-act="pkclose" aria-label="${tx("common.close")}">${ic("x")}</button>${shareButton(sharing.card(b), "mps shr")}<div class="mpop li on" data-li="${b}">${xcard(b)}</div>`, "mpop");
     $("#bsheet").setAttribute("aria-label", spotName(b));
     requestAnimationFrame(() => $$("#bsheet .meter").forEach((m) => m.classList.add("in")));
   } else if (!b && smallMap() && $("#bsheet.mpop")) sheetClose();
@@ -2279,8 +2289,28 @@ function dishWhenHtml(d) {
   return `<h3 class="gkh">${tx("when.title", { name: esc(m.n) })}</h3><div class="tcard"><div class="when"><div><small>${tx("when.next")}</small>${nextHtml(w, m, date)}</div><div><small>${tx("when.last")}</small>${last}</div><div><small>${tx("when.every")}</small><b>${everyText(w)}</b></div></div>${note ? `<p class="xs">${note}</p>` : ""}</div>`;
 }
 // The history comes after the page: a popup that is already open gets its panel then
-const showDishWhen = () => { const el = $("#dwhen"), id = location.hash.match(/^#dish-(\d+)$/)?.[1], d = id && dishAt(id); if (el && d) el.innerHTML = dishWhenHtml(d); };
+const showDishWhen = () => { const el = $("#dwhen"), id = sheet.dataset.dish, d = id && dishAt(id); if (el && d) el.innerHTML = dishWhenHtml(d); };
 
+// What the share buttons share (js/share.js): { title, text, link }. The text is the name and where it is, never how full it is now
+const inBuilding = (name, b) => { const n = bname(b), code = n.endsWith(b) ? "" : ` (${b})`; return n === name ? name + code : joined(name, n + code); };
+const sharing = {
+  place: (s) => ({ title: s.name, text: inBuilding(joined(s.name, s.uni === "eth" && s.name !== s.t ? s.t : ""), s.b), link: placeLink(s) }),
+  room: (r) => ({ title: rname(r), text: inBuilding(`${tx("rooms.room")} ${rname(r)}`, r.b), link: roomLink(r) }),
+  building: (b) => ({ title: bname(b), text: `${tx("page.rooms")}: ${inBuilding(bname(b), b)}`, link: `bld-${b}` }),
+  mensa: (m) => ({ title: m.n, text: inBuilding(m.n, m.b), link: mensaLink(m) }),
+  // The price for students, whatever price is chosen in Settings: that one is about who shares
+  dish(d) {
+    const m = D.mensas[d.m], date = D.days[d.i], price = d.p?.[0], day = dayText(date);
+    const cost = price == null ? "" : `${tx("share.price", { price: price.toFixed(2) })}${d.w ? ` ${tx("mensa.per", { amount: d.w })}` : ""}`;
+    return { title: d.n, text: joined(d.n, `${m.n} (${m.b})`, d.pred ? `${day} (${tx("page.predict")})` : day, cost), link: dishLink(d, m, date, D.dishes) };
+  },
+  // A card on the map: the only place or mensa in the building, else the building with all of them
+  card(b) {
+    const L = S.mapk === "rooms" ? [] : inB(S.mapk, b);
+    if (L.length === 1) return S.mapk === "mensa" ? sharing.mensa(L[0]) : sharing.place(L[0]);
+    return { title: spotName(b), text: `${MDOCK[S.mapk][0]}: ${inBuilding(spotName(b), b)}`, link: `map-${S.mapk}-${b}` };
+  },
+};
 const DETAIL = {
   place(i) {
     const s = D.spaces[i];
@@ -2308,8 +2338,8 @@ const DETAIL = {
       extraHours = [...(thatDay ? [`${dayLab(viewDate())}: ${tx("time.span", { from: hm(thatDay[0]), to: hm(thatDay[1]) })}`] : []), ...(S.exam === "off" || s.n
         ? []
         : examLines(RAW.examHours, viewDate(), s).map(examLineText))];
-    return `<div class="pd"><div class="xph">${spic(s, true)}<span class="wpill">${ic("walk")}${esc(w)}</span></div>
-      <div class="pdh"><h2 id="st" tabindex="-1">${esc(s.name)}</h2>${s.u ? `<a class="btn web" href="${esc(s.u)}" target="_blank" rel="noopener">${ic("globe")}${tx("common.website")}</a>` : ""}</div><p class="xs">${esc(s.sub || s.b)} · ${esc(bname(s.b))}</p>
+    return `${shareButton(sharing.place(s))}<div class="pd"><div class="xph">${spic(s, true)}<span class="wpill">${ic("walk")}${esc(w)}</span></div>
+      <div class="pdh"><h2 id="st" tabindex="-1">${esc(s.name)}</h2>${s.u ? `<a class="btn web" href="${esc(s.u)}" target="_blank" rel="noopener">${ic("globe")}<span>${tx("common.website")}</span></a>` : ""}</div><p class="xs">${esc(s.sub || s.b)} · ${esc(bname(s.b))}</p>
       ${c ? "" : closing("place", s.i, "both")}${c ? "" : holidayText("study", s.uni, viewDate(), s.u)}
       ${c ? `<div class="xshut">${shutTag(c)}${s.s ? `<span>${tx("common.seats", { n: s.s })}</span>` : ""}${opensLine(c)}</div>` : p == null ? `<div class="big3 n"><b>${s.s ? tx("common.seats", { n: s.s }) : tx("place.notCounted")}</b></div><p class="xs">${sentences(tx(!now ? "place.noUsual" : s.uni === "uzh" && s.t === "Zentralbibliothek" ? "place.zbNone" : "place.nobodyCounts"), now && usual(s, NOW) != null && tx("place.usualNow", { n: usual(s, NOW) }))}</p>`
         : `<div class="big3 ${tone3(p)}"><b>${tx("trends.percentFree", { n: 100 - p })}</b><small>${note}</small></div><div class="xbar ${tone3(p)}">${meter(p)}</div><p class="xs">${sentences(s.s && tx("place.seatsFree", { n: Math.round(s.s * (1 - p / 100)), of: s.s }), was != null && tx("place.was", { n: was, time: hm(NS * 30 - 30) }))}</p>`}
@@ -2326,8 +2356,8 @@ const DETAIL = {
     const c = roomsShut(r.b), d = S.day, t = roomT(), live = S.auto && roomsToday(), on = `${DAYNAMES[d]}, ${hm(t)}`,
       until = freeTo(r, t, d), freeAgain = freeFrom(r, t, d),
       more = D.rooms.filter((o) => o !== r && o.b === r.b).map((o) => [o, freeTo(o, t, d)]).filter((x) => x[1] - t >= 30).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    return `<div class="pd"><div class="xph">${bpic(r.b)}<span class="wpill">${ic("walk")}${esc(near(r.b))}</span></div>
-      <div class="pdh"><h2 id="st" tabindex="-1">${esc(rname(r))}</h2>${r.link ? `<a class="btn web" href="${esc(r.link)}" target="_blank" rel="noopener">${ic("globe")}${tx("common.website")}</a>` : ""}</div><p class="xs">${r.type === "lecture" ? tx("filter.lecture") : r.type === "seminar" ? tx("filter.seminar") : tx("rooms.room")} · ${esc(bname(r.b))}</p>
+    return `${shareButton(sharing.room(r))}<div class="pd"><div class="xph">${bpic(r.b)}<span class="wpill">${ic("walk")}${esc(near(r.b))}</span></div>
+      <div class="pdh"><h2 id="st" tabindex="-1">${esc(rname(r))}</h2>${r.link ? `<a class="btn web" href="${esc(r.link)}" target="_blank" rel="noopener">${ic("globe")}<span>${tx("common.website")}</span></a>` : ""}</div><p class="xs">${r.type === "lecture" ? tx("filter.lecture") : r.type === "seminar" ? tx("filter.seminar") : tx("rooms.room")} · ${esc(bname(r.b))}</p>
       ${c ? "" : holidayText("rooms", r.uni, D.days[d], r.link)}
       ${c ? `<div class="xshut">${shutTag(c)}${opensLine(c)}</div>` : `<div class="big3 ${until ? "g" : "r"}"><b>${until ? (until >= CLOSE ? tx("rooms.freeAllDayTitle") : tx("rooms.freeUntilTitle", { time: hm(until) })) : freeAgain ? tx("rooms.bookedUntil", { time: hm(freeAgain) }) : tx(live ? "rooms.bookedToday" : "rooms.bookedThatDay")}</b><small>${!live ? on : until ? tx("rooms.fromNow", { time: dur(until - t) }) : freeAgain ? tx("rooms.freeAgain", { time: hm(freeAgain) }) : ""}</small></div>`}
       <p class="xs">${r.s ? `${tx("rooms.seatsSentence", { n: r.s })} ` : ""}${r.flex ? tx("rooms.tables") : ""}</p>${saidSpot("note", r.key)}
@@ -2342,7 +2372,7 @@ const DETAIL = {
       rooms = D.rooms.filter((r) => r.b === b && ofUni(r)).map((r) => [r, freeTo(r, t, d)]).sort((x, y) => (y[1] - t >= 30) - (x[1] - t >= 30) || y[1] - x[1] || y[0].s - x[0].s);
     const free = rooms.filter(([, e]) => e - t >= 30).length, share = rooms.length ? free / rooms.length * 100 : 0,
       tone = free === 0 ? "r" : share < 25 ? "a" : "g", when = `${roomsToday() ? tx("day.todayTitle") : DAYNAMES[d]}, ${hm(t)}`;
-    return `<div class="pd"><div class="xph">${bpic(b)}<span class="wpill">${ic("walk")}${esc(near(b))}</span></div>
+    return `${shareButton(sharing.building(b))}<div class="pd"><div class="xph">${bpic(b)}<span class="wpill">${ic("walk")}${esc(near(b))}</span></div>
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(bname(b))}</h2></div><p class="xs">${esc(b)} · ${esc(D.b[b].c)} · ${D.b[b].u === "uzh" ? "UZH" : "ETH"}</p>${outsideLine(b)}
       ${c ? "" : holidayText("rooms", D.b[b].u, D.days[d])}
       ${c ? `<div class="xshut">${shutTag(c)}${opensLine(c)}</div>` : `<div class="big3 ${tone}"><b>${tx("map.nOfFree", { n: free, of: rooms.length })}</b><small>${esc(when)}</small></div><div class="xbar ${tone}">${meter(share, 1).replace("meter g", `meter ${tone}`)}</div><p class="xs">${tx("rooms.freeMeans", { time: hm(t) })}</p>`}
@@ -2355,7 +2385,7 @@ const DETAIL = {
     const m = D.mensas[d.m], h = m.hd[d.i],
       rest = closedLast(D.dishes.filter((o) => o !== d && o.i === d.i && o.m === d.m && o.meal === d.meal && fits(o)), unsure, () => 0).slice(0, 8),
       mine = me(d), id = d.id, everyone = score(d);
-    return `<div class="pd dd"><div class="xph">${d.pic ? `<img src="${esc(d.pic)}" alt="${tx("dish.photo", { name: esc(d.n) })}">` : `<span class="nopic">${ic("fork")}</span>`}<span class="wpill">${ic("walk")}${esc(near(m.b))}</span></div>
+    return `${shareButton(sharing.dish(d))}<div class="pd dd"><div class="xph">${d.pic ? `<img src="${esc(d.pic)}" alt="${tx("dish.photo", { name: esc(d.n) })}">` : `<span class="nopic">${ic("fork")}</span>`}<span class="wpill">${ic("walk")}${esc(near(m.b))}</span></div>
       <div class="pdh"><h2 id="st" tabindex="-1">${esc(d.n)}</h2></div>
       <div class="dmeta">${dtags(d)}${mlink(m)}${d.l ? `<span class="cnt">${esc(d.l)}</span>` : ""}${hiddenTag(d)}${dishClosing(d, "both")}</div>
       <p class="xs">${DAYNAMES[d.i]}, ${tx(d.meal === "dinner" ? "mensa.dinnerLow" : "mensa.lunchLow")}${h ? ` ${hm(h[0])}–${hm(h[1])}` : ""}</p>
@@ -2487,12 +2517,18 @@ $("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.curren
 
 /* ---- Details open out of the picture that was tapped (a slower, softer landing than before) ---- */
 const sheet = $("#sheet"), prefs = $("#prefs"), scope = $("#scope"), X0 = `<button class="close" type="button" data-act="close" aria-label="${tx("common.close")}">${ic("x")}</button>`; let tapped = null;
+// The address of an open popup is the one to share, also for the browser's own share button. at: whose popup it is (tidy)
+const keepAddress = (kind, id) => {
+  const link = { place: () => placeLink(D.spaces[id]), room: () => roomLink(D.rooms[id]), dish: () => sharing.dish(dishAt(id)).link }[kind]?.();
+  if (link && !store.trial) { try { history.replaceState(null, "", `#${link}`); } catch { /* the number does too */ } }
+  Object.assign(sheet.dataset, { at: location.hash, dish: kind === "dish" ? id : "" });
+};
 const openSheet = (kind, id) => {
   const html = DETAIL[kind](kind === "bld" || kind === "truck" ? id : +id); if (!html) return false; const from = tapped?.isConnected ? tapped : null; tapped = null;
   const put = () => {
     if (from) from.style.viewTransitionName = "";
     sheet.innerHTML = X0 + html;
-    sheet.dataset.at = location.hash;
+    keepAddress(kind, id);
     if (!sheet.open) sheet.showModal();
     $("#st").focus({ preventScroll: true });
     watch(sheet);
@@ -2549,7 +2585,7 @@ const keepScope = (d, field, sc) => {
   const before = sync.dishSnapshot(); mensa.setFor(d, RAW.menus, field, value, sc); if (field === "r") pushRating(d.key, value || 0);
   sync.dishesChanged(before, d.name).then((ch) => { if (ch) quiet(); }).catch((x) => console.warn(x));
   const said = field === "fav" ? "heart" : "rating"; toast(!value ? tx(`dish.${said}Removed`) : sc === "here" ? tx(`dish.${said}Here`, { name: at }) : tx(`dish.${said}All`));
-  scope.close(); badge(); const sh = location.hash.match(/^#dish-(\d+)$/); if (sheet.open && sh) { sheet.innerHTML = X0 + DETAIL.dish(+sh[1]); }
+  scope.close(); badge(); const open = sheet.dataset.dish; if (sheet.open && open) { sheet.innerHTML = X0 + DETAIL.dish(+open); }
   for (const x of $$("[data-dfav]")) { const y = dishAt(x.dataset.dfav); if (y) x.setAttribute("aria-pressed", me(y).fav); } // the same dish may be there twice
   if (S.tab === "saved" || S.tab === "predict" || (S.tab === "mensa" && (S.msort !== "near" || field === "r"))) fill();
   else if (S.tab === "map") { if (field === "r" && S.mapk === "mensa") reMapList(); mapTime(); } else if (S.tab === "home" && field === "r") render();
@@ -2701,15 +2737,53 @@ const show = (tab) => {
   if (!first && !same && document.activeElement === document.body) $("#main").focus({ preventScroll: true });
 };
 const go = (h) => { if (location.hash === h) read(); else location.hash = h; };
+/* ---- Links with a fixed address (js/links.js) ---- */
+const PAGE_OF = { place: "study", room: "rooms", dish: "mensa", mensa: "mensa", bld: "rooms", truck: "mensa" };
+// What the link is about isn't there: its page, with a line at the top that says so. The address stays while the data couldn't be loaded
+const lost = (kind, note = tx(`share.gone.${kind}`)) => {
+  const page = PAGE_OF[kind], isLoaded = { place: D.spaces, room: D.rooms, truck: Object.keys(RAW.trucks?.trucks || {}), bld: Object.keys(D.b) }[kind] || D.mensas;
+  sheetClose(); if (sheet.open) sheet.close();
+  if (isLoaded.length) history.replaceState(null, "", `#${page}`);
+  show(page); if (!isLoaded.length) return;
+  $("#main .view").insertAdjacentHTML("afterbegin", `<p class="wknote hnote lostnote">${ic("spark")}<span>${esc(note)}</span></p>`);
+  $("#say").textContent = note; scrollTo({ top: 0, behavior: "instant" });
+};
+// What somebody was sent shows although "Only ETH" is chosen here: both, until the page loads again. Settings keep what was chosen
+const seeAll = (uni) => { if (!ofUni({ uni })) { S.uni = ""; index(); } };
+const openPopupOf = (kind, id) => { if (!$("#main").firstChild) show(PAGE_OF[kind]); openSheet(kind, id); };
+// A mensa has its popup on the map, as in the search
+const openMensa = (m) => {
+  S.mfirst = m.i; S.mmv = "mensas"; seeAll(m.u); if (m.meal !== S.meal) { S.meal = m.meal; index(); bubbles(); }
+  history.replaceState(null, "", `#map-mensa-${m.b}`); read();
+};
+// A dish: only on its day. A day that is over has its line, another week comes with its menus
+const openDish = (link) => {
+  const m = mensaOf(link, D.mensas), { date } = link; if (!m || !date || !link.dish) return lost("dish");
+  if (date < todayIso()) {
+    const was = RAW.menus.dishes.find((d) => d.date === date && slug(d.name) === link.dish)?.name || wordsOf(link.dish);
+    return lost("dish", tx("share.wasOn", { dish: was, mensa: m.n, day: dayText(date) }));
+  }
+  if (!D.days.includes(date) && ddays(date, todayIso()) < 28 && wdOf(date) < 5) { putWhen(date, m.meal === "dinner" ? 1080 : 720); index(); topChips(); }
+  const d = dishOf(link, D.dishes, D.mensas.find((x) => x.id === m.id), D.days.indexOf(date));
+  return d ? openPopupOf("dish", d.id) : lost("dish", tx("share.notOn", { mensa: m.n, day: dayText(date) }));
+};
+const openLink = (link) => {
+  if (link.kind === "dish") return openDish(link);
+  const x = link.kind === "place" ? placeOf(link, D.spaces) : link.kind === "room" ? roomOf(link, D.rooms) : mensaOf(link, D.mensas, S.meal);
+  if (!x) return lost(link.kind);
+  return link.kind === "mensa" ? openMensa(x) : openPopupOf(link.kind, x.i);
+};
 const read = () => {
   if (!META.loaded) return;
   if (location.hash === "#feedback") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); feedbackLink(); return; }
   if (location.hash === "#tour") { history.replaceState(null, "", `#${S.tab || "home"}`); read(); ACT.tour(); return; }
+  const link = readLink(location.hash); if (link) return openLink(link);
   const m = location.hash.slice(1).match(/^(home|study|rooms|mensa|map|trends|predict|lab|saved|timetable|dayplan)$|^(place|room|dish|bld|truck)-([\w-]+)$|^map-(study|rooms|mensa)-(\w+)$|^map-out-(\d+)$/);
-  if (m?.[2]) { if (!$("#main").firstChild) show({ place: "study", room: "rooms", dish: "mensa", bld: "rooms", truck: "mensa" }[m[2]]); if (openSheet(m[2], m[3])) return; }
+  if (m?.[2]) { if (!$("#main").firstChild) show(PAGE_OF[m[2]]); if (m[2] === "bld" && D.b[m[3]]) seeAll(D.b[m[3]].u); if (openSheet(m[2], m[3])) return; return lost(m[2]); }
   if (m?.[6]) { sheetClose(); if (S.tab === "map" && openSheet("out", m[6])) return; }
   if (sheet.open) sheet.close();
-  if (m?.[4] && D.b[m[5]]) { S.mapk = m[4]; S.mapc = D.b[m[5]].c; S.mapb = m[5]; show("map"); return; }
+  if (m?.[4] && D.b[m[5]]) { seeAll(D.b[m[5]].u); if (m[4] === "mensa" && !$("#main").firstChild) S.mmv = "mensas"; /* from outside: its card, not all dishes */ S.mapk = m[4]; S.mapc = D.b[m[5]].c; S.mapb = m[5]; show("map"); return; }
+  if (m?.[4]) return lost("bld");
   const t = m?.[6] ? "map" : m?.[1] === "lab" ? "trends" : m?.[1] || "home"; if (t !== S.tab || !$("#main").firstChild) show(t);
 };
 sheet.addEventListener("close", () => { tidy(); outLayer?.closed(); });
@@ -2820,7 +2894,7 @@ const legiAgain = () => $$("[data-legi]").forEach((e) => keepFocus(e.parentEleme
 const aboutHtml = () => `<div class="about">${$$("#foot [data-about]").map((p) => `<p>${p.innerHTML}</p>`).join("")}${feedbackOn() ? `<p>${tx("settings.questions", { a: '<a href="#feedback">', z: "</a>" })}</p>` : ""}</div>`;
 const PPAGES = [
   ["sync", tx("settings.sync"), "refresh"], ["buddy", tx("settings.buddy"), "group"], ["look", tx("settings.look"), "sun"], ["loc", tx("settings.location"), "pin"],
-  ["map", tx("page.map"), "map"], ["timetable", tx("page.timetable"), "cal"], ["dayplan", tx("page.dayplan"), "clock"], ["share", tx("settings.share"), "go"], ["feedback", tx("settings.feedback"), "msg"], ["about", tx("settings.about"), "spark"]
+  ["map", tx("page.map"), "map"], ["timetable", tx("page.timetable"), "cal"], ["dayplan", tx("page.dayplan"), "clock"], ["links", tx("links.title"), "link"], ["share", tx("settings.share"), "share"], ["feedback", tx("settings.feedback"), "msg"], ["about", tx("settings.about"), "spark"]
 ];
 const hasPpage = (k) => (k !== "sync" || !!sync.SYNC_URL) && (k !== "buddy" || !!buddy) && (k !== "feedback" || feedbackOn());
 const srow = (i, tone, t, right = "", act = "", sub = "") => `<${act ? `button type="button" data-act="${act}"` : "div"} class="srow"><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</${act ? "button" : "div"}>`;
@@ -2832,7 +2906,7 @@ const remindRow = () => `<button type="button" class="srow" role="switch" data-a
 const appRows = () => `<div class="scard">${srow("phone", "gr", tx("settings.addApp"), ic("go"), "addhow")}${addApp.inApp() ? "" : remindRow()}</div>`;
 /* ---- The language (js/i18n.js), in Settings and in the menu: only those that are complete. The page loads again in the other one ---- */
 const languages = () => Object.entries(LANGUAGES).filter(([k]) => READY.includes(k) || k === lang);
-const languageSelect = () => languages().length < 2 ? "" : psel("lang", opt(languages(), lang));
+const languageSelect = () => languages().length < 2 ? "" : flagSelect(languages().map(([k]) => k), lang, ic("down"));
 const languageRow = () => languageSelect() && `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${languageSelect()}</label>`;
 // say: shows a message, leave: what is left to do before the page loads again. False if it stays in the old language
 async function speak(language, { say = toast, leave = () => {} } = {}) {
@@ -2842,6 +2916,11 @@ async function speak(language, { say = toast, leave = () => {} } = {}) {
   if (!there) { say(tx("common.checkConnection")); if (prefs.open) reprefs(); return false; }
   store.set("lang", language); leave(); location.reload(); return true;
 }
+const shareHtml = () => {
+  const address = siteAddress(), btn = (act, icon, text, cls, more = "") => `<button class="btn ${cls}" type="button" data-act="${act}"${more}>${ic(icon)}<span>${text}</span></button>`;
+  return `<div class="shset">${btn("shareapp", "share", tx("settings.shareText"), "main shbig")}<div class="shtwo">${btn("copylink", "link", tx("share.copy"), "blt")}${btn("qr", "qr", tx("settings.qr"), "blt", ' aria-expanded="false" aria-controls="qrbox"')}</div>
+    <p class="fnote"><a class="shlink" translate="no" href="${esc(address)}" target="_blank" rel="noopener">${esc(address.replace(/^https?:\/\//, ""))}</a></p></div><div class="qrbox" id="qrbox" hidden></div>`;
+};
 const prefsHtml = () => {
   const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))),
     th = store.get("theme", "auto") || "auto", n = nsaved(), pg = S.ppage && hasPpage(S.ppage) ? S.ppage : sync.SYNC_URL ? "sync" : "look";
@@ -2856,7 +2935,8 @@ const prefsHtml = () => {
   ${sec("timetable", tx("page.timetable"), `<div class="scard">${tableRow()}</div>`)}
   ${sec("dayplan", tx("page.dayplan"), `<div class="scard">${srow("clock", "bl", tx("head.dayplan"), ic("go"), "dayplan", tx("settings.dayplanText"))}</div>`)}
   ${syncHtml()}${buddy ? buddy.panel() : ""}
-  ${sec("share", tx("settings.share"), `<div class="scard">${srow("go", "gr", tx("settings.shareText"), `<span class="sbtn">${tx("settings.qr")}</span>`, "share", tx("settings.scan"))}</div><div class="qrbox" id="qrbox" hidden></div>`)}
+  ${sec("links", tx("links.title"), `${quickLinks(S.uni)}<div class="scard"><button type="button" class="srow" role="switch" data-act="quickstart" data-k="quickstart" aria-checked="${!store.get("quickHid", false)}"><span class="sic gr">${ic("house")}</span><span class="st"><b>${tx("links.onStart")}</b></span><i class="sw2"></i></button></div>`)}
+  ${sec("share", tx("settings.share"), shareHtml())}
   ${feedbackOn() ? sec("feedback", tx("settings.feedback"), `<div class="scard">${feedbackRow()}</div>`) : ""}
   ${sec("about", tx("settings.about"), `<div class="scard">${srow("nav", "gr", tx("settings.tour"), ic("go"), "tour", tx("settings.tourText"))}${privacyRow()}${countRow()}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`;
 };
@@ -2885,7 +2965,6 @@ prefs.addEventListener("submit", async (e) => {
 });
 
 /* ---- Every button ---- */
-const SITE = "https://polyuni.github.io/finder/";
 
 /* ---- Top bar: "Today" (date and time for every page) and the location control ---- */
 const homeMode = () => !S.geo && store.get("homeMode", false);
@@ -3007,9 +3086,9 @@ const ACT = {
   },
   still() {
     S.still = !S.still;
-    store.set("still", S.still);
-    showCalm();
-    showSwitch("still", !S.still);
+    store.set("still", S.still); wxFollows();
+    showCalm(); if (E3?.q && S.tab === "map") paintMap(); // what falls, falls or stops at once
+    showSwitch("still", !S.still); showSwitch("wx", S.wx); showSwitch("snow", snowOn());
     toast(S.still ? tx("settings.animationsOff") : tx("settings.animationsOn"));
   },
   both() { set("uni", ""); render("both", tx("page.bothShown")); head(); },
@@ -3055,12 +3134,12 @@ const ACT = {
     const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark",
       row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`,
       tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${languages().length < 2 ? "" : row("language", "globe", tx("look.language"), `<em>${LANGUAGES[lang]}</em>`, ' data-for="menu"')}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${languages().length < 2 ? "" : row("language", "globe", tx("look.language"), `<em class="lnow">${flag(lang)}${LANGUAGES[lang]}</em>`, ' data-for="menu"')}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("shareapp", "share", tx("settings.share"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
     b.setAttribute("aria-expanded", "true");
     $("#dmenu button").focus({ preventScroll: true });
   },
   prefs() { openPrefs(); },
-  language() { sheetOpen(`<h3>${tx("look.language")}</h3><div class="slist langs">${languages().map(([k, name]) => `<button type="button" data-act="speak" data-v="${k}" lang="${k === "zh" ? "zh-Hans" : k}" aria-pressed="${k === lang}"><span class="sic gr">${ic("globe")}</span><span><b>${name}</b></span>${k === lang ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button>`).join("")}</div>`, "sm", $("#menuBtn")); },
+  language() { sheetOpen(`<h3>${tx("look.language")}</h3><div class="slist langs">${languages().map(([k, name]) => `<button type="button" data-act="speak" data-v="${k}" lang="${k === "zh" ? "zh-Hans" : k}" aria-pressed="${k === lang}"><span class="sic">${flag(k)}</span><span><b>${name}</b></span>${k === lang ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button>`).join("")}</div>`, "sm", $("#menuBtn")); },
   speak(b) { sheetClose(); speak(b.dataset.v); },
   about() { S.ppage = "about"; openPrefs("pabout"); },
   ppage(b) {
@@ -3069,21 +3148,21 @@ const ACT = {
     if (p) { p.dataset.on = S.ppage; $$(".pnav button", prefs).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === S.ppage)); }
   }, pclose() { prefs.close(); }, syncnow() { openPrefs("syncsec"); },
   async syncnew() { try { await sync.create(); syncErr = ""; } catch (e) { syncErr = tx("sync.unreachableAgain"); } reprefs(); head(); },
-  async share(b) {
-    const box = $("#qrbox");
-    if (!box) return;
+  ...shareActions,
+  quickhide() { store.set("quickHid", true); render(); $("#main").focus({ preventScroll: true }); toast(tx("links.hidden")); },
+  quickstart() { const hide = !store.get("quickHid", false); store.set("quickHid", hide); showSwitch("quickstart", !hide); if (S.tab === "home") render("-"); },
+  async qr(b) {
+    const box = $("#qrbox"), url = siteAddress(); if (!box) return;
+    b.setAttribute("aria-expanded", box.hidden);
     if (!box.hidden) { box.hidden = true; return; }
     try {
       await script("vendor/qrcode.js");
       const q = window.qrcode(0, "M");
-      q.addData(SITE);
+      q.addData(url);
       q.make();
-      box.innerHTML = `${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true, alt: tx("share.qrAlt") })}<p class="fnote"><a href="${SITE}" target="_blank" rel="noopener">${SITE.replace("https://", "")}</a></p><p><button class="btn ghost" type="button" data-act="copylink">${tx("share.copy")}</button></p>`;
-      box.hidden = false;
-    } catch { toast(tx("share.failed")); }
-  },
-  async copylink() {
-    try { if (navigator.share) await navigator.share({ title: "PolyUni Finder", url: SITE }); else { await navigator.clipboard.writeText(SITE); toast(tx("share.copied")); } } catch { /* closed */ }
+      box.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true, alt: tx("share.qrAlt") }) + `<p class="fnote">${tx("settings.scan")}</p>`;
+      box.hidden = false; box.scrollIntoView({ block: "nearest" });
+    } catch { b.setAttribute("aria-expanded", "false"); toast(tx("share.failed")); }
   },
   async copycode() { try { await navigator.clipboard.writeText(sync.syncCode()); toast(tx("sync.copied")); } catch { toast(sync.syncCode()); } },
   syncoff() { sync.disconnect(); vers = []; reprefs(); head(); },
@@ -3550,7 +3629,7 @@ const tourBegin = async () => {
   const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid"), view: S.tab === "map" && E3?.q ? { ...E3.g } : null };
   tourUndo = (how) => { tourUndo = null; tourEnd(was, live, page, how); };
   store.trial = new Map([["showTrucks", !shows]]); favs = new Set(); E3?.still(true);
-  Object.assign(S, NEWCOMER, { wx: !lessMotion() });
+  Object.assign(S, NEWCOMER, { wx: !isLimited() });
   if (shows) { showMoment(shows.moment); files = shows; RAW = {}; await load(); }
   pickWhen();
   // no dishes for this meal, e.g. late on a Friday: the other one

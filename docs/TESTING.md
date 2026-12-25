@@ -167,7 +167,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | The parts about the study buddy on the privacy page (`privacy.html`) | the study buddy is switched on | Study buddy: On, then open the page |
 | "Can't tell where Kim is" | the sync service can't be reached | Study buddy: On, a friend is at a library, with Sync: Service can't be reached |
 | "The 3D model can't be shown" | no WebGL | You and your device, 3D map: Can't be shown |
-| Weather effects switched off | Settings, Map; off by itself with "reduce motion" | 3D map, Weather effects |
+| Weather effects switched off | Settings, Map; off by itself with "reduce motion", unless Animations was switched on by hand | 3D map, Weather effects |
 | Exam mode switched on or off by hand | Settings, Appearance | Exam mode: On, Off |
 | Season effects switched off: the normal green map | Settings, Map | 3D map, Season effects |
 | Season in colors only, nothing falling; the pages and the map stand still | "reduce motion" on the device, Animations never set by hand | You and your device, Reduce motion |
