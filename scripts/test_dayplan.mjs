@@ -68,6 +68,14 @@ const kinds = ({ steps }) => steps.map((s) => s.kind).join(" "), only = (plan, k
   const place1 = first(long, "study").picks[0]; assert.ok(place1.leave + (place1.on.isRide ? 30 : place1.on.minutes) <= at("12:15"));
 }
 
+/* ---- Lessons somebody doesn't go to: as if they weren't there ---- */
+{
+  const meals = [meal("Big mensa", "MM")], world = day({ meals, noMeals: "" }), off = (...x) => ({ ...lesson(...x), isSkipped: true }), A = ["08:15", "10:00", "HG E 3"], B = ["10:15", "12:00", "HCI G 7"], C = ["14:15", "16:00", "CAB G 61"], same = (skipped, without, what) => assert.deepEqual(dayPlan(skipped, world), dayPlan(without, world), what);
+  same([lesson(...A), off(...B), lesson(...C)], [lesson(...A), lesson(...C)], "in the middle, on the other campus"); same([off(...A), lesson(...B), lesson(...C)], [lesson(...B), lesson(...C)], "at the start"); same([lesson(...A), lesson(...B), off(...C)], [lesson(...A), lesson(...B)], "at the end");
+  const free = dayPlan([lesson(...A), off(...B), lesson(...C)], world); assert.equal(kinds(free), "lesson study lunch study lesson study"); assert.ok(!JSON.stringify(free).includes("HCI"), "nobody goes to its campus"); assert.equal(first(dayPlan([lesson(...A), lesson(...B), lesson(...C)], world), "way").isRide, true);
+  assert.deepEqual(dayPlan([off(...A), off(...B), off(...C)], world).steps, [], "the whole day"); same([off("08:15", "10:00"), lesson(...C)], [lesson(...C)], "its room isn't missing"); same([off("14:15", "16:00", "HG E 3"), lesson(...C)], [lesson(...C)], "at the same time as one they go to: nothing clashes"); same([{ ...off(...A), allDay: true }, lesson(...C)], [lesson(...C)]);
+}
+
 /* ---- Lunch ---- */
 {
   const meals = [meal("Big mensa", "MM"), meal("Small mensa", "CAB"), meal("Hill mensa", "HPH")], lessons = [lesson("08:15", "10:00", "HG E 3"), lesson("14:15", "16:00", "CAB G 61")], plan = dayPlan(lessons, day({ meals, noMeals: "" })), lunch = first(plan, "lunch");

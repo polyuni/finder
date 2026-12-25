@@ -37,6 +37,12 @@ export function notesHtml({ isPast, facts, allDay, noLunch }) {
   return all.length ? `<ul class="dpnotes">${all.join("")}</ul>` : "";
 }
 
+/* ---- Lessons somebody doesn't go to: they aren't in the plan, only in a line above it. A tap opens the lesson ---- */
+const skippedButton = (x) => `<button type="button" class="dplink" data-act="dplesson"${attrs({ key: x.key, v: x.date, k: `${x.key}|${x.date}` })}>${esc(joined(nameOf(x), timeOf(x)))}</button>`;
+export const skippedHtml = (lessons) => (lessons.length ? `<div class="dpskip">${ic("cal")}<p>${TEXT.leftOut}</p>${lessons.map(skippedButton).join("")}</div>` : "");
+// All of them on that day. next: the next day somebody goes somewhere
+export const allSkippedHtml = ({ isPast }, next) => emptyBox(TEXT.allSkipped, isPast ? "" : TEXT.allSkippedText, next ? button(fill(TEXT.next, { day: dayLong(next) }), "dpgo", "main", { v: next }) : "");
+
 /* ---- A lesson, and the question for its room ---- */
 const askHtml = (x) => `<form class="dpask" data-key="${esc(x.key)}" novalidate><label for="dp-${esc(x.key)}">${TEXT.askRoom}</label>
   <div><input id="dp-${esc(x.key)}" data-k="dpask|${esc(x.key)}" name="room" type="text" list="dpRooms" maxlength="60" autocomplete="off" placeholder="HG E 3"><button class="btn main" type="submit">${TEXT.save}</button>${button(TEXT.dontKnow, "dpnoroom", "sm", { key: x.key }, `dpnoroom|${x.key}`)}</div>

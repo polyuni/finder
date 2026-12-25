@@ -3,11 +3,12 @@
 // name a course or a room.
 import { keepFocus } from "../../focus.js";
 import * as table from "../timetable/data.js";
+import * as popup from "../timetable/popup.js";
 import { dayOf, plusDays } from "../timetable/days.js";
 import { dayLong } from "../timetable/texts.js";
 import { dayPlan } from "./plan.js";
 import { TEXT } from "./texts.js";
-import { barHtml, notesHtml, planHtml, startHtml } from "./view.js";
+import { allSkippedHtml, barHtml, notesHtml, planHtml, skippedHtml, startHtml } from "./view.js";
 import { worldOf } from "./world.js";
 
 let ui = null, shown = "";
@@ -31,9 +32,10 @@ function withNames(steps, world) {
 }
 function inside() {
   if (!table.hasTimetable()) return startHtml();
-  const date = dateOf(), lessons = table.lessonsOn(date), world = worldOf(date, ui), plan = dayPlan(lessons, world, page.chosen);
-  const see = { ...world, date, minute: ui.minute(), asking: page.asking, before: table.dayFrom(date, -1), after: table.dayFrom(plusDays(date, 1)), next: table.dayFrom(date), last: table.lastDay(), allDay: lessons.filter((l) => l.allDay), noLunch: plan.noLunch };
-  return barHtml(see) + (lessons.length ? notesHtml(see) : "") + (lessons.length && !plan.steps.length ? "" : planHtml(withNames(plan.steps, world), see, ui));
+  const date = dateOf(), all = table.lessonsOn(date), lessons = all.filter((l) => !l.isSkipped), skipped = all.filter((l) => l.isSkipped), world = worldOf(date, ui), plan = dayPlan(lessons, world, page.chosen);
+  const see = { ...world, date, minute: ui.minute(), asking: page.asking, before: table.dayFrom(date, -1), after: table.dayFrom(plusDays(date, 1)), next: table.goingFrom(date) ?? table.dayFrom(date), last: table.lastDay(), allDay: lessons.filter((l) => l.allDay), noLunch: plan.noLunch };
+  if (skipped.length && !lessons.length) return barHtml(see) + allSkippedHtml(see, table.goingFrom(plusDays(date, 1))) + skippedHtml(skipped);
+  return barHtml(see) + (lessons.length ? notesHtml(see) : "") + skippedHtml(skipped) + (lessons.length && !plan.steps.length ? "" : planHtml(withNames(plan.steps, world), see, ui));
 }
 export const html = () => { shown = inside(); return `<div class="wrap view tt dayplan" id="dp">${shown}</div>`; };
 function draw(focus) {
@@ -60,6 +62,7 @@ function saveRoom(e) {
 }
 export const actions = {
   dpgo(b) { goTo(b.dataset.v); }, dptoday() { goTo(ui.today()); },
+  ...popup.actions, dplesson(b) { popup.openLesson(b.dataset.key, b.dataset.v); }, // the timetable's popup, on top of the plan
   dpopen(b) { ui.open(b.dataset.v, dateOf(), +b.dataset.t); },
   dpchoose(b) { const { step, v } = b.dataset; page.chosen[step] = v; draw(`#dpc-${step} h3`); },
   dpnoroom(b) { page.asking.delete(b.dataset.key); orFull(table.setNoRoom(b.dataset.key), ""); draw("#dpday"); },
@@ -75,7 +78,7 @@ const css = (name) => new Promise((ok, no) => {
 // app: what world.js asks for, and say(text), toast(text), roomAt(text), roomNames(), open(address, date, minute): a popup or page as it is
 // at that time ("dish:…": a dish of world.js)
 export async function start(app) {
-  ui = app; await Promise.all([css("timetable.css"), css("dayplan.css")]);
+  ui = app; popup.start(app); await Promise.all([css("timetable.css"), css("dayplan.css")]);
   table.watch(() => draw());
   document.addEventListener("submit", saveRoom, true);
   document.addEventListener("change", (e) => { if (e.target.id === "dpdate" && e.target.value) goTo(e.target.value); });

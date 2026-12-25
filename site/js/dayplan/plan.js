@@ -2,7 +2,8 @@
 // clock and no words in here (view.js has those), so scripts/test_dayplan.mjs can try every rule with an invented day.
 //
 // dayPlan(lessons, world, chosen) → { steps, noLunch: the lessons leave no time for lunch }
-//   lessons: those of js/timetable/data.js, in order: { key, start, end, room, allDay, noRoom, … }, minutes after midnight
+//   lessons: those of js/timetable/data.js, in order: { key, start, end, room, allDay, noRoom, … }, minutes after midnight. The ones somebody
+//            doesn't go to (isSkipped) are left out: their time is free, and their room is nowhere on the way
 //   world:   what the site knows of that day, see world.js:
 //     isPast            a day that is over: only its lessons and ways
 //     buildingOf(room)  "HG E 3" → "HG", "" for a room the site can't find
@@ -169,7 +170,7 @@ function lunchGap(gaps, world) {
   const least = Math.min(...far); return least === Infinity ? -1 : far.indexOf(least);
 }
 export function dayPlan(lessons, world, chosen = {}) {
-  const blocks = blocksOf(lessons.filter((l) => !l.allDay)), spots = blocks.map((b) => spotsOf(b, world));
+  const blocks = blocksOf(lessons.filter((l) => !l.allDay && !l.isSkipped)), spots = blocks.map((b) => spotsOf(b, world));
   const gaps = blocks.map((block, i) => {
     const gap = { ...endsOf(spots, i), start: block.end, end: blocks[i + 1]?.start ?? null };
     return { ...gap, way: gap.from && gap.to ? wayBetween(world.walk, gap.from, gap.to) : null };
