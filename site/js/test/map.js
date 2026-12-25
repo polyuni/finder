@@ -25,7 +25,7 @@ export function fakeWeather() {
 /* ---- Settings and parts ---- */
 export function effects(app, v) {
   if (v) appSet("weather", v === "on"); else appReal("weather");
-  app.S.wx = v ? v === "on" : JSON.parse(localStorage.getItem("weather")) ?? !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  app.S.wx = v ? v === "on" : JSON.parse(localStorage.getItem("weather")) ?? !(app.S.still && matchMedia("(prefers-reduced-motion: reduce)").matches);
   app.showWhen();
 }
 export function seasonEffects(app, v) {

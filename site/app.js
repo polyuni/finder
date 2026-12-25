@@ -48,7 +48,8 @@ const CAMPUSES = ["Zentrum", "Hönggerberg", "Irchel", "Oerlikon"];
 const mins = (t) => { const m = String(t || "").match(/(\d{1,2})[:.](\d\d)/); return m ? +m[1] * 60 + +m[2] : null; };
 const minsOf = (d) => d.getHours() * 60 + d.getMinutes(); // minutes since midnight
 
-const motion = matchMedia("(prefers-reduced-motion: reduce)"), lessMotion = () => motion.matches; // "Reduce motion" on the device
+// "Reduce motion" on the device. Only for what Animations is until it is set by hand: everything else asks calm or isLimited()
+const motion = matchMedia("(prefers-reduced-motion: reduce)"), lessMotion = () => motion.matches;
 
 /* ---- The clock: the real one. Weekdays only for classrooms and menus; at the weekend the next week is shown. ---- */
 let NOWD = nowDate(), NOW = minsOf(NOWD), WD = (NOWD.getDay() + 6) % 7, NS = Math.floor(NOW / 30);
@@ -439,7 +440,7 @@ const S = {
   mmore: false, mra: "", msort: store.get("msort", "near"), meal: "lunch", mapc: "Zentrum", mapk: "study", mapb: null, mfirst: null,
   tr: "places", td: 60, t: 720, tday: 0, max: 100, maxp: 20, snow: store.get("snow", null), still: store.get("still", lessMotion()),
   seasons: store.get("seasons", true),
-  wx: store.get("weather", !matchMedia("(prefers-reduced-motion: reduce)").matches),
+  wx: store.get("weather", !(lessMotion() && store.get("still", true))),
   fopen: "", geo: null, opts: false, saved: store.get("savedTab", "")
 };
 let favs = new Set(store.get("favs", []));
@@ -540,10 +541,14 @@ const calm = { get matches() { return tourCalm ?? !!S.still; } };
 const showCalm = () => { document.documentElement.classList.toggle("still", calm.matches); if (E3) { E3.o.calm = calm.matches; E3.dirty = true; } };
 document.documentElement.classList.toggle("still", !!S.still);
 const scrolling = () => (calm.matches || store.trial ? "auto" : "smooth"); // in the tour at once: it measures where things are
+// The device limits motion, and Animations wasn't switched on by hand (in the tour: the short one runs): nothing falls on the map by itself
+const isLimited = () => lessMotion() && calm.matches;
+// So are the weather effects, until they are set by hand
+const wxFollows = () => { S.wx = store.get("weather", !isLimited()); };
 // Until Animations is set by hand, it follows the device
 motion.addEventListener("change", () => {
   if (store.get("still", null) != null) return;
-  S.still = lessMotion(); showCalm();
+  S.still = lessMotion(); wxFollows(); showCalm();
 });
 const seen = new IntersectionObserver((L) => {
   for (const e of L) if (e.isIntersecting) { seen.unobserve(e.target); if (e.target.dataset.n) countUp(e.target); else e.target.classList.add("in"); }
@@ -1495,7 +1500,7 @@ const light3 = (now, day, t, weather, fresh) => {
 // Falling snow: as set by hand, else as measured now, else by the season
 const snowOn = () => {
   const w = mapWeather(); if (w?.forced) return w.sky === "snow";
-  return S.snow ?? (w?.sky || w?.rain === 0 ? w.sky === "snow" : !!look3().snowfall && !lessMotion());
+  return S.snow ?? (w?.sky || w?.rain === 0 ? w.sky === "snow" : !!look3().snowfall && !isLimited());
 };
 // The labels on the map are placed again: something they keep clear of has another size
 const replacePins = () => { force3 = 1; if (E3) E3.dirty = true; };
@@ -1720,7 +1725,7 @@ const paintMap = (fresh) => {
     t[b] = [C3[k][0], C3[k][1], p == null ? null : p / 100, C3[k][3]];
   }
   E3.tint(t, fresh);
-  E3.wear(look3(), !lessMotion());
+  E3.wear(look3(), !isLimited());
   light3(isNow(S.t), S.date || todayIso(), S.t, mapWeather(), fresh);
   E3.snowy = snowOn() ? 1 : 0;
   wxBox();
@@ -1987,7 +1992,7 @@ const showCard = (b) => {
 };
 // Runs fn when the card's fold-out animation is over (or after a second, if there is none)
 const whenOpen = (el, fn) => {
-  const fold = $(".in", el); let t = 0;
+  const fold = $(":scope>.in", el); let t = 0;
   if (store.trial || getComputedStyle(fold).transitionDuration === "0s") return fn(); // in the tour it is open at once
   const end = (e) => { if (e && e.propertyName !== "grid-template-rows") return; clearTimeout(t); fold.removeEventListener("transitionend", end); fn(); };
   fold.addEventListener("transitionend", end); t = setTimeout(end, 1000);
@@ -3081,9 +3086,9 @@ const ACT = {
   },
   still() {
     S.still = !S.still;
-    store.set("still", S.still);
-    showCalm();
-    showSwitch("still", !S.still);
+    store.set("still", S.still); wxFollows();
+    showCalm(); if (E3?.q && S.tab === "map") paintMap(); // what falls, falls or stops at once
+    showSwitch("still", !S.still); showSwitch("wx", S.wx); showSwitch("snow", snowOn());
     toast(S.still ? tx("settings.animationsOff") : tx("settings.animationsOn"));
   },
   both() { set("uni", ""); render("both", tx("page.bothShown")); head(); },
@@ -3624,7 +3629,7 @@ const tourBegin = async () => {
   const page = { tab: S.tab, hash: location.hash, top: scrollY, side: !!$("#mv.sidehid"), view: S.tab === "map" && E3?.q ? { ...E3.g } : null };
   tourUndo = (how) => { tourUndo = null; tourEnd(was, live, page, how); };
   store.trial = new Map([["showTrucks", !shows]]); favs = new Set(); E3?.still(true);
-  Object.assign(S, NEWCOMER, { wx: !lessMotion() });
+  Object.assign(S, NEWCOMER, { wx: !isLimited() });
   if (shows) { showMoment(shows.moment); files = shows; RAW = {}; await load(); }
   pickWhen();
   // no dishes for this meal, e.g. late on a Friday: the other one

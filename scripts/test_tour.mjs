@@ -1008,6 +1008,27 @@ async function which(size, iphone) {
     await v.end();
   }
 }
+// Step 1 of the normal tour, where the page scrolls while he walks: Next is full about when he is done, not long before or after
+async function fills(size, iphone) {
+  const name = `${kindOf(size, iphone)}, Next in step 1`,
+    v = await visitor(name, { size, iphone, once: false, map: "fast" });
+  await v.open();
+  await v.start();
+  await v.page.evaluate(() => {
+    const look = () => {
+      const tour = document.querySelector("#tour"), t = tour?.stage.busyFor;
+      if (t && tour.dataset.step === "1") window.nextWas = [t.ms, performance.now() - t.from];
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await v.press("start");
+  await v.done();
+  const [guess, was] = await v.page.evaluate(() => window.nextWas);
+  v.check(was / guess > 0.85 && was / guess < 1.25, `the guess was ${Math.round(guess)} ms, he took ${Math.round(was)} ms`);
+  await v.press("skip");
+  await v.gone();
+}
 // How far he goes in one go while he can be seen, the boxes of step 4 and the high five, how full Next is when a step ends
 const watchHim = (v) =>
   v.page.evaluate(() => {
@@ -1407,6 +1428,9 @@ const PARTS = [
   ["iphone less", () => less(PHONE, true)],
   ["phone less", () => less(PHONE)],
   ["desktop less", () => less(DESKTOP)],
+  ["iphone fills", () => fills(PHONE, true)],
+  ["phone fills", () => fills(PHONE)],
+  ["desktop fills", () => fills(DESKTOP)],
   ["iphone which", () => which(PHONE, true)],
   ["desktop which", () => which(DESKTOP)],
   ["iphone hasty", () => hasty(PHONE, true, true)],
