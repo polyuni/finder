@@ -43,7 +43,7 @@ const put = (sync, favs, updated = at) => call("PUT", `/favs/${sync}`, { favs, u
 const rows = (table) => env.DB.rows(table);
 const everything = () => JSON.stringify([...["login_codes", "login_accounts", "login_sessions", "day_counts"].map(rows), [...env.FAVS.all]]);
 
-const parts = [offWithoutAll, whoMayCall, wholeWay, sameForEverybody, whatIsKept, expiry, tries, manyAtOnce, oldCodes, limits, aliases, sending,
+const parts = [offWithoutAll, whoMayCall, wholeWay, sameForEverybody, whatIsKept, expiry, tries, manyAtOnce, oldCodes, limits, aliases, sending, resend,
   otherDevices, loggingOut, everywhere, deleting, sharedCode, cleaning, limitsOfTheDatabase, syncAsBefore];
 const hasDb = !!await fakeD1();
 
@@ -248,6 +248,25 @@ async function sending() {
   const r = await start("kim@example.ch"); assert.deepEqual(says(r), [502, "send"]); assert.ok(!r.text.includes("kim"), "nothing of what the service said gets out");
 }
 
+// Resend (SENDERS.mail) with a pretend fetch: what it is asked, and that a refusal says nothing about the address
+async function resend() {
+  Object.assign(env, { LOGIN_SENDER: "mail", MAIL_KEY: "re_pretend", MAIL_FROM: "hello@polystudy.ch" });
+  const real = globalThis.fetch, asked = []; let answer = () => new Response('{"id":"1"}');
+  globalThis.fetch = async (url, init) => { asked.push({ url, ...init }); return answer(); };
+  try {
+    const r = await start("Kim@example.ch"); assert.equal(r.status, 200, r.text); assert.equal(asked.length, 1);
+    const [{ url, method, headers, body, signal }] = asked, mail = JSON.parse(body);
+    assert.deepEqual([url, method], ["https://api.resend.com/emails", "POST"]); assert.ok(signal instanceof AbortSignal, "it gives up after a while");
+    assert.equal(headers.Authorization, "Bearer re_pretend"); assert.equal(headers["Content-Type"], "application/json"); assert.ok(headers["User-Agent"], "Resend refuses requests without one");
+    assert.deepEqual(Object.keys(mail).sort(), ["from", "subject", "text", "to"], "plain text only"); assert.deepEqual([mail.from, mail.to, mail.subject], ["hello@polystudy.ch", "kim@example.ch", "Your code for PolyStudy"]);
+    assert.match(mail.text, /\nPolyStudy is not affiliated with ETH Zurich or UZH\.\n\nhttps:\/\/polystudy\.ch\/\n$/);
+    assert.equal((await check("kim@example.ch", codeIn(mail), r.json.ask)).status, 200, "the code in it works");
+    for (const [i, bad] of [() => new Response('{"message":"kim@example.ch"}', { status: 403 }), () => new Response("", { status: 429 }), () => { throw new Error("no connection to kim@example.ch"); }].entries()) {
+      answer = bad; const no = await start(`kim${i}@example.ch`); assert.deepEqual(says(no), [502, "send"]); assert.ok(!no.text.includes("kim"));
+    }
+  } finally { globalThis.fetch = real; }
+}
+
 /* ---- Sync codes: which one the account gets, and what happens to a device ---- */
 async function otherDevices() {
   await put("blue-tiger-4821", ["space:HG E 30.7"]); await put("red-fox-1111", ["room:HG F 7"]);
@@ -356,7 +375,7 @@ const online = async (sync) => { const r = await call("GET", `/favs/${sync}`); r
 async function newCode() { at += 2 * MINUTE; assert.equal(await L.askCode(` ${KIM} `), "ok"); return lastCode(); }
 async function login(on) { here = on; assert.deepEqual(await L.typeCode(await newCode()), { how: "ok" }); if (L.where() === "apart") assert.equal(await L.join(), "ok"); }
 
-// Off in the repo, whatever the service says. Both must be on. Once LOGIN is on, the privacy page must name the mail service
+// Both must be on, LOGIN and the service. While LOGIN is on, the privacy page must name the mail service
 async function theSwitch() {
   assert.ok(!S.LOGIN || !readFileSync(new URL("../site/privacy.html", import.meta.url), "utf8").includes("WHEN THE LOGIN IS SWITCHED ON"), "LOGIN is on: docs/NIGHT.md, 5/8, all steps");
   S.learnFeatures({ features: { login: true } }); assert.equal(S.loginOn(), S.LOGIN);

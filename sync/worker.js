@@ -589,7 +589,7 @@ async function admin(req, env, url, json) {
   return json(503, { error: "not available", why: "db" });
 }
 
-/* ---- Login by email (switched off) ----
+/* ---- Login by email ----
    Type an email address, get a code of 6 digits, type it: logged in, no password. An account only leads a device to its sync code; the
    favourites themselves stay under that code, and the code goes on working without any login.
    It is on only with the secret LOGIN_SECRET (at least SECRET_LEAST characters; never change it: every account hangs on it), a sending
@@ -601,21 +601,31 @@ async function admin(req, env, url, json) {
    Whether an address has an account is only looked up once its code was right: nothing before that can give it away. */
 
 // ==== THE SENDING SERVICE: the only place that sends a mail. One entry here, and its name in the Worker's variable LOGIN_SENDER.
-// mail is { to, subject, text }. It must throw when the service doesn't take the mail, and never log or keep it. README has an example ====
+// mail is { to, subject, text }. It must throw when the service doesn't take the mail, and never log or keep it. See README, "Email login" ====
 const SENDERS = {
   // Only for the tests: the mail goes into a list that they give to the Worker. At Cloudflare there is no such list, so it can't be chosen
   test: async (env, mail) => { env.TEST_MAILS.push(mail); },
+  // Resend. MAIL_KEY is its key, MAIL_FROM the sender's address. It refuses requests without a User-Agent, and Workers don't send one by themselves
+  mail: async (env, { to, subject, text }) => {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${env.MAIL_KEY}`, "Content-Type": "application/json", "User-Agent": "login-mail/1.0" },
+      body: JSON.stringify({ from: env.MAIL_FROM, to, subject, text }),
+    });
+    if (!res.ok) throw new Error("not sent"); // without the answer: the address can be in it
+  },
 };
 function senderOf(env) {
   const name = env.LOGIN_SENDER || "none"; // none: the login is off
   return Object.hasOwn(SENDERS, name) && (name !== "test" || Array.isArray(env.TEST_MAILS)) ? SENDERS[name] : null;
 }
 const MAIL = {
-  subject: "Your code for PolyUni Finder", // without the code: a subject also shows on a locked phone
+  subject: "Your code for PolyStudy", // without the code: a subject also shows on a locked phone
   text: "Your code is {code}\n\nType it on the page where you asked for it. It works once, for 10 minutes. Never tell it to anybody.\n\n"
-    + "You didn't ask for a code? Then somebody typed your address. You can ignore this mail: without the code nobody gets in.\n\n{site}\n",
+    + "You didn't ask for a code? Then somebody typed your address. You can ignore this mail: without the code nobody gets in.\n\n"
+    + "PolyStudy is not affiliated with ETH Zurich or UZH.\n\nhttps://polystudy.ch/\n",
 };
-const sendCode = (env, email, code) => senderOf(env)(env, { to: email, subject: MAIL.subject, text: MAIL.text.replace("{code}", code).replace("{site}", SITE) });
+const sendCode = (env, email, code) => senderOf(env)(env, { to: email, subject: MAIL.subject, text: MAIL.text.replace("{code}", code) });
 // ==== end of the sending service ====
 
 const SECRET_LEAST = 32; // characters
