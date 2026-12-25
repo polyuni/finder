@@ -12,7 +12,9 @@ function playwright() {
   try { return require("playwright"); } catch { /* installed for the whole computer */ }
   try { return require(join(execSync("npm root -g").toString().trim(), "playwright")); } catch { throw new Error("Playwright isn't installed (npx playwright install chromium)"); }
 }
-export const { chromium } = playwright();
+// Looked for only when a browser starts: render_tour.mjs --check needs none and has to work where Playwright isn't installed
+let found;
+export const chromium = { launch: async (options) => (found ??= playwright()).chromium.launch(options) };
 export const SITE = new URL("../site/", import.meta.url).pathname;
 export const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
