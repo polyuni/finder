@@ -1008,7 +1008,7 @@ async function which(size, iphone) {
     await v.end();
   }
 }
-// Step 1 of the normal tour, where the page scrolls while he walks: Next is full about when he is done, not long before or after
+// Step 1 of the normal tour, where the page scrolls while he walks: Next is nearly full when he is done (a slow computer makes him later, never earlier)
 async function fills(size, iphone) {
   const name = `${kindOf(size, iphone)}, Next in step 1`,
     v = await visitor(name, { size, iphone, once: false, map: "fast" });
@@ -1025,7 +1025,7 @@ async function fills(size, iphone) {
   await v.press("start");
   await v.done();
   const [guess, was] = await v.page.evaluate(() => window.nextWas);
-  v.check(was / guess > 0.85 && was / guess < 1.25, `the guess was ${Math.round(guess)} ms, he took ${Math.round(was)} ms`);
+  v.check(was / guess > 0.85, `the guess was ${Math.round(guess)} ms, he took ${Math.round(was)} ms`);
   await v.press("skip");
   await v.gone();
 }

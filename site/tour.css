@@ -180,7 +180,7 @@
 .t-modal.t-short > ul { display: none; }
 /* the smallest phones (320 x 568): all of the card without scrolling, and the logo doesn't touch the language */
 @media (max-width: 360px) and (max-height: 600px) {
-  .t-modal > svg { width: 48px; height: 48px; }
+  .t-modal:not(.t-short) > svg { width: 48px; height: 48px; }
   .tour .t-modal :is(.t-go, .t-full) { height: 46px; }
   .tour .t-modal .t-full { margin-top: 8px; }
   .tour .t-modal .t-no { margin-top: 0; }
