@@ -3710,7 +3710,7 @@ const tourEnd = (was, live, { tab, hash, top, side, view }, { to, drawn, left })
   index(); bubbles(); badge(); stale(); atLabel(); // the plates at the top by your own filters again
   catchUp();
   if (left) return showWhen();
-  if (!drawn) return null;
+  if (!drawn && !to) return null;
   history.replaceState(null, "", to ? `#${to}` : hash || location.pathname + location.search);
   mapView = to ? null : view;
   show(to || tab);

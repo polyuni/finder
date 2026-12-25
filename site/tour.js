@@ -6,6 +6,7 @@
 
 import { lang, t as tx } from "./js/i18n.js";
 import { isLimited, isReduced } from "./js/tour/motion.js";
+import { tapsOutside } from "./js/tour/outside.js";
 import { boxHtml, languageHtml } from "./js/tour/welcome.js";
 
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
@@ -1602,6 +1603,7 @@ class Stage {
 
   /* --- welcome and end --- */
   modal(end, there) {
+    this.mdSince = performance.now();
     const m = (this.md = el("div", "t-modal", this.hud)),
       ph = this.ph,
       { full, quick, route } = this.app,
@@ -1616,7 +1618,7 @@ class Stage {
       m.setAttribute(k, v);
     m.innerHTML = end
       ? `<svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="32" fill="var(--selected)"/><path d="m21 33 8 8 15-17" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>
-      <h2 id="tour-h">${tx("tour.ready")}</h2><p id="tour-t">${tx("tour.readyText")}</p><button type="button" class="t-go" data-a="find">${tx("head.study")}</button>
+      <h2 id="tour-h">${tx("tour.ready")}</h2><p id="tour-t">${tx("tour.readyText")}</p><button type="button" class="t-go" data-a="finish">${tx("tour.done")}</button>
       ${route === quick && more ? `<button type="button" class="t-full" data-a="rest">${tx("tour.others", { n: more })}</button>` : ""}<button type="button" class="t-no" data-a="start">${tx("tour.restart")}</button>`
       : `${languageHtml(this.app.languageSelect())}<svg aria-hidden="true" width="64" height="64" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="var(--accent)"/><g class="t-lens" transform="translate(1 1)"><circle cx="19" cy="19" r="11" stroke-width="3.5"/><path d="M28.1 28.2 37.5 37.2" stroke-width="6"/></g></svg>
       <h2 id="tour-h">${tx("tour.welcome")}</h2><p id="tour-t" class="t-lead">${tx("tour.welcomeText")}</p>
@@ -2152,7 +2154,8 @@ async function openTour(real, again) {
     dlg.remove();
     if (keys) backToMenu(20);
   };
-  const leave = () => app.end();
+  // Skip, Done, Escape, Android's back button, a tap next to a card: after the last card the start page, else the page it was started on
+  const leave = () => app.end(app.n === END ? "home" : undefined);
   const nav = (d) => {
     if (app.n === 0 && d > 0) app.route = app.quick.length ? app.quick : app.full;
     app.go(app.next(d));
@@ -2176,7 +2179,7 @@ async function openTour(real, again) {
     skip: leave,
     done: leave,
     how: (b) => app.stage.how(b),
-    find: () => app.end("study"),
+    finish: leave,
     quick() {
       app.route = app.quick;
       app.go(app.route[0]);
@@ -2200,7 +2203,10 @@ async function openTour(real, again) {
     if (!ours(e)) return;
     const b = e.target.closest("[data-a]");
     if (b) DO[b.dataset.a](b);
+    else if (isTapOutside(e)) leave();
   });
+  // A tap next to the welcome or the last card closes it (js/tour/outside.js)
+  const isTapOutside = tapsOutside({ on, card: () => app.stage.md, since: () => app.stage.mdSince });
   // Another language on the welcome card: the page loads again, and this card with it
   const speak = async (select) => {
     const goes = await real.speak(select.value, { say: (text) => app.stage.say(text), leave: () => app.n !== SHUT && real.again({ all: app.all }) });
@@ -2298,7 +2304,7 @@ async function openTour(real, again) {
   for (const type of ["hashchange", "popstate"])
     on(type, () => {
       app.left = true;
-      leave();
+      app.end();
     }); // the browser's own Back: stay where it went
   let turn = 0;
   on("resize", () => {
