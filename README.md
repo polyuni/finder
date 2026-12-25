@@ -106,8 +106,8 @@ site/                 index.html: the page with the header, the search, the icon
                       (pictures.js)
                       sw.js: the site on the device for offline, by versions, and the photos kept there
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
-                      admin/dashboard.html: the owner's page, nothing links to it either, see Dashboard. dashboard.js (the key, loading),
-                      dashboard-service.js (requests), -numbers.js (arithmetic), -tiles.js and -charts.js (what is seen), -inbox.js (messages),
+                      admin/dashboard.html: the owner's page, nothing links to it either, see Dashboard. dashboard.js (loading, signing out),
+                      dashboard-signin.js (the key, then the code), dashboard-service.js (requests, the token), -numbers.js (arithmetic), -tiles.js and -charts.js (what is seen), -inbox.js (messages),
                       -demo.js (invented numbers)
                       privacy.html (privacy.js, privacy.css): the privacy page
                       buddy.js: the switch of the study buddy; js/buddy/, buddy.css, buddy-setup.html and zones.js: the rest of it
@@ -399,7 +399,7 @@ To delete made-up entries, in the same Console: `DELETE FROM place_votes WHERE p
 A form for feedback, requests and problems, in the place of a contact address: Settings, **Feedback**, a link in About and on the privacy page, or `#feedback` at the end of the address.
 
 - **What is sent:** the kind and the text (10 to 2,000 characters). An email address only if somebody wants an answer. The form asks people to leave out personal information. It also says how long it was open, which isn't kept. Messages from before 2027 can have the page and "phone" or "computer" too.
-- **Who can read it:** only the owner of the database. They are on the [dashboard](#dashboard), which needs the admin key; the Worker has no other route that gives a message back.
+- **Who can read it:** only the owner of the database. They are on the [dashboard](#dashboard), which needs the admin key and a code by email; the Worker has no other route that gives a message back.
 - **How long:** a message 365 days, an email address 180 days. The first visit of a day deletes what is older.
 - **Against spam,** without a captcha: a field people don't see (a password manager can fill it in too, so such a message is kept, with "Possible spam" on the dashboard, but not what was in the field; at most 50 of these a day), at least 3 seconds between opening and sending, at most 3 links, 10 messages from one IP address in 10 minutes (only in the Worker's memory), 200 a day from everybody together, and the same text only once a day.
 - **Nothing gets lost:** what is typed stays on the device (`feedback` in localStorage) until it has arrived, also after a failure, a closed popup or a reload.
@@ -410,9 +410,14 @@ Setup: the steps of [Place ratings and reports](#place-ratings-and-reports), not
 
 ## Dashboard
 
-`site/admin/dashboard.html`, for the owner alone: visitors and page views, devices, pages, errors, files that couldn't be loaded, uptime, the age of the data, ratings, reports, and the messages from the form, for 7, 30 or 90 days. Nothing links to it. **Look at it without a key:** `dashboard.html?demo=1` shows invented numbers.
+`site/admin/dashboard.html`, for the owner alone: visitors and page views, devices, pages, errors, files that couldn't be loaded, uptime, the age of the data, ratings, reports, and the messages from the form, for 7, 30 or 90 days. Nothing links to it. **Look at it without signing in:** `dashboard.html?demo=1` shows invented numbers.
 
-- **The key** is the secret `ADMIN_KEY` of the Worker, never in the repo: at least 20 characters. The page sends it only in a header, only to the sync service, and forgets it when the tab is closed, or keeps it on the device if that is ticked. Without the secret the routes answer 404 like unknown ones. Five wrong keys from one IP address (only in the Worker's memory), and nothing works from there for 10 minutes. The routes answer only the published site, not localhost.
+- **Signing in takes two steps:** the admin key, then a code of 6 digits that goes to hello@polystudy.ch. The key alone opens nothing. The address is a constant in the Worker (`ADMIN_EMAIL`), nothing that the browser sends can change it.
+- **The key** is the secret `ADMIN_KEY` of the Worker, never in the repo: at least 20 characters. The page sends it only in a header, only to the sync service, keeps it only in memory until the code was right, and never saves it. Without the secret the routes answer 404 like unknown ones. Five wrong keys or tokens from one IP address (only in the Worker's memory), and nothing works from there for 10 minutes. The routes answer only the published site, not localhost.
+- **The code** works for 10 minutes, once, 5 tries, and only on the page that asked for it. One a minute, 3 a day. They have their own count, so nobody can use them up through the [email login](#email-login); together with its 97 they are the 100 mails a day of Resend's free plan. A mail that couldn't be sent counts too.
+- **The login** is a random token that works for 30 days, only for `/admin/`. The browser keeps it until the tab is closed, or longer if "Stay signed in" is ticked. "Sign out" ends it on the server too.
+- **What the service keeps:** only hashes, in `login_codes` and `login_sessions`, with `admin` as `who`. They depend on `ADMIN_KEY`: **a new `ADMIN_KEY` ends every login on the dashboard at once** and starts the count of codes again. A mail with a code that you didn't ask for means that somebody has the key: change it.
+- **It needs all that the email login needs** (`LOGIN_SECRET`, the sending service, the tables). If something is missing, the dashboard stays closed and says what. There is no way in with the key alone.
 - **What is counted** (`site/js/hits/`): how often each page is opened, the first visit of a browser on a day with the kind of device (by the size of the screen) and whether it is the app on the home screen, errors in our own files (file, line, and a message from which everything in quotes, numbers and addresses is taken out), and which file or part of the service couldn't be loaded. The browser sends it once, when the site is left (`sendBeacon`). A visitor is a browser on a day: it remembers the day itself (`countedOn`), so nobody gets a number.
 - **What is kept** (`hits` in `sync/schema.sql`): only totals per day, for 400 days. No IP address, no browser, no time.
 - **What isn't counted:** test mode, localhost, the guided tour, the admin and privacy pages, browsers steered by a program, with "Do Not Track" or "Global Privacy Control", or after switching off **Count my visits** (Settings, About; `countOff`).
@@ -421,7 +426,7 @@ Setup: the steps of [Place ratings and reports](#place-ratings-and-reports), not
 - **The change in %** compares full days, without today, and only shows once the time before was counted too.
 - What a hit looks like is checked in the Worker too (`HIT`): change it there, in `site/js/hits/` and in `api/stats.py`. `scripts/test_dashboard.mjs` compares the first two.
 
-Setup: the steps of [Place ratings and reports](#place-ratings-and-reports) with the newest files, then in the Worker (**Settings**): a **secret** `ADMIN_KEY`, and a **cron trigger** `*/10 * * * *`. Exact steps: [docs/NIGHT.md](docs/NIGHT.md), "4/8". If `SYNC_URL` changes, change the address in the `Content-Security-Policy` of `dashboard.html` too (a test compares them).
+Setup: the steps of [Place ratings and reports](#place-ratings-and-reports) with the newest files, the Worker's side of the [email login](#email-login), then in the Worker (**Settings**): a **secret** `ADMIN_KEY`, and a **cron trigger** `*/10 * * * *`. Exact steps: [docs/NIGHT.md](docs/NIGHT.md), "4/8". If `SYNC_URL` changes, change the address in the `Content-Security-Policy` of `dashboard.html` too (a test compares them).
 
 ## Study buddy (off)
 
@@ -574,7 +579,7 @@ node scripts/test_places_browser.mjs     # the same in the browser: every step o
 node scripts/test_map_browser.mjs        # the labels on the map: the short name on the chosen one in every mode, why a card shows all seats, and Animations against Reduce Motion (needs Playwright and data)
 node scripts/test_feedback.mjs           # messages: the sync service with a pretend KV and D1, what is kept and for how long, and the site's side of it
 node scripts/test_feedback_browser.mjs   # the form in the browser: phones and desktop, keyboard, failures (needs Playwright and data)
-node scripts/test_dashboard.mjs          # counting visits, the check of the site, the owner's routes: what is kept, limits, the key
+node scripts/test_dashboard.mjs          # counting visits, the check of the site, the owner's login and routes: what is kept, limits, key, code, token
 node scripts/test_dashboard_browser.mjs  # a visit and the owner's page in the browser (needs Playwright and data)
 node scripts/test_login.mjs              # login by email: the sync service with a pretend sender, KV and D1, and the site's side of it on several devices
 node scripts/test_login_browser.mjs      # the login in the browser: switched off, and the whole way switched on (needs Playwright and data)
