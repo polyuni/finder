@@ -70,7 +70,7 @@ Visitors only ever load these copies, so ETH sees the same handful of requests w
 
 ### Code structure
 
-No build step: what is in `site/` is the site. `index.html` asks for the modules that `app.js` imports ahead of time (`modulepreload`), so a new one needs a line there too (`node scripts/test_logic.mjs` checks it). `sw.js` keeps whatever was loaded for offline.
+No build step: what is in `site/` is the site. `index.html` asks for the modules that `app.js` imports ahead of time (`modulepreload`), so a new one needs a line there too (`node scripts/test_logic.mjs` checks it). `sw.js` keeps the site on the device, see [Offline mode](#offline-mode).
 
 ```
 site/                 index.html: the page with the header, the search, the icons (<symbol>) and the empty popups
@@ -103,7 +103,7 @@ site/                 index.html: the page with the header, the search, the icon
                       tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself; js/tour/: what it shows (content.js,
                       content.json), which tour runs (motion.js), the language and the box on the welcome card (welcome.js) and the tour from pictures
                       for iPhones (pictures.js)
-                      sw.js: the copy for offline, and the photos kept on the device
+                      sw.js: the site on the device for offline, by versions, and the photos kept there
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       admin/dashboard.html: the owner's page, nothing links to it either, see Dashboard. dashboard.js (the key, loading),
                       dashboard-service.js (requests), -numbers.js (arithmetic), -tiles.js and -charts.js (what is seen), -inbox.js (messages),
@@ -121,6 +121,8 @@ site/                 index.html: the page with the header, the search, the icon
                       other pages may ask), week.js (what stands where), view.js, popup.js, texts.js (every text), main.js (the page)
                       js/dayplan/, dayplan.css: the day plan (#dayplan, opened in Settings), loaded only then. plan.js (the rules: study, lunch, ways, without a
                       page), world.js (what the site knows of a date, for the rules), view.js, texts.js (every text), main.js (the page)
+                      js/offline/: offline and bad internet, see Offline mode. net.js (what the page knows of the connection, the data files), keep.js
+                      (when the site is loaded onto the device, and which campuses; the row in Settings), outbox.js (what is sent later)
                       js/hits/: counting visits. data.js (what may be said of an error or a request), main.js (collects, sends when the site is left)
                       js/map/: what moves on the 3D map, and its trees. lines.js (which lines run where), network.js (finds their way on
                       the model's tracks and streets), routes.js, traffic.js (who waits for whom), vehicles.js, people.js,
@@ -146,10 +148,12 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       by hand: closures.txt, special_days.txt, periods.txt, exam_hours.txt, extra_rooms.txt, uzh_holidays.txt,
                       truck_links.txt (websites), truck_info.json (menus, photos)
                       closures: closures.py (--check), closure_issue.py and closure_pr.sh (from an issue to a pull request)
+                      offline_list.py: the list of what a device keeps, and the ?v= (Offline mode)
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
                       the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures), measure_tour.mjs (how smoothly it runs)
                       test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them,
-                      browser_help.mjs: visitors, contrast and width for those in a browser
+                      browser_help.mjs: visitors, contrast and width for those in a browser, published.mjs and offline_help.mjs: the published
+                      site on a server that can be slow or break off
 .github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
                       read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
@@ -279,8 +283,6 @@ What the page shows, from top to bottom:
 - **Prediction**, the switch above the graph: where there is room now and for the next two hours, which places fill up later today, and until
   when to arrive at your saved places (without any: at the main libraries).
 
-**Offline mode** (`site/sw.js`): the site and its last data stay on the device, so the app opens without a connection and says it's showing saved data. Online, the data is always asked for, and only sent again when it has changed.
-
 **Photos** (`site/photos.js`, `site/sw.js`): the photos of study places and dishes come from ETH's and the mensas' servers.
 
 - **Small:** UZH's kitchens upload photos of up to 8 MB. The site asks FOOD2050's own image service (`app.food2050.ch/_next/image`) for them 750 px wide on a phone and 1080 px elsewhere, about 10 to 50 KB. If that service doesn't answer, the full photo is loaded. ETH's two servers have one size only.
@@ -289,11 +291,35 @@ What the page shows, from top to bottom:
 - **Kept on the device:** `sw.js` keeps them in a copy of their own (`rf-photos-` and the month), which a new version of the site doesn't touch: at most 90 study places, 40 dishes of ETH, 40 of UZH and 10 in full size, the oldest go first. A photo from last month is shown once more while it is fetched again; older ones are deleted.
 - **Storage:** ETH's study places and FOOD2050 don't allow the site to read their answers (no CORS). Chrome counts 7 to 9 MB for each such photo against the site's limit (up to 60 % of the disk), WebKit, Safari's engine, only about 0.1 MB more than it has. If there is no room, the photos go first.
 
+## Offline mode
+
+The whole site works without internet after one visit to any page, and doesn't wait long with bad internet (connected, but almost nothing arrives). `site/sw.js` keeps it on the device, `site/js/offline/` is the page's side of it.
+
+**What is on the device:** all code, the chosen language, the data, then the 3D map with the model and the pictures of the campuses somebody uses (their building, and the rooms in their timetable). Other campuses when they are opened, or at once if the browser says that it is on Wi-Fi (only Chrome on Android does). With data saver or a very slow connection only code, language and data. Not kept: the tour's pictures, the owner's pages, other languages. It is loaded quietly once the page is there and idle.
+
+**The list** of these files, `offline.json`, is made when the site is published: `scripts/offline_list.py` takes everything in `site/` that isn't in its `NOT_KEPT`, so a new file can't be forgotten. `node scripts/test_offline.mjs` fails if a file a page needs isn't on it. The `?v=` behind the addresses is made out of the files too, not out of the commit: a commit that changes nothing in `site/` makes nobody load anything again.
+
+**Versions:** each version of the site has a copy of its own (`rf-app-` and its `?v=`). It counts only when every file on its list is there with the right hash; until then the one before it is used, also offline. What broke off goes on at the next visit, and files that didn't change are taken over. So a page always opens from the device, at once, and **a new version is seen from the second visit after it was published on**, also by you.
+
+**Data** (`rf-data`) is always asked for. If there is a copy, the network has 2.5 seconds, for all files together; then the copy is shown, and what comes later is shown without a jump. After three slow answers in a row the copies are shown at once for 45 seconds. `js/offline/net.js` tells the pages which of it they got (`isOff()`, `isPoor()`).
+
+**Honest numbers:**
+
+- The bell and a quiet line at the top of the page say from when saved numbers are.
+- A count older than 60 minutes isn't live, online neither: the usual level of this hour stands in for it, marked "usually" (`s.est`), and "Go now" becomes "Best picks". Without a forecast there is no percentage.
+- A day that the saved bookings or menus don't cover says "Not known without internet", instead of a prediction, "free" or "closed".
+
+**Sent later** (`js/offline/outbox.js`): stars for dishes and places as soon as there is internet, each once; reports only on the same day. Hearts wait in the sync code's own list. A message stays in its form until somebody sends it.
+
+**No room on the device:** the photos go first, then other campuses. Settings, About, "Offline" says what is there, how big it is, and has "Save now".
+
+`site/` itself has no `offline.json`, so a local server without publishing keeps only the data. To try the real thing, `node scripts/test_offline_browser.mjs` publishes copies of the site and runs them in a browser.
+
 ## Privacy page
 
 `site/privacy.html` (footer, and Settings, About) says what is kept, where, for how long and how to delete it: on the device, on the sync service, and which other servers a browser asks. Change it, and its date, together with the code:
 
-- **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and the offline copy.
+- **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and everything `sw.js` keeps (all its copies begin with `rf-`).
 - **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". `scripts/test_photos.mjs` checks that for the photos `sw.js` keeps; nothing checks the rest.
 - The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages, those with `data-hits` only while it counts visits (the page asks it), those with `data-login` only while the login by email is switched on.
 - **Contact** is the [form for messages](#feedback). People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace, then the message with the code.
@@ -542,6 +568,8 @@ node scripts/test_languages.mjs          # every text is there in every language
 node scripts/test_languages_browser.mjs  # the languages in the browser: nothing English is left, everything fits (needs Playwright and data)
 node scripts/test_allergens.mjs          # the allergen filter, and that every name in the menus is known
 node scripts/test_photos.mjs             # smaller photos, and the photos kept on the device
+node scripts/test_offline.mjs            # the list of what a device keeps: nothing a page needs is missing (needs bash)
+node scripts/test_offline_browser.mjs    # offline, bad internet, updates that break off, days later, sent later, a full device; "slow days": only these parts (needs Playwright)
 node scripts/check_paths.mjs             # 3D map: nothing drives or walks through walls, water, the ground or each other
 python3 scripts/test_stats.py            # visit counting
 python3 scripts/test_uzh.py              # UZH, ZB and Infozentrum parsers

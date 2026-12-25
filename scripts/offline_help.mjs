@@ -24,6 +24,11 @@ const day = (n) => new Date(MOMENT + n * 864e5).toISOString().slice(0, 10);
 function dataFiles() {
   const files = { "closures.txt": "", "exam_hours.txt": "", "health.json": { ok: true, problems: [] }, "weather.json": {}, "foodtrucks.json": { v: 3, generated: tour.moment, places: {}, trucks: {}, visits: [], season: { spans: {} } }, "eth_extra.json": {}, "outdoor.json": { velo: [], water: [] }, "status.json": { at: tour.moment }, "forecast.json": { spaces: {} }, "uzh_spaces.json": { spaces: [] }, "menu_history.json": {}, ...structuredClone(tour.files) };
   for (const room of files["rooms.json"].rooms) room.busy = [-2, -1, 0, 1, 2].flatMap((n) => room.busy.map((span) => span.map((time) => day(n) + time.slice(10))));
+  // the menu of that day and what is usual then, on every day of its week
+  const menus = files["menus.json"], week = [-2, -1, 0, 1, 2].map(day), today = day(0);
+  menus.dishes = week.flatMap((date) => menus.dishes.filter((d) => d.date === today).map((d) => ({ ...d, date })));
+  for (const m of Object.values(menus.mensas)) { if (m.days?.[today]) m.days = Object.fromEntries(week.map((date) => [date, m.days[today]])); if (m.official) m.official = week; }
+  for (const s of Object.values(files["forecast.json"].spaces)) s.days = s.days.map((levels, i) => (i < 5 ? s.days[2] : levels));
   files["rooms.json"].generated = `${day(0)}T06:00:00+02:00`;
   return Object.fromEntries(Object.entries(files).map(([name, x]) => [name, typeof x === "string" ? x : JSON.stringify(x)]));
 }
@@ -35,8 +40,8 @@ const sockets = new Set();
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"), path = decodeURIComponent(url.pathname), mode = !net.only || net.only.test(path) ? net.mode : "";
   if (mode === "off") return req.socket.destroy();
-  if (mode === "silent") return;
-  if (typeof mode === "number") await wait(mode);
+  if (mode === "silent") { req.socket.silent = true; return; }
+  if (typeof mode === "number") { req.socket.silent = true; await wait(mode); req.socket.silent = false; if (req.socket.destroyed) return; }
   if (path.startsWith("/service")) {
     const chunks = []; for await (const c of req) chunks.push(c);
     if (req.method !== "GET" && req.method !== "OPTIONS") net.sent.push(`${path.slice(8)} ${Buffer.concat(chunks)}`);
@@ -47,7 +52,7 @@ const server = createServer(async (req, res) => {
   let body; try { if (file.startsWith("data/")) { body = net.data[file.slice(5)]; if (body == null) throw new Error("no data"); body = Buffer.from(body); } else body = await readFile(join(net.site, file)); } catch { net.asked.push(`404 ${file}`); return res.writeHead(404, { "Content-Type": "text/plain" }).end(); }
   net.asked.push(file);
   const type = TYPE[extname(file)] || "text/plain", etag = `"${createHash("sha1").update(body).digest("hex")}"`, head = { "Content-Type": type, ETag: etag, "Cache-Control": "max-age=600" }; // as GitHub Pages
-  if (req.headers["if-none-match"] === etag) return res.writeHead(304, head).end();
+  if (mode !== "half" && req.headers["if-none-match"] === etag) return res.writeHead(304, head).end();
   if (/text|json|svg/.test(type)) { body = gzipSync(body); head["Content-Encoding"] = "gzip"; }
   if (mode === "half") { res.writeHead(200, { ...head, "Content-Length": body.length }); res.write(body.subarray(0, body.length >> 1)); return setTimeout(() => req.socket.destroy(), 50); }
   net.bytes += body.length; res.writeHead(200, { ...head, "Content-Length": body.length }).end(body);
@@ -57,7 +62,7 @@ await new Promise((ok) => server.once("listening", ok));
 export const ORIGIN = `http://localhost:${server.address().port}`, HOME = ORIGIN + BELOW;
 export const close = () => { for (const s of sockets) s.destroy(); server.close(); };
 // From now on the network is like this. Whatever is still open ends, as when the reception changes
-export function network(mode, only = null) { Object.assign(net, { mode, only }); if (mode === "off") for (const s of sockets) s.destroy(); }
+export function network(mode, only = null) { Object.assign(net, { mode, only }); for (const s of sockets) if (mode === "off" || s.silent) s.destroy(); }
 export async function freshService() { net.env = { FAVS: fakeKv(), DB: await fakeD1() }; net.service = (await import(`../sync/worker.js?offline${Math.random()}`)).default; net.sent = []; }
 await freshService();
 
@@ -94,6 +99,9 @@ export async function visitor({ width = 390, height = 844, dir = folder(), days 
   // what sw.js says it has (the row in Settings)
   v.status = () => page.evaluate(() => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = (e) => ok(e.data); if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ status: true }, [c.port2]); else ok(null); }));
   v.copies = () => page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (name) => [name, (await (await caches.open(name)).keys()).length]))));
+  // the versions of the site that are complete
+  v.complete = () => page.evaluate(async () => { let n = 0; for (const name of await caches.keys()) if (name.startsWith("rf-app-") && await (await caches.open(name)).match(new URL("ready", location.href.split("#")[0]).href)) n++; return n; });
+  v.until = async (is, ms = 20e3) => { const end = Date.now() + ms; while (!await is()) { if (Date.now() > end) return false; await v.wait(200); } return true; };
   v.ready = async (ms = 60e3) => { const end = Date.now() + ms; let s; while (!(s = await v.status())?.ready) { if (Date.now() > end) throw new Error(`never ready: ${JSON.stringify(s)}`); await v.wait(250); } return s; };
   v.settings = async () => { await page.evaluate(() => document.querySelector("#menuBtn").click()); await v.wait(200); await v.press("#dmenu [data-act=prefs]"); await v.wait(500); };
   v.shot = (path) => page.screenshot({ path });

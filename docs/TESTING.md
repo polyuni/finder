@@ -126,8 +126,13 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Live location, "You're near …" | location shared | Location: At … |
 | "Location not allowed", "can't share your location" | refused, or not supported | Location: Denied, Not supported |
 | Home base used instead | more than 700 m from any building | Location: Shared, far from campus |
-| Bell, "You're offline" | no connection | Connection: Offline |
-| "Needs internet" at ETH card (Legi) in the menu and in Settings, Appearance | no connection | Connection: Offline |
+| Bell, "You're offline", and the line "Saved numbers from …" on the pages and the map | no connection | Connection: Offline |
+| Bell, "Bad internet connection", after about 2.5 seconds; then at once for a while | connected, but nothing arrives | Connection: Bad internet |
+| "Needs internet" at ETH card (Legi) in the menu and in Settings, Appearance, at "Create a sync code" in Settings, Sync, and at shared bikes under Outside | no connection | Connection: Offline |
+| "usually 38%" instead of a live count, "Best picks" instead of "Go now" | a count older than 60 minutes | Data files: Older than 1 hour |
+| "Not known without internet" on Classrooms, Mensa, Home and the map | saved bookings and menus don't cover the day | Connection: Offline, and Another day: In 3 weeks |
+| "Saved on this device. It is sent by itself …" under stars and reports of a place | no connection, or bad internet | Connection: Offline, and stars and reports for places on |
+| Settings, About, Offline: "Ready, saved today …", its size, "Save now" | the site is on the device (`sw.js`) | none: it is the real one |
 | Only the photos in view are loaded: nothing further down, nothing ahead for the other pages (to see in the browser's network tools) | data saver, a very slow connection | Connection: Data saver, Very slow |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
@@ -197,7 +202,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 
 - The layout: phone or desktop follows the real window width, so the add-to-phone parts need a window up to 760 px wide.
 - The browser's own questions (location permission, Chrome's install window) and the look of the really installed app.
-- Being offline is only faked for the message; the saved copy (`sw.js`) needs a real disconnect, e.g. airplane mode.
+- "Offline" and "Bad internet" are faked in the page: the data comes from the device, as it would. That the pages themselves open without a connection (`sw.js`) needs a real disconnect, e.g. airplane mode, or `node scripts/test_offline_browser.mjs`.
 - The photos kept on the device (`sw.js`) follow the real month, whatever the clock here says. To see them load as on a first visit: "Delete everything on this device" on the privacy page.
 - Real bookings and menus exist only for about a week. Further away the site shows its predictions, as it really would.
 - Reports of other people that come in while the page is open: the numbers only change by what you tap yourself.

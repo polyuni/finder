@@ -1797,6 +1797,7 @@
     "savedFrom": "Gespeicherte Zahlen, Stand {time}",
     "usually": "üblich {n}%",
     "unknown": "Ohne Internet nicht bekannt",
+    "unknownShort": "Unbekannt",
     "notCovered": "Was auf diesem Gerät gespeichert ist, reicht nicht bis zu diesem Tag.",
     "noMap": "Die 3D-Karte ist noch nicht auf diesem Gerät. Sie braucht einmal Internet.",
     "takesLong": "Das dauert länger als sonst."

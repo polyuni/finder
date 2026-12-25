@@ -115,7 +115,7 @@ const weekData = (days) => {
   for (const r of rooms.rooms || []) for (const [a] of r.busy || []) have.add(iso(new Date(a)));
   const models = [...have].filter((x) => normalDay(x) && wdOf(x) < 5), far = (d) => (x) => (wdOf(x) === wdOf(d) ? 0 : 1000) + Math.abs(ddays(x, d));
   // Saved bookings and menus say nothing about a day they don't cover: without internet that isn't guessed either
-  const beyond = (d) => isPoor() && (!rooms.generated || d > plusDays(iso(new Date(rooms.generated)), 7));
+  const beyond = (d) => isPoor() && (!rooms.generated || d > plusDays(iso(new Date(rooms.generated)), 6));
   const alt = days.map((d) => have.has(d) ? d : beyond(d) ? null : models.sort((x, y) => far(d)(x) - far(d)(y))[0] || null);
   D.rpred = days.map((d, k) => alt[k] !== d); D.runknown = alt.map((d) => !d);
   D.rooms = (rooms.rooms || []).filter((r) => D.b[r.building]).map((r, i) => {
@@ -307,8 +307,10 @@ const closedAt = (s, t = S.t, date = viewDate()) => {
   return openAt(s, date === todayIso() && t === T0() ? NOW : t, date) === false ? { to: null } : null;
 };
 // The teaching buildings: closures, and at night (7:00 to 22:00 is when their bookings count)
+const UNKNOWN = { word: tx("offline.unknown"), to: null, none: true }; // instead of "closed": a day that the saved data doesn't cover
 const roomsShut = (b, date = D.days[S.day], now = S.auto && date === todayIso()) => {
   const c = closureOf(date, { b, uni: D.b[b]?.u }); if (c) return c;
+  if (isPoor() && D.runknown[D.days.indexOf(date)]) return UNKNOWN;
   return now && (NOW < OPEN || NOW >= CLOSE) ? { to: null } : null;
 };
 // All classrooms of these: closed that day, and until when? null if one is open
@@ -316,7 +318,6 @@ const roomsClosed = (L, day = S.day) => allClosed([...new Set(L.map((r) => r.b))
 // Has a mensa something to show for this meal on a day of the shown week? The menus and hours come from mensa-plan.js
 const hasMenu = (m, day) => D.dishes.some((d) => d.i === day && d.m === m.i);
 // A mensa on the day the menus show: closed, open without a menu (none), or done for today
-const UNKNOWN = { word: tx("offline.unknown"), to: null, none: true };
 const mensaShut = (m, day = S.md) => {
   if (D.munknown[day] && !m.shut[day]?.to && !m.shut[day]?.why) return UNKNOWN;
   if (m.shut[day]) return m.shut[day];
@@ -732,7 +733,7 @@ V.home = () => {
     ${store.trial || store.get("quickHid", false) ? "" : quickSection(S.uni)}
     ${bandHtml()}
     ${eat.length ? `<div class="head sec0"><h2>${eatWhen ? tx(dinner ? "home.dinnerOn" : "home.lunchOn", { when: eatWhen }) : tx(dinner ? "home.dinner" : "home.lunch")}</h2><a class="btn sm" href="#mensa">${tx("home.allDishes")}</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(tx(dinner ? "home.dinner" : "home.lunch"), mensasNone() ? sentence(mensasNone()) : D.munknown[S.md] ? unknown : tx("home.noPhotos"), D.munknown[S.md])}
-    ${rooms.length ? `<div class="head sec0"><h2>${tx("home.roomsNear")}</h2><a class="btn sm" href="#rooms">${tx("home.allRooms")}</a></div><section class="bld" style="margin-top:0"><header>${bpic(nearest, "thumb")}<div><h3>${esc(btitle(nearest))}</h3><p>${near(nearest)}, <strong>${tx("rooms.nFree", { n: free.filter((r) => r.b === nearest).length })}</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, time, S.day, 1)).join("")}</ul></section>` : homeNone(tx("home.roomsNear"), allShut(roomsClosed(allRooms)) ? tx("home.roomsClosed") : noRooms ? unknown : tx("home.noRoom"), noRooms)}</div>`;
+    ${rooms.length ? `<div class="head sec0"><h2>${tx("home.roomsNear")}</h2><a class="btn sm" href="#rooms">${tx("home.allRooms")}</a></div><section class="bld" style="margin-top:0"><header>${bpic(nearest, "thumb")}<div><h3>${esc(btitle(nearest))}</h3><p>${near(nearest)}, <strong>${tx("rooms.nFree", { n: free.filter((r) => r.b === nearest).length })}</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, time, S.day, 1)).join("")}</ul></section>` : homeNone(tx("home.roomsNear"), noRooms ? unknown : allShut(roomsClosed(allRooms)) ? tx("home.roomsClosed") : tx("home.noRoom"), noRooms)}</div>`;
 };
 
 /* ---- Study places ---- */
@@ -943,12 +944,12 @@ const HOURS = [7, 10, 13, 16, 19, 22], ticks = `<div class="ticks">${HOURS.map((
 const rname = (r) => `${r.b} ${roomNo(r)}`;
 const row = (r, t = S.from, day = S.day, noHeart) => {
   const c = roomsShut(r.b, D.days[day], false), e = freeTo(r, t, day), n = e ? 0 : freeFrom(r, t, day);
-  return `<li class="row" data-id="r${r.i}"><a href="#room-${r.i}">${esc(rname(r))}${r.s ? `<span class="st"> ${tx("common.seats", { n: r.s })}</span>` : ""}</a><span class="st">${r.s ? tx("common.seats", { n: r.s }) : ""}</span>${c ? noBar : bar(r, day, t)}<span class="till">${c ? `<b>${tx("closed.word")}</b><small>${untilText(c)}</small>` : `<b>${e ? tx("rooms.until", { time: hm(e) }) : n ? tx("rooms.from", { time: hm(n) }) : tx("rooms.bookedToday")}</b><small>${e ? tx("rooms.freeForTime", { time: dur(e - t) }) : tx("rooms.bookedNow")}</small>`}</span>${noHeart ? "" : heart(r.key, rname(r), "flat")}${saidSpot("short", r.key)}</li>`;
+  return `<li class="row" data-id="r${r.i}"><a href="#room-${r.i}">${esc(rname(r))}${r.s ? `<span class="st"> ${tx("common.seats", { n: r.s })}</span>` : ""}</a><span class="st">${r.s ? tx("common.seats", { n: r.s }) : ""}</span>${c ? noBar : bar(r, day, t)}<span class="till">${c ? `<b>${c.word || tx("closed.word")}</b><small>${untilText(c)}</small>` : `<b>${e ? tx("rooms.until", { time: hm(e) }) : n ? tx("rooms.from", { time: hm(n) }) : tx("rooms.bookedToday")}</b><small>${e ? tx("rooms.freeForTime", { time: dur(e - t) }) : tx("rooms.bookedNow")}</small>`}</span>${noHeart ? "" : heart(r.key, rname(r), "flat")}${saidSpot("short", r.key)}</li>`;
 };
 // share of the rest of the day (t to closing) that a room is free, 0..100
 const restFree = (r, t, day) => pieces(r, day).filter((p) => p[2]).reduce((n, [a, b]) => n + Math.max(0, Math.min(b, CLOSE) - Math.max(a, t)), 0) / Math.max(1, CLOSE - t) * 100;
 const roomTile = (r, e, t, d, c) => {
-  if (c) return `<li><p class="rch"><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s || ""}</small></p>${meter(0)}<em class="n">${tx("rooms.closed")}</em></li>`;
+  if (c) return `<li><p class="rch"><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s || ""}</small></p>${meter(0)}<em class="n">${tx(c.word ? "offline.unknownShort" : "rooms.closed")}</em></li>`;
   const ok = e - t >= 30, f = ok ? 0 : freeFrom(r, t, d), tone = ok ? "g" : f ? "a" : "r";
   const txt = ok ? (e >= CLOSE ? tx("rooms.freeAllDay") : tx("rooms.freeUntil", { time: hm(e) })) : f ? tx("rooms.freeFrom", { time: hm(f) }) : tx("rooms.booked");
   return `<li><p class="rch"><a href="#room-${r.i}">${esc(rname(r))}</a><small>${r.s || ""}</small></p>${meter(restFree(r, t, d), 1).replace("meter g", `meter ${tone}`)}<em class="${tone}">${txt}</em></li>`;
@@ -975,7 +976,8 @@ R.rooms = () => {
   const hits = roomHits().filter((r) => (!S.ra || areaOf(r.b) === S.ra) && (!S.rbf || r.b === S.rbf)), g = {}; hits.forEach((r) => (g[r.b] ??= []).push(r));
   const B = closedLast(Object.keys(g), bShut, (a, b) => (RSORT[S.rsort] || RSORT.near)(a, b, g)), show = S.bmore ? B : B.slice(0, 5);
   if (!D.rooms.length) return `<div class="none-yet"><h2>${tx("rooms.failed")}</h2><p>${tx("common.tryAgainSoon")}</p></div>`;
-  if (D.runknown[S.day] && !roomsClosed(D.rooms.filter(ofUni))) return `<div class="none-yet"><h2>${isPoor() ? tx("offline.unknown") : tx("rooms.noBookings", { day: DAYNAMES[S.day] })}</h2><p>${tx(isPoor() ? "offline.notCovered" : "rooms.weekAhead")}</p><div class="nyb">${resetBtn()}</div></div>`;
+  const shut = D.runknown[S.day] && roomsClosed(D.rooms.filter(ofUni));
+  if (D.runknown[S.day] && (!shut || shut.word)) return `<div class="none-yet"><h2>${isPoor() ? tx("offline.unknown") : tx("rooms.noBookings", { day: DAYNAMES[S.day] })}</h2><p>${tx(isPoor() ? "offline.notCovered" : "rooms.weekAhead")}</p><div class="nyb">${resetBtn()}</div></div>`;
   const n = hits.filter((r) => !bShut(r.b)).length, key = n ? `<div class="key"><span><i class="a0"></i>${tx("rooms.keyFree")}</span><span><i></i>${tx("rooms.keyBooked")}</span></div>` : `<p>${roomsNone()}</p>`;
   return `${hits.length ? `<div class="head"><h2>${tx("rooms.count", { n })}</h2>${key}</div>` : `<div class="none-yet"><h2>${tx("rooms.none")}</h2><p>${tx("rooms.noneHint")}</p>${noneBtns("clearrooms")}</div>`}
     ${show.map((b, i) => { const L = g[b].sort((x, y) => favs.has(y.key) - favs.has(x.key) || freeTo(y, S.from, S.day) - freeTo(x, S.from, S.day) || y.s - x.s), few = L.length > 5 ? 4 : 5, all = S.open.has(b) ? L : L.slice(0, few), c = bShut(b); return `<section class="bld${c ? " off" : ""}"${i ? "" : ' style="margin-top:0"'}><header class="bhd">${bpic(b, "thumb")}<div><h3><a href="#bld-${b}">${esc(btitle(b))}</a></h3><p>${near(b)}${c ? "" : `, <strong>${tx("rooms.nFree", { n: L.length })}</strong>`}</p>${c ? "" : holidayLine("rooms", D.b[b].u, D.days[S.day])}</div>${c ? `<span class="bshut">${shutTag(c)}${opensLine(c)}</span>` : ""}<a class="btn ghost" href="#map-rooms-${b}" data-act="showmap">${ic("map")}<span>${tx("common.onMap")}</span></a><span class="bgo" aria-hidden="true">${ic("left")}</span></header>
@@ -1551,7 +1553,8 @@ const favAt = (b) => RAW.menus ? inB("mensa", b).flatMap((m) => D.dishes.filter(
 // What a building says at the chosen time: [tone, bar 0 to 100 or null, short label, longer line, closed?]
 const spotShut = (b) => S.mapk === "study" ? allClosed(inB("study", b).map((s) => closedAt(s))) : S.mapk === "rooms" ? roomsShut(b) : mensasShut(inB("mensa", b));
 const state = (b, t = S.t) => {
-  const c = spotShut(b); if (c?.to || (c && S.mapk !== "mensa")) return ["n", null, untilText(c) || tx("closed.word"), closedText(c), true];
+  const c = spotShut(b), unknown = c?.word === UNKNOWN.word;
+  if (c?.to || unknown || (c && S.mapk !== "mensa")) return ["n", null, untilText(c) || tx(unknown ? "offline.unknownShort" : "closed.word"), closedText(c), true];
   if (S.mapk === "study") {
     const L = inB("study", b).filter((s) => !closedAt(s)), lives = isNow(t) && L.some(isLive), P = (lives ? L.filter(isLive) : L).map((s) => pctAt(s, t)).filter((x) => x != null),
       p = P.length ? Math.min(...P) : null, seats = L.reduce((a, s) => a + s.s, 0);
@@ -2392,7 +2395,7 @@ const DETAIL = {
       ${c ? "" : holidayText("rooms", r.uni, D.days[d], r.link)}
       ${c ? `<div class="xshut">${shutTag(c)}${opensLine(c)}</div>` : `<div class="big3 ${until ? "g" : "r"}"><b>${until ? (until >= CLOSE ? tx("rooms.freeAllDayTitle") : tx("rooms.freeUntilTitle", { time: hm(until) })) : freeAgain ? tx("rooms.bookedUntil", { time: hm(freeAgain) }) : tx(live ? "rooms.bookedToday" : "rooms.bookedThatDay")}</b><small>${!live ? on : until ? tx("rooms.fromNow", { time: dur(until - t) }) : freeAgain ? tx("rooms.freeAgain", { time: hm(freeAgain) }) : ""}</small></div>`}
       <p class="xs">${r.s ? `${tx("rooms.seatsSentence", { n: r.s })} ` : ""}${r.flex ? tx("rooms.tables") : ""}</p>${saidSpot("note", r.key)}
-      <div class="tcard"><div class="tch"><b>${D.days.includes(todayIso()) ? tx("day.thisWeek") : tx("day.week", { n: weekNo(D.days[0]) })}</b></div><div class="week">${ticks}${D.days.map((date, k) => roomsShut(r.b, date, false) ? `<b>${DAYS3[k]}</b><span class="day shutday">${tx("closed.word")}</span>` : `<b>${DAYS3[k]}</b><span>${bar(r, k, date === todayIso() ? NOW : null).replace(/class=""/g, 'class="now"')}<span class="vh">${tx("rooms.freeTimes", { times: pieces(r, k).filter((p) => p[2]).map(([a, b]) => tx("time.span", { from: hm(a), to: hm(b) })).join(", ") || tx("rooms.never") })}</span></span>`).join("")}</div><p class="key2"><span><i class="td"></i>${tx("rooms.keyFree")}</span><span><i></i>${tx("rooms.keyBooked")}</span></p></div>
+      <div class="tcard"><div class="tch"><b>${D.days.includes(todayIso()) ? tx("day.thisWeek") : tx("day.week", { n: weekNo(D.days[0]) })}</b></div><div class="week">${ticks}${D.days.map((date, k) => roomsShut(r.b, date, false) ? `<b>${DAYS3[k]}</b><span class="day shutday">${roomsShut(r.b, date, false).word || tx("closed.word")}</span>` : `<b>${DAYS3[k]}</b><span>${bar(r, k, date === todayIso() ? NOW : null).replace(/class=""/g, 'class="now"')}<span class="vh">${tx("rooms.freeTimes", { times: pieces(r, k).filter((p) => p[2]).map(([a, b]) => tx("time.span", { from: hm(a), to: hm(b) })).join(", ") || tx("rooms.never") })}</span></span>`).join("")}</div><p class="key2"><span><i class="td"></i>${tx("rooms.keyFree")}</span><span><i></i>${tx("rooms.keyBooked")}</span></p></div>
       ${saidSpot("box", r.key)}
       ${more.length && !c ? `<h3 class="gkh">${live ? tx("rooms.alsoNow", { b: r.b }) : tx("rooms.alsoOn", { b: r.b, when: tx("day.on", { day: DAYNAMES[d] }) })}</h3><ul class="rlist">${more.map(([o, x]) => `<li><i class="dot g"></i><a href="#room-${o.i}">${esc(rname(o))}</a><small>${o.s ? tx("common.seats", { n: o.s }) : ""}</small><em>${tx("rooms.freeUntil", { time: hm(x) })}</em></li>`).join("")}</ul>` : ""}
       ${placesIn(r.b, t, d)}</div>${pfoot(r.b, r.key, rname(r), "rooms")}`;
@@ -2722,7 +2725,7 @@ const head = () => {
 // What was drawn last, and for which page
 const drawn = new WeakMap(); let shownTab = "";
 const render = (focus, note) => {
-  const scrolled = $$("#main [data-subs]").map((e) => [e.dataset.subs, e.scrollLeft]), again = !!focus, html = V[S.tab](), put = () => { $("#main").innerHTML = html; };
+  const scrolled = $$("#main [data-subs]").map((e) => [e.dataset.subs, e.scrollLeft]), again = !!focus, html = V[S.tab](), put = () => { $("#main").innerHTML = html; savedNote(savedFrom); };
   if (focus || shownTab !== S.tab) put(); else keepFocus($("#main"), put);
   drawn.set($("#main"), html);
   shownTab = S.tab;
@@ -3452,6 +3455,7 @@ const savedLine = (t = savedFrom) => (t ? `${ic("cloud")}<span>${tx("offline.sav
 let savedFrom = null;
 const savedNote = (t) => {
   savedFrom = t;
+  if (t && S.tab !== "map" && !$("#main > .savedat") && $("#main").firstChild) $("#main").insertAdjacentHTML("beforeend", `<p class="savedat wrap" hidden></p>`);
   for (const el of $$(".savedat")) { const html = store.trial || WITHOUT_NUMBERS.includes(S.tab) ? "" : savedLine(); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html; }
 };
 const pullFavs = async () => {
@@ -3461,13 +3465,17 @@ const pullFavs = async () => {
   }
 };
 const refresh = async () => {
-  if (!await load()) return;
-  index(); bubbles(); stale(); quiet();
-  if (isOff()) return;
+  if (await load()) { index(); bubbles(); stale(); quiet(); }
+  if (isOff() || store.trial) return;
   sendWaiting(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet();
 };
 // Answers that came late are on the device now (sw.js): shown without asking again
-const showLate = async () => { if (store.trial || !META.loaded || !await load(true)) return; index(); bubbles(); stale(); quiet(); };
+let lateCame = false;
+const showLate = async () => {
+  if (!META.loaded) { lateCame = true; return; }
+  if (store.trial || !await load(true)) return;
+  index(); bubbles(); stale(); quiet();
+};
 // Offline the pages say at once what they don't know any more; back online there are new numbers without a tap
 for (const net of ["online", "offline"]) addEventListener(net, () => { stale(); if (META.loaded && !store.trial) refresh(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
@@ -3835,7 +3843,7 @@ const mapFirst = () => {
 };
 (async () => {
   const again = cardAgain();
-  mapFirst(); openWay(photoServers()); startPhotos();
+  mapFirst(); openWay(photoServers()); startPhotos(); offline.listen(offlineUi);
   await load();
   index();
   if (!D.b[S.at]) S.at = "HG";
@@ -3844,7 +3852,7 @@ const mapFirst = () => {
   bubbles();
   badge();
   stale();
-  read();
+  read(); if (lateCame) offlineUi.fresh();
   if (again) openTour(again);
   visitTour();
   addApp.start();
@@ -3857,7 +3865,7 @@ const mapFirst = () => {
   if (store.get("geoOk", false) && navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(true); }).catch(() => {});
   everyMinute();
   setInterval(() => { if (!document.hidden && !store.trial) refresh(); }, 60e3); // the tour isn't disturbed
-  offline.start(offlineUi);
+  offline.start();
   if (await loadAhead(photosAhead)) Object.keys(PICS).forEach(loadPic);
 })();
 

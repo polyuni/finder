@@ -1782,6 +1782,7 @@
     "savedFrom": "Saved numbers from {time}",
     "usually": "usually {n}%",
     "unknown": "Not known without internet",
+    "unknownShort": "Not known",
     "notCovered": "What is saved on this device doesn’t cover that day.",
     "noMap": "The 3D map isn’t saved on this device yet. It needs internet once.",
     "takesLong": "This takes longer than usual."

@@ -193,15 +193,17 @@ async function otherLook(path) {
    device the network has LIMIT for it, all files that are asked for together the same LIMIT. What comes later is saved, and the page
    is told. After some slow answers in a row the copies are shown at once for a while: with bad reception a page would else wait at
    every step. The page learns from the header x-copy that it got a copy, and why: "off" or "slow". */
-const LIMIT = 2500, GIVE_UP = 60e3, SLOW_FOR = 45e3, IN_A_ROW = 3, OLD_DATA = 12 * 36e5;
+const LIMIT = 2500, STUCK = 12e3, GIVE_UP = 60e3, SLOW_FOR = 45e3, IN_A_ROW = 3, OLD_DATA = 12 * 36e5;
 let end = 0, slow = 0, slowUntil = 0, why = ""; // end: until when the ones asked for now have time
-const asking = new Map(); // address → the answer that is on its way
+const asking = new Map(); // address → { since, answer, halt }: what is on its way. After STUCK it is given up and asked again: what began with
+// bad reception often never ends, and holds up what comes after it
 
 const wasGood = () => { end = slow = slowUntil = 0; why = ""; };
 function ask(address, cache = "no-cache") {
-  if (asking.has(address)) return asking.get(address);
-  const since = Date.now(), answer = (async () => {
-    const res = await fetch(address, { cache, signal: limit(GIVE_UP) });
+  const on = asking.get(address), since = Date.now(); if (on && since - on.since < STUCK) return on.answer;
+  on?.halt.abort(); const halt = new AbortController(), timer = setTimeout(() => halt.abort(), GIVE_UP);
+  const answer = (async () => {
+    const res = await fetch(address, { cache, signal: halt.signal });
     // a login page of some Wi-Fi, or a server in trouble, is no data
     if (res.status >= 500 || res.redirected || /html/.test(res.headers.get("Content-Type"))) throw new Error(`${address}: no data`);
     if (!res.ok) return res;
@@ -210,8 +212,8 @@ function ask(address, cache = "no-cache") {
     const kept = copyFor(body, res, { "x-saved": Date.now(), "x-size": body.byteLength });
     if (!stopped) await put(await caches.open(DATA), address, kept).catch(() => { /* no room: it is shown all the same */ });
     return kept;
-  })().finally(() => asking.delete(address));
-  asking.set(address, answer); return answer;
+  })().finally(() => { clearTimeout(timer); if (asking.get(address)?.answer === answer) asking.delete(address); });
+  asking.set(address, { since, answer, halt }); return answer;
 }
 const dataCopy = async (address) => (await caches.match(address, { cacheName: DATA })) || caches.match(address, { cacheName: BEFORE });
 const asCopy = async (res) => copyFor(await res.arrayBuffer(), res, { "x-copy": why || "slow" });

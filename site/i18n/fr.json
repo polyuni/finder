@@ -1824,6 +1824,7 @@
     "savedFrom": "Chiffres enregistrés : {time}",
     "usually": "{n}% d’habitude",
     "unknown": "Inconnu sans Internet",
+    "unknownShort": "Inconnu",
     "notCovered": "Ce qui est enregistré sur cet appareil ne va pas jusqu’à ce jour.",
     "noMap": "La carte 3D n’est pas encore sur cet appareil. Il faut Internet une fois.",
     "takesLong": "Cela prend plus de temps que d’habitude."

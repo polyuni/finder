@@ -1824,6 +1824,7 @@
     "savedFrom": "Numeri salvati: {time}",
     "usually": "di solito {n}%",
     "unknown": "Sconosciuto senza Internet",
+    "unknownShort": "Sconosciuto",
     "notCovered": "Quello che è salvato su questo dispositivo non arriva fino a quel giorno.",
     "noMap": "La mappa 3D non è ancora su questo dispositivo. Serve Internet una volta.",
     "takesLong": "Ci vuole più tempo del solito."

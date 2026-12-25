@@ -1641,6 +1641,7 @@
     "savedFrom": "已保存的数据：{time}",
     "usually": "平时 {n}%",
     "unknown": "没有网络时无法得知",
+    "unknownShort": "未知",
     "notCovered": "这台设备上保存的内容不包括那一天。",
     "noMap": "3D 地图还没有保存到这台设备上，需要联网一次。",
     "takesLong": "这次加载比平时久。"

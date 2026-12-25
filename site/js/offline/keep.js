@@ -9,7 +9,7 @@ const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const idle = () => new Promise((done) => { if (window.requestIdleCallback) requestIdleCallback(done, { timeout: 4000 }); else setTimeout(done, 300); });
 const loaded = () => (document.readyState === "complete" ? null : new Promise((done) => { addEventListener("load", done, { once: true }); }));
 
-let app = null, state = null, working = false, askedAt = 0;
+let app = null, state = null, working = false, tapped = false, askedAt = 0;
 
 // A question to sw.js, and its answer. null: it doesn't answer (an older one, or none)
 const ask = (message, ms) => (!worker() ? Promise.resolve(null) : Promise.race([
@@ -43,7 +43,7 @@ const WHAT = { app: "offline.pages", data: "offline.numbers", map: "offline.map"
 const size = (bytes) => t("offline.size", { n: number(bytes / 1e6, { maximumFractionDigits: 1 }) });
 function text() {
   if (!navigator.serviceWorker) return t("offline.cant");
-  if (working) return t("offline.saving");
+  if (working && (tapped || !state?.ready)) return t("offline.saving"); // a look for something new isn't worth a word
   if (!state) return t("common.loading");
   const said = state.ready ? t("offline.ready", { time: app.stamp(new Date(state.at)) })
     : state.trouble === "room" ? t("offline.noRoom") : t("offline.missing", { what: state.missing.map((x) => t(WHAT[x])).join(", ") });
@@ -57,20 +57,25 @@ export async function look() { state = await ask({ status: true }, 4000) ?? stat
 export const actions = {
   async keepnow() {
     if (asksFirst) stay();
-    if (!worker()) await start(app);
-    await keep();
+    tapped = true; show();
+    if (!worker()) await start();
+    await keep(); tapped = false; show();
     if (!state?.ready) app.toast(state?.trouble === "room" ? t("offline.noRoom") : t("common.checkConnection"));
   },
 };
 
 /* ---- When ---- */
 // app: lang, ic, stamp(date), toast(text), needs(): { campuses, all, filesOf(campus), always }, fresh(): late data has arrived in sw.js
+// Before the first file is asked for: its answer may come late at any moment
+export function listen(given) {
+  app = given;
+  navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.freshData) app.fresh(); });
+}
 let began = false;
-export async function start(given) {
-  app = given; if (!navigator.serviceWorker) return;
+export async function start() {
+  if (!navigator.serviceWorker) return;
   if (!began) {
     began = true;
-    navigator.serviceWorker.addEventListener("message", (e) => { if (e.data?.freshData) app.fresh(); });
     navigator.serviceWorker.addEventListener("controllerchange", soon); // the first visit, or a new sw.js
     addEventListener("online", again); document.addEventListener("visibilitychange", again);
     soon();
