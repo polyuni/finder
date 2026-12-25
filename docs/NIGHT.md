@@ -22,7 +22,7 @@ Do them once, with the files from after the merge of 73. The site works without 
 6. Settings > Trigger Events > Add > Cron Trigger: `*/10 * * * *`.
 7. Settings > Observability: Workers Logs stay off.
 
-How to see that it works: "Check that it works" in 2/8, 3/8 and 4/8 below. The login needs a mail service and a domain of your own: only if you want it, the steps are in [5/8](#58-email-code-login-switched-off).
+How to see that it works: "Check that it works" in 2/8, 3/8 and 4/8 below. The login is on in the code, with Resend. It shows once the Worker is ready for it: the steps are in [5/8](#58-email-code-login).
 
 ## 3. Check yourself first
 
@@ -188,32 +188,31 @@ The site now counts its visits, and the privacy page says so. No cookies, no IP 
 - The change in % compares full days, without today, and only once the time before was counted too.
 - An error or a failed file counts once per visit. Dish ratings are counted per day from now on, for the tile "Ratings".
 
-## 5/8: Email code login (switched off)
+## 5/8: Email code login
 
-New, but nobody sees anything of it: log in with an email address and a code of 6 digits, no password, in Settings under Sync. The account only knows a sync code, so sync codes work as before. The Worker keeps no email address, only a hash that is made with a secret. **Look at it now:** `?test=1` at the end of the address, then in the panel "Email login": every state, with pretend answers.
+Log in with an email address and a code of 6 digits, no password, in Settings under Sync. The account only knows a sync code, so sync codes work as before. The Worker keeps no email address, only a hash that is made with a secret. **Look at it now:** `?test=1` at the end of the address, then in the panel "Email login": every state, with pretend answers.
 
-You don't have to do anything. Pasting the new `sync/worker.js` and `sync/schema.sql` (as in 2/8) doesn't switch it on.
+**It is switched on in the code,** with Resend as the mail service, for https://polystudy.ch. Nobody sees anything of it until the Worker says `login: true`: that needs the steps below.
 
-**To switch it on, only when you want it**
-1. Choose a sending service (README, "Email login (off)": three examples, and what to look up). You need **a domain of your own** for the sender's address: it doesn't work with github.io. This is the step that takes time.
-2. In `sync/worker.js`, between the two lines with `====`, add your service to `SENDERS`, for example with the name `mail`. Set `"login-code": 90` (in `DAY_MOST`) below its free limit per day.
-3. In `site/privacy.html` search for `WHEN THE LOGIN IS SWITCHED ON` and name the service there.
+**To make the Worker ready**
+1. Resend > Domains: add `polystudy.ch`, put the entries it shows into the DNS of the domain, wait until it says verified. Leave the tracking of opens and clicks off. This is the step that takes time.
+2. Resend > API keys: make one that may only send, and save it in your password manager.
+3. Already done in the code: the sender `mail` in `SENDERS`, `"login-code": 90`, Resend on the privacy page, `LOGIN = true`.
 4. Cloudflare > D1 > `polyuni` > Console: paste all of `sync/schema.sql`, Execute. The tab Tables must list `login_codes`, `login_accounts`, `login_sessions`.
 5. Make a secret. In any browser: F12, Console, paste this line, and save the 64 characters in your password manager:
    `[...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("")`
-6. polyuni-sync > Settings > Variables and Secrets > Add: type **Secret**, name `LOGIN_SECRET`, the 64 characters. Type **Secret**, name `MAIL_KEY`, the key of your sending service. Type **Text**, `MAIL_FROM`, the sender's address. Type **Text**, `LOGIN_SENDER`, value `mail`. **Never change `LOGIN_SECRET` later:** nobody would find their account any more.
+6. polyuni-sync > Settings > Variables and Secrets > Add: type **Secret**, name `LOGIN_SECRET`, the 64 characters. Type **Secret**, name `MAIL_KEY`, the key from step 2. Type **Text**, `MAIL_FROM`, value `hello@polystudy.ch`. Type **Text**, `LOGIN_SENDER`, value `mail`. **Never change `LOGIN_SECRET` later:** nobody would find their account any more.
 7. The same Worker > Edit code: replace everything with your `sync/worker.js`, Deploy. Settings > Observability: Workers Logs stay off.
-8. The line for the browser's console from 2/8 must now say `login: true`. `false`: the secret has less than 32 characters, `LOGIN_SENDER` isn't the name from step 2, or a table is missing.
-9. In `site/js/service.js` set `LOGIN = true` and publish the site. (`scripts/test_login.mjs` fails if step 3 was forgotten.)
-10. Try it with two devices: log in, save a place, see it on the other one, "Log out everywhere", "Delete my account".
+8. The line for the browser's console from 2/8 must now say `login: true`. (It doesn't check the key of Resend: only step 9 does.) `false`: the secret has less than 32 characters, `LOGIN_SENDER` isn't `mail`, or a table is missing.
+9. Try it with two devices: log in, save a place, see it on the other one, "Log out everywhere", "Delete my account".
 
 **To switch it off again:** `LOGIN = false` and publish. Or at once: delete the variable `LOGIN_SENDER`. Devices go on with their sync codes.
 
 **What somebody could still do** (details in the README): have up to 5 mails a day sent to somebody else's address, or use up the 90 codes of a day, so that nobody can log in anew until midnight. More would need a captcha, and that is an outside service. A lost phone that isn't locked also gets new codes in its mail app.
 
-**Check by hand, once it is on:** whether the mail arrives and isn't in the spam folder; whether an iPhone and an Android phone offer the code above the keyboard; the app on the home screen: go to the mail app and back, the field for the code must still be there.
+**Check by hand, once the Worker is ready:** whether the mail arrives and isn't in the spam folder; whether an iPhone and an Android phone offer the code above the keyboard; the app on the home screen: go to the mail app and back, the field for the code must still be there.
 
-**Not tested:** any real mail or sending service, the real Worker, D1 and KV (it ran against the real `worker.js` and `schema.sql` with pretend ones), Safari itself, real phones, a real screen reader. In WebKitGTK, the same engine on Linux, it was tried once with the pretend answers of test mode: fine.
+**Not tested:** any real mail (Resend was only pretended), the real Worker, D1 and KV (it ran against the real `worker.js` and `schema.sql` with pretend ones), Safari itself, real phones, a real screen reader. In WebKitGTK, the same engine on Linux, it was tried once with the pretend answers of test mode: fine.
 
 **Assumptions**
 - "Log out" also stops the sync on this device; the favorites stay on it. "Log out everywhere" also changes the sync code, otherwise a lost device would go on syncing.
@@ -403,7 +402,7 @@ What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, a
 - UZH's places have no noise information, so they come last in "Quiet first".
 - Study places in building BSS stay hidden: it has no coordinates, and it seems to be ETH's building in Basel.
 - The 14 hour columns in Trends, Classrooms, are 20 px wide on a phone. More would be a redesign.
-- What the sync service keeps under a code can't be deleted by the user, only by you when they write a message. Else it goes about 13 months after the last change. The login of 5/8 has a button for it, once it is switched on.
+- What the sync service keeps under a code can't be deleted by the user, only by you when they write a message. Else it goes about 13 months after the last change. The login of 5/8 has a button for it.
 - `trends.json` is built and health-checked, but no page reads it. The Trends page uses `forecast.json` only ([UNUSED.md](UNUSED.md)).
 
 ## Decisions that may look like mistakes

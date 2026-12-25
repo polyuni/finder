@@ -115,7 +115,7 @@ site/                 index.html: the page with the header, the search, the icon
                       own, sending), main.js (fills the spots app.js leaves for it in cards and popups: saidSpot())
                       js/feedback/: the form for messages, loaded when somebody opens it. data.js (what a message may be, the one that isn't sent
                       yet, sending), main.js (the popup)
-                      js/login/: the login by email, switched off (LOGIN in js/service.js). data.js (what the device keeps, what the service is
+                      js/login/: the login by email (switch: LOGIN in js/service.js). data.js (what the device keeps, what the service is
                       asked), main.js (its part of Settings, Sync), login.css
                       js/timetable/, timetable.css: the timetable (#timetable, opened in Settings), loaded only then. ics.js (reads a calendar file), rules.js
                       (its repetitions), days.js, slots.js (weekly slots, an older and a newer file), data.js (what is kept in this browser, and what
@@ -353,7 +353,7 @@ The whole site works without internet after one visit to any page, and doesn't w
 
 - **A new localStorage key** goes into its list "Names in the browser’s storage"; `npm test` fails until it is there. "Delete everything on this device" (`site/privacy.js`) deletes exactly the names in that list, and everything `sw.js` keeps (all its copies begin with `rf-`).
 - **A new server** (a photo from somewhere else, for example) goes into "Servers your browser asks". `scripts/test_photos.mjs` checks that for the photos `sw.js` keeps; nothing checks the rest.
-- The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages, those with `data-hits` only while it counts visits (the page asks it), those with `data-login` only while the login by email is switched on.
+- The parts with `data-buddy` show only while the study buddy is switched on, those with `data-feedback` only while the service takes messages, those with `data-hits` only while it counts visits (the page asks it), those with `data-login` only while the login by email is on and the service has it.
 - **Contact** is the [form for messages](#feedback). People are told to write there to have a sync code deleted early: in the Cloudflare dashboard, delete `favs:<code>` and `hist:<code>` in the KV namespace, then the message with the code.
 
 ## Favourites sync
@@ -388,7 +388,7 @@ Study places can be rated with 1 to 5 stars, like the dishes. In the popup of a 
 Setup once, after the [sync service](#favourites-sync) (Cloudflare dashboard, free plan):
 
 1. **Storage & Databases → D1 SQL database → Create**, e.g. `polyuni`.
-2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 11 tables (`login_…` stay empty while the [login](#email-login-off) is off). It can be run again after a change of the file.
+2. In the database, tab **Console**: paste all of `sync/schema.sql`, **Execute**. The tab **Tables** then lists 11 tables (`login_…` are for the [login](#email-login)). It can be run again after a change of the file.
 3. In the Worker: **Settings → Bindings → Add → D1 database**, variable name **`DB`**, that database. Save.
 4. **Edit code**, replace everything with `sync/worker.js`, **Deploy**.
 
@@ -461,9 +461,9 @@ The rules are in `site/js/dayplan/plan.js` (plain functions, tested on invented 
 
 Never put a real timetable into this public repository, also not in a test or a picture: `site/js/test/timetable-example.js` makes an invented one.
 
-## Email login (off)
+## Email login
 
-Type an email address, get a code of 6 digits, type it: logged in, without a password. **It is switched off**, and two things must be on before anything of it shows: `LOGIN` in `site/js/service.js`, and the Worker (the secret `LOGIN_SECRET`, a sending service and the tables). While `LOGIN` is `false` nothing of it is loaded, shown or asked.
+Type an email address, get a code of 6 digits, type it: logged in, without a password. **It is switched on**, with Resend as the mail service. Two things must be on before anything of it shows: `LOGIN` in `site/js/service.js` (it is `true`), and the Worker (the secret `LOGIN_SECRET`, a sending service and the tables). Until the Worker says `login: true`, nothing of it is loaded, shown or asked.
 
 - **What it is for:** an account only knows which sync code is its own. Logging in connects a device to that code, the rest stays with [the sync](#favourites-sync), and sync codes go on working without any account. The first device's code becomes the account's, or a new one is made. A later device with another code is asked before it switches, and the favorites of both are kept.
 - **What the service keeps** (`login_…` in `sync/schema.sql`): no email address. Only an HMAC-SHA-256 of it with `LOGIN_SECRET`, the sync code, and two days (made, last used). Of a code only an HMAC, of a login only the SHA-256 of its random number. The address is used for the one mail and never logged. Codes are deleted on the next day, a login after 12 months, an account 400 days after it was last used.
@@ -483,28 +483,16 @@ What is left, on purpose or because it can't be helped without a captcha:
 - Whoever has both the secret and the database can check whether a certain address has an account.
 - The sending service sees the address and the code.
 
-**The sending service** is one entry in `SENDERS` in `sync/worker.js` (between the two lines with `====`), and its name in the variable `LOGIN_SENDER`. There is only `test`, for the tests. For most services it is one request, so add for example:
+**The sending service** is [Resend](https://resend.com), the entry `mail` in `SENDERS` in `sync/worker.js` (between the two lines with `====`), chosen with the Worker's variable `LOGIN_SENDER` = `mail`. The other entry, `test`, is only for the tests.
 
-```js
-  mail: async (env, { to, subject, text }) => {
-    const res = await fetch("https://api.example.com/emails", {
-      method: "POST", signal: AbortSignal.timeout(8000),
-      headers: { Authorization: `Bearer ${env.MAIL_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.MAIL_FROM, to, subject, text }),
-    });
-    if (!res.ok) throw new Error("not sent"); // without the answer: the address can be in it
-  },
-```
+- **What it needs:** the secret `MAIL_KEY` (its key) and the variable `MAIL_FROM` (`hello@polystudy.ch`). The domain polystudy.ch must be verified at Resend, by entries in its DNS.
+- **What it gets:** the address, the subject and the text of the mail, nothing else. Its request has a `User-Agent`, because Resend refuses requests without one and Workers don't send one by themselves.
+- **When it refuses** or takes longer than 8 seconds, people read that the email couldn't be sent. The reason is not logged: look it up in Resend's dashboard.
+- **Limit:** its free plan sends 100 mails a day (December 2026), so `DAY_MOST["login-code"]` is 90.
+- **Where the data is:** in the USA, with the texts of the mails, kept for 30 days (Resend's own pages, December 2026). The privacy page names it. Leave the tracking of opens and clicks off there.
+- **The mail** (`MAIL`, next to it) is in English, from PolyStudy, with the link to https://polystudy.ch/ in its last line. The login only has to work there.
 
-| Service | Address | The key goes in | Body |
-|---|---|---|---|
-| Resend | `https://api.resend.com/emails` | `Authorization: Bearer …` | as above |
-| Brevo | `https://api.brevo.com/v3/smtp/email` | `api-key: …` | `{ sender: { email }, to: [{ email }], subject, textContent }` |
-| Mailjet | `https://api.mailjet.com/v3.1/send` | `Authorization: Basic …` (key and secret) | `{ Messages: [{ From: { Email }, To: [{ Email }], Subject, TextPart }] }` |
-
-These are written from memory and weren't tried, the order says nothing: check them in the service's own documentation. Look up there too: how many mails a day are free (set `DAY_MOST["login-code"]` below that), where the data is kept and for how long, and that opening and clicks aren't tracked. Every service wants to know that the sender's address is yours, usually by entries in the DNS of **your own domain**: nothing can be sent in the name of `github.io`.
-
-Steps to switch it on: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LOGIN_SECRET` afterwards:** every account hangs on it.
+Steps for the Worker: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LOGIN_SECRET` afterwards:** every account hangs on it.
 
 ## Sharing and fixed links
 
@@ -550,7 +538,7 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 
 - **Sync**: the code that connects your devices, the last changes, undo.
 - **Study buddy**: only when it is [switched on](#study-buddy-off).
-- **Email login** (under Sync): only when it is [switched on](#email-login-off).
+- **Email login** (under Sync): only once the service has [the login](#email-login).
 - **Appearance**: the [language](#languages), the look (Default: every page dark, only the map light, whatever the system says; Light or Dark: all of them), one or both
   universities, exam mode, the price group for the mensas, food trucks, and your favorites.
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
