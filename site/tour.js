@@ -7,6 +7,7 @@
 import { lang, t as tx } from "./js/i18n.js";
 import { isLimited, isReduced } from "./js/tour/motion.js";
 import { tapsOutside } from "./js/tour/outside.js";
+import { COUNT, countAbove, findMark, marked, needsInPopup, needsOnPage, nameOf, openBuilding, spot, stepsFor } from "./js/tour/steps.js";
 import { boxHtml, languageHtml } from "./js/tour/welcome.js";
 
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
@@ -73,109 +74,17 @@ const STAR = "M0-9 2.600-2.900 9-2.500 4 1.700 5.700 8 0 4.500-5.700 8-4 1.700-9
 /* ==================== FINDING THINGS ON THE PAGE ==================== */
 const $ = (q, el = document) => el.querySelector(q);
 const $$ = (q, el = document) => [...el.querySelectorAll(q)];
-const find = (q) => (typeof q === "function" ? q() : $(q));
 const shown = (e) => !!e?.getClientRects().length;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-// A spot is what gets a frame. q: the element (a selector or a function; a list of them gets one frame around all),
-// pad: the space around it in px (left, top, right, bottom, or one number for all), r: the radius of the corners.
-// The page draws itself again now and then, so a spot looks for its element each time it is measured.
-const spot = (q, pad, r, more) => ({ q: [q].flat(), pad: typeof pad === "number" ? [pad, pad, pad, pad] : pad, r, ...more });
-
-const liveCards = () => $$("#res .pc:not(.off)").filter((e) => $(".occ", e));
-const firstCard = () => liveCards()[0] || $("#res .pc:not(.off)") || $("#res .pc");
-const countedLine = () => (liveCards().length ? $("#res .head p") : null);
-const noCount = () => $$("#res .pc:not(.off)").find((e) => $(".nolive small", e));
-// The place with a count above the first one without
-const liveAbove = () => {
-  const x = noCount()?.getBoundingClientRect().left,
-    L = liveCards();
-  return L.filter((e) => Math.abs(e.getBoundingClientRect().left - x) < 4).at(-1) || L.at(-1);
-};
-const countAbove = () => {
-  const e = liveAbove();
-  return e && $(".occ", e);
-};
-// On the map's list: a building with a count, 3 to 4 minutes away: so there is a way to show, and the figure walks next to the
-// open card. choose() picks it when the map is drawn, and scrolls the list to it; from then on it stays that one
-const listCard = (minutes) => {
-  let id = "";
-  const best = () => {
-    const L = $$("#mlist .li:not(.off)").filter((e) => minutes(e.dataset.li) > 1),
-      near = L.filter((e) => [3, 4].includes(minutes(e.dataset.li)));
-    return near.find((e) => $(".occ .meter", e)) || near[0] || L[0] || $("#mlist .li");
-  };
-  return Object.assign(() => (id && $(`#mlist [data-li="${id}"]`)) || best(), {
-    choose() {
-      id = "";
-      const row = best();
-      id = row?.dataset.li || "";
-      row?.scrollIntoView({ block: "center", behavior: "instant" });
-    },
-  });
-};
 // It has folded out, and the list has scrolled until all of it shows (or its top, if it is too high)
 const cardShown = () => {
-  const c = $("#mlist .li.on")?.getBoundingClientRect(),
-    list = $("#mv .msin")?.getBoundingClientRect();
+  const c = openBuilding()?.getBoundingClientRect(),
+    list = findMark("buildings")?.getBoundingClientRect();
   return !!c && c.height > 120 && (c.bottom <= list.bottom + 2 || c.top <= list.top + 14);
 };
-const dishes = () => $$("#res .card.dc").filter(shown),
-  firstDish = () => dishes()[0];
-
-/* ==================== STEPS: the texts and the order of the reference, the boxes from the real elements ====================
-   page and rest: which page, and where on it: the element whose top is that many px below the top of the window
-   s spot, g a second one next to it, b button he jumps on, tp where on it, x where he closes it, what its name
-   pre a first spot shown before (no extra Next), acts taps inside the popup, list what the taps change
-   The tour from pictures (js/tour/pictures.js) finds a spot by its selector, or by the name of its function: so those have names
-   pop k: how it opens, q: what opens. solo: the button gets no frame of its own. c, c0: where the text box is (c0: until it opens) */
-const TAPS = `<div class="t-taps">
-  <div class="t-tp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 13 5 5L20 6"/></svg><small>${tx("tour.tapOnce")}</small><b>${tx("tour.onlyBeef")}</b><u></u></div>
-  <div class="t-tp no2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg><small>${tx("tour.tapTwice")}</small><b>${tx("tour.noBeef")}</b><u></u></div></div>`;
-const NL = tx("full.noLive").replaceAll(" ", "\u00a0");
-const BEEF = "#bsheet [data-tchip='mensaHide:beef']";
-const CAMPUS = ".trh .cmp",
-  FILTERS = ".trh [data-act=fsheet]";
-
-const desktopSteps = (inList) => [null,
-  { p: tx("page.study"), h: tx("tour.s1"), t: tx("tour.t1", { label: NL }),
-    page: "study", rest: [CAMPUS, 95], pre: { s: spot(firstCard, 10, 26), g: spot(countedLine, [10, 11, 11, 11], 14) }, scroll: 1, s: spot(noCount, 10, 26), g: spot(liveAbove, 10, 26) },
-  { p: tx("page.study"), h: tx("tour.s2"), t: tx("tour.t2"),
-    page: "study", rest: [CAMPUS, 95], s: spot("#bsheet", 8, 28), b: spot(CAMPUS, [10, 3, 9, 7], 20), x: "#bsheet .pkx", what: "campus", pop: { k: "pop", q: "#bsheet" } },
-  { p: tx("page.study"), h: tx("tour.s3"), t: tx("tour.t3"),
-    page: "study", rest: [CAMPUS, 95], s: spot("#sheet", 3, 30), b: spot(firstCard, 10, 26), solo: 1, x: "#sheet [data-act=close]", c: "bl", what: "place", pop: { k: "side", q: "#sheet" } },
-  { p: tx("page.mensa"), h: tx("tour.s4"), t: tx("tour.t4"), x2: TAPS,
-    page: "mensa", rest: [FILTERS, 87.5], pre: { s: spot(firstDish, 10, 30), wait: "s4Menu" }, s: spot("#bsheet", 4, 26), b: spot(FILTERS, 6, 26), x: "#bsheet .bsx", c: "mid", what: "filters",
-    list: 30, pop: { k: "pop", q: "#bsheet" }, acts: [{ q: BEEF, wait: "s4Once" }, { q: BEEF, wait: "s4Twice" }] },
-  { p: tx("page.map"), h: tx("tour.s5"), t: tx("tour.t5"),
-    page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot(inList, 6, 26), b: spot(inList, 6, 24), solo: 1, x: "#mlist .li.on .xph", what: "card", pop: { k: "expand", q: "#mlist .li.on" } },
-  { p: tx("page.map"), h: tx("tour.s6"), t: tx("tour.t6"),
-    page: "map", s: spot("#dmenu", 4, 24), b: spot("#menuBtn", [8, 7, 8, 5], 25), what: "menu", pop: { k: "pop", q: "#dmenu" } },
-  { p: tx("tour.everyPage"), h: tx("tour.s7"), t: tx("tour.t7"),
-    page: "home", s: spot("#bsheet", [5, 2, 5, 5], 26), b: spot("#todayBtn", 6, 25), x: "#bsheet .bsx", what: "when", pop: { k: "pop", q: "#bsheet" } },
-];
-/* step 4 on phone: the sheet only opens halfway, so the dishes behind it stay visible */
-const phoneSteps = () => [null,
-  { p: tx("page.study"), h: tx("tour.s1"), t: tx("tour.t1Phone", { label: NL }),
-    page: "study", rest: [CAMPUS, 84], pre: { s: spot(firstCard, 8, 24), g: spot(countedLine, [8, 8, 10, 5], 12), st: (b) => [b[0] + b[2] + 23, b[1] + b[3] - 5] }, scroll: 1, s: spot(noCount, 8, 24), g: spot(countAbove, [10, 9, 10, 9], 14) },
-  { p: tx("page.study"), h: tx("tour.s2"), t: tx("tour.t2Phone"),
-    page: "study", rest: [CAMPUS, 84], s: spot(["#bsheet .pkuni", "#bsheet .pks"], [8, 7, 8, 10], 24), b: spot(CAMPUS, 4, 26), solo: 1, x: "#bsheet .pkx", what: "campus", pop: { k: "sheet", q: "#bsheet" } },
-  { p: tx("page.study"), h: tx("tour.s3"), t: tx("tour.t3"),
-    page: "study", rest: [CAMPUS, 84], s: spot("#sheet", [-4, -3, -4, -4], 28), b: spot(firstCard, 8, 24), solo: 1, x: "#sheet [data-act=close]", what: "place", pop: { k: "sheet", q: "#sheet" } },
-  { p: tx("page.mensa"), h: tx("tour.s4"), t: tx("tour.t4Phone"), x2: TAPS,
-    page: "mensa", rest: [FILTERS, 97], pre: { s: spot(firstDish, [8, 8, 8, 4], 26), wait: "s4Menu" }, s: spot("#bsheet", [-5, 2, -5, -4], 28), b: spot(FILTERS, 4, 24), solo: 1, c: 12, c0: "sheet", x: "#bsheet .bsx",
-    end: (b) => [b[0] + b[2] - 33, b[1] + 2], what: "filters", list: 24, pop: { k: "sheet", q: "#bsheet", half: 368 }, acts: [{ q: BEEF, wait: "s4Once" }, { q: BEEF, wait: "s4Twice" }] },
-  { p: tx("page.map"), h: tx("tour.s5"), t: tx("tour.t5Phone"),
-    page: "map", pre: { s: spot("#mv", 0, 26, { map: 1 }), wait: "s5Map", meet: 1 }, s: spot("#mv .mside", [-5, -5, -5, -5], 26), b: spot(["#mv .mhide", "#mv .mside"], [-4, 3, -4, -3], 26), solo: 1, tp: "#mv .mhide", drag: 1, x: "#mv .mhide", c: 12, what: "panel",
-    pop: { k: "sheet", q: "#mv .mside" } },
-  { p: tx("page.map"), h: tx("tour.s6"), t: tx("tour.t6Phone"),
-    page: "map", s: spot("#dmenu", 4, 24), b: spot("#menuBtn", [8, 7, 8, 5], 25), what: "menu", pop: { k: "pop", q: "#dmenu" } },
-  { p: tx("tour.everyPage"), h: tx("tour.s7"), t: tx("tour.t7Phone"),
-    page: "home", s: spot("#bsheet", [-5, 6, -5, -5], 28), b: spot("#todayBtn", 6, 25), c: 74, x: "#bsheet .bsx", what: "when", pop: { k: "sheet", q: "#bsheet" } },
-];
-const N = 7,
-  END = N + 1,
-  SHUT = N + 2,
-  QUICKSTEPS = [1, 4, 5];
+const END = COUNT + 1,
+  SHUT = COUNT + 2;
+const isStep = (n) => n > 0 && n <= COUNT; // not the welcome card (0), the end card, or closed
 const MAIN = ".t-go, .t-full"; // the button of the welcome and the end card that counts
 
 /* ==================== MOTION HELPERS ==================== */
@@ -268,7 +177,7 @@ class Stage {
     this.quiet = this.atOnce = !!globalThis.tourAtOnce; // for scripts: each step is there at once, without its movements and pauses
     this.tok = 0;
     this.n = -1;
-    this.steps = this.ph ? phoneSteps() : desktopSteps(listCard(ui.minutes));
+    this.steps = stepsFor(this.ph, ui.minutes);
     dlg.classList.toggle("t-phone", this.ph);
     this.W0 = dlg.clientWidth;
     this.H0 = dlg.clientHeight;
@@ -350,10 +259,14 @@ class Stage {
   // Step n is done and is being read
   rested() {}
   find(q) {
-    return find(q);
+    return findMark(q);
+  }
+  // The first of these spots that isn't there: then the step is left out
+  missing(spots) {
+    return spots.map((q) => (shown(this.find(q)) ? null : nameOf(q))).find(Boolean);
   }
   dishes() {
-    return dishes();
+    return marked("dish");
   }
   // Does it scroll along with the page?
   scrolls(e) {
@@ -382,12 +295,15 @@ class Stage {
   // The click on the real button b
   click(s, b) {
     if (s.pop.k === "expand") this.unfold(b, s);
-    else if (s.pop.q === "#sheet") this.ui.open($("a[href^='#']", b));
+    else if (s.pop.q === "place-sheet") this.openLink($("a[href^='#']", b));
     else b?.click();
+  }
+  openLink(a) {
+    if (a) this.ui.open(a);
   }
   // Step 4: one more tap on a dish type
   tap(a) {
-    $(a.q)?.click();
+    this.find(a.q)?.click();
     if (this.less) this.glide($("#res"), { opacity: [0, 1] }, 320);
   }
 
@@ -539,8 +455,8 @@ class Stage {
   }
   // The part of the map between the text box, the panel and the edges
   mapBox(s) {
-    const panel = this.find("#mv .mside")?.getBoundingClientRect(),
-      tab = this.find("#mv .mhide")?.getBoundingClientRect(),
+    const panel = this.find("panel")?.getBoundingClientRect(),
+      tab = this.find("handle")?.getBoundingClientRect(),
       nav = 74;
     if (!this.ph) {
       const x = panel?.width ? panel.right + 8 : 12;
@@ -964,7 +880,7 @@ class Stage {
   arrange(s) {
     if (s.page === "map") {
       if (this.ph) this.ui.panel(false);
-      else this.steps[5].b.q[0].choose();
+      else for (const x of this.steps) x?.b?.q[0].choose?.();
       return;
     }
     this.goal = null;
@@ -1238,8 +1154,9 @@ class Stage {
   }
   // Step 4 on phone: how far the sheet stays down, so that the dishes above it and the tapped chip in it can both be seen
   halfway(s, r) {
-    const chip = this.find(s.acts[0].q).getBoundingClientRect(),
-      card = this.cardSize(s, s.c),
+    const chip = this.find(s.acts[0].q)?.getBoundingClientRect();
+    if (!chip) return 0;
+    const card = this.cardSize(s, s.c),
       low = this.H0 - (chip.bottom - r.top) - 40;
     return Math.max(0, Math.min(low, Math.max(this.H0 - s.pop.half, 12 + card + 120)) - r.top);
   }
@@ -1391,7 +1308,7 @@ class Stage {
     const k = this.tok;
     let was = null;
     for (let i = 0; i < 18 && k === this.tok; i++) {
-      const r = find(q)?.getBoundingClientRect(),
+      const r = this.find(q)?.getBoundingClientRect(),
         now = r && [r.left, r.top, r.width, r.height];
       if (now && was && near(now, was) && ok()) return;
       was = now;
@@ -1404,7 +1321,7 @@ class Stage {
     let was = null;
     for (let i = 0; i < 200 && k === this.tok; i++) {
       if (!$("#mload .meter") || !$("#mv")) return false; // no 3D in this browser
-      const e = $("#mv.ready #pins .me"),
+      const e = $("#mv.ready") && findMark("me"),
         r = e?.getBoundingClientRect(),
         now = r && [r.left, r.top];
       if (now && was && near(now, was)) return this.canMeet(now);
@@ -1794,14 +1711,14 @@ class Stage {
       });
   }
 
-  /* --- go to a step: 0 welcome, 1 to N, END, SHUT = closed --- */
+  /* --- go to a step: 0 welcome, 1 to COUNT, END, SHUT = closed --- */
   async go(n) {
     const k = this.tok + 1;
     await this.run(n);
     if (k !== this.tok) return false;
     this.setDone();
     this.rested(n);
-    if (n > 0 && n <= N && !this.quiet) this.nudge(k);
+    if (isStep(n) && !this.quiet) this.nudge(k);
     return true;
   }
   async run(n) {
@@ -1813,7 +1730,7 @@ class Stage {
     this.finish();
     this.decide();
     const prev = this.n,
-      was = prev > 0 && prev <= N;
+      was = isStep(prev);
     this.n = n;
     this.dlg.dataset.step = n;
     this.want = true;
@@ -1826,7 +1743,7 @@ class Stage {
     this.fx.replaceChildren();
     this.way = [];
     this.dotOff();
-    if (!(n > 0 && n <= N)) return this.outside(n);
+    if (!isStep(n)) return this.outside(n);
     const s = (this.cs = this.steps[n]),
       pre = s.pre,
       first = pre ? pre.s : s.pop ? s.b : s.s,
@@ -1849,7 +1766,7 @@ class Stage {
           this.ui.clean();
           if (s.rest) this.scrollTo(this.yFor(first, s));
         }
-        if (!first.map && !this.measure(first)) return;
+        if (this.missing(needsOnPage(s))) return;
         this.setBusy(this.guess(s, moves));
         const d0 = this.dimA,
           r0 = this.ring1;
@@ -1861,7 +1778,8 @@ class Stage {
       });
     await here;
     if (dead()) return;
-    if (!first.map && !this.measure(first)) return this.app.missing(n);
+    const gone = this.missing(needsOnPage(s));
+    if (gone) return this.app.leaveOut(n, gone);
     await Promise.all([cl, done, this.frame(first, here)]);
     if (dead()) return;
     if (pre && !(await this.before(s))) return;
@@ -1959,9 +1877,10 @@ class Stage {
       this.gs = s.b;
     }
     this.open(s);
-    if (!this.isOpen) {
-      await this.grow(s.b, s);
-      return;
+    const gone = this.missing(needsInPopup(s));
+    if (gone) {
+      this.G = this.gs = null;
+      return this.app.leaveOut(this.n, gone);
     }
     this.hitbox(s);
     if (s.c0) this.card(this.n);
@@ -2053,13 +1972,16 @@ async function openTour(real, again) {
     back = await ui.begin();
     from = ui.S.tab;
   };
+  const all = stepsFor(innerWidth <= 760, real.minutes),
+    wants = all.map((s) => s?.wants);
   const steps = () => {
     const has = ui.has();
-    return [1, 2, 3, 4, 5, 6, 7].filter((n) => (n === 4 ? has.dishes : n > 5 || has.places));
+    return Array.from({ length: COUNT }, (_, i) => i + 1).filter((n) => !wants[n] || has[wants[n]]);
   };
   const pictures = real.pictures() && (await import("./js/tour/pictures.js").catch(() => null));
   await take(pictures && pictures.fits() ? pictures.pictureTour(Stage, real) : null);
   const can = steps();
+  if (!can.length) throw new Error("Tour: nothing to show"); // app.js says so and puts everything back
   const dlg = el("dialog", "tour", document.body),
     over = new AbortController(),
     on = (type, fn, where = window) => where.addEventListener(type, fn, { capture: true, passive: false, signal: over.signal });
@@ -2069,10 +1991,11 @@ async function openTour(real, again) {
   dlg.showModal();
   const app = {
     full: can,
-    quick: QUICKSTEPS.filter((n) => can.includes(n)),
+    quick: can.filter((n) => all[n].quick),
     route: can,
     n: 0,
     stage: null,
+    leftOut: [], // for the tests
     all: !!again?.all, // "All animations" on the welcome card, for this tour only
     languageSelect: real.languageSelect,
     next(d) {
@@ -2090,21 +2013,27 @@ async function openTour(real, again) {
         dlg.classList.remove("t-loads");
         if (app.n === SHUT || k !== app.asked) return null;
       }
-      if (n > 0 && n <= N && !app.route.includes(n)) app.route = app.full;
-      if (n > 0 && n <= N) {
+      if (isStep(n) && !app.route.includes(n)) app.route = app.full;
+      if (isStep(n)) {
         ui.started();
-        if (app.route[app.route.indexOf(n) + 1] === 5) ui.warm();
+        if (all[app.route[app.route.indexOf(n) + 1]]?.page === "map") ui.warm();
       }
       app.n = n;
       return app.stage.go(n).catch((e) => {
         console.warn(e);
-        app.stage.setDone();
-      }); // Next and Skip still work
+        if (isStep(n) && app.n === n) app.leaveOut(n, null, e.message);
+        else app.stage.setDone(); // Next and Skip still work
+      });
     },
-    // A step whose spot isn't on the page after all is left out
-    missing(n) {
+    // A step that points at something that isn't there is left out, and the tour goes on. mark: what is missing (js/tour/steps.js)
+    leaveOut(n, mark, why = `data-tour="${mark}" isn't there`) {
       const at = app.route.indexOf(n);
       for (const k of ["full", "quick", "route"]) app[k] = app[k].filter((x) => x !== n);
+      app.leftOut.push({ step: n, mark });
+      console.warn(`Tour: step ${n} is left out, ${why}`);
+      const said = globalThis.testMode?.tourLeftOut(n, why);
+      if (said) app.stage.say(said);
+      app.stage.tok++; // this step doesn't end any more, Next stays busy until the next one
       setTimeout(() => app.go(app.route[at] ?? END));
     },
     // Behind the welcome card is the page the tour was started on, behind the last one the start page
@@ -2117,6 +2046,7 @@ async function openTour(real, again) {
           : app.stage.slide(() => {
               app.stage.gone();
               ui.show(page);
+              app.drawn = true;
             });
       if (app.drawn && !app.left && now !== (app.to || from)) return app.stage.slide(app.undo);
       app.undo();

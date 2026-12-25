@@ -11,27 +11,15 @@ import { extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fakeD1, fakeKv } from "./fake_cloudflare.mjs";
 import { publish } from "./published.mjs";
+import { TOUR_DAY, dataFiles } from "./tour_data.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(join(execSync("npm root -g").toString().trim(), "playwright"))); }
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".webmanifest": "application/manifest+json" };
 const BELOW = "/finder/", wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-/* ---- The data: the tour's Wednesday, with a menu and bookings for its week ---- */
-const tour = JSON.parse(readFileSync(new URL("../site/js/tour/content.json", import.meta.url), "utf8"));
-export const MOMENT = Date.parse(`${tour.moment}+02:00`);
-const day = (n) => new Date(MOMENT + n * 864e5).toISOString().slice(0, 10);
-function dataFiles() {
-  const files = { "closures.txt": "", "exam_hours.txt": "", "health.json": { ok: true, problems: [] }, "weather.json": {}, "foodtrucks.json": { v: 3, generated: tour.moment, places: {}, trucks: {}, visits: [], season: { spans: {} } }, "eth_extra.json": {}, "outdoor.json": { velo: [], water: [] }, "status.json": { at: tour.moment }, "forecast.json": { spaces: {} }, "uzh_spaces.json": { spaces: [] }, "menu_history.json": {}, ...structuredClone(tour.files) };
-  for (const room of files["rooms.json"].rooms) room.busy = [-2, -1, 0, 1, 2].flatMap((n) => room.busy.map((span) => span.map((time) => day(n) + time.slice(10))));
-  // the menu of that day and what is usual then, on every day of its week
-  const menus = files["menus.json"], week = [-2, -1, 0, 1, 2].map(day), today = day(0);
-  menus.dishes = week.flatMap((date) => menus.dishes.filter((d) => d.date === today).map((d) => ({ ...d, date })));
-  for (const m of Object.values(menus.mensas)) { if (m.days?.[today]) m.days = Object.fromEntries(week.map((date) => [date, m.days[today]])); if (m.official) m.official = week; }
-  for (const s of Object.values(files["forecast.json"].spaces)) s.days = s.days.map((levels, i) => (i < 5 ? s.days[2] : levels));
-  files["rooms.json"].generated = `${day(0)}T06:00:00+02:00`;
-  return Object.fromEntries(Object.entries(files).map(([name, x]) => [name, typeof x === "string" ? x : JSON.stringify(x)]));
-}
+// The data: the tour's Wednesday (tour_data.mjs)
+export const MOMENT = Date.parse(`${TOUR_DAY}T11:00:00+02:00`);
 
 /* ---- The server. mode: "" as usual, "off" nobody there, "silent" takes a question and never answers, a number: that many ms for each
    answer, "half": breaks off in the middle of an answer. only: a pattern of what the mode is for ---- */

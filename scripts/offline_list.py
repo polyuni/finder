@@ -42,10 +42,10 @@ def digest(data):
 
 
 def version(site):
-    """Seven letters that change with any file but the data."""
+    """Seven letters that change with any file but the data and the tour's pictures (each of those has the name of its content)."""
     whole = hashlib.sha256()
     for path in files_of(site):
-        if not path.startswith(("data/", "offline.json", ".")):
+        if not path.startswith(("data/", "img/tour/", "offline.json", ".")):
             whole.update(f"{path} {digest((site / path).read_bytes())}\n".encode())
     return whole.hexdigest()[:7]
 

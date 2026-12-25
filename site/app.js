@@ -520,7 +520,7 @@ const meter = (p, share) => `<span class="meter ${share ? "g" : tone3(p)}" style
 const upd = (s, t) => `<small class="upd">${isNow(t) ? (s.est ? tx("full.usually") : "") : t > T0() || !isToday() ? tx("full.predicted") : tx("full.usually")}</small>`;
 const occ = (s, t = T0()) => {
   const p = pctAt(s, t);
-  return `<div class="occ ${tone3(p)}" data-full="${s.i}">${meter(p)}<b>${p == null ? tx("full.noCount") : tx("full.percent", { n: p })}</b>${p == null ? "" : upd(s, t)}</div>`;
+  return `<div class="occ ${tone3(p)}" data-full="${s.i}" data-tour="count">${meter(p)}<b>${p == null ? tx("full.noCount") : tx("full.percent", { n: p })}</b>${p == null ? "" : upd(s, t)}</div>`;
 };
 const patchFull = (t) => {
   if ($$("#main .pc[data-id]").some((e) => e.classList.contains("off") !== !!closedAt(D.spaces[+e.dataset.id.slice(1)], t))) return fill();
@@ -620,7 +620,7 @@ const MTAG = {
 const { tri } = mensa;
 const triOk = (v, has) => v === 1 ? has : v === -1 ? !has : true;
 // The state is behind the name: a check (only these) or an x (not these)
-const tchip = (store_, k, t, i, v) => `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}" aria-pressed="${v === 1 ? "true" : v === -1 ? "mixed" : "false"}" aria-label="${v === 1 ? tx("filter.only", { name: t }) : v === -1 ? tx("filter.without", { name: t }) : t}" title="${v === 1 ? tx("filter.only", { name: t }) : v === -1 ? tx("filter.without", { name: t }) : t}">${!i ? "" : i.length > 2 ? ic(i) : `<span class="emo">${i}</span>`}${t}${v ? `<i class="tmark">${ic(v === 1 ? "check" : "x")}</i>` : ""}</button>`;
+const tchip = (store_, k, t, i, v) => `<button class="chip tchip${v === -1 ? " out" : ""}" type="button" data-tchip="${store_}:${k}" data-k="${store_}:${k}"${k === "beef" ? ' data-tour="beef"' : ""} aria-pressed="${v === 1 ? "true" : v === -1 ? "mixed" : "false"}" aria-label="${v === 1 ? tx("filter.only", { name: t }) : v === -1 ? tx("filter.without", { name: t }) : t}" title="${v === 1 ? tx("filter.only", { name: t }) : v === -1 ? tx("filter.without", { name: t }) : t}">${!i ? "" : i.length > 2 ? ic(i) : `<span class="emo">${i}</span>`}${t}${v ? `<i class="tmark">${ic(v === 1 ? "check" : "x")}</i>` : ""}</button>`;
 const PRICEGROUPS = [tx("dish.students"), tx("dish.staff"), tx("dish.guests")];
 const DISHTYPES = ["beef", "pork", "poultry", "fish", "vegi", "vegan", "buffet", "soup", "dessert", "game"], dishName = (k) => k === "buffet" ? tx("dish.buffet") : mensa.TAG_LABEL[k];
 // The chips of the Mensa filters: what a dish is, and the allergens to leave out (allergens.js)
@@ -678,7 +678,7 @@ const dayBars = (s) => {
 };
 const card = (s, eager, big) => {
   const t = S.t, p = pctAt(s, t), c = closedAt(s, t);
-  return `<article class="card pc${big ? " big1" : ""}${c ? " off" : ""}" data-id="s${s.i}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}${c ? "" : closing("place", s.i, "pic")}${saidSpot("stars", s.key)}</div>
+  return `<article class="card pc${big ? " big1" : ""}${c ? " off" : ""}" data-id="s${s.i}" data-tour="place${c ? " closed" : ""}"><div class="ph">${spic(s, eager)}${heart(s.key, s.name)}${c ? "" : closing("place", s.i, "pic")}${saidSpot("stars", s.key)}</div>
     <div class="pb"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><p class="line"><span>${esc(s.sub)}</span><span class="wl">${near(s.b)}</span></p>${saidSpot("short", s.key)}
     ${c ? "" : holidayLine("study", s.uni, viewDate())}${c ? shutLine(s, c) : s.pct != null || (!isNow(t) && p != null) ? examLine(s) + occ(s, t) : noLive(s)}${big ? dayBars(s) : ""}</div></article>`;
 };
@@ -693,7 +693,7 @@ const hoursTxt = (s) => {
   if (s.n) return tx("hours.dayNight");
   const h = dayHours(s); return examTxt(s) || (h ? `${hm(h[0])}–${hm(h[1])}` : h === null ? tx("hours.closedThatDay") : "");
 };
-const noLive = (s) => `<div class="nolive">${hoursTxt(s) ? `<span${examTxt(s) ? ` class="xh"` : ""}>${ic("clock")}${hoursTxt(s)}</span>` : ""}${s.s ? `<span>${ic("chair")}${tx("common.seats", { n: s.s })}</span>` : ""}<small>${tx("full.noLive")}</small></div>`;
+const noLive = (s) => `<div class="nolive">${hoursTxt(s) ? `<span${examTxt(s) ? ` class="xh"` : ""}>${ic("clock")}${hoursTxt(s)}</span>` : ""}${s.s ? `<span>${ic("chair")}${tx("common.seats", { n: s.s })}</span>` : ""}<small data-tour="no-count">${tx("full.noLive")}</small></div>`;
 // Closed right now: when it opens again, or in the exam session its hours that day
 const shutHours = (s, c) => {
   const t = c.to || (s.closed && isToday()) ? "" : examTxt(s);
@@ -759,7 +759,7 @@ R.study = () => {
     where = S.area ? tx("study.at", { area: AREA[S.area] }) : "", live = list.filter((s) => pctAt(s) != null && !closedAt(s)),
     now = isNow(S.t) && (!live.length || live.some(isLive)), rest = list.filter((s) => !live.includes(s)), n = S.more ? rest.length : 8, all = S.live || fcount("study") || S.area || S.max < 100;
   const updated = META.updated ? hm(minsOf(META.updated)) : "";
-  return `${live.length ? `<div class="head"><h2>${now ? tx("study.now", { where }) : tx("study.usual", { time: hm(S.t), where })}</h2><p>${!now ? tx("study.fromCounts") : updated ? tx("study.countedAt", { time: updated }) : tx("study.counted")}</p></div><div class="grid">${live.slice(0, all ? 999 : 8).map((s, i) => card(s, i < 4)).join("")}</div>${live.length > 8 && !all ? `<p class="more"><button class="btn ghost" type="button" data-act="live" data-k="live">${tx("study.allCounted", { n: live.length })}</button></p>` : ""}` : ""}
+  return `${live.length ? `<div class="head"><h2>${now ? tx("study.now", { where }) : tx("study.usual", { time: hm(S.t), where })}</h2><p data-tour="counted">${!now ? tx("study.fromCounts") : updated ? tx("study.countedAt", { time: updated }) : tx("study.counted")}</p></div><div class="grid">${live.slice(0, all ? 999 : 8).map((s, i) => card(s, i < 4)).join("")}</div>${live.length > 8 && !all ? `<p class="more"><button class="btn ghost" type="button" data-act="live" data-k="live">${tx("study.allCounted", { n: live.length })}</button></p>` : ""}` : ""}
     ${rest.length ? `<div class="head sec0"><h2>${where ? tx(live.length ? "study.moreAt" : "study.placesAt", { where }) : tx(live.length ? "study.more" : "study.places")}</h2><p>${restNote(rest)}</p></div><div class="grid">${rest.slice(0, n).map((s) => card(s)).join("")}</div>${rest.length > n ? `<p class="more"><button class="btn ghost" type="button" data-act="more" data-k="more">${tx("study.showAll", { n: rest.length })}</button></p>` : ""}` : ""}
     ${list.length ? "" : `<div class="none-yet"><h2>${tx("study.none")}</h2><p>${tx("study.noneHint")}</p>${noneBtns("clear")}</div>`}`;
 };
@@ -798,17 +798,17 @@ const pkList = (k) => {
 const pkCount = (n) => tx(n > 12 ? "pick.countMore" : "pick.count", { n });
 const pkHtml = (k) => {
   const ak = S.pka ?? S[CAMPK[k]] ?? "", cur = k === "at" ? S.at : S[BFK[k]], L = pkList(k), here = (b) => !ak || areaOf(b) === ak;
-  return `<div class="pkh"><h3>${k === "at" ? tx("pick.title") : tx("pick.campus")}</h3><button type="button" class="pkx" data-act="pkclose" aria-label="${tx("common.close")}">${ic("x")}</button></div><p class="pkcur">${esc(k === "at" ? tx("pick.now", { name: btitle(S.at) }) : campLabel(k))}</p><div class="pkuni" role="group" aria-label="${tx("common.university")}">${[["", tx("pick.both")], ["eth", "ETH"], ["uzh", "UZH"]].map(([v, t]) => `<button type="button" data-act="pkuni" data-v="${v}" data-for="${k}" aria-pressed="${S.uni === v}">${t}</button>`).join("")}</div><div class="pkcamp">${[["", tx("common.all")], ...AREAS].filter(([v]) => !v || !S.uni || L.some((b) => areaOf(b) === v)).map(([v, t]) => `<button type="button" data-act="pkarea" data-for="${k}" data-v="${v}" aria-pressed="${ak === v}"><span class="pp">${v ? img(render3(AREAPIC[v]) || render3("HG"), "", "") : `<span class="c4">${["HG", "HPH", "Y15", "OCT"].map((b) => `<img src="${render3(b)}" alt="">`).join("")}</span>`}</span><small>${t}</small></button>`).join("")}</div><label class="pks">${ic("find")}<input id="pksearch" type="search" placeholder="${tx("pick.search")}" autocomplete="off" data-for="${k}"></label><div class="pkgrid" id="pkgrid">${L.map((b) => `<button type="button" data-act="pkb" data-for="${k}" data-v="${b}" data-q="${esc((b + " " + bname(b)).toLowerCase())}" data-here="${here(b)}"${here(b) ? "" : " hidden"} aria-pressed="${cur === b}">${render3(b) ? `<img src="${render3(b)}" alt="" loading="lazy">` : bfill(b)}<b>${esc(b)}</b></button>`).join("")}</div><p class="pkn" id="pkn">${pkCount(L.filter(here).length)}</p>`;
+  return `<div class="pkh"><h3>${k === "at" ? tx("pick.title") : tx("pick.campus")}</h3><button type="button" class="pkx" data-act="pkclose" data-tour="close" aria-label="${tx("common.close")}">${ic("x")}</button></div><p class="pkcur">${esc(k === "at" ? tx("pick.now", { name: btitle(S.at) }) : campLabel(k))}</p><div class="pkuni" data-tour="university" role="group" aria-label="${tx("common.university")}">${[["", tx("pick.both")], ["eth", "ETH"], ["uzh", "UZH"]].map(([v, t]) => `<button type="button" data-act="pkuni" data-v="${v}" data-for="${k}" aria-pressed="${S.uni === v}">${t}</button>`).join("")}</div><div class="pkcamp">${[["", tx("common.all")], ...AREAS].filter(([v]) => !v || !S.uni || L.some((b) => areaOf(b) === v)).map(([v, t]) => `<button type="button" data-act="pkarea" data-for="${k}" data-v="${v}" aria-pressed="${ak === v}"><span class="pp">${v ? img(render3(AREAPIC[v]) || render3("HG"), "", "") : `<span class="c4">${["HG", "HPH", "Y15", "OCT"].map((b) => `<img src="${render3(b)}" alt="">`).join("")}</span>`}</span><small>${t}</small></button>`).join("")}</div><label class="pks" data-tour="building-search">${ic("find")}<input id="pksearch" type="search" placeholder="${tx("pick.search")}" autocomplete="off" data-for="${k}"></label><div class="pkgrid" id="pkgrid">${L.map((b) => `<button type="button" data-act="pkb" data-for="${k}" data-v="${b}" data-q="${esc((b + " " + bname(b)).toLowerCase())}" data-here="${here(b)}"${here(b) ? "" : " hidden"} aria-pressed="${cur === b}">${render3(b) ? `<img src="${render3(b)}" alt="" loading="lazy">` : bfill(b)}<b>${esc(b)}</b></button>`).join("")}</div><p class="pkn" id="pkn">${pkCount(L.filter(here).length)}</p>`;
 };
 // Page title: icon, name and the campus and building button (Study places, Classrooms, Mensa, Trends)
 const titleRow = (k, icon, name) => {
   const b = S[BFK[k]], area = AREA[S[CAMPK[k]]] || "", place = b || area;
   return `<div class="tl1${area && !b && name.length > 8 ? " long" : ""}${name.length > 13 ? " xlong" : ""}">${ic(icon)}<h1 aria-level="2">${name}</h1><span class="in onlyd">${tx("page.in")}</span>
-      <button type="button" class="cmp" data-act="campsheet" data-for="${k}" aria-label="${tx("page.campusIs", { name: esc(place || tx("pick.all")) })}">${ic("pin")}<span class="onlyd">${esc(b && k === "trends" ? btitle(b) : place || tx("pick.allCampuses"))}</span><span class="onlyp">${esc(place || tx("common.all"))}</span>${ic("down")}</button></div>`;
+      <button type="button" class="cmp" data-act="campsheet" data-tour="campus" data-for="${k}" aria-label="${tx("page.campusIs", { name: esc(place || tx("pick.all")) })}">${ic("pin")}<span class="onlyd">${esc(b && k === "trends" ? btitle(b) : place || tx("pick.allCampuses"))}</span><span class="onlyp">${esc(place || tx("common.all"))}</span>${ic("down")}</button></div>`;
 };
 const filterBtn = (k) => {
   const n = fcount(k);
-  return `<button type="button" class="fbtn3${n ? " on" : ""}" data-act="fsheet" data-for="${k}" aria-label="${n ? tx("filter.nOn", { n }) : tx("common.filters")}">${ic("filter")}<span class="ft">${tx("common.filters")}</span>${n ? `<b>${n}</b>` : ""}</button>`;
+  return `<button type="button" class="fbtn3${n ? " on" : ""}" data-act="fsheet" data-tour="filters" data-for="${k}" aria-label="${n ? tx("filter.nOn", { n }) : tx("common.filters")}">${ic("filter")}<span class="ft">${tx("common.filters")}</span>${n ? `<b>${n}</b>` : ""}</button>`;
 };
 const sortBox = (k) => {
   const [sk] = sortsOf(k), cur = sortOf(k), fav = S[sk] === "fav";
@@ -824,13 +824,13 @@ const durPick = () => `<div class="wk2 onlyd" role="group" aria-label="${tx("roo
 const PAGE = { study: ["book", tx("page.study")], rooms: ["board", tx("page.rooms")], mensa: ["fork", tx("page.mensa")] };
 const ctlHead = (k, note = "", tabs = "") => `<div class="trh pgh">${titleRow(k, ...PAGE[k])}
     <div class="tr2">${k === "rooms" ? durPick() : ""}${tabs}${sortBox(k)}${filterBtn(k)}</div></div>${note ? `<div class="pgn">${note}</div>` : ""}`;
-const SX = `<button class="bsx" type="button" data-act="sheetx" aria-label="${tx("common.close")}">${ic("x")}</button>`;
+const SX = `<button class="bsx" type="button" data-act="sheetx" data-tour="close" aria-label="${tx("common.close")}">${ic("x")}</button>`;
 const sheetIn = (html) => `<i class="grab"></i>${/class="(pkx|mpx)"/.test(html) ? "" : SX}${html}`;
 const sheetFill = (html) => { const b = $("#bsheet"); if (b) keepFocus(b, () => { b.innerHTML = sheetIn(html); }); };
 const sheetOpen = (html, cls = "", at) => {
   sheetClose();
   const an = at && !smallMap();
-  document.body.insertAdjacentHTML("beforeend", `<div class="bsback${an ? " clear" : ""}" id="bsback"></div><div class="bsheet ${cls}${an ? " anch" : ""}" id="bsheet" role="dialog" aria-modal="true">${sheetIn(html)}</div>`);
+  document.body.insertAdjacentHTML("beforeend", `<div class="bsback${an ? " clear" : ""}" id="bsback"></div><div class="bsheet ${cls}${an ? " anch" : ""}" id="bsheet" data-tour="sheet" role="dialog" aria-modal="true">${sheetIn(html)}</div>`);
   popAt = an ? at : null;
   if (an) { placePop(); popInView(); }
   sheetFocus(at);
@@ -1133,7 +1133,7 @@ const dphoto = (d) => `<div class="ph">${d.pic ? img(d.pic, "", "", false, 480, 
 // Grids with room: name; mensa, walk and counter; description; rating and price
 const dcard = (d) => {
   const m = D.mensas[d.m];
-  return `<article class="card dc" data-id="d${d.id}">
+  return `<article class="card dc" data-id="d${d.id}" data-tour="dish">
     ${dphoto(d)}
     <div class="db">
       <h3><a href="#dish-${d.id}">${esc(d.n)}</a></h3>
@@ -1146,7 +1146,7 @@ const dcard = (d) => {
 // The map panel (.b2): small cards, two side by side
 const dmini = (d) => {
   const m = D.mensas[d.m];
-  return `<article class="card dc b2" data-id="d${d.id}">
+  return `<article class="card dc b2" data-id="d${d.id}" data-tour="dish">
     ${dphoto(d)}
     <div class="db">
       <h3><a href="#dish-${d.id}">${esc(d.n)}</a></h3>
@@ -1660,7 +1660,7 @@ const xcard = (b) => {
   const photo = spotPic(b), places = S.mapk === "study" ? inB("study", b) : [], c = spotShut(b),
     hours = c?.to ? "" : S.mapk === "study" ? openTxt(places) : S.mapk === "rooms" ? "" : "",
     title = spotName(b) === btitle(b) ? bname(b) : spotName(b); // the short name is right before it
-  let top = `<div class="xph">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span>${shareButton(sharing.card(b), "shr")}</div><div class="bd"><div class="xh"><b><span class="xcode">${spotCode(b)}</span>${esc(title)}</b>${hours ? `<small>${closing("places", b, "", `${ic("clock")}${hours}`)}</small>` : ""}</div>${title === bname(b) ? "" : `<p class="xs">${esc(bname(b))}</p>`}${outsideLine(b)}`;
+  let top = `<div class="xph" data-tour="building-photo">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span>${shareButton(sharing.card(b), "shr")}</div><div class="bd"><div class="xh"><b><span class="xcode">${spotCode(b)}</span>${esc(title)}</b>${hours ? `<small>${closing("places", b, "", `${ic("clock")}${hours}`)}</small>` : ""}</div>${title === bname(b) ? "" : `<p class="xs">${esc(bname(b))}</p>`}${outsideLine(b)}`;
   if (!c && S.mapk !== "mensa") top += holidayText(S.mapk, D.b[b].u, S.mapk === "study" ? viewDate() : D.days[S.day], places.length === 1 ? places[0].u : "");
   if (c && S.mapk !== "mensa") return `${top}<div class="xshut">${shutTag(c)}${places.length === 1 && places[0].s ? `<span>${tx("common.seats", { n: places[0].s })}</span>` : ""}${opensLine(c)}</div>${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
   if (S.mapk === "study") {
@@ -1681,7 +1681,7 @@ const xcard = (b) => {
 };
 const li = (b) => {
   const [k, p, short, long] = state(b), sp = spotPic(b), on = S.mapb === b, c = spotShut(b);
-  return `<div class="li${on ? " on" : ""}${S.mapk === "mensa" ? " mk" : ""}${c ? " off" : ""}" data-li="${b}"><button type="button" data-pin="${b}" aria-expanded="${on}">${sp ? img(sp, modelOf(b)) : bfill(b)}<span class="lt"><b>${esc(spotName(b))}</b><small>${esc(near(b))}${S.mapk === "mensa" && long && !c?.to ? ` · ${k === "g" ? closing("mensas", b, "", `<em class="g">${esc(long)}</em>`) : `<em class="${k}">${esc(long)}</em>`}` : ""}${S.mapk === "study" && !c ? closing("places", b) : ""}</small>${c ? shutTag(c) : S.mapk === "mensa" ? "" : `<span class="occ ${k}">${p == null ? "" : meter(p, S.mapk === "rooms")}<b>${esc(S.mapk === "rooms" ? long : short)}</b></span>`}</span><span class="cv">${ic("down")}</span></button><div class="in"><div>${on ? xcard(b) : ""}</div></div></div>`;
+  return `<div class="li${on ? " on" : ""}${S.mapk === "mensa" ? " mk" : ""}${c ? " off" : ""}" data-li="${b}" data-tour="building${c ? " closed" : ""}"><button type="button" data-pin="${b}" aria-expanded="${on}">${sp ? img(sp, modelOf(b)) : bfill(b)}<span class="lt"><b>${esc(spotName(b))}</b><small>${esc(near(b))}${S.mapk === "mensa" && long && !c?.to ? ` · ${k === "g" ? closing("mensas", b, "", `<em class="g">${esc(long)}</em>`) : `<em class="${k}">${esc(long)}</em>`}` : ""}${S.mapk === "study" && !c ? closing("places", b) : ""}</small>${c ? shutTag(c) : S.mapk === "mensa" ? "" : `<span class="occ ${k}"${p == null ? "" : ' data-tour="count"'}>${p == null ? "" : meter(p, S.mapk === "rooms")}<b>${esc(S.mapk === "rooms" ? long : short)}</b></span>`}</span><span class="cv">${ic("down")}</span></button><div class="in"><div>${on ? xcard(b) : ""}</div></div></div>`;
 };
 const pinIn = (b) => {
   const [k, p, short, long] = state(b), F = S.mapk === "mensa" ? favAt(b) : [], f = F.find((d) => d.pic) || F[0];
@@ -1700,8 +1700,8 @@ const LEG = {
   mensa: [["g", "Open"], ["n", tx("closed.word")]]
 };
 const FIG = `<svg viewBox="0 0 38 56" aria-hidden="true"><ellipse cx="19" cy="51" rx="13" ry="4" fill="rgba(16,19,27,.3)"/><path d="M19 22c-7 0-9 12-10 27 5 3 15 3 20 0-1-15-3-27-10-27z" fill="#12a066" class="fo" stroke-width="2.500"/><circle cx="19" cy="13" r="9.500" fill="#12a066" class="fo" stroke-width="2.500"/></svg>`;
-V.map = () => `<div class="mapv" id="mv"><h1 class="vh">${tx("map.title")}</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>${tx("map.building")}</p>${slowly()}</div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><p class="savedat"${savedFrom ? "" : " hidden"}>${savedLine()}</p><div class="wxout"><div class="wxbox" id="wxbox" role="group" aria-label="${tx("map.weather")}" hidden></div>${outsideBtn()}</div>
-  <div class="mside"><button class="mhide" type="button" data-act="mhide" aria-label="${tx("map.hidePanel")}" aria-expanded="true">${ic("left")}<span class="mhl"><span class="t1">${ic("map")}${tx("map.full")}</span><span class="t2">${ic("list")}${tx("map.list")}</span></span></button><div class="msin"><div class="mtop"><div class="seg3" role="group" aria-label="${tx("map.showOn")}">${[["study", tx("page.study"), "book"], ["rooms", tx("page.rooms"), "board"], ["mensa", tx("page.mensa"), "fork"]].map(([v, t, i]) => `<button type="button" data-sub="mapk:${v}" data-k="mapk:${v}" aria-pressed="${S.mapk === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div><div class="camp" role="group" aria-label="${tx("map.campus")}">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${img(campPic(c), "", "", true, 400, 300)}<span>${c}</span></button>`).join("")}</div></div><div class="mlow"><div class="mnear${S.mapk === "mensa" ? " mm" : ""}">${S.mapk === "mensa" ? `<div class="seg2" role="group" aria-label="${tx("common.show")}">${[["dishes", tx("mensa.dishes"), "fork"], ["mensas", tx("mensa.mensas"), "house"]].map(([v, t, i]) => `<button type="button" data-act="mmv" data-v="${v}" aria-pressed="${S.mmv === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div>` : `<span class="sic gr">${ic("nav")}</span><div class="st"><b>${tx("map.nearest")}</b><small>${S.geo ? tx("map.live") : tx("map.home")}</small></div>`}<span class="sp2"></span><div class="spill"><button type="button" class="fh" data-act="mfav" aria-pressed="${!!S.mfav}" aria-label="${tx("sort.favFirst")}">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="map">${ic("nav")}${sortOf("map")[1]}${ic("down")}</button></div></div>${only()}<div class="mlist" id="mlist">${S.mapk === "mensa" && S.mmv === "dishes" ? mapDishes() : spots().map(li).join("") || `<p class="none-yet-s">${tx("map.nothing")}</p>`}</div></div></div>${mdock()}</div>
+V.map = () => `<div class="mapv" id="mv" data-tour="map"><h1 class="vh">${tx("map.title")}</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>${tx("map.building")}</p>${slowly()}</div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><p class="savedat"${savedFrom ? "" : " hidden"}>${savedLine()}</p><div class="wxout"><div class="wxbox" id="wxbox" role="group" aria-label="${tx("map.weather")}" hidden></div>${outsideBtn()}</div>
+  <div class="mside" data-tour="panel"><button class="mhide" data-tour="handle" type="button" data-act="mhide" aria-label="${tx("map.hidePanel")}" aria-expanded="true">${ic("left")}<span class="mhl"><span class="t1">${ic("map")}${tx("map.full")}</span><span class="t2">${ic("list")}${tx("map.list")}</span></span></button><div class="msin" data-tour="buildings"><div class="mtop"><div class="seg3" role="group" aria-label="${tx("map.showOn")}">${[["study", tx("page.study"), "book"], ["rooms", tx("page.rooms"), "board"], ["mensa", tx("page.mensa"), "fork"]].map(([v, t, i]) => `<button type="button" data-sub="mapk:${v}" data-k="mapk:${v}" aria-pressed="${S.mapk === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div><div class="camp" role="group" aria-label="${tx("map.campus")}">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${img(campPic(c), "", "", true, 400, 300)}<span>${c}</span></button>`).join("")}</div></div><div class="mlow"><div class="mnear${S.mapk === "mensa" ? " mm" : ""}">${S.mapk === "mensa" ? `<div class="seg2" role="group" aria-label="${tx("common.show")}">${[["dishes", tx("mensa.dishes"), "fork"], ["mensas", tx("mensa.mensas"), "house"]].map(([v, t, i]) => `<button type="button" data-act="mmv" data-v="${v}" aria-pressed="${S.mmv === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div>` : `<span class="sic gr">${ic("nav")}</span><div class="st"><b>${tx("map.nearest")}</b><small>${S.geo ? tx("map.live") : tx("map.home")}</small></div>`}<span class="sp2"></span><div class="spill"><button type="button" class="fh" data-act="mfav" aria-pressed="${!!S.mfav}" aria-label="${tx("sort.favFirst")}">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="map">${ic("nav")}${sortOf("map")[1]}${ic("down")}</button></div></div>${only()}<div class="mlist" id="mlist">${S.mapk === "mensa" && S.mmv === "dishes" ? mapDishes() : spots().map(li).join("") || `<p class="none-yet-s">${tx("map.nothing")}</p>`}</div></div></div>${mdock()}</div>
   <div class="mzoom"><button type="button" data-zoom="1.5" aria-label="${tx("map.zoomIn")}">${ic("plus")}</button><button type="button" data-zoom="0.667" aria-label="${tx("map.zoomOut")}">${ic("minus")}</button><button type="button" data-zoom="turn" aria-label="${tx("map.turn")}">${ic("turn")}</button><button type="button" data-zoom="me" aria-label="${tx("map.toMe")}">${ic("me")}</button></div></div>`;
 const againBtn = () => `<button class="btn ghost" type="button" data-act="mapagain">${ic("refresh")}${tx("common.tryAgain")}</button>`;
 let E3 = null, cv3 = null, raf3 = 0, seq3 = 0; const smallMap = () => innerWidth <= 760, jsFile = {};
@@ -1770,7 +1770,7 @@ const drawPins = () => {
   if (!el) return;
   truckPins = S.mapk === "mensa" ? trucks.pinsHtml(S.mapc) : "";
   el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotLong(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + truckPins + (door3
-    ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>${tx("way.walk5")}</span></div><div class="rl" data-r="615"><span>${tx("way.walk10")}</span></div>`
+    ? `<div class="me" data-tour="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>${tx("way.walk5")}</span></div><div class="rl" data-r="615"><span>${tx("way.walk10")}</span></div>`
     : "") + (pals()?.pins(S.mapc) || "");
   $$(".meter", el).forEach((m) => m.classList.add("in"));
   wide3 = null;
@@ -2550,7 +2550,7 @@ document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#ask,#b
 $("#ask").addEventListener("focusout", (e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !ask.classList.contains("full")) shut(); });
 
 /* ---- Details open out of the picture that was tapped (a slower, softer landing than before) ---- */
-const sheet = $("#sheet"), prefs = $("#prefs"), scope = $("#scope"), X0 = `<button class="close" type="button" data-act="close" aria-label="${tx("common.close")}">${ic("x")}</button>`; let tapped = null;
+const sheet = $("#sheet"), prefs = $("#prefs"), scope = $("#scope"), X0 = `<button class="close" type="button" data-act="close" data-tour="close" aria-label="${tx("common.close")}">${ic("x")}</button>`; let tapped = null;
 // The address of an open popup is the one to share, also for the browser's own share button. at: whose popup it is (tidy)
 const keepAddress = (kind, id) => {
   const link = { place: () => placeLink(D.spaces[id]), room: () => roomLink(D.rooms[id]), dish: () => sharing.dish(dishAt(id)).link }[kind]?.();
@@ -3062,7 +3062,7 @@ const tdHoliday = (date) => {
 };
 const tdBody = () => {
   const T = TDW, L = nextDays(), act = tx("when.show", { when: joined(dayLab(T.d), hm(T.t)) });
-  return `<div class="tdc"><h3>${tx("when.dateTime")}</h3><small class="cap">${tx("when.capsDay")}</small><div class="tdays">${L.map((d) => `<button type="button" class="chip" data-act="tdday" data-v="${d}" aria-pressed="${T.d === d}">${dayLab(d)}</button>`).join("")}<label class="chip ical${L.includes(T.d) ? "" : " on"}" title="${tx("when.pick")}">${ic("cal")}<input type="date" id="tdcal" value="${T.d}" aria-label="${tx("when.pick")}"></label></div><div id="tdh" aria-live="polite">${tdHoliday(T.d)}</div><div class="tdrow"><small class="cap">${tx("when.capsTime")}</small><button type="button" class="tnow" data-act="whennow">${ic("refresh")}${tx("time.now")}</button></div><b class="tbig2" id="tdt">${hm(T.t)}</b><div class="tdsl"><button type="button" class="tpm" data-act="tdstep" data-v="-15" aria-label="${tx("when.earlier")}">${ic("minus")}</button><div class="tdr"><input type="range" id="tdr" min="420" max="1320" step="15" value="${T.t}" aria-label="${tx("band.time")}" style="--p:${(T.t - 420) / 900}"><div class="tdk">${[420, 600, 780, 960, 1140, 1320].map((m) => `<span>${String(m / 60).padStart(2, "0")}</span>`).join("")}</div></div><button type="button" class="tpm" data-act="tdstep" data-v="15" aria-label="${tx("when.later")}">${ic("plus")}</button></div><p class="tdn">${tx("when.steps")}</p><button type="button" class="btn main tgo" data-act="tdgo" id="tdgo">${act}</button></div>`;
+  return `<div class="tdc" data-tour="days"><h3>${tx("when.dateTime")}</h3><small class="cap">${tx("when.capsDay")}</small><div class="tdays">${L.map((d) => `<button type="button" class="chip" data-act="tdday" data-v="${d}" aria-pressed="${T.d === d}">${dayLab(d)}</button>`).join("")}<label class="chip ical${L.includes(T.d) ? "" : " on"}" title="${tx("when.pick")}">${ic("cal")}<input type="date" id="tdcal" value="${T.d}" aria-label="${tx("when.pick")}"></label></div><div id="tdh" aria-live="polite">${tdHoliday(T.d)}</div><div class="tdrow"><small class="cap">${tx("when.capsTime")}</small><button type="button" class="tnow" data-act="whennow">${ic("refresh")}${tx("time.now")}</button></div><b class="tbig2" id="tdt">${hm(T.t)}</b><div class="tdsl"><button type="button" class="tpm" data-act="tdstep" data-v="-15" aria-label="${tx("when.earlier")}">${ic("minus")}</button><div class="tdr"><input type="range" id="tdr" min="420" max="1320" step="15" value="${T.t}" aria-label="${tx("band.time")}" style="--p:${(T.t - 420) / 900}"><div class="tdk">${[420, 600, 780, 960, 1140, 1320].map((m) => `<span>${String(m / 60).padStart(2, "0")}</span>`).join("")}</div></div><button type="button" class="tpm" data-act="tdstep" data-v="15" aria-label="${tx("when.later")}">${ic("plus")}</button></div><p class="tdn">${tx("when.steps")}</p><button type="button" class="btn main tgo" data-act="tdgo" id="tdgo">${act}</button></div>`;
 };
 const tdSync = () => {
   const r = $("#tdr");
@@ -3172,7 +3172,7 @@ const ACT = {
     const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark",
       row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`,
       tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${languages().length < 2 ? "" : row("language", "globe", tx("look.language"), `<em class="lnow">${flag(lang)}${LANGUAGES[lang]}</em>`, ' data-for="menu"')}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("shareapp", "share", tx("settings.share"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" data-tour="menu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${languages().length < 2 ? "" : row("language", "globe", tx("look.language"), `<em class="lnow">${flag(lang)}${LANGUAGES[lang]}</em>`, ' data-for="menu"')}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("shareapp", "share", tx("settings.share"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
     b.setAttribute("aria-expanded", "true");
     $("#dmenu button").focus({ preventScroll: true });
   },
@@ -3763,6 +3763,8 @@ const tourUi = {
   onMotion: (then, signal) => motion.addEventListener("change", then, { signal }),
   // That tour runs now: true is the one for Reduce Motion. null: no tour any more
   calm(is) { tourCalm = is; showCalm(); },
+  // The map wears the season (false: switched off in Settings), for the pictures
+  wearsSeason: () => { const picked = pickedSeason(); return picked ? picked !== "none" : S.seasons; },
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
   redraw() { tourShows(); showWhen(); },
   show(page) {
