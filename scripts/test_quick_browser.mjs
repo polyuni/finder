@@ -43,6 +43,16 @@ async function flags(size, hasEmoji) {
   }
 }
 
-await Promise.all([...SIZES.map(links), flags(SIZES[0], true), flags(SIZES[2], false)]);
-await flags(SIZES[0], false);
-await finish("quick links and flags");
+/* ---- Holding the app's icon on Android: every shortcut has its icon, in the size it says, and leads to its page ---- */
+async function shortcuts() {
+  const site = new URL("../site/", import.meta.url), { shortcuts: all, scope } = JSON.parse(readFileSync(new URL("site.webmanifest", site))); assert.deepEqual(all.map((s) => s.url), ["./#study", "./#rooms", "./#mensa", "./#map"]); assert.equal(scope, "./");
+  const v = await visitor({}), check = checker(v); v.at = "shortcuts";
+  for (const { name, url, icons: [icon] } of all) {
+    const png = readFileSync(new URL(icon.src, site)); check(existsSync(new URL(icon.src, site)) && `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` === icon.sizes, `${name}: its icon`);
+    await v.open(url.slice(2), 300); check(await v.page.locator(`#tabs a[href="${url.slice(2)}"][aria-current=page]`).count() === 1, `${name}: ${v.page.url()}`);
+  }
+  await v.ctx.close();
+}
+
+await Promise.all([shortcuts(), ...SIZES.map(links), flags(SIZES[0], true), flags(SIZES[2], false), flags(SIZES[0], false)]);
+await finish("quick links, flags and shortcuts");
