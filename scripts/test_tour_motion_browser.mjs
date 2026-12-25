@@ -44,7 +44,7 @@ function record() {
     const [x, y, size] = numbers(s.w.e.style.transform), [hop, sway] = numbers(s.w.bd.style.transform), [mx, my] = numbers(s.m.e.style.transform);
     const mate = getComputedStyle(s.mate).visibility === "visible";
     window.log.push({
-      ms: Math.min(50, now - last), at: now, n: s.n, F: s.F.slice(0, 4), seeF: s.see * s.ring1 * (s.draw > .02), G: s.G?.slice(0, 4), seeG: s.seeG,
+      ms: Math.min(50, now - last), at: now, n: s.n, y: s.top(), F: s.F.slice(0, 4), seeF: s.see * s.ring1 * (s.draw > .02), G: s.G?.slice(0, 4), seeG: s.seeG,
       man: [x, y + hop / 2 * size], feet: [x, y], sway, hop: -hop / 2, seen: s.X ? +s.w.e.style.opacity : 0, mate: mate ? [mx, my] : null, rests: !!s.fs, way: s.way.filter((d) => d[2] > .1).map((d) => d.slice(0, 2)),
     });
     last = now;
@@ -112,7 +112,7 @@ async function visitor(kind, change = {}) {
   };
   v.frames = () => page.evaluate(() => window.log.slice());
   v.higher = (px) => page.evaluate((x) => { const { stage } = document.querySelector("#tour"); window.higher(stage.pop?.e || stage.pe, x); }, px);
-  v.opened = () => page.waitForFunction(() => document.querySelector("#tour").stage.isOpen, null, { polling: "raf", timeout: 20000 });
+  v.opened = () => page.waitForFunction(() => { const { stage: s } = document.querySelector("#tour"); return s.isOpen && s.pe && s.ps === s.cs; }, null, { polling: "raf", timeout: 20000 });
   v.wait = (ms) => page.waitForTimeout(ms); v.check = check; v.end = () => browser.close();
   return v;
 }
@@ -164,7 +164,7 @@ async function back(kind, n) {
 }
 // The page scrolls while he stands: both stick to their place at once
 async function scroll(kind) {
-  const v = await visitor(kind); await v.jump(1); await v.wait(900); v.where = `${kind}, the page scrolls`;
+  const v = await visitor(kind); await v.jump(1); await v.page.waitForFunction(() => { const { stage: s } = document.querySelector("#tour"); return s.fs && !s.live.size && far(s.F, s.box(s.fs)) < .1; function far(a, b) { return Math.max(...a.map((x, i) => Math.abs(x - b[i]))); } }, null, { polling: 100 }); v.where = `${kind}, the page scrolls`;
   for (const by of [-30, 50]) {
     const off = await v.page.evaluate(async (px) => {
       const { stage } = document.querySelector("#tour"), frame = () => new Promise((ok) => { requestAnimationFrame(ok); }), was = [stage.F[1], stage.X[1]], y = stage.top();

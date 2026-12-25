@@ -2072,13 +2072,13 @@ class Stage {
     const k = this.tok;
     this.mark(-1);
     if (!(await this.press(() => this.tp(s), s.b, { flash: () => this.box(s.b), pulse: 1 }))) return;
+    this.open(s); // the page may scroll a little, so that there is room for the popup
     if (!s.solo) {
       this.G = [...this.box(s.b)];
       this.seeG = 1;
       this.aim("G", () => this.box(s.b), s.b, 0);
       this.gs = s.b;
     }
-    this.open(s);
     const gone = this.missing(needsInPopup(s));
     if (gone) {
       this.G = this.gs = null;
