@@ -334,15 +334,15 @@ To delete made-up entries, in the same Console: `DELETE FROM place_votes WHERE p
 
 A form for feedback, requests and problems, in the place of a contact address: Settings, **Feedback**, a link in About and on the privacy page, or `#feedback` at the end of the address.
 
-- **What is sent:** the kind and the text (10 to 2,000 characters). An email address only if somebody wants an answer; the page they are on and "phone" or "computer" only if they switch that on. The form also says how long it was open, which isn't kept.
+- **What is sent:** the kind and the text (10 to 2,000 characters). An email address only if somebody wants an answer. The form asks people to leave out personal information. It also says how long it was open, which isn't kept. Messages from before 2027 can have the page and "phone" or "computer" too.
 - **Who can read it:** only the owner of the database. They are on the [dashboard](#dashboard), which needs the admin key; the Worker has no other route that gives a message back.
 - **How long:** a message 365 days, an email address 180 days. The first visit of a day deletes what is older.
-- **Against spam,** without a captcha: a field people don't see (whoever fills it in is told that all went well, and nothing is kept), at least 3 seconds between opening and sending, at most 3 links, 10 messages from one IP address in 10 minutes (only in the Worker's memory), 200 a day from everybody together, and the same text only once a day.
+- **Against spam,** without a captcha: a field people don't see (a password manager can fill it in too, so such a message is kept, with "Possible spam" on the dashboard, but not what was in the field; at most 50 of these a day), at least 3 seconds between opening and sending, at most 3 links, 10 messages from one IP address in 10 minutes (only in the Worker's memory), 200 a day from everybody together, and the same text only once a day.
 - **Nothing gets lost:** what is typed stays on the device (`feedback` in localStorage) until it has arrived, also after a failure, a closed popup or a reload.
 - **On or off:** like the reports, by `features` in `GET /ratings`. Without the table, or with an older Worker, nothing on the site or the privacy page speaks of it. To switch it off, delete the table (this deletes the messages too, and a running Worker may notice it only the next day): `DROP TABLE feedback;`
 - The rules for a text and an address are in `sync/worker.js` and in `site/js/feedback/data.js`: change them in both, `scripts/test_feedback.mjs` compares them.
 
-Setup: the steps of [Place ratings and reports](#place-ratings-and-reports), nothing more. If they are done already: run `sync/schema.sql` in the **Console** again, then deploy `sync/worker.js` again.
+Setup: the steps of [Place ratings and reports](#place-ratings-and-reports), nothing more. If they are done already: run `sync/schema.sql` in the **Console** again (not needed for the mark for possible spam: it is in the column `state`), then deploy `sync/worker.js` again.
 
 ## Dashboard
 

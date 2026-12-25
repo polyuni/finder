@@ -89,8 +89,9 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Reports are over at midnight, also while the page stays open; nothing of them on another day | the date in Zurich | the same choices, with the clock at 23:59, then wait a minute; or Another day: Next weekday |
 | "This couldn't be sent", "That's a lot for now" | no connection, a limit | Place ratings and reports: Sending fails, Limit reached |
 | No stars and no Report button anywhere | an older sync service, or one without the database | Place ratings and reports: Service without it |
+| The hidden field against spam: a message that comes with it is kept, "Possible spam" on the dashboard | a program or a password manager filled it in | none: `scripts/test_feedback.mjs`; the mark is in `dashboard.html?demo=1` |
 | Settings, Feedback; the link in About; the link `#feedback`; "Messages" and "Contact" on the privacy page | the sync service with its table for messages | Messages (Feedback): Sending works |
-| "Thank you!" after a message | it has arrived | Messages (Feedback): Sending works |
+| "Test mode: not sent" after a message, in the place of "Thank you!" | it has arrived | Messages (Feedback): Sending works |
 | "Sending…", also when the form is closed and opened again meanwhile | a slow connection | Messages (Feedback): Sending takes 5 s |
 | "Your message couldn't be sent", "There were too many messages today": the text stays, also after a reload | no connection, 200 messages from everybody on a day | Messages (Feedback): Sending fails, Too many today |
 | Nothing about messages anywhere; `#feedback` says that they can't be sent right now | an older sync service, one without the table, or one that can't be reached | Messages (Feedback): Service without it, or Sync: Service can't be reached |
@@ -98,8 +99,10 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Weather box on the map: clear, cloudy, rain, heavy rain, snow, possible fog, dry | `weather.json`, now and today only | 3D map, Weather |
 | Rain and snow in the 3D scene (cloudy and fog are switched off: `OFF` in `site/js/map/atmosphere.js`) | the same | 3D map, Weather |
 | No weather shown | file missing, or older than 30 minutes | 3D map, Weather: Missing, Older than 30 minutes |
+| The line in a building's card that says why it shows all its seats: nobody counts there, no live count right now, the counted place is closed | live counts, opening hours | 3D map, a building without a percentage; Study places: No live data; Clock: a weekday at 07:20, then HG |
 | Weather only for now | another time picked on the map | 3D map, Weather: Light rain, then Another day: Next weekday |
 | "Outside" on the map: velo parking, fountains, bikes and scooters as small pins, close ones joined with a number; their popups; "Velo parking: 2 min, 40 places" in a building's popup | the switches under Outside; `outdoor.json`, sharedmobility.ch | 3D map, Outside: Many (made-up places; also turns the switches on) |
+| A fountain's popup: "Drinking water", "Not drinking water", "Not known whether you can drink it"; Source: City of Zurich or OpenStreetMap | `outdoor.json` | 3D map, Outside: Many, then tap fountains |
 | "None near this campus" under the switches | nothing in the data | 3D map, Outside: None |
 | Bikes and scooters "Not live", no numbers, single ones gone | data older than 15 minutes | 3D map, Outside: Old data |
 | "Not available right now" under the switches | a source doesn't answer | 3D map, Outside: Not available |

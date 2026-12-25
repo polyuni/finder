@@ -3416,10 +3416,9 @@ const useLogin = async () => {
 let messageForm = null, serviceSaid = false, linkWaits = false; // serviceSaid: it has answered, or can't be reached
 const feedbackOn = () => !!features().feedback;
 const feedbackRow = () => srow("msg", "vi", tx("feedback.write"), ic("go"), "feedback", store.get("feedback", null) ? tx("feedback.unsent") : tx("feedback.kinds"));
-const pageName = (tab) => ({ predict: tx("page.predict"), saved: tx("page.saved"), timetable: tx("page.timetable"), dayplan: tx("page.dayplan") })[tab] || TABS.find(([k]) => k === tab)?.[2] || tx("page.home");
 const feedbackUi = {
   esc, ic, toast: (t) => toast(t), changed: () => reprefs(),
-  page: () => ({ id: S.tab, name: pageName(S.tab), phone: smallMap() }),
+  phone: smallMap,
 };
 ACT.feedback = async () => {
   try {

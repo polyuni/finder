@@ -23,10 +23,11 @@ function actions(m) {
   if (asks !== m.id) return `${m.email ? `<a class="btn sm answer" href="${esc(answerLink(m))}">Answer</a>` : ""}${m.state === "new" ? button("done", m.id, `${ic("check")}Done`) : button("new", m.id, "Not done")}${button("ask", m.id, `${ic("trash")}Delete`)}`;
   return `<span class="sure" id="sure${m.id}">Delete for good?</span>${button("delete", m.id, "Delete this one", "danger")}${m.email ? button("deleteFrom", m.id, "All from this address", "danger") : ""}${button("keep", m.id, "Keep")}`;
 }
+// Only messages from before 2027 have a page and a device
 const from = (m) => [m.page && `page “${esc(m.page)}”`, m.device && esc(m.device)].filter(Boolean).join(", ");
 const cell = (cls, html) => `<td role="cell" class="${cls}">${html}</td>`;
 const row = (m) => `<tr role="row" data-row="${m.id}" class="${m.state === "new" ? "isnew" : ""}">${cell("mday", dayText(m.day))}${cell("kind", `<span class="cnt k-${esc(m.kind)}">${esc(KIND_NAMES[m.kind] ?? m.kind)}</span>`)}
-  ${cell("text", `<p>${esc(m.text)}</p>${from(m) ? `<small>${from(m)}</small>` : ""}`)}${cell("mail", m.email ? esc(m.email) : '<span class="nobody">No address</span>')}${cell("mact", actions(m))}</tr>`;
+  ${cell("text", `${m.spam ? '<span class="cnt k-spam">Possible spam</span>' : ""}<p>${esc(m.text)}</p>${from(m) ? `<small>${from(m)}</small>` : ""}`)}${cell("mail", m.email ? esc(m.email) : '<span class="nobody">No address</span>')}${cell("mact", actions(m))}</tr>`;
 
 const NONE = { new: "No new messages.", done: "No messages are marked as done.", "": "No messages yet: they come from the form under Settings, Feedback." };
 function table() {
@@ -78,7 +79,7 @@ export function startInbox(app) {
   ui.el.innerHTML = `<div class="ihead"><h2 id="inboxhead" tabindex="-1">Messages <span id="inboxnew" class="cnt" hidden></span></h2>
     <div class="ifilter"><div class="dbspans" role="group" aria-label="Which messages">${STATES.map(([v, t]) => `<button class="btn sm" type="button" data-state="${v}" aria-pressed="${v === state}">${t}</button>`).join("")}</div>
     <span class="psel"><select id="inboxkind" aria-label="Kind of message"><option value="">Every kind</option>${Object.entries(KIND_NAMES).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>${ic("down")}</span></div></div>
-    <p class="dbhint">Written by strangers: don’t open an address in a message without a look at it. A message is deleted after 12 months, an email address after 6.</p><div class="msgs"><p class="empty">Loading…</p></div>`;
+    <p class="dbhint">Written by strangers: don’t open an address in a message without a look at it. “Possible spam” had something in a field that people don’t see: a program, or a password manager. A message is deleted after 12 months, an email address after 6.</p><div class="msgs"><p class="empty">Loading…</p></div>`;
   ui.el.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if ("state" in b.dataset) { state = b.dataset.state; loadInbox(); return; }

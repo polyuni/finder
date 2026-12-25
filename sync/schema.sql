@@ -45,9 +45,9 @@ CREATE TABLE IF NOT EXISTS place_report_totals (
   PRIMARY KEY (day, place, kind)
 );
 
-/* The messages from the form under Settings. Only the owner of the database can read them. day: of the message, no time. email, page
-   and device (phone or desktop) are empty unless somebody gave them. state is new or done. Deleted after 12 months, the email address
-   after 180 days */
+/* The messages from the form under Settings. Only the owner of the database can read them. day: of the message, no time. email is
+   empty unless somebody gave one, page and device (phone or desktop) are only in messages from before 2027. state is new or done, for
+   possible spam it is spam or spam done. Deleted after 12 months, the email address after 180 days */
 CREATE TABLE IF NOT EXISTS feedback (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   day TEXT NOT NULL,

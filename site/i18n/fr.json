@@ -112,7 +112,6 @@
     "timetable": "Horaire",
     "dayplan": "Plan du jour",
     "bothShown": "Les deux hautes écoles sont affichées",
-    "home": "Accueil",
     "title": "PolyUni Room Finder · places de travail, salles libres, mensa",
     "brand": "Room Finder, page d’accueil",
     "mainNav": "Menu principal"
@@ -1361,6 +1360,7 @@
     "who": "Seule la personne qui gère ce site peut le lire.",
     "what": "De quoi s’agit-il ?",
     "text": "Ton message",
+    "personal": "S’il te plaît, n’indique pas d’informations personnelles, comme des noms, des numéros de téléphone ou des numéros d’étudiant.",
     "count": "{n} sur 2000",
     "left": {
       "one": "encore {n} caractère",
@@ -1373,9 +1373,6 @@
     "email": "Ton e-mail",
     "optional": "Seulement si tu veux une réponse",
     "emailWhy": "Il sert uniquement à la réponse et est supprimé au plus tard après 6 mois.",
-    "wherePhone": "Envoyer aussi : « {page} », sur un téléphone",
-    "whereDesktop": "Envoyer aussi : « {page} », sur un ordinateur",
-    "whereWhy": "La page où tu es. Cela aide à trouver un problème.",
     "sent": "Seul ce que tu vois ici est conservé. Tu n’as pas à dire qui tu es.",
     "privacy": "Protection des données",
     "trap": "Laisse ce champ vide",
@@ -1384,6 +1381,7 @@
     "close": "Fermer",
     "thanks": "Merci !",
     "arrived": "Ton message est arrivé.",
+    "testMode": "Mode test : non envoyé",
     "answer": "S’il faut une réponse, elle arrivera à {email}.",
     "again": "En écrire un autre",
     "done": "Terminé",

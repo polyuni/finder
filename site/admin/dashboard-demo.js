@@ -54,9 +54,10 @@ let messages = [
   [1, "request", "Could you add the opening hours of the coffee corners?", null, null, null, "new"],
   [1, "feedback", "I like the walking times. Thank you!", null, "study", "desktop", "new"],
   [3, "problem", "This one has <b>HTML</b> in it. It is only text here: <img src=x onerror=alert(1)>", "html@example.org", null, null, "new"],
+  [4, "feedback", "Cheap watches for every student, today only!", null, null, null, "new", true],
   [6, "request", "A dark map by default would be nice.", "someone@example.org", "map", "phone", "done"],
   [12, "feedback", "The dish photos load fast now.", null, "mensa", "phone", "done"],
-].map(([ago, kind, text, email, page, device, state], i) => ({ id: 60 - i, day: dayBefore(today(), ago), kind, text, email, page, device, state }));
+].map(([ago, kind, text, email, page, device, state, spam], i) => ({ id: 60 - i, day: dayBefore(today(), ago), kind, text, email, page, device, state, ...(spam && { spam }) }));
 
 const CHANGE = {
   done: (m, { id }) => m.id === id && Object.assign(m, { state: "done" }), new: (m, { id }) => m.id === id && Object.assign(m, { state: "new" }),

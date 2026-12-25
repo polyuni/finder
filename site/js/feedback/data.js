@@ -41,13 +41,14 @@ export const dropDraft = () => keepDraft(NONE);
 
 /* ---- Sending ---- */
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-// opened: when the form was opened (performance.now()). where: { page, device } if it goes along. trap: the field that people don't see.
+// opened: when the form was opened (performance.now()). trap: is something in the field that people don't see? Not what: a password manager
+// may have put a name there. The service then marks the message as possible spam.
 // "ok", "often" (too many from here for now), "today" (too many from everybody), what is wrong with it ("text", "links", "email"), or "failed"
-export async function sendMessage({ kind, text, email }, { opened, where = {}, trap = "" }) {
+export async function sendMessage({ kind, text, email }, { opened, trap = false }) {
   const left = opened + OPEN_LEAST + 100 - performance.now(); if (left > 0) await wait(left);
   const { status, answer } = await askService("/feedback", {
     kind, text: cleanText(text), open: Math.round(performance.now() - opened),
-    ...(cleanText(email) && { email: cleanText(email) }), ...where, ...(trap && { subject: trap }),
+    ...(cleanText(email) && { email: cleanText(email) }), ...(trap && { trap: true }),
   });
   if (status === 200 && answer?.sent) return "ok";
   if (status === 429) return answer?.why === "often" ? "often" : "today";

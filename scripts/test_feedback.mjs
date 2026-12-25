@@ -56,8 +56,7 @@ async function withDatabase() {
   assert.deepEqual((await send({}, { ip: "192.0.2.77", headers: { "User-Agent": "TestBrowser/1" } })).json, { sent: true });
   assert.deepEqual(rows(), [{ id: 1, day: "2026-12-23", kind: "feedback", text: TEXT, email: null, page: null, device: null, state: "new" }]);
   await send({ kind: "problem", text: "The map stays white.", email: " Kim@Example.ch ", page: "map", device: "phone", dev: "device00000000000001", ip: "192.0.2.1", state: "done", day: "2020-01-01", id: 77, name: "Kim" });
-  assert.deepEqual(last(), { id: 2, day: "2026-12-23", kind: "problem", text: "The map stays white.", email: "Kim@Example.ch", page: "map", device: "phone", state: "new" }, "only what is asked for, the rest is thrown away");
-  for (const [page, device] of [["<b>", "tablet"], ["a".repeat(30), "Mozilla/5.0"], [5, 5], [["map"], ["phone"]], [{}, null], ["#place-3", ""]]) { clear(); await send({ page, device }); assert.deepEqual([last().page, last().device], [null, null], JSON.stringify([page, device])); }
+  assert.deepEqual(last(), { id: 2, day: "2026-12-23", kind: "problem", text: "The map stays white.", email: "Kim@Example.ch", page: null, device: null, state: "new" }, "only what is asked for, the rest is thrown away, also the page and the device that the site sent until December 2026");
   const all = ["feedback", "day_counts"].map((t) => JSON.stringify(db.rows(t))).join(); assert.ok(!/192\.0\.2|TestBrowser|device0000/.test(all + JSON.stringify([...env.FAVS.all])), "something about the caller is kept");
   assert.ok(![...env.FAVS.all.keys()].some((k) => /feed|message/.test(k)), "nothing of it goes to KV");
 
@@ -73,7 +72,7 @@ async function withDatabase() {
   worker = await freshWorker(); clear();
   for (const kind of ["feedback", "request", "problem"]) { await send({ kind, text: `This is a ${kind}.` }); assert.equal(last().kind, kind); }
   const count = rows().length, wrote = db.written, nope = async (more, want) => { assert.deepEqual(says(await send(more)), want, JSON.stringify(more)?.slice(0, 80)); assert.equal(rows().length, count); };
-  const FORM = "expected {kind, text: 10 to 2000 characters, open: ms, email?, page?, device?}";
+  const FORM = "expected {kind, text: 10 to 2000 characters, open: ms, email?}";
   for (const kind of [undefined, null, "", "Feedback", "praise", 5, ["feedback"], "constructor", "__proto__"]) await nope({ kind }, [400, FORM]);
   for (const text of [undefined, null, 5, [TEXT], {}, true]) await nope({ text }, [400, FORM]);
   for (const email of [5, {}, ["kim@example.ch"], true]) await nope({ email }, [400, FORM]);
@@ -102,8 +101,17 @@ async function withDatabase() {
   assert.deepEqual(says(await send({ text: "Three are fine: https://www.a.ch, http://b.ch and www.c.ch" })), [200, true]);
   for (const open of [0, 2999, -5, NaN, undefined, null, "9000", [9000], {}]) assert.deepEqual(says(await send({ open })), [400, "fast"], String(open));
   worker = await freshWorker(); assert.deepEqual(says(await send({ open: 3000, text: "Sent after exactly 3 seconds" })), [200, true]);
-  const kept = rows().length, writes = db.written, trapped = await send({ subject: "Cheap watches", text: "x", kind: "spam" });
-  assert.deepEqual([trapped.status, trapped.json], [200, { sent: true }], "it isn't told"); assert.equal(rows().length, kept); assert.equal(db.written, writes); await send({ subject: "" , text: "An empty field is what people send" }); assert.equal(rows().length, kept + 1);
+  // the hidden field: "trap" from the site of now, "subject" from the one before. A password manager may have filled it in, so the message is kept and marked, but not what was in the field
+  worker = await freshWorker(); clear(); const today = (what) => db.rows("day_counts").filter((r) => r.what === what).at(-1)?.n ?? 0, real = today("feedback");
+  for (const [i, more] of [{ trap: true }, { subject: "Kim Muster" }, { subject: "Kim Muster", page: "map", device: "phone" }].entries()) {
+    const r = await send({ ...more, text: `Something was filled in, ${i}` }); assert.deepEqual([r.status, r.json], [200, { sent: true }], "it isn't told"); assert.equal(rows().length, i + 1); assert.equal(last().state, "spam");
+  }
+  assert.ok(!/Muster/.test(JSON.stringify(rows()))); assert.deepEqual([today("feedback-spam"), today("feedback")], [3, real]);
+  for (const more of [{}, { subject: "" }, { trap: false }, { trap: "" }]) { clear(); await send({ ...more, text: "An empty field is what people send" }); assert.equal(last().state, "new", JSON.stringify(more)); }
+  assert.deepEqual(says(await send({ trap: true, text: "x" })), [400, "text"], "the other rules count for it too");
+  // it can't use up the messages of a day
+  at += DAY; worker = await freshWorker(); clear(); let spam; for (let i = 0; i <= 50; i++) spam = await send({ trap: true, text: `Cheap watches, number ${i}` }, { ip: `198.51.100.${i}` });
+  assert.deepEqual(says(spam), [429, "today"]); assert.equal(rows().length, 50); assert.deepEqual(says(await send({ text: "Somebody with a real question" })), [200, true]); assert.equal(last().state, "new");
 
   /* ---- The same text twice on a day is one message, but an address that was forgotten is added ---- */
   worker = await freshWorker(); clear(); const counted = () => db.rows("day_counts").filter((r) => r.what === "feedback").at(-1).n, n = counted();
@@ -141,6 +149,10 @@ async function withDatabase() {
   const texts = async (how) => (await inbox.list(db, how)).map((x) => x.text.split(" ")[1]).join(), ids = (await inbox.list(db)).map((x) => x.id);
   assert.equal(await texts(), "fourth,third,second,first"); assert.deepEqual(Object.keys((await inbox.list(db))[0]), ["id", "day", "kind", "text", "email", "page", "device", "state"]);
   assert.equal(await inbox.mark(db, ids[1], "done"), 1); assert.equal(await inbox.mark(db, ids[1], "gone"), 0); assert.equal(await inbox.mark(db, 9999, "done"), 0);
+  // possible spam: it is among the new ones, and stays marked when it is done. A message from before 2027 still has its page and device
+  { const id = (await inbox.list(db)).at(-1).id, at0 = async () => { const { state, spam } = (await inbox.list(db)).at(-1); return [state, spam]; }; db.exec(`UPDATE feedback SET state = 'spam', page = 'map', device = 'phone' WHERE id = ${id}`);
+    assert.deepEqual(await at0(), ["new", true]); assert.match(await texts({ state: "new" }), /first$/); assert.equal(await inbox.mark(db, id, "done"), 1); assert.deepEqual(await at0(), ["done", true]); assert.match(await texts({ state: "done" }), /first$/); assert.doesNotMatch(await texts({ state: "new" }), /first/);
+    assert.equal(await inbox.mark(db, id, "new"), 1); assert.deepEqual(await at0(), ["new", true]); assert.deepEqual([(await inbox.list(db)).at(-1).page, (await inbox.list(db)).at(-1).device], ["map", "phone"]); db.exec(`UPDATE feedback SET state = 'new', page = NULL, device = NULL WHERE id = ${id}`); }
   assert.equal(await texts({ state: "new" }), "fourth,second,first"); assert.equal(await texts({ state: "done" }), "third"); assert.equal(await texts({ kind: "problem", state: "new" }), "second");
   assert.equal(await texts({ most: 2 }), "fourth,third"); assert.equal(await texts({ most: 2, before: ids[1] }), "second,first"); assert.equal(await texts({ state: "' OR 1=1 --" }), "");
   assert.equal(await inbox.remove(db, ids[3]), 1); assert.equal(await inbox.remove(db, ids[3]), 0); assert.equal(await inbox.removeFrom(db, "kim@example.ch"), 2); assert.equal(await texts(), "fourth");
@@ -178,11 +190,11 @@ async function siteSide() {
 
   // what goes over the network: only what somebody typed and chose, and for how long the form was open
   sent.length = 0; await F.sendMessage(message(), long()); assert.equal(sent.length, 1); assert.equal(sent[0][0], "POST /feedback"); assert.deepEqual(Object.keys(sent[0][1]).sort(), ["kind", "open", "text"]);
-  await F.sendMessage(message({ email: "kim@example.ch", kind: "problem" }), { ...long(), where: { page: "map", device: "phone" } }); assert.deepEqual({ ...sent[1][1], open: 0 }, { kind: "problem", text: TEXT, email: "kim@example.ch", page: "map", device: "phone", open: 0 });
+  await F.sendMessage(message({ email: "kim@example.ch", kind: "problem" }), long()); assert.deepEqual({ ...sent[1][1], open: 0 }, { kind: "problem", text: TEXT, email: "kim@example.ch", open: 0 });
   // somebody whose text was still there is faster than the service allows: the form waits instead of being refused
   env.DB.exec("DELETE FROM feedback"); assert.equal(await F.sendMessage(message(), { opened: performance.now() - 2900 }), "ok"); assert.ok(sent.at(-1)[1].open >= 3000); assert.equal(rows().length, 1);
   // the field that nobody sees
-  assert.equal(await F.sendMessage(message({ text: "Buy something here" }), { ...long(), trap: "x" }), "ok"); assert.equal(rows().length, 1);
+  assert.equal(await F.sendMessage(message({ text: "Buy something here" }), { ...long(), trap: true }), "ok"); assert.deepEqual(rows().map((r) => r.state), ["new", "spam"]); assert.equal(sent.at(-1)[1].trap, true); assert.ok(!("subject" in sent.at(-1)[1]), "a Worker from before throws a message with it away");
 
   // it can't be sent
   const says2 = (status, body = "{}") => () => new Response(body, { status });

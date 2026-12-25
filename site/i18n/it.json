@@ -112,7 +112,6 @@
     "timetable": "Orario",
     "dayplan": "Piano del giorno",
     "bothShown": "Si vedono entrambe le università",
-    "home": "Inizio",
     "title": "PolyUni Room Finder · posti studio, aule libere, mensa",
     "brand": "Room Finder, pagina iniziale",
     "mainNav": "Menu principale"
@@ -1361,6 +1360,7 @@
     "who": "Può leggerlo solo la persona che gestisce questo sito.",
     "what": "Di che cosa si tratta?",
     "text": "Il tuo messaggio",
+    "personal": "Per favore non scrivere dati personali, come nomi, numeri di telefono o numeri di matricola.",
     "count": "{n} su 2000",
     "left": {
       "one": "ancora {n} carattere",
@@ -1373,9 +1373,6 @@
     "email": "La tua e-mail",
     "optional": "Solo se vuoi una risposta",
     "emailWhy": "Serve solo per la risposta e viene eliminata al più tardi dopo 6 mesi.",
-    "wherePhone": "Invia anche: «{page}», su un telefono",
-    "whereDesktop": "Invia anche: «{page}», su un computer",
-    "whereWhy": "La pagina in cui ti trovi. Aiuta a trovare un problema.",
     "sent": "Viene conservato solo ciò che vedi qui. Non devi dire chi sei.",
     "privacy": "Protezione dei dati",
     "trap": "Lascia vuoto questo campo",
@@ -1384,6 +1381,7 @@
     "close": "Chiudi",
     "thanks": "Grazie!",
     "arrived": "Il tuo messaggio è arrivato.",
+    "testMode": "Modalità test: non inviato",
     "answer": "Se serve una risposta, arriverà a {email}.",
     "again": "Scrivine un altro",
     "done": "Fatto",
