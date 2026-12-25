@@ -1578,6 +1578,10 @@ const spotName = (b) => S.mapk === "mensa"
   : bname(b) === tx("place.irchel")
   ? btitle(b)
   : bname(b);
+// The short name on a chosen label and in its card: the building's code, the same in every language
+const spotCode = (b) => `<span translate="no">${esc(b)}</span>`;
+// What a screen reader says of a label: "HG, Main building", in a mensa's building "MM, Polyterrasse, Mensa Polyterrasse"
+const spotLong = (b) => [...new Set([btitle(b), ...(spotName(b) === bname(b) ? [] : [spotName(b)])])].join(", ");
 const mdish = (d) => `<li class="md">${d.pic ? `<img src="${esc(d.pic)}" width="48" height="48" alt="" loading="lazy">` : `<span class="ic">${ic("fork")}</span>`}<a href="#dish-${d.id}">${esc(d.n)}</a><span class="num">${price(d) || "–"}</span>${dtag(d, 1)}</li>`;
 const inside = (b) => S.mapk === "study" ? closedLast(inB("study", b), closedAt, (a, c) => (full(a, S.t) ?? 200) - (full(c, S.t) ?? 200)).map((s) => {
   const c = closedAt(s), p = c ? null : pctAt(s);
@@ -1604,8 +1608,9 @@ const spark = (L) => {
 const cardBtns = (b, key, name) => `<div class="act">${E3 ? `<button class="btn main grow" type="button" data-act="stroll">${ic("walk")}${tx("map.walkThere")}</button>` : ""}<a class="btn dir grow" href="${mapsTo(b)}" target="_blank" rel="noopener">${ic("go")}${tx("map.directions")}</a>${key ? heart(key, name, "sq") : ""}</div>`;
 const xcard = (b) => {
   const photo = spotPic(b), places = S.mapk === "study" ? inB("study", b) : [], c = spotShut(b),
-    hours = c?.to ? "" : S.mapk === "study" ? openTxt(places) : S.mapk === "rooms" ? "" : "";
-  let top = `<div class="xph">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span></div><div class="bd"><div class="xh"><b>${esc(spotName(b))}</b>${hours ? `<small>${closing("places", b, "", `${ic("clock")}${hours}`)}</small>` : ""}</div><p class="xs">${esc(b)} · ${esc(bname(b))}</p>${outsideLine(b)}`;
+    hours = c?.to ? "" : S.mapk === "study" ? openTxt(places) : S.mapk === "rooms" ? "" : "",
+    title = spotName(b) === btitle(b) ? bname(b) : spotName(b); // the short name is right before it
+  let top = `<div class="xph">${photo ? img(photo, modelOf(b), "", false, 640, 400) : bfill(b)}<span class="chip onp">${ic("walk")}${esc(near(b))}</span></div><div class="bd"><div class="xh"><b><span class="xcode">${spotCode(b)}</span>${esc(title)}</b>${hours ? `<small>${closing("places", b, "", `${ic("clock")}${hours}`)}</small>` : ""}</div>${title === bname(b) ? "" : `<p class="xs">${esc(bname(b))}</p>`}${outsideLine(b)}`;
   if (!c && S.mapk !== "mensa") top += holidayText(S.mapk, D.b[b].u, S.mapk === "study" ? viewDate() : D.days[S.day], places.length === 1 ? places[0].u : "");
   if (c && S.mapk !== "mensa") return `${top}<div class="xshut">${shutTag(c)}${places.length === 1 && places[0].s ? `<span>${tx("common.seats", { n: places[0].s })}</span>` : ""}${opensLine(c)}</div>${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
   if (S.mapk === "study") {
@@ -1629,7 +1634,7 @@ const li = (b) => {
 };
 const pinIn = (b) => {
   const [k, p, short, long] = state(b), F = S.mapk === "mensa" ? favAt(b) : [], f = F.find((d) => d.pic) || F[0];
-  return `${f ? `<span class="fd">${f.pic ? `<img src="${esc(f.pic)}" alt="">` : `<span>${ic("heart")}</span>`}<small>${esc(f.n.length > 22 ? f.n.slice(0, 21) + "…" : f.n)}</small></span>` : ""}<span class="b">${p == null ? "" : meter(p, S.mapk === "rooms").replace('class="meter g"', `class="meter ${k}"`)}<span>${esc(S.mapb === b ? spotName(b) : short)}</span><small>${esc(long)}</small></span>`;
+  return `${f ? `<span class="fd">${f.pic ? `<img src="${esc(f.pic)}" alt="">` : `<span>${ic("heart")}</span>`}<small>${esc(f.n.length > 22 ? f.n.slice(0, 21) + "…" : f.n)}</small></span>` : ""}<span class="b">${p == null ? "" : meter(p, S.mapk === "rooms").replace('class="meter g"', `class="meter ${k}"`)}<span>${S.mapb === b ? spotCode(b) : esc(short)}</span><small>${esc(long)}</small></span>`;
 };
 const pinClass = (b) => { const [k, , , , off] = state(b); return `pin ${k}${off ? " off" : ""}${S.mapb === b ? " on" : ""}`; };
 const MDOCK = { study: [tx("page.study"), "map.nPlaces"], rooms: [tx("page.rooms"), "pick.count"], mensa: [tx("page.mensa"), "map.nMensas"] };
@@ -1712,7 +1717,7 @@ const drawPins = () => {
   const el = $("#pins");
   if (!el) return;
   truckPins = S.mapk === "mensa" ? trucks.pinsHtml(S.mapc) : "";
-  el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotName(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + truckPins + (door3
+  el.innerHTML = spots().map((b) => `<button class="${pinClass(b)}" type="button" data-pin="${b}" aria-label="${esc(`${spotLong(b)}: ${state(b)[3]}`)}">${pinIn(b)}</button>`).join("") + truckPins + (door3
     ? `<div class="me">${FIG}<b></b></div><div class="rl" data-r="307"><span>${tx("way.walk5")}</span></div><div class="rl" data-r="615"><span>${tx("way.walk10")}</span></div>`
     : "") + (pals()?.pins(S.mapc) || "");
   $$(".meter", el).forEach((m) => m.classList.add("in"));
