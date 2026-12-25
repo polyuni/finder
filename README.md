@@ -486,11 +486,11 @@ What is left, on purpose or because it can't be helped without a captcha:
 **The sending service** is [Resend](https://resend.com), the entry `mail` in `SENDERS` in `sync/worker.js` (between the two lines with `====`), chosen with the Worker's variable `LOGIN_SENDER` = `mail`. The other entry, `test`, is only for the tests.
 
 - **What it needs:** the secret `MAIL_KEY` (its key) and the variable `MAIL_FROM` (`hello@polystudy.ch`). The domain polystudy.ch must be verified at Resend, by entries in its DNS.
-- **What it gets:** the address, the subject and the text of the mail, nothing else. Its request has a `User-Agent`, because Resend refuses requests without one and Workers don't send one by themselves.
+- **What it gets:** the address, the subject and the mail as HTML and as plain text, nothing else. Its request has a `User-Agent`, because Resend refuses requests without one and Workers don't send one by themselves.
 - **When it refuses** or takes longer than 8 seconds, people read that the email couldn't be sent. The reason is not logged: look it up in Resend's dashboard.
 - **Limit:** its free plan sends 100 mails a day (December 2026), so `DAY_MOST["login-code"]` is 90.
 - **Where the data is:** in the USA, with the texts of the mails, kept for 30 days (Resend's own pages, December 2026). The privacy page names it. Leave the tracking of opens and clicks off there.
-- **The mail** (`MAIL`, next to it) is in English, from PolyStudy, with the link to https://polystudy.ch/ in its last line. The login only has to work there.
+- **The mail** (`MAIL`, next to it) is in English, from PolyStudy, with a link to https://polystudy.ch/. It has an HTML version with a big code, light and dark as the mail app wants it, and a plain text version for mail apps without HTML. The HTML loads one picture, the icon, from polystudy.ch. The login only has to work there.
 
 Steps for the Worker: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LOGIN_SECRET` afterwards:** every account hangs on it.
 

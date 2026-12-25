@@ -258,8 +258,10 @@ async function resend() {
     const [{ url, method, headers, body, signal }] = asked, mail = JSON.parse(body);
     assert.deepEqual([url, method], ["https://api.resend.com/emails", "POST"]); assert.ok(signal instanceof AbortSignal, "it gives up after a while");
     assert.equal(headers.Authorization, "Bearer re_pretend"); assert.equal(headers["Content-Type"], "application/json"); assert.ok(headers["User-Agent"], "Resend refuses requests without one");
-    assert.deepEqual(Object.keys(mail).sort(), ["from", "subject", "text", "to"], "plain text only"); assert.deepEqual([mail.from, mail.to, mail.subject], ["hello@polystudy.ch", "kim@example.ch", "Your code for PolyStudy"]);
+    assert.deepEqual(Object.keys(mail).sort(), ["from", "html", "subject", "text", "to"], "nothing else"); assert.deepEqual([mail.from, mail.to, mail.subject], ["hello@polystudy.ch", "kim@example.ch", "Your code for PolyStudy"]);
     assert.match(mail.text, /\nPolyStudy is not affiliated with ETH Zurich or UZH\.\n\nhttps:\/\/polystudy\.ch\/\n$/);
+    assert.ok(mail.html.startsWith("<!doctype html>")); assert.ok(mail.html.includes(`>${codeIn(mail)}</span>`), "the same code in the HTML");
+    for (const part of [mail.text, mail.html]) assert.ok(!part.includes("{code}"), "the code is filled in");
     assert.equal((await check("kim@example.ch", codeIn(mail), r.json.ask)).status, 200, "the code in it works");
     for (const [i, bad] of [() => new Response('{"message":"kim@example.ch"}', { status: 403 }), () => new Response("", { status: 429 }), () => { throw new Error("no connection to kim@example.ch"); }].entries()) {
       answer = bad; const no = await start(`kim${i}@example.ch`); assert.deepEqual(says(no), [502, "send"]); assert.ok(!no.text.includes("kim"));

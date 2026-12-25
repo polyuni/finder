@@ -601,16 +601,16 @@ async function admin(req, env, url, json) {
    Whether an address has an account is only looked up once its code was right: nothing before that can give it away. */
 
 // ==== THE SENDING SERVICE: the only place that sends a mail. One entry here, and its name in the Worker's variable LOGIN_SENDER.
-// mail is { to, subject, text }. It must throw when the service doesn't take the mail, and never log or keep it. See README, "Email login" ====
+// mail is { to, subject, text, html }. It must throw when the service doesn't take the mail, and never log or keep it. See README, "Email login" ====
 const SENDERS = {
   // Only for the tests: the mail goes into a list that they give to the Worker. At Cloudflare there is no such list, so it can't be chosen
   test: async (env, mail) => { env.TEST_MAILS.push(mail); },
   // Resend. MAIL_KEY is its key, MAIL_FROM the sender's address. It refuses requests without a User-Agent, and Workers don't send one by themselves
-  mail: async (env, { to, subject, text }) => {
+  mail: async (env, { to, subject, text, html }) => {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${env.MAIL_KEY}`, "Content-Type": "application/json", "User-Agent": "login-mail/1.0" },
-      body: JSON.stringify({ from: env.MAIL_FROM, to, subject, text }),
+      body: JSON.stringify({ from: env.MAIL_FROM, to, subject, text, html }),
     });
     if (!res.ok) throw new Error("not sent"); // without the answer: the address can be in it
   },
@@ -624,8 +624,68 @@ const MAIL = {
   text: "Your code is {code}\n\nType it on the page where you asked for it. It works once, for 10 minutes. Never tell it to anybody.\n\n"
     + "You didn't ask for a code? Then somebody typed your address. You can ignore this mail: without the code nobody gets in.\n\n"
     + "PolyStudy is not affiliated with ETH Zurich or UZH.\n\nhttps://polystudy.ch/\n",
+  // The same with a design, light and dark. Mail apps without HTML show the text above
+  html: `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
+<title>Your code for PolyStudy</title>
+<style>
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+@media (prefers-color-scheme: dark) {
+  .bg { background-color: #0e1311 !important; }
+  .card { background-color: #161d1a !important; border-color: #2e3b35 !important; }
+  .codebox { background-color: #1b3a2a !important; border-color: #63b583 !important; }
+  .strong { color: #eef3f0 !important; }
+  .soft { color: #9fada6 !important; }
+  .green { color: #63b583 !important; }
+}
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background-color:#f3f6f4;">
+<div style="display:none;max-height:0;overflow:hidden;">Use it to log in on PolyStudy. It works once, for 10 minutes, on the page where you asked for it.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" bgcolor="#f3f6f4" style="background-color:#f3f6f4;font-family:Nunito,'Segoe UI',Helvetica,Arial,sans-serif;">
+<tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+
+<tr><td align="center" class="card" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #d5dfd9;border-radius:20px;padding:32px 20px 28px;">
+<div class="strong" style="font-size:22px;line-height:28px;font-weight:700;color:#14201a;">Your login code</div>
+<div class="soft" style="font-size:15px;line-height:22px;color:#596961;margin-top:6px;">Type or paste it into PolyStudy.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;">
+<tr><td align="center" class="codebox" bgcolor="#e6f3eb" style="background-color:#e6f3eb;border:2px solid #237a4b;border-radius:16px;padding:22px 8px;">
+<span class="strong" style="font-family:Menlo,Consolas,'Courier New',monospace;font-size:46px;line-height:52px;font-weight:700;letter-spacing:6px;margin-right:-6px;color:#14201a;white-space:nowrap;-webkit-user-select:all;user-select:all;">{code}</span>
+</td></tr></table>
+<div class="strong" style="font-size:15px;line-height:22px;font-weight:700;color:#14201a;margin-top:18px;">Works once, for 10 minutes</div>
+<div class="soft" style="font-size:13px;line-height:20px;color:#596961;margin-top:14px;">Never tell this code to anybody. You didn&rsquo;t ask for it? Then you can ignore this email: without the code nobody gets in.</div>
+</td></tr>
+
+<tr><td height="16" style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>
+
+<tr><td style="padding:4px 8px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>
+<td width="44" valign="top"><a href="https://polystudy.ch/" target="_blank"><img src="https://polystudy.ch/apple-touch-icon.png" width="44" height="44" alt="" style="display:block;border:0;border-radius:22px;"></a></td>
+<td valign="top" style="padding-left:14px;">
+<div class="strong" style="font-size:18px;line-height:22px;font-weight:700;color:#14201a;">Poly<span class="green" style="color:#237a4b;">Study</span></div>
+<div class="soft" style="font-size:13px;line-height:18px;color:#596961;">Study places, rooms and mensas in Zurich</div>
+<div style="font-size:13px;line-height:18px;margin-top:6px;"><a href="https://polystudy.ch/" target="_blank" class="green" style="color:#237a4b;font-weight:700;text-decoration:none;">polystudy.ch</a><span class="soft" style="color:#596961;">&nbsp; &middot; &nbsp;</span><a href="mailto:hello@polystudy.ch" class="green" style="color:#237a4b;font-weight:700;text-decoration:none;">hello@polystudy.ch</a></div>
+<div class="soft" style="font-size:11px;line-height:16px;color:#596961;margin-top:8px;">Independent student project. Not affiliated with ETH Zurich or UZH.</div>
+</td></tr></table>
+</td></tr>
+
+</table>
+</td></tr></table>
+</body>
+</html>
+`,
 };
-const sendCode = (env, email, code) => senderOf(env)(env, { to: email, subject: MAIL.subject, text: MAIL.text.replace("{code}", code) });
+const sendCode = (env, email, code) => {
+  const text = MAIL.text.replace("{code}", code), html = MAIL.html.replace("{code}", code);
+  return senderOf(env)(env, { to: email, subject: MAIL.subject, text, html });
+};
 // ==== end of the sending service ====
 
 const SECRET_LEAST = 32; // characters
