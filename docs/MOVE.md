@@ -140,7 +140,7 @@ Browsers keep what a site saved per address. On the new address everybody starts
     ```bash
     sed -n '/^```diff switch/,/^```$/p' docs/MOVE.md | sed '1d;$d' | git apply
     sed -i "s#finder\.example\.ch#$NEW#g" deploy/old-address/index.html
-    sed -i "s#https://polyuni\.github\.io/finder/#https://$NEW/#g" site/app.js site/index.html scripts/fetch_menus.py scripts/fetch_foodtrucks.py README.md docs/TESTING.md sync/worker.js scripts/test_dashboard.mjs
+    sed -i "s#https://polyuni\.github\.io/finder/#https://$NEW/#g" site/index.html scripts/fetch_menus.py scripts/fetch_foodtrucks.py README.md docs/TESTING.md sync/worker.js scripts/test_dashboard.mjs
     ```
     By hand: in `site/privacy.html` replace `HOSTER, COUNTRY`, and the date after "Last changed"; delete the line from step 11. **[owner]** says whether a postal or email address has to stand under "Contact" too ([NIGHT.md](NIGHT.md), "Before release"). Then `npm test`.
     Worked: `git grep -n "polyuni\.github\.io"` lists only `sync/worker.js` (`ORIGINS`), tests in `scripts/`, a comment in `site/privacy.js`, this file and the notes in `docs/NIGHT*.md`.

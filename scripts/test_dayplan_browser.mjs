@@ -41,7 +41,7 @@ async function way(width, height, theme) {
   check(other.startsWith(now) && !first.startsWith(now), `chosen "${other}", shown "${now}"`); has(await page.$eval(".dp-study .dpor", (e) => e.innerText), new RegExp(first.split(" | ")[0].slice(0, 6).replace(/\W/g, ".")), "the one from before is still there");
 
   // its popup shows that time, and afterwards the site is at now again
-  await page.locator(".dp-study h3 button").first().click(); await page.waitForSelector("#sheet[open]"); await v.wait(300); check(/#place-\d+$/.test(page.url()), `the popup is at ${page.url()}`); has(await v.text("#sheet h2"), new RegExp(now.slice(0, 5).replace(/\W/g, ".")), "the popup is of");
+  await page.locator(".dp-study h3 button").first().click(); await page.waitForSelector("#sheet[open]"); await v.wait(300); check(/#place=[a-z0-9-]+$/.test(page.url()), `the popup is at ${page.url()}`); has(await v.text("#sheet h2"), new RegExp(now.slice(0, 5).replace(/\W/g, ".")), "the popup is of");
   await v.press("#sheet [data-act=close]"); await v.wait(500); check(page.url().endsWith("#dayplan") && await page.evaluate(() => document.querySelector("#todayL").textContent) === "Today", `afterwards ${page.url()}, "${await page.evaluate(() => document.querySelector("#todayL").textContent)}"`);
 
   // short breaks; two campuses

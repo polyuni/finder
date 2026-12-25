@@ -3,12 +3,12 @@
 // The plan goes on through the holidays. What isn't true of it is marked in the file ("off", "unsure", see
 // scripts/truck_season.py); closures come on top here, as for everything else.
 // Hearts: "truck:<id>" in the saved places ("favs"), so they are synced with them.
-import { sentences, dateText, t as tx } from "./js/i18n.js";
+import { sentences, dateText, joined, t as tx } from "./js/i18n.js";
 import { esc, ic, iso } from "./logic.js";
 import { DIET, KIND, TAG_LABEL, hideWords, tri } from "./mensa.js";
 
 // What belongs to the page, from app.js: data, on, filters, date, moment, meal, today, closure, closedUni, closedTag, closing, holiday,
-// heart, isSaved, away, allergens, scrolling
+// heart, share, isSaved, away, allergens, scrolling
 let app = null;
 export const startTrucks = (page) => { app = page; };
 
@@ -280,7 +280,7 @@ export function popupHtml(id) {
   const ft = app.data(), t = ft?.trucks?.[id]; if (!t) return "";
   const v = visitOf(id), end = noon(app.today()); end.setDate(end.getDate() + 6);
   const week = ft.visits.filter((x) => x.t === id && x.date >= app.today() && x.date <= iso(end));
-  return `<div class="pd dd trk">${photosHtml(t, v)}
+  return `${app.share({ title: t.name, text: joined(t.name, tx("trucks.word"), t.what), link: `truck-${id}` })}<div class="pd dd trk">${photosHtml(t, v)}
     <div class="pdh"><h2 id="st" tabindex="-1">${esc(t.name)}</h2></div>
     ${v ? whenHtml(v) : `<div class="dmeta">${dietTag(t, "chip tag")}${app.allergens()}</div>`}
     <p class="ddesc"><b>${esc(t.what || tx("trucks.word"))}</b>${t.about ? `<br>${esc(t.about)}` : ""}</p>

@@ -807,7 +807,7 @@
     "seasonsText": "Blossom, autumn leaves and winter on the map",
     "dayplanText": "Study places, lunch and ways between your lessons",
     "shareText": "Share PolyUni Finder",
-    "qr": "QR code",
+    "qr": "Show QR code",
     "scan": "Scan with a phone camera",
     "tour": "Take the tour",
     "tourText": "A one-minute look around",
@@ -857,7 +857,22 @@
     "qrAlt": "QR code that opens PolyUni Finder",
     "copy": "Copy link",
     "failed": "The QR code couldn’t be made",
-    "copied": "Link copied"
+    "copied": "Link copied",
+    "name": "Share {name}",
+    "appText": "PolyUni Finder: free study places, empty classrooms and lunch at ETH and UZH",
+    "email": "Email",
+    "notCopied": "Couldn’t copy it",
+    "price": "CHF {price} for students",
+    "wasOn": "“{dish}” was on the menu on {day} ({mensa}). Here is what there is now.",
+    "notOn": "This dish isn’t on the menu of {day} any more ({mensa}). Here is what there is.",
+    "gone": {
+      "place": "This study place isn’t on the list any more. Here are the others.",
+      "room": "This classroom isn’t on the list any more. Here are the others.",
+      "bld": "This building isn’t on the list any more. Here are all classrooms.",
+      "mensa": "This mensa isn’t on the list any more. Here are the others.",
+      "dish": "This dish isn’t on the menu any more. Here is what there is now.",
+      "truck": "This food truck isn’t on the list any more. Here is what there is now."
+    }
   },
   "play": {
     "start": "Play the day",
