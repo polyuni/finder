@@ -6,7 +6,8 @@ import { esc, ic, iso, BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity,
 import { nowMs, nowDate, realMs, showMoment } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
-import { forcedSky, weatherNow, weatherTemp, weatherWord } from "./weather.js";
+import { forcedSky, weatherNow } from "./weather.js";
+import { drawWeather, sayWeather } from "./js/weather-box.js";
 import * as mensa from "./mensa.js";
 import * as trucks from "./trucks.js";
 import { ALLERGENS, TRACES, allergenNote, isAllergenKey, keyOf, leftOut, sayNames } from "./allergens.js";
@@ -1491,13 +1492,12 @@ const snowOn = () => {
   const w = mapWeather(); if (w?.forced) return w.sky === "snow";
   return S.snow ?? (w?.sky || w?.rain === 0 ? w.sky === "snow" : !!look3().snowfall && !lessMotion());
 };
-// The weather box on the map: a picture, how warm, what it's like and when that was measured
-const WXICON = { clear: ["sun", "or"], cloudy: ["cloud", ""], fog: ["cloud", ""], rain: ["rain", "bl"], heavy_rain: ["rain", "bl"], snow: ["flake", "bl"] };
+// The labels on the map are placed again: something they keep clear of has another size
+const replacePins = () => { force3 = 1; if (E3) E3.dirty = true; };
+// The weather next to the "Outside" button (js/weather-box.js)
 const wxBox = () => {
   const el = $("#wxbox"), w = measured(); if (!el) return;
-  el.hidden = !w; if (!w) return;
-  const [icon, tone] = WXICON[w.sky] || ["moon", "vi"], at = new Date(w.time), time = hm(minsOf(at)), temp = weatherTemp(w), word = weatherWord(w);
-  el.innerHTML = `<span class="sic ${tone}">${ic(icon)}</span><span class="st"><b>${temp || word}</b><small>${[temp && word, time].filter(Boolean).join(" · ")}</small></span>`;
+  if (drawWeather(el, w, w && hm(minsOf(new Date(w.time))))) replacePins();
 };
 const inB = (kind, b) => kind === "study"
   ? D.spaces.filter((s) => s.b === b && ofUni(s))
@@ -1659,7 +1659,7 @@ const LEG = {
   mensa: [["g", "Open"], ["n", tx("closed.word")]]
 };
 const FIG = `<svg viewBox="0 0 38 56" aria-hidden="true"><ellipse cx="19" cy="51" rx="13" ry="4" fill="rgba(16,19,27,.3)"/><path d="M19 22c-7 0-9 12-10 27 5 3 15 3 20 0-1-15-3-27-10-27z" fill="#12a066" class="fo" stroke-width="2.500"/><circle cx="19" cy="13" r="9.500" fill="#12a066" class="fo" stroke-width="2.500"/></svg>`;
-V.map = () => `<div class="mapv" id="mv"><h1 class="vh">${tx("map.title")}</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>${tx("map.building")}</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><div class="wxbox" id="wxbox" role="group" aria-label="${tx("map.weather")}" hidden></div>${outsideBtn()}
+V.map = () => `<div class="mapv" id="mv"><h1 class="vh">${tx("map.title")}</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>${tx("map.building")}</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><div class="wxout"><div class="wxbox" id="wxbox" role="group" aria-label="${tx("map.weather")}" hidden></div>${outsideBtn()}</div>
   <div class="mside"><button class="mhide" type="button" data-act="mhide" aria-label="${tx("map.hidePanel")}" aria-expanded="true">${ic("left")}<span class="mhl"><span class="t1">${ic("map")}${tx("map.full")}</span><span class="t2">${ic("list")}${tx("map.list")}</span></span></button><div class="msin"><div class="mtop"><div class="seg3" role="group" aria-label="${tx("map.showOn")}">${[["study", tx("page.study"), "book"], ["rooms", tx("page.rooms"), "board"], ["mensa", tx("page.mensa"), "fork"]].map(([v, t, i]) => `<button type="button" data-sub="mapk:${v}" data-k="mapk:${v}" aria-pressed="${S.mapk === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div><div class="camp" role="group" aria-label="${tx("map.campus")}">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${img(campPic(c), "", "", true, 400, 300)}<span>${c}</span></button>`).join("")}</div></div><div class="mlow"><div class="mnear${S.mapk === "mensa" ? " mm" : ""}">${S.mapk === "mensa" ? `<div class="seg2" role="group" aria-label="${tx("common.show")}">${[["dishes", tx("mensa.dishes"), "fork"], ["mensas", tx("mensa.mensas"), "house"]].map(([v, t, i]) => `<button type="button" data-act="mmv" data-v="${v}" aria-pressed="${S.mmv === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div>` : `<span class="sic gr">${ic("nav")}</span><div class="st"><b>${tx("map.nearest")}</b><small>${S.geo ? tx("map.live") : tx("map.home")}</small></div>`}<span class="sp2"></span><div class="spill"><button type="button" class="fh" data-act="mfav" aria-pressed="${!!S.mfav}" aria-label="${tx("sort.favFirst")}">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="map">${ic("nav")}${sortOf("map")[1]}${ic("down")}</button></div></div>${only()}<div class="mlist" id="mlist">${S.mapk === "mensa" && S.mmv === "dishes" ? mapDishes() : spots().map(li).join("") || `<p class="none-yet-s">${tx("map.nothing")}</p>`}</div></div></div>${mdock()}</div>
   <div class="mzoom"><button type="button" data-zoom="1.5" aria-label="${tx("map.zoomIn")}">${ic("plus")}</button><button type="button" data-zoom="0.667" aria-label="${tx("map.zoomOut")}">${ic("minus")}</button><button type="button" data-zoom="turn" aria-label="${tx("map.turn")}">${ic("turn")}</button><button type="button" data-zoom="me" aria-label="${tx("map.toMe")}">${ic("me")}</button></div></div>`;
 let E3 = null, cv3 = null, raf3 = 0, seq3 = 0; const smallMap = () => innerWidth <= 760, jsFile = {};
@@ -1756,10 +1756,8 @@ const placePins = () => {
   const pins = $$(".pin", el);
   wide3 ??= new Map(pins.map((p) => { p.classList.remove("mini"); return [p, $(".b", p).offsetWidth || 40]; }));
   const used = [];
-  const wx = $("#wxbox");
-  if (wx?.offsetWidth) used.push([wx.offsetLeft - 4, -99, wx.offsetLeft + wx.offsetWidth + 24, wx.offsetTop + wx.offsetHeight]); // labels keep clear of the weather box, and don't move up behind the header
-  const ob = $(".outbtn");
-  if (ob?.offsetWidth) used.push([ob.offsetLeft - 4, ob.offsetTop - 4, ob.offsetLeft + ob.offsetWidth + 24, ob.offsetTop + ob.offsetHeight + 4]);
+  const wx = $(".wxout");
+  if (wx?.offsetWidth) used.push([wx.offsetLeft - 4, -99, wx.offsetLeft + wx.offsetWidth + 24, wx.offsetTop + wx.offsetHeight + 4]); // labels keep clear of the weather and "Outside", and don't move up behind the header
   const mine = placeMe(el);
   if (mine) {
     const { me, x, y } = mine;
@@ -2979,7 +2977,8 @@ const ACT = {
   },
   truckphoto: trucks.turnPhoto,
   async outside(b) { const layer = await wantOutside(); if (layer && b.isConnected) sheetOpen(layer.switches(), "outsheet", b); else if (!layer) toast(tx("common.notNow")); },
-  outswitch(b) { outLayer.turn(b.dataset.v); $(".outbtn").outerHTML = outsideBtn(); },
+  outswitch(b) { outLayer.turn(b.dataset.v); $(".outbtn").outerHTML = outsideBtn(); replacePins(); },
+  wxsay() { sayWeather(); },
   showmap() { S.showOnly = smallMap(); if (sheet.open && !smallMap()) closeSheet(); },
   snow() {
     S.snow = !snowOn();
@@ -3490,7 +3489,7 @@ let outLayer = null, outsideWait = null;
 const outsideOn = () => store.get("outside", []) || [];
 const outsideBtn = () => {
   const n = outsideOn().length;
-  return `<button type="button" class="outbtn${n ? " set" : ""}" data-act="outside" data-for="map" data-k="outside" aria-haspopup="dialog"${n ? ` aria-label="${tx("outside.nOn", { n })}"` : ""}>${ic("leaf")}<span>${tx("outside.title")}</span>${n ? `<em>${n}</em>` : ""}</button>`;
+  return `<button type="button" class="outbtn${n ? " set" : ""}" data-act="outside" data-for="map" data-k="outside" aria-haspopup="dialog" aria-label="${n ? tx("outside.nOn", { n }) : tx("outside.title")}">${ic("leaf")}<span>${tx("outside.title")}</span>${n ? `<em>${n}</em>` : ""}</button>`;
 };
 const outsideLine = (b) => { const text = outLayer?.line(b) || ""; return `<p class="xs oline" data-oline="${b}"${text ? "" : " hidden"}>${text}</p>`; };
 const VIEW_ANGLE = 28 * Math.PI / 180; // of the camera in map3d.js

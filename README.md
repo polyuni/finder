@@ -91,7 +91,8 @@ site/                 index.html: the page with the header, the search, the icon
                       js/service.js: requests to the sync service, and which of its newer parts are on (features()); LOGIN, the switch of the login by email
                       clock.js: the one clock, every time read goes through it (realMs: for what is remembered, also right during the tour); seasons.js: the seasons and events,
                       the only place with their dates
-                      sun.js: where the sun stands; weather.js: the measured weather, for the 3D map
+                      sun.js: where the sun stands; weather.js: the measured weather, for the 3D map; js/weather-box.js: what the map says about it, next to
+                      the "Outside" button
                       addapp.js: "Add the app to your phone", when and what it shows
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
                       photos.js: the photos: smaller ones, what is in view first, at hand on the next page, loaded ahead
