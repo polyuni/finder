@@ -582,6 +582,18 @@
     "emptying": "Leert sich",
     "steady": "Stabil",
     "freeSeats": "Frei",
+    "allSeats": "Plätze",
+    "inTotal": "{n} total",
+    "seats": {
+      "nobody": "Hier zählt niemand, wie voll es ist. Das ist die Zahl aller Plätze.",
+      "libraryShut": "Die Bibliothek mit Live-Zählung ist geschlossen. Das ist die Zahl aller Plätze an den anderen Orten.",
+      "placeShut": {
+        "one": "Der Lernplatz mit Live-Zählung ist geschlossen. Das ist die Zahl aller Plätze an den anderen Orten.",
+        "other": "Die Lernplätze mit Live-Zählung sind geschlossen. Das ist die Zahl aller Plätze an den anderen Orten."
+      },
+      "notNow": "Gerade gibt es keine Live-Zählung. Das ist die Zahl aller Plätze.",
+      "notThen": "Wie voll es zu dieser Zeit ist, ist nicht bekannt. Das ist die Zahl aller Plätze."
+    },
     "nOf": "{n} / {of}",
     "busiest": "Spitze",
     "trend": "Verlauf",
@@ -609,6 +621,7 @@
     "model": "3D-Modell des Campus. Mit den Pfeiltasten verschiebst du es, Plus und Minus zoomen, Q und E drehen es.",
     "showPanel": "Leiste anzeigen",
     "youreAt": "Du bist da: {name}, {n} min",
+    "seatsInAll": "insgesamt {n} Plätze",
     "youreNear": "Du bist in der Nähe: {name}"
   },
   "band": {

@@ -498,6 +498,7 @@ python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
 node scripts/test_places.mjs             # place ratings and reports: the sync service with a pretend KV and D1, and the site's side of it
 node scripts/test_places_browser.mjs     # the same in the browser: every step on phones and desktop, midnight, offline (needs Playwright and data)
+node scripts/test_map_browser.mjs        # the labels on the map: the short name on the chosen one in every mode, and why a card shows all seats (needs Playwright and data)
 node scripts/test_feedback.mjs           # messages: the sync service with a pretend KV and D1, what is kept and for how long, and the site's side of it
 node scripts/test_feedback_browser.mjs   # the form in the browser: phones and desktop, keyboard, failures (needs Playwright and data)
 node scripts/test_dashboard.mjs          # counting visits, the check of the site, the owner's routes: what is kept, limits, the key

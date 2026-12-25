@@ -573,6 +573,18 @@
     "emptying": "Emptying",
     "steady": "Steady",
     "freeSeats": "Free seats",
+    "allSeats": "Seats",
+    "inTotal": "{n} total",
+    "seats": {
+      "nobody": "Nobody counts how full it is here. This is the total number of seats.",
+      "libraryShut": "The library with live counting is closed. This is the total number of seats in the other places.",
+      "placeShut": {
+        "one": "The place with live counting is closed. This is the total number of seats in the other places.",
+        "other": "The places with live counting are closed. This is the total number of seats in the other places."
+      },
+      "notNow": "There is no live count right now. This is the total number of seats.",
+      "notThen": "How full it is at this time isn’t known. This is the total number of seats."
+    },
     "nOf": "{n} of {of}",
     "busiest": "Busiest",
     "trend": "Trend",
@@ -600,6 +612,7 @@
     "model": "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.",
     "showPanel": "Show panel",
     "youreAt": "You’re at {name}: {n} min",
+    "seatsInAll": "{n} seats in total",
     "youreNear": "You’re near {name}"
   },
   "band": {

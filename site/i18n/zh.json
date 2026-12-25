@@ -528,6 +528,15 @@
     "emptying": "人渐少",
     "steady": "平稳",
     "freeSeats": "空位",
+    "allSeats": "座位",
+    "inTotal": "共 {n} 个",
+    "seats": {
+      "nobody": "这里不统计有多满。这是座位总数。",
+      "libraryShut": "有实时统计的图书馆已关闭。这是其他地点的座位总数。",
+      "placeShut": "有实时统计的地点已关闭。这是其他地点的座位总数。",
+      "notNow": "目前没有实时统计。这是座位总数。",
+      "notThen": "不清楚这个时间有多满。这是座位总数。"
+    },
     "nOf": "{n} / {of}",
     "busiest": "高峰",
     "trend": "走势",
@@ -552,6 +561,7 @@
     "model": "校园 3D 模型。方向键移动，加号和减号缩放，Q 和 E 旋转。",
     "showPanel": "展开面板",
     "youreAt": "你在 {name}：{n} 分钟",
+    "seatsInAll": "共 {n} 个座位",
     "youreNear": "你在 {name} 附近"
   },
   "band": {

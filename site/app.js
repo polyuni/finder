@@ -1599,6 +1599,15 @@ const openTxt = (L) => {
   return L.some((s) => s.n) ? tx("map.openAlways") : H.length ? tx("map.openFrom", { from: hm(Math.min(...H.map((h) => h[0]))), to: hm(Math.max(...H.map((h) => h[1]))) }) : "";
 };
 const tile = (i, k, v, x = "") => `<div class="tile"><small>${ic(i)}${k}</small><b>${v}</b>${x}</div>`;
+// A place with live counting, also while it is closed or no number comes in: then it has a forecast or numbers of today
+const isCounted = (s) => s.pct != null || !!s.fc || !!s.today;
+// "120 seats" are all seats, not the free ones: why there is no percentage, for the card. L: the places of a building, open: those open now
+const seatsWhy = (L, open) => {
+  const counted = L.filter(isCounted), shut = counted.filter((s) => !open.includes(s));
+  if (!counted.length && Object.keys(RAW.fc.spaces || {}).length) return tx("map.seats.nobody"); // without the forecast nothing says who counts
+  if (shut.length < counted.length) return isNow(S.t) ? tx("map.seats.notNow") : tx("map.seats.notThen");
+  return shut.length === 1 && /bibliothek|librar|info-zentrum/i.test(shut[0].name) ? tx("map.seats.libraryShut") : tx("map.seats.placeShut", { n: shut.length });
+};
 const spark = (L) => {
   const V = [];
   for (let t = Math.max(480, S.t - 120); t <= Math.min(1320, S.t + 180); t += 30) V.push(busyAt(L, t) ?? 0);
@@ -1615,12 +1624,13 @@ const xcard = (b) => {
   if (c && S.mapk !== "mensa") return `${top}<div class="xshut">${shutTag(c)}${places.length === 1 && places[0].s ? `<span>${tx("common.seats", { n: places[0].s })}</span>` : ""}${opensLine(c)}</div>${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
   if (S.mapk === "study") {
     const openPlaces = places.filter((s) => !closedAt(s)), p = busyAt(openPlaces, S.t),
-      seats = openPlaces.reduce((x, s) => x + (s.s || 0), 0), free = p == null || !seats ? null : Math.round(seats * (1 - p / 100));
+      sum = (L, of) => L.reduce((x, s) => x + of(s), 0), all = p == null ? sum(openPlaces, (s) => s.s) : 0, // free seats only where somebody counts
+      counted = openPlaces.filter((s) => pctAt(s) != null), seats = sum(counted, (s) => s.s), free = Math.round(sum(counted, (s) => s.s * (1 - pctAt(s) / 100)));
     let busiestAt = 0, busiest = -1;
     for (let t = 480; t <= 1260; t += 30) { const v = busyAt(openPlaces, t); if (v != null && v > busiest) { busiest = v; busiestAt = t; } }
     const later = busyAt(openPlaces, S.t + 60), trend = p == null || later == null ? tx("full.noCount") : later > p + 4 ? tx("full.filling") : later < p - 4 ? tx("map.emptying") : tx("map.steady");
     const tags = [...new Set(places.flatMap((s) => s.q || []))].filter((q) => FEAT[q]).slice(0, 4);
-    return `${top}${p == null ? "" : `<div class="xbar ${tone3(p)}">${meter(p)}<b>${Math.round(p)}%</b></div>`}<div class="tiles">${tile("group", tx("map.freeSeats"), free == null ? (seats ? tx("common.seats", { n: seats }) : "–") : tx("map.nOf", { n: free, of: seats }))}${tile("clock", tx("map.busiest"), busiest < 0 ? "–" : hm(busiestAt))}${tile("up", tx("map.trend"), trend, spark(openPlaces))}</div>${tags.length ? `<div class="feats">${tags.map((q) => `<span>${ic(FEAT[q][0])}${FEAT[q][1]}</span>`).join("")}</div>` : ""}${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
+    return `${top}${p == null ? "" : `<div class="xbar ${tone3(p)}">${meter(p)}<b>${Math.round(p)}%</b></div>`}<div class="tiles">${all ? tile("group", tx("map.allSeats"), tx("map.inTotal", { n: all })) : tile("group", tx("map.freeSeats"), seats ? tx("map.nOf", { n: free, of: seats }) : "–")}${tile("clock", tx("map.busiest"), busiest < 0 ? "–" : hm(busiestAt))}${tile("up", tx("map.trend"), trend, spark(openPlaces))}</div>${all ? `<p class="xs xwhy">${seatsWhy(places, openPlaces)}</p>` : ""}${tags.length ? `<div class="feats">${tags.map((q) => `<span>${ic(FEAT[q][0])}${FEAT[q][1]}</span>`).join("")}</div>` : ""}${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
   }
   if (S.mapk === "rooms") {
     const t = S.from, rooms = inB("rooms", b).map((r) => [r, freeTo(r, t, S.day)]).sort((x, y) => y[1] - x[1]), n = rooms.filter(([, e]) => e - t >= 30).length;
@@ -2065,8 +2075,8 @@ const stroll = () => {
     const s = E3.q.M.spots[b];
     E3.hop(b);
     E3.fly({ x: s[0], y: s[1], d: 620, tilt: 40 });
-    const L = inB("study", b);
-    toast([tx("map.youreAt", { name: spotName(b), n: walk(S.at, b) }), ...(S.mapk === "study" && L.some((x) => x.s) ? L.map((x) => tx("common.seats", { n: x.s })) : [])].join(", "));
+    const seats = S.mapk === "study" ? inB("study", b).filter((x) => !closedAt(x)).reduce((n, x) => n + x.s, 0) : 0;
+    toast([tx("map.youreAt", { name: spotName(b), n: walk(S.at, b) }), ...(seats ? [tx("map.seatsInAll", { n: seats })] : [])].join(", "));
   });
   $("#mlist")?.blur();
 };
