@@ -89,7 +89,7 @@
  "Until the end of the day. Then it isn’t shown any more, and the next visit of anybody deletes it.": "到当天结束为止。之后不再显示，并会在任何人下次访问时删除。",
  "Open the place on the same device and day, then “Take it back”.": "在同一天、同一台设备上打开这个地点，然后点“撤回”。",
  "Messages": "留言",
- "What you type in the form in Settings, under Feedback: the kind (feedback, request or problem) and your text, with the day. Only if you give them: your email address, and the page you were on with “phone” or “computer”. Also how many messages came in per day.": "你在设置的“反馈”表单里填写的内容：类型（反馈、建议或问题）和你的文字，以及日期。只有你提供时才有：你的邮箱地址，以及你当时所在的页面和“手机”或“电脑”。还有每天收到多少条留言。",
+ "What you type in the form in Settings, under Feedback: the kind (feedback, request or problem) and your text, with the day, and a mark if it could be spam. Only if you give it: your email address. Also how many messages came in per day.": "你在设置的“反馈”表单里填写的内容：类型（反馈、建议或问题）和你的文字，以及日期，可能是垃圾信息时还有一个标记。只有你提供时才有：你的邮箱地址。还有每天收到多少条留言。",
  "Only the person who runs this site. Your email address is used for the answer and nothing else.": "只有运营本站的人。你的邮箱地址只用于回复。",
  "The message at most 12 months, the email address at most 6 months. What is older is deleted by the next visit of anybody.": "留言最多 12 个月，邮箱地址最多 6 个月。更旧的内容会在任何人下次访问时删除。",
  "<a href=\"./#feedback\">Write another message</a>: the day of the first one and a few words of it are enough. If you gave an email address, give it again.": "<a href=\"./#feedback\">再写一条留言</a>：写上第一条的日期和其中几个词就够了。如果你当时留了邮箱地址，请再写一次。",

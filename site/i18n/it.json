@@ -112,7 +112,6 @@
     "timetable": "Orario",
     "dayplan": "Piano del giorno",
     "bothShown": "Si vedono entrambe le università",
-    "home": "Inizio",
     "title": "PolyUni Room Finder · posti studio, aule libere, mensa",
     "brand": "Room Finder, pagina iniziale",
     "mainNav": "Menu principale"
@@ -597,6 +596,18 @@
     "emptying": "Si svuota",
     "steady": "Stabile",
     "freeSeats": "Liberi",
+    "allSeats": "Posti",
+    "inTotal": "{n} in tutto",
+    "seats": {
+      "nobody": "Qui nessuno conta quanto è pieno. Questo è il numero totale di posti.",
+      "libraryShut": "La biblioteca con il conteggio in tempo reale è chiusa. Questo è il numero totale di posti negli altri luoghi.",
+      "placeShut": {
+        "one": "Il luogo con il conteggio in tempo reale è chiuso. Questo è il numero totale di posti negli altri luoghi.",
+        "other": "I luoghi con il conteggio in tempo reale sono chiusi. Questo è il numero totale di posti negli altri luoghi."
+      },
+      "notNow": "Al momento non c’è un conteggio in tempo reale. Questo è il numero totale di posti.",
+      "notThen": "Non si sa quanto è pieno a quest’ora. Questo è il numero totale di posti."
+    },
     "nOf": "{n} / {of}",
     "busiest": "Punta",
     "trend": "Trend",
@@ -624,6 +635,7 @@
     "model": "Modello 3D del campus. Le frecce lo spostano, più e meno fanno lo zoom, Q ed E lo ruotano.",
     "showPanel": "Mostra il pannello",
     "youreAt": "Sei qui: {name}, {n} min",
+    "seatsInAll": "{n} posti in tutto",
     "youreNear": "Vicino a te: {name}"
   },
   "band": {
@@ -921,6 +933,7 @@
     "paid": "A pagamento",
     "freeOfCharge": "Gratis",
     "drinkUnknown": "Non si sa se l’acqua è potabile",
+    "notDrinking": "Acqua non potabile",
     "gone": "Non c’è nei dati più recenti",
     "goneText": "Forse qualcuno l’ha preso",
     "lastData": "Ultimi dati {ago}, quindi nessun numero",
@@ -1347,6 +1360,7 @@
     "who": "Può leggerlo solo la persona che gestisce questo sito.",
     "what": "Di che cosa si tratta?",
     "text": "Il tuo messaggio",
+    "personal": "Per favore non scrivere dati personali, come nomi, numeri di telefono o numeri di matricola.",
     "count": "{n} su 2000",
     "left": {
       "one": "ancora {n} carattere",
@@ -1359,9 +1373,6 @@
     "email": "La tua e-mail",
     "optional": "Solo se vuoi una risposta",
     "emailWhy": "Serve solo per la risposta e viene eliminata al più tardi dopo 6 mesi.",
-    "wherePhone": "Invia anche: «{page}», su un telefono",
-    "whereDesktop": "Invia anche: «{page}», su un computer",
-    "whereWhy": "La pagina in cui ti trovi. Aiuta a trovare un problema.",
     "sent": "Viene conservato solo ciò che vedi qui. Non devi dire chi sei.",
     "privacy": "Protezione dei dati",
     "trap": "Lascia vuoto questo campo",
@@ -1370,6 +1381,7 @@
     "close": "Chiudi",
     "thanks": "Grazie!",
     "arrived": "Il tuo messaggio è arrivato.",
+    "testMode": "Modalità test: non inviato",
     "answer": "Se serve una risposta, arriverà a {email}.",
     "again": "Scrivine un altro",
     "done": "Fatto",

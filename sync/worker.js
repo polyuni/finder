@@ -25,7 +25,7 @@
 //
 // The form under Settings (needs the database). There is no route that reads the messages:
 //   POST /feedback  ← {"kind": "feedback" | "request" | "problem", "text": 10 to 2000 characters, "open": <ms the form was open>,
-//                      "email"?, "page"?: "study", "device"?: "phone" | "desktop"}  → {"sent": true}
+//                      "email"?, "trap"?: true (something was in the field that people don't see)}  → {"sent": true}
 //   What is wrong with a message is in "why": "text" (too short or long), "links", "email" or "fast", or with 429 "often" or "today".
 //
 // Counting visits (needs the database), one small bundle when somebody leaves the site:
@@ -37,7 +37,7 @@
 // The owner's page (site/admin/dashboard.html). It needs the secret ADMIN_KEY and the header "Authorization: Bearer <key>"; without the
 // secret these don't exist:
 //   GET  /admin/summary?days=30                     → everything the page shows but the messages
-//   GET  /admin/feedback?state=new&kind=&before=12  → {"messages": [...], "more": false}   (the newest first, 50 at once)
+//   GET  /admin/feedback?state=new&kind=&before=12  → {"messages": [...], "more": false}   (the newest first, 50 at once; "spam": true for possible spam)
 //   POST /admin/feedback  ← {"do": "done" | "new" | "delete", "id": 12} or {"do": "deleteFrom", "email": "…"}  → {"changed": 1}
 //
 // Login by email (switched off: it needs the secret LOGIN_SECRET and a sending service). It leads a device to the sync code of its account:
@@ -234,7 +234,7 @@ function tooOften(who, most) {
 const address = (req) => req.headers.get("CF-Connecting-IP") || "";
 
 // For everybody together per day, so that the free limits of D1 (100,000 rows written a day) hold
-const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200, hits: 60_000, "login-code": 90 }; // login-code: mails sent, set it below the free limit of the sending service
+const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200, "feedback-spam": 50, hits: 60_000, "login-code": 90 }; // login-code: mails sent, set it below the free limit of the sending service
 const dayIsFull = async (db, what) => ((await db.prepare("SELECT n FROM day_counts WHERE day = ? AND what = ?").bind(zurichDay(), what).first("n")) ?? 0) >= DAY_MOST[what];
 const countOne = (db, what, n = 1) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?, ?, ?) ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n").bind(zurichDay(), what, n);
 
@@ -338,13 +338,14 @@ async function places(req, env, path, json) {
 }
 
 /* ---- Feedback: the messages from the form under Settings ----
-   Kept are the day, the kind and the text, the email address if somebody gave one, and the page and "phone" or "desktop" if they ticked
-   that. No IP address, no browser and no number of the device. A message is deleted after 12 months, an email address after 180 days: by the
-   first visit after that.
-   Against spam, without a captcha: a field that people don't see (whoever fills it in is told that all went well, and nothing is kept),
-   a shortest time to write, few links, few messages from one address in 10 minutes and from everybody in a day. The same text twice on a
-   day is kept once. */
-const MESSAGE_KINDS = ["feedback", "request", "problem"], DEVICES = ["phone", "desktop"];
+   Kept are the day, the kind and the text, and the email address if somebody gave one. No IP address, no browser and no number of the device.
+   Messages from before 2027 can have a page and a device too. A message is deleted after 12 months, an email address after 180 days: by
+   the first visit after that.
+   Against spam, without a captcha: a field that people don't see, a shortest time to write, few links, few messages from one address in 10
+   minutes and from everybody in a day. The same text twice on a day is kept once. A password manager can fill in the hidden field too, so
+   such a message is kept, marked as possible spam (SPAM), but what was in the field isn't. These have a limit per day of their own. */
+const MESSAGE_KINDS = ["feedback", "request", "problem"];
+const SPAM = { new: "spam", done: "spam done" }; // what "state" is for possible spam, in the place of "new" and "done"
 const TEXT_LEAST = 10, TEXT_MOST = 2000, EMAIL_MOST = 254, LINKS_MOST = 3; // characters, characters, characters, links
 const OPEN_LEAST = 3000; // ms between opening the form and sending it
 const MESSAGE_BODY = 12_000; // of a whole request: an emoji takes up to 4 bytes
@@ -359,15 +360,14 @@ const cleanText = (text) => text.replace(/\r\n?|[\v\f\u2028\u2029]/g, "\n").repl
   .replace(/\n(?: *\n){2,}/g, "\n\n").trim();
 
 // The message as it is kept, or { why } it can't be. null: not even the form of one
-function readMessage({ kind, text, email, page, device, open }) {
+function readMessage({ kind, text, email, open, trap, subject }) {
   if (!MESSAGE_KINDS.includes(kind) || typeof text !== "string" || (email != null && typeof email !== "string")) return null;
   const clean = cleanText(text), length = [...clean].length, mail = cleanText(email ?? "");
   if (length < TEXT_LEAST || length > TEXT_MOST) return { why: "text" };
   if ((clean.match(LINK) || []).length > LINKS_MOST) return { why: "links" };
   if (mail && (mail.length > EMAIL_MOST || !EMAIL.test(mail))) return { why: "email" };
   if (!(Number.isFinite(open) && open >= OPEN_LEAST)) return { why: "fast" };
-  const known = typeof page === "string" && /^[a-z]{2,20}$/.test(page);
-  return { kind, text: clean, email: mail || null, page: known ? page : null, device: DEVICES.includes(device) ? device : null };
+  return { kind, text: clean, email: mail || null, spam: !!(trap || subject) }; // subject: the hidden field of the site until December 2026
 }
 
 const dropOldMessages = (db) => cleanDaily("feedback", () => db.batch([
@@ -377,14 +377,14 @@ const dropOldMessages = (db) => cleanDaily("feedback", () => db.batch([
 const takesMessages = (db) => dropOldMessages(db).then(() => true, () => false); // no table, or a limit of D1: the form is off
 
 // false: enough for today. The same text again on the same day is no new message, but an email address that was missing is added
-async function keepMessage(db, { kind, text, email, page, device }) {
-  if (await dayIsFull(db, "feedback")) return false;
+async function keepMessage(db, { kind, text, email, spam }) {
+  const what = spam ? "feedback-spam" : "feedback"; if (await dayIsFull(db, what)) return false;
   const day = zurichDay(), [, kept] = await db.batch([
     db.prepare("UPDATE feedback SET email = ?1 WHERE day = ?2 AND text = ?3 AND email IS NULL AND ?1 IS NOT NULL").bind(email, day, text),
-    db.prepare(`INSERT INTO feedback (day, kind, text, email, page, device, state) SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'new'
-      WHERE NOT EXISTS (SELECT 1 FROM feedback WHERE day = ?1 AND text = ?3 AND (?4 IS NULL OR email = ?4)) RETURNING id`).bind(day, kind, text, email, page, device),
+    db.prepare(`INSERT INTO feedback (day, kind, text, email, state) SELECT ?1, ?2, ?3, ?4, ?5
+      WHERE NOT EXISTS (SELECT 1 FROM feedback WHERE day = ?1 AND text = ?3 AND (?4 IS NULL OR email = ?4)) RETURNING id`).bind(day, kind, text, email, spam ? SPAM.new : "new"),
   ]);
-  if (kept.results.length) await countOne(db, "feedback").run();
+  if (kept.results.length) await countOne(db, what).run();
   return true;
 }
 
@@ -393,9 +393,8 @@ async function feedback(req, env, json) {
   const from = address(req), many = (why) => json(429, { error: "too many for now", why });
   if (from && tooOften(`feedback from ${from}`, MESSAGES_FROM_ADDRESS)) return many("often");
   const body = await smallBody(req, MESSAGE_BODY);
-  if (body?.subject) return json(200, { sent: true }); // the field that people don't see
   const message = body && readMessage(body);
-  if (!message || message.why) return json(400, { error: "expected {kind, text: 10 to 2000 characters, open: ms, email?, page?, device?}", ...message });
+  if (!message || message.why) return json(400, { error: "expected {kind, text: 10 to 2000 characters, open: ms, email?}", ...message });
   try {
     if (env.DB) return await keepMessage(env.DB, message) ? json(200, { sent: true }) : many("today");
   } catch { /* no table, or a limit of D1 */ }
@@ -409,11 +408,11 @@ const inbox = {
   async list(db, { state = null, kind = null, before = null, most = 50 } = {}) {
     await dropOldMessages(db);
     const found = await db.prepare(`SELECT id, day, kind, text, email, page, device, state FROM feedback
-      WHERE (?1 IS NULL OR state = ?1) AND (?2 IS NULL OR kind = ?2) AND (?3 IS NULL OR id < ?3) ORDER BY id DESC LIMIT ?4`).bind(state, kind, before, most).all();
-    return found.results;
+      WHERE (?1 IS NULL OR state IN (?1, ?5)) AND (?2 IS NULL OR kind = ?2) AND (?3 IS NULL OR id < ?3) ORDER BY id DESC LIMIT ?4`).bind(state, kind, before, most, SPAM[state] ?? null).all();
+    return found.results.map(({ state: kept, ...m }) => { const at = Object.values(SPAM).indexOf(kept); return at < 0 ? { ...m, state: kept } : { ...m, state: Object.keys(SPAM)[at], spam: true }; });
   },
-  // These say how many messages it was. state: "new" or "done"; an email address is found in capitals or not
-  mark: (db, id, state) => (["new", "done"].includes(state) ? changed(db.prepare("UPDATE feedback SET state = ? WHERE id = ? RETURNING id").bind(state, id)) : Promise.resolve(0)),
+  // These say how many messages it was. state: "new" or "done", possible spam stays marked; an email address is found in capitals or not
+  mark: (db, id, state) => (Object.hasOwn(SPAM, state) ? changed(db.prepare("UPDATE feedback SET state = CASE WHEN state IN (?3, ?4) THEN ?5 ELSE ?1 END WHERE id = ?2 RETURNING id").bind(state, id, SPAM.new, SPAM.done, SPAM[state])) : Promise.resolve(0)),
   remove: (db, id) => changed(db.prepare("DELETE FROM feedback WHERE id = ? RETURNING id").bind(id)),
   removeFrom: (db, email) => changed(db.prepare("DELETE FROM feedback WHERE email = ? RETURNING id").bind(email)),
 };
@@ -551,7 +550,7 @@ async function summary({ env, url }) {
     ask("SELECT COUNT(*) AS places, SUM(stars) AS stars, SUM(votes) AS votes FROM place_totals"),
     ask("SELECT place, stars, votes FROM place_totals ORDER BY votes DESC LIMIT 5"),
     ask("SELECT place, kind, people FROM place_report_totals WHERE day = ? ORDER BY people DESC, place LIMIT 20", today),
-    ask("SELECT state, COUNT(*) AS n FROM feedback GROUP BY state"),
+    ask("SELECT CASE state WHEN ? THEN 'new' WHEN ? THEN 'done' ELSE state END AS state, COUNT(*) AS n FROM feedback GROUP BY 1", SPAM.new, SPAM.done),
     ask("SELECT (SELECT MIN(day) FROM hits) AS hits, (SELECT MIN(day) FROM day_counts) AS counts, (SELECT MIN(day) FROM checks) AS checks"),
     dishTotals(env.FAVS).catch(() => null),
   ]);

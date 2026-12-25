@@ -99,7 +99,7 @@ const filled = async () => {
   await service.fresh(); service.env.ADMIN_KEY = KEY;
   await send("/hits", { hits: [{ t: "first", device: "phone", app: true }, { t: "view", page: "study", n: 3 }, { t: "view", page: "home" }, { t: "error", at: "app.js:7", what: "TypeError: x is <not> a function" }, { t: "failed", file: "menus.json" }] });
   for (const [i, stars] of [5, 2].entries()) { await send("/places/rate", { device: `device0000000000000${i}`, place: "space:HG E 30.7", stars }); await send("/places/report", { device: `device0000000000000${i}`, place: "room:HG E 5", kind: "locked" }); }
-  await message(HOSTILE, { kind: "problem", email: "kim+a&b=c?d%e@example.ch" }); await message("The second message\nwith two lines", { page: "map", device: "phone" }); await message("The third message", { kind: "request", email: "KIM+A&b=c?d%e@example.ch" });
+  await message(HOSTILE, { kind: "problem", email: "kim+a&b=c?d%e@example.ch" }); await message("The second message\nwith two lines"); service.env.DB.exec("UPDATE feedback SET page = 'map', device = 'phone' WHERE id = 2"); /* as from before 2027 */ await message("The third message", { kind: "request", email: "KIM+A&b=c?d%e@example.ch" });
   const real = globalThis.fetch; globalThis.fetch = async (url) => new Response(JSON.stringify({ at: new Date(Date.now() - 8 * 60e3).toISOString() }), { status: url.includes("status") ? 200 : 200 }); await service.worker.scheduled({}, service.env, {}); globalThis.fetch = real;
 };
 const messages = () => service.env.DB.rows("feedback").map((m) => `${m.id} ${m.state}`).join();
@@ -118,6 +118,13 @@ const messages = () => service.env.DB.rows("feedback").map((m) => `${m.id} ${m.s
   // another key was set in the Worker meanwhile
   service.env.ADMIN_KEY = "another key made up for the tests"; await v.press("#again"); check(await v.there("#signin") && /key is wrong/.test(await v.text(BAD)) && !await v.there("#board"), "a key that isn't right any more"); same(await kept(v), [null, null], "the old key is kept");
   await v.ctx.close();
+}
+
+/* ---- Possible spam: among the new messages, with a mark that stays when it is done ---- */
+{
+  test.where = "possible spam"; await filled(); await message("Something was in the hidden field", { trap: true }); const v = await owner({ width: 390, height: 844, theme: "light" }), marked = () => v.page.evaluate(() => [...document.querySelectorAll("#inbox [data-row]")].filter((r) => r.querySelector(".k-spam")).map((r) => r.dataset.row).join()); await signIn(v);
+  check(await marked() === "4", `marked as possible spam: ${await marked()}`); check(/4 new/i.test(await v.text("#inboxnew")), `the count says ${await v.text("#inboxnew")}`); same(await tooWide(v.page, "#inbox :is(td, .k-spam, .dbhint)"), [], "too wide"); same(await lowContrast(v.page, "#inbox .k-spam"), [], "contrast"); await v.page.locator("[data-row='4']").scrollIntoViewIfNeeded(); await v.shot("spam");
+  await v.press("[data-row='4'] [data-do=done]"); check(!await marked(), "it is still new"); await v.press("#inbox [data-state=done]"); check(await marked() === "4", "the mark is lost when it is done"); await v.ctx.close();
 }
 
 /* ---- What is wrong, in words ---- */
@@ -182,7 +189,7 @@ for (const [width, theme] of [[1440, "dark"], [1440, "light"], [390, "dark"], [3
   test.where = `demo ${width} ${theme}`; await service.fresh(); const v = await owner({ width, height: 844, theme }, `${PAGE}?demo=1`);
   check(/is invented/.test(await v.text("#demo")) && /Invented numbers/.test(await v.text("#when")), "doesn't say that it is invented"); check(await v.there("#board") && !await v.there("#leave") && !await v.there("#signin"), "no board"); check(!v.asked.length, `asked: ${v.asked}`); same(await kept(v), [null, null], "kept");
   for (const days of [7, 90]) { await v.press(`[data-days="${days}"]`); const text = (await v.text("#board")).replace(/properties of null|undefined is not/g, ""); check(!/NaN|undefined|null|Infinity|No comparison/.test(text), text.match(/.{0,40}(NaN|undefined|null|Infinity|No comparison).{0,40}/)?.[0]); same(await lowContrast(v.page, ".db *:not(svg)"), [], `contrast, ${days} days`); same(await tooWide(v.page, ".db *:not(.vh, svg *, thead, thead *)"), [], `too wide, ${days} days`); }
-  await v.press("[data-do=ask]"); await v.press("[data-do=delete]"); check(await v.page.evaluate(() => document.querySelectorAll("[data-row]").length) === 3 && !v.asked.length, "deleting in the demo"); await v.ctx.close();
+  await v.press("[data-do=ask]"); await v.press("[data-do=delete]"); check(await v.page.evaluate(() => document.querySelectorAll("[data-row]").length) === 4 && !v.asked.length, "deleting in the demo"); await v.ctx.close();
 }
 
 /* ---- The page itself: not for search engines, no link to it, and its security policy holds ---- */

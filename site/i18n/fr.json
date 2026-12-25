@@ -112,7 +112,6 @@
     "timetable": "Horaire",
     "dayplan": "Plan du jour",
     "bothShown": "Les deux hautes écoles sont affichées",
-    "home": "Accueil",
     "title": "PolyUni Room Finder · places de travail, salles libres, mensa",
     "brand": "Room Finder, page d’accueil",
     "mainNav": "Menu principal"
@@ -597,6 +596,18 @@
     "emptying": "Se vide",
     "steady": "Stable",
     "freeSeats": "Libres",
+    "allSeats": "Places",
+    "inTotal": "{n} en tout",
+    "seats": {
+      "nobody": "Personne ne compte l’occupation ici. C’est le nombre total de places.",
+      "libraryShut": "La bibliothèque avec comptage en direct est fermée. C’est le nombre total de places des autres lieux.",
+      "placeShut": {
+        "one": "Le lieu avec comptage en direct est fermé. C’est le nombre total de places des autres lieux.",
+        "other": "Les lieux avec comptage en direct sont fermés. C’est le nombre total de places des autres lieux."
+      },
+      "notNow": "Pas de comptage en direct pour le moment. C’est le nombre total de places.",
+      "notThen": "On ne connaît pas l’occupation à cette heure. C’est le nombre total de places."
+    },
     "nOf": "{n} / {of}",
     "busiest": "Pointe",
     "trend": "Évolution",
@@ -624,6 +635,7 @@
     "model": "Modèle 3D du campus. Les flèches le déplacent, plus et moins zooment, Q et E le tournent.",
     "showPanel": "Afficher le panneau",
     "youreAt": "Tu y es : {name}, {n} min",
+    "seatsInAll": "{n} places en tout",
     "youreNear": "Tu es tout près : {name}"
   },
   "band": {
@@ -921,6 +933,7 @@
     "paid": "Payant",
     "freeOfCharge": "Gratuit",
     "drinkUnknown": "On ne sait pas si l’eau est potable",
+    "notDrinking": "Eau non potable",
     "gone": "Absent des dernières données",
     "goneText": "Quelqu’un l’a peut-être pris",
     "lastData": "Dernières données {ago}, donc pas de chiffres",
@@ -1347,6 +1360,7 @@
     "who": "Seule la personne qui gère ce site peut le lire.",
     "what": "De quoi s’agit-il ?",
     "text": "Ton message",
+    "personal": "S’il te plaît, n’indique pas d’informations personnelles, comme des noms, des numéros de téléphone ou des numéros d’étudiant.",
     "count": "{n} sur 2000",
     "left": {
       "one": "encore {n} caractère",
@@ -1359,9 +1373,6 @@
     "email": "Ton e-mail",
     "optional": "Seulement si tu veux une réponse",
     "emailWhy": "Il sert uniquement à la réponse et est supprimé au plus tard après 6 mois.",
-    "wherePhone": "Envoyer aussi : « {page} », sur un téléphone",
-    "whereDesktop": "Envoyer aussi : « {page} », sur un ordinateur",
-    "whereWhy": "La page où tu es. Cela aide à trouver un problème.",
     "sent": "Seul ce que tu vois ici est conservé. Tu n’as pas à dire qui tu es.",
     "privacy": "Protection des données",
     "trap": "Laisse ce champ vide",
@@ -1370,6 +1381,7 @@
     "close": "Fermer",
     "thanks": "Merci !",
     "arrived": "Ton message est arrivé.",
+    "testMode": "Mode test : non envoyé",
     "answer": "S’il faut une réponse, elle arrivera à {email}.",
     "again": "En écrire un autre",
     "done": "Terminé",

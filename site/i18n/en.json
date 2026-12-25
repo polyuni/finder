@@ -109,7 +109,6 @@
     "timetable": "Timetable",
     "dayplan": "Day plan",
     "bothShown": "Both universities are shown",
-    "home": "Home",
     "title": "PolyUni Room Finder · study places, free rooms, mensa",
     "brand": "Room Finder, start page",
     "mainNav": "Main"
@@ -573,6 +572,18 @@
     "emptying": "Emptying",
     "steady": "Steady",
     "freeSeats": "Free seats",
+    "allSeats": "Seats",
+    "inTotal": "{n} total",
+    "seats": {
+      "nobody": "Nobody counts how full it is here. This is the total number of seats.",
+      "libraryShut": "The library with live counting is closed. This is the total number of seats in the other places.",
+      "placeShut": {
+        "one": "The place with live counting is closed. This is the total number of seats in the other places.",
+        "other": "The places with live counting are closed. This is the total number of seats in the other places."
+      },
+      "notNow": "There is no live count right now. This is the total number of seats.",
+      "notThen": "How full it is at this time isn’t known. This is the total number of seats."
+    },
     "nOf": "{n} of {of}",
     "busiest": "Busiest",
     "trend": "Trend",
@@ -600,6 +611,7 @@
     "model": "3D model of the campus. Arrow keys move it, plus and minus zoom, Q and E turn it.",
     "showPanel": "Show panel",
     "youreAt": "You’re at {name}: {n} min",
+    "seatsInAll": "{n} seats in total",
     "youreNear": "You’re near {name}"
   },
   "band": {
@@ -891,6 +903,7 @@
     "paid": "Paid",
     "freeOfCharge": "Free of charge",
     "drinkUnknown": "Not known whether you can drink it",
+    "notDrinking": "Not drinking water",
     "gone": "Not in the newest data",
     "goneText": "Somebody may have taken it",
     "lastData": "Last data {ago}, so no numbers",
@@ -1314,15 +1327,13 @@
     "who": "Only the person who runs this site can read it.",
     "what": "What is it?",
     "text": "Your message",
+    "personal": "Please don’t include personal information, such as names, phone numbers or student numbers.",
     "count": "{n} of 2,000",
     "left": "{n} characters left",
     "over": "{n} characters too many",
     "email": "Your email",
     "optional": "Only if you want an answer",
     "emailWhy": "It is used for the answer and nothing else, and deleted after 6 months at the latest.",
-    "wherePhone": "Also send: “{page}”, on a phone",
-    "whereDesktop": "Also send: “{page}”, on a computer",
-    "whereWhy": "The page you are on. It helps to find a problem.",
     "sent": "Only what you see here is kept. You don’t have to say who you are.",
     "privacy": "Privacy",
     "trap": "Leave this empty",
@@ -1331,6 +1342,7 @@
     "close": "Close",
     "thanks": "Thank you!",
     "arrived": "Your message has arrived.",
+    "testMode": "Test mode: not sent",
     "answer": "If it needs an answer, that comes to {email}.",
     "again": "Write another",
     "done": "Done",

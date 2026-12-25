@@ -5,39 +5,42 @@ import { number, t, texts } from "../i18n.js";
 import { keepAbove } from "../../focus.js";
 import { cleanText, draft, dropDraft, keepDraft, KINDS, lengthOf, mistakes, MOST, sendMessage } from "./data.js";
 
-/* ---- Every text is in site/i18n/, section "message". {n}: a number, {page}: a page of the site, {email}: the address somebody typed ---- */
+/* ---- Every text is in site/i18n/, section "message". {n}: a number, {email}: the address somebody typed ---- */
 const TEXT = texts("message");
 const KIND = Object.fromEntries(Object.entries({ feedback: "msg", request: "spark", problem: "alert" }).map(([kind, icon]) => [kind, { icon, ...texts(`message.${kind}`) }]));
 // What is wrong with a field, or why a message didn't go
 const WRONG = texts("message.wrong");
 const FIELD = { empty: "text", short: "text", long: "text", text: "text", links: "text", email: "email" }; // where it is said, else above "Send"
 
-let ui = null, popup = null, opened = 0, page = null, waits = false;
+let ui = null, popup = null, opened = 0, waits = false;
 const $ = (q) => popup.querySelector(q);
 const fill = (text, values) => ui.esc(text.replace(/\{(\w+)\}/g, (_, name) => values[name]));
 
 /* ---- What it looks like. It is drawn once when it opens: later only the parts that change, so that nobody loses the cursor ---- */
 const chip = (kind, on) => `<button class="chip" type="button" data-act="fbkind" data-v="${kind}" aria-pressed="${on}">${ui.ic(KIND[kind].icon)}${KIND[kind].name}</button>`;
 const closeButton = () => `<button class="schx" type="button" data-act="close" aria-label="${TEXT.close}">${ui.ic("x")}</button>`;
+// The hidden field against spam: a name that means nothing, and what keeps browsers and password managers out of it (1Password, LastPass,
+// Bitwarden, Dashlane)
+const NO_AUTOFILL = 'tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"';
 const formHtml = ({ kind, text, email }) => `<form class="scin fb" novalidate>${closeButton()}
   <div class="sch"><div class="st"><h2 id="fbTitle" tabindex="-1">${TEXT.title}</h2><p class="scl">${TEXT.who}</p></div></div>
   <div class="fbin">
     <div class="chips" role="group" aria-label="${TEXT.what}">${KINDS.map((k) => chip(k, k === kind)).join("")}</div>
     <div class="fbf"><label for="fbText">${TEXT.text}</label>
-      <textarea id="fbText" rows="5" placeholder="${KIND[kind].hint}" aria-describedby="fbTextBad fbCount">${ui.esc(text)}</textarea>
+      <p class="fbwhy" id="fbPersonal">${TEXT.personal}</p>
+      <textarea id="fbText" rows="5" placeholder="${KIND[kind].hint}" aria-describedby="fbPersonal fbTextBad fbCount">${ui.esc(text)}</textarea>
       <div class="fbn"><p class="fbbad" id="fbTextBad"></p><span id="fbCount"></span></div></div>
     <div class="fbf"><label for="fbEmail">${TEXT.email} <small>${TEXT.optional}</small></label>
       <input id="fbEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" value="${ui.esc(email)}" aria-describedby="fbEmailBad fbEmailWhy">
       <p class="fbbad" id="fbEmailBad"></p><p class="fbwhy" id="fbEmailWhy">${TEXT.emailWhy}</p></div>
-    <label class="fbwhere"><span><b>${fill(page.phone ? TEXT.wherePhone : TEXT.whereDesktop, { page: page.name })}</b><small>${TEXT.whereWhy}</small></span><input type="checkbox" class="switch" id="fbWhere"></label>
-    <div class="fbtrap" aria-hidden="true"><label>${TEXT.trap}<input name="subject" tabindex="-1" autocomplete="off"></label></div>
+    <div class="fbtrap" aria-hidden="true"><label>${TEXT.trap}<input id="fbTrap" name="fbq7" ${NO_AUTOFILL}></label></div>
     <p class="fbwhy">${TEXT.sent} <a href="privacy.html">${TEXT.privacy}</a></p>
   </div>
   <p class="scn bad" id="fbSay" role="alert"></p><p class="vh" id="fbLeft" role="status"></p>
   <div class="scft"><button class="scok" type="submit">${TEXT.send}</button></div></form>`;
 const thanksHtml = (email) => `<div class="scin fb">${closeButton()}
-  <div class="fbthanks" role="group" tabindex="-1" aria-labelledby="fbTitle" aria-describedby="fbDone"><span class="sic gr">${ui.ic("check")}</span><h2 id="fbTitle">${TEXT.thanks}</h2>
-    <p id="fbDone">${TEXT.arrived}${email ? ` ${fill(TEXT.answer, { email })}` : ""}</p></div>
+  <div class="fbthanks" role="group" tabindex="-1" aria-labelledby="fbTitle" aria-describedby="fbDone"><span class="sic gr">${ui.ic("check")}</span><h2 id="fbTitle">${globalThis.testMode ? TEXT.testMode : TEXT.thanks}</h2>
+    ${globalThis.testMode ? "" : `<p id="fbDone">${TEXT.arrived}${email ? ` ${fill(TEXT.answer, { email })}` : ""}</p>`}</div>
   <div class="scft"><button class="btn sm" type="button" data-act="fbagain">${TEXT.again}</button><button class="scok" type="button" data-act="close">${TEXT.done}</button></div></div>`;
 
 /* ---- What is typed ---- */
@@ -82,12 +85,11 @@ async function send(e) {
   if (wrong.email) refuse(wrong.email);
   if (wrong.text) refuse(wrong.text); // the first field last: that is where the keyboard goes
   if (wrong.email || wrong.text) return;
-  const where = $("#fbWhere").checked ? { page: page.id, device: page.phone ? "phone" : "desktop" } : {};
   showWaiting(true);
-  const how = await sendMessage(message, { opened, where, trap: $("[name=subject]").value });
+  const how = await sendMessage(message, { opened, trap: !!$("#fbTrap").value });
   showWaiting(false);
   if (how === "ok") dropDraft();
-  if (!popup.open) { if (how === "ok") popup.innerHTML = ""; ui.toast(how === "ok" ? TEXT.laterOk : TEXT.laterFailed); ui.changed(); return; }
+  if (!popup.open) { if (how === "ok") popup.innerHTML = ""; ui.toast(how !== "ok" ? TEXT.laterFailed : globalThis.testMode ? TEXT.testMode : TEXT.laterOk); ui.changed(); return; }
   if (how !== "ok") return refuse(how);
   popup.innerHTML = thanksHtml(cleanText(message.email)); $(".fbthanks").focus();
 }
@@ -105,7 +107,7 @@ function makePopup() {
   document.body.append(popup);
 }
 function drawForm() {
-  opened = performance.now(); page = ui.page(); popup.innerHTML = formHtml(draft()); showCount();
+  opened = performance.now(); popup.innerHTML = formHtml(draft()); showCount();
 }
 export function open() {
   if (!popup) makePopup();
@@ -113,7 +115,7 @@ export function open() {
   if (!waits) drawForm(); // else the message is still on its way, and the form shows that
   popup.showModal(); fit();
   // on a phone the keyboard would come up at once and hide half of the form
-  if (page.phone) $("#fbTitle").focus({ preventScroll: true }); else { const box = $("#fbText"); box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  if (ui.phone()) $("#fbTitle").focus({ preventScroll: true }); else { const box = $("#fbText"); box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
 }
 
 export const actions = {
@@ -124,5 +126,5 @@ export const actions = {
   },
   fbagain() { drawForm(); $("#fbText").focus(); },
 };
-// app: esc, ic, toast(text), page(): { id, name, phone }, changed(): it was closed or a message arrived, so the row in Settings may say something else
+// app: esc, ic, toast(text), phone(): is it a small screen, changed(): it was closed or a message arrived, so the row in Settings may say something else
 export function start(app) { ui = app; return { open, actions }; }
