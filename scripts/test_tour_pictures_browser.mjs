@@ -44,7 +44,7 @@ const NOMAP = "HTMLCanvasElement.prototype.getContext = ((real) => function (kin
 const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }); // a dead proxy: other sites stay out of it
 async function visitor(pictures = true) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce", serviceWorkers: "block", ...(pictures && { userAgent: IPHONE }) });
-  await context.addInitScript(NOMAP); await context.route("**/js/test/load.js*", (route) => route.abort()); // its line in the menu
+  await context.addInitScript(NOMAP); await context.addInitScript("globalThis.tourAtOnce = true;"); /* each step is there at once */ await context.route("**/js/test/load.js*", (route) => route.abort()); // its line in the menu
   const page = await context.newPage(), asked = [], v = { page, context, asked };
   page.on("pageerror", (e) => problems.push(e.message)); page.on("request", (r) => asked.push(r.url()));
   v.open = async (hash, store = {}) => {

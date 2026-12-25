@@ -126,7 +126,7 @@ export const CONTROLS = [
   { id: "buddy", label: "Study buddy", options: [["", "Real"], ["on", "On"], ["friend", "On, a friend is at a library"], ["paused", "On, the friend has paused"]], then: studyBuddy, hint: "Real: switched off for now. Settings, Study buddy; links made here only work here." },
   { id: "exam", label: "Exam mode", options: [["", "Real"], ["on", "On"], ["off", "Off"]], then: examMode, hint: "Real: as chosen in Settings. Automatic needs a day in an exam session, see Clock." },
   { id: "map3d", label: "3D map", options: [["", "Real"], ["1", "Can’t be shown"]], then: "reload" },
-  { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: "reload", hint: "Everything stands still, unless Animations is on in Settings." },
+  { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: "reload", hint: "The pages and the map stand still, and the guided tour moves only a little. Not if Animations was ever set by hand in Settings." },
 
   { group: "Timetable" },
   { id: "timetable", label: "Invented timetable", options: [["", "Real"], ["before", "Before the semester"], ["week", "In the semester, now a lesson"], ["free", "In the free week"], ["saturday", "A Saturday with a lesson"], ["ended", "After the semester"], ["none", "None yet"]], then: timetableAt, hint: "Opens an invented file on the page and sets the clock. Yours stays as it is." },

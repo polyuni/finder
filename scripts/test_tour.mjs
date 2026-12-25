@@ -1,7 +1,7 @@
-// The guided tour (site/tour.js) in a real browser: every step on phones, tablets and desktops, by mouse, by keyboard and with
-// reduced motion, that it leaves everything as it was, and when it comes by itself.
+// The guided tour (site/tour.js) in a real browser: every step on phones, tablets and desktops, by mouse and by keyboard, the tour for
+// Reduce Motion, the welcome card with its language and its box, that it leaves everything as it was, and when it comes by itself.
 // Needs Playwright and data in site/data:  node scripts/test_tour.mjs [folder for screenshots]
-// Its parts run at the same time, each in its own browser. ONLY=phone runs the parts with that in their name.
+// Its parts run at the same time, four of them, each in its own browser. ONLY=phone runs the parts with that in their name, ONLY=phone,which more.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -44,12 +44,20 @@ const PHONE = { width: 390, height: 844 },
   DESKTOP = { width: 1440, height: 900 };
 const problems = [];
 let count = 0;
+// The texts of the tour in a language, as { key: text }
+const flat = (tree, path = "", all = {}) => {
+  for (const [name, x] of Object.entries(tree)) if (typeof x === "string") all[path + name] = x; else flat(x, `${path}${name}.`, all);
+  return all;
+};
+const words = async (lang) => flat(JSON.parse(await readFile(join(SITE, `i18n/${lang}.json`), "utf8")).tour);
+const WORDS = Object.fromEntries(await Promise.all(["en", "de", "fr", "it", "zh"].map(async (lang) => [lang, await words(lang)])));
 
 // Another time for the page: its clock goes on from there
 const clock = (t) =>
   `{ const Real = Date, ahead = ${t} - Real.now(); globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } }; }`;
 const NOMAP =
   "HTMLCanvasElement.prototype.getContext = ((real) => function (kind, ...more) { return /webgl/.test(kind) ? null : real.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext);";
+const NODRAW = "for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[k] = () => {};";
 // The map is drawn in software here: a weaker graphics card, as in test_testmode.mjs, keeps that short
 const WEAK = `{
   const look = HTMLCanvasElement.prototype.getContext, ask = WebGL2RenderingContext.prototype.getParameter;
@@ -58,8 +66,10 @@ const WEAK = `{
 }`;
 
 /* ---- One page, with what a visitor and this test do on it ---- */
-// iphone: the tour from pictures of the pages
-async function visitor(name, { size = PHONE, still = true, map = true, time = noon, iphone = false } = {}) {
+// iphone: the tour from pictures of the pages. still: Reduce Motion is on. once: each step is there at once (tour.js), without its movements
+// and pauses
+// map: "fast": it is there, but nothing is drawn on it, so that all takes the time it takes on a real computer
+async function visitor(name, { size = PHONE, still = true, once = still, map = true, time = noon, iphone = false, lang = "en" } = {}) {
   const browser = await chromium.launch({ proxy: { server: "http://127.0.0.1:9", bypass: "localhost" } }),
     phone = size.width <= 760; // a dead proxy: other sites stay out of it
   const ctx = await browser.newContext({
@@ -72,9 +82,11 @@ async function visitor(name, { size = PHONE, still = true, map = true, time = no
     ...(iphone && { userAgent: IPHONE }),
   });
   await ctx.addInitScript(map ? WEAK : NOMAP);
+  if (map === "fast") await ctx.addInitScript(NODRAW);
+  if (once) await ctx.addInitScript("globalThis.tourAtOnce = true;");
   if (time) await ctx.addInitScript(clock(time));
   const page = await ctx.newPage(),
-    v = { page, phone, iphone, where: name };
+    v = { page, phone, iphone, lang, where: name };
   v.check = (ok, what) => {
     count++;
     if (!ok) problems.push(`${v.where}: ${what}`);
@@ -94,7 +106,7 @@ async function visitor(name, { size = PHONE, still = true, map = true, time = no
         localStorage.clear();
         for (const [k, x] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(x));
       },
-      { at: "HG", ...store },
+      { at: "HG", lang, ...store },
     );
     await page.goto(`${URL0}?n=${count}${hash}`);
     await page.waitForFunction(() => document.querySelector("#main")?.firstChild);
@@ -165,7 +177,7 @@ const look = (v) =>
       pop: stage.pop?.p.q, // the open one of the pictures, and what a tap has changed on it
       taps: stage.pop?.changed.map((e) => +e.style.opacity),
       second: stage.G && stage.G.slice(2, 4),
-      ring: stage.draw * stage.ring1,
+      ring: stage.draw * stage.ring1 * stage.see,
       man: m,
       text: document.querySelector("#tour .t-k")?.textContent,
       focus: document.activeElement?.dataset.a,
@@ -178,8 +190,10 @@ const look = (v) =>
   });
 async function good(v, n, no, of) {
   const s = await look(v),
-    [x, y, w, h] = s.f;
-  v.check(s.text?.endsWith(`step ${no} of ${of}`), `the text box says "${s.text}"`);
+    [x, y, w, h] = s.f,
+    own = WORDS[v.lang],
+    says = own.progress.replace("{page}", "").replace("{n}", no).replace("{of}", of);
+  v.check(s.text?.endsWith(says), `the text box says "${s.text}"`);
   v.check(x >= 0 && y >= 0 && x + w <= s.W && y + h <= s.H, `the frame is outside the window: ${s.f}`);
   v.check(w > 40 && h > 40 && +s.ring === 1, `the frame is only ${Math.round(w)} x ${Math.round(h)}`);
   v.check(!s.over, `the text box covers the frame: ${s.f} and ${s.card}`);
@@ -187,7 +201,7 @@ async function good(v, n, no, of) {
   v.check(s.dim > 0.5, "the page isn't dimmed");
   v.check(s.card[0] >= 0 && s.card[1] >= 0 && s.card[2] <= s.W && s.card[3] <= s.H, `the text box is outside the window: ${s.card}`);
   v.check(s.focus === "next", `the focus is on ${s.focus}`);
-  if (n > 1) v.check(/^Close the /.test(s.hit), `the button in the frame says "${s.hit}"`);
+  if (n > 1) v.check(Object.entries(own).some(([key, text]) => key.startsWith("close.") && text === s.hit), `the button in the frame says "${s.hit}"`);
   const open = OPEN[n] || (n === 5 && (v.phone ? "#mv:not(.sidehid) .mside" : "#mlist .li.on"));
   v.check(s.pictures === v.iphone, s.pictures ? "it shows pictures" : "it doesn't show pictures");
   if (v.iphone) {
@@ -277,7 +291,7 @@ async function keyboard(size, iphone) {
 // The other sizes, without the 3D model (as in a browser that can't show it) and with Animations switched off in the settings.
 // The window changes its size in the middle, too
 async function sizes(name, list, iphone) {
-  const v = await visitor(name, { size: list[0], map: false, still: false, iphone });
+  const v = await visitor(name, { size: list[0], map: false, still: false, once: true, iphone });
   for (const s of list) {
     await v.size(s);
     v.phone = s.width <= 760;
@@ -928,6 +942,442 @@ async function pictures() {
   await v.end();
 }
 
+/* ---- The tour for Reduce Motion, and which one runs ---- */
+const kindOf = (size, iphone) => (iphone ? "iphone" : size === PHONE ? "phone" : "desktop");
+const card = (v) =>
+  v.page.evaluate(() => {
+    const tour = document.querySelector("#tour"),
+      box = document.querySelector("#tour .t-box:not([hidden])");
+    return {
+      box: box && box.innerText,
+      title: box?.querySelector("h3")?.textContent,
+      how: !!box?.querySelector("#tour-how:not([hidden])"),
+      less: tour?.classList.contains("t-less"),
+      focus: document.activeElement?.dataset.a,
+      lang: document.documentElement.lang.slice(0, 2),
+      select: tour?.querySelector(".t-lang select")?.value,
+      all: tour?.querySelector(".t-box .switch")?.checked,
+    };
+  });
+const site = (v) => v.page.evaluate(() => [document.documentElement.className, location.hash, JSON.stringify(Object.entries(localStorage).filter(([k]) => !/^(tour|addApp)$/.test(k)).sort())].join(" "));
+async function which(size, iphone) {
+  const name = `${kindOf(size, iphone)}, which tour`;
+  // still: Reduce Motion on the device, hand: Animations in the settings (still: true is off), less: the tour for Reduce Motion runs
+  const CASES = [
+    ["Reduce Motion", { still: true, box: true, less: true }],
+    ["Reduce Motion, all animations", { still: true, box: true, all: true, less: false }],
+    ["Reduce Motion, on by hand", { still: true, hand: { still: false }, less: false }],
+    ["off by hand", { still: false, hand: { still: true }, less: true }],
+    ["nothing", { still: false, less: false }],
+    ["switched off meanwhile", { still: true, box: true, turned: "no-preference", less: false }],
+    ["switched on meanwhile", { still: false, turned: "reduce", less: true }],
+  ];
+  for (const [what, x] of CASES) {
+    const v = await visitor(`${name}: ${what}`, { size, iphone, still: x.still, once: false, map: false });
+    await v.open("#home", x.hand);
+    const was = await site(v);
+    await v.start();
+    let c = await card(v);
+    v.check(c.title === (x.box ? "Reduce Motion is on" : undefined), `the box says ${c.title}`);
+    v.check(c.focus === "quick", `the focus is on ${c.focus}`);
+    if (x.box && !x.all) {
+      v.check(!c.how && c.all === false, "how to turn it off is open, or the switch is on");
+      await v.press("how");
+      c = await card(v);
+      v.check(c.how && (iphone ? /Open Settings\..*then Motion\..*Per-App Settings\./s : /Look for Reduce Motion|Open System Settings/).test(c.box), `opened, the box says ${c.box}`);
+      await v.press("how");
+      v.check(!(await card(v)).how, "it doesn't close again");
+    }
+    if (x.all) await v.page.locator("#tour .t-box .switch").click();
+    if (x.turned) {
+      await v.page.emulateMedia({ reducedMotion: x.turned });
+      await v.page.waitForTimeout(100);
+      c = await card(v);
+      v.check(x.turned === "reduce" ? c.title === "Reduce Motion is on" : /^Reduce Motion is off\. You’ll see all animations\.$/.test(c.box), `after the change the box says ${c.box}`);
+    }
+    await v.press("start");
+    await v.page.waitForTimeout(500);
+    c = await card(v);
+    v.check(c.less === x.less, `it is the ${c.less ? "one for Reduce Motion" : "normal one"}`);
+    v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
+    await v.press("skip");
+    await v.gone();
+    const now = await site(v);
+    v.check(now === (x.turned ? now : was), `it was ${was}, now it is ${now}`);
+    if (x.turned) v.check(/still/.test(now) === (x.turned === "reduce"), `afterwards the site has ${now}`);
+    await v.end();
+  }
+}
+// How far he goes in one go while he can be seen, the boxes of step 4 and the high five, how full Next is when a step ends
+const watchHim = (v) =>
+  v.page.evaluate(() => {
+    const seen = (window.seen = { most: 0, taps: [], met: 0, full: {}, zoom: 0 });
+    let go = null, rest = 0;
+    const look = () => {
+      const tour = document.querySelector("#tour");
+      if (!tour) return;
+      const s = tour.stage, X = s.X && s.xo > 0.02 ? [...s.X] : null, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), n = tour.dataset.step;
+      if (!X) go = null;
+      else if (!go) go = [X, X];
+      else if (far(X, go[1]) > 0.05) {
+        go[1] = X;
+        rest = 0;
+        if (far(...go) > seen.most) Object.assign(seen, { most: far(...go), at: `step ${n}, ${go.map((p) => p.map(Math.round))}` });
+      } else if (++rest > 3) go = [X, X]; // he stands: the next go begins
+      seen.zoom = Math.max(seen.zoom, s.k);
+      const on = [...tour.querySelectorAll(".t-tp")].findIndex((e) => e.classList.contains("on"));
+      if (on >= 0 && seen.taps.at(-1) !== on) seen.taps.push(on);
+      if (tour.querySelector(".t-mate.busy ~ .t-fx .t-spark")) seen.met++;
+      if (tour.classList.contains("busy") && s.busyFor && s.filling) seen.full[n] = Math.min(1, s.filling.currentTime / s.busyFor.ms);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+async function less(size, iphone) {
+  const name = `${kindOf(size, iphone)}, Reduce Motion`,
+    v = await visitor(name, { size, iphone, once: false, map: "fast" });
+  await v.open();
+  const was = await site(v);
+  await v.start();
+  await watchHim(v);
+  await v.press("start");
+  for (const n of ALL) {
+    v.where = `${name}, step ${n}`;
+    await v.page.waitForTimeout(80);
+    v.check(await v.page.evaluate(() => document.querySelector("#tour").classList.contains("busy")), "nothing moves");
+    await v.done();
+    await v.page.waitForTimeout(150);
+    await good(v, n, n, 7);
+    await v.shot(n);
+    if (n === 2)
+      v.check(
+        await v.page.waitForSelector("#tour .t-lit", { timeout: 15000 }).then(
+          () => true,
+          () => false,
+        ),
+        "no reminder after 5 seconds",
+      );
+    if (n < 7) await v.press("next");
+  }
+  v.where = `${name}, end`;
+  await v.press("next");
+  await v.page.waitForTimeout(1300);
+  v.check((await v.page.locator("#tour .t-party .t-ptr").count()) === 2, "the two don't cheer");
+  v.check(!!(await v.page.locator("#tour .t-con").count()), "no confetti");
+  await v.shot("end");
+  const seen = await v.page.evaluate(() => window.seen);
+  v.check(seen.most > 25 && seen.most <= 42, `he goes ${Math.round(seen.most)} px in one go: ${seen.at}`);
+  v.check(seen.taps.join() === "0,1", `Tap once, Tap twice: ${seen.taps}`);
+  v.check(seen.met > 5, "no high five");
+  v.check(seen.zoom <= 1, `he grows to ${seen.zoom}`);
+  for (const [n, full] of Object.entries(seen.full)) v.check(full > 0.85, `step ${n}: Next is only ${Math.round(full * 100)}% full when he is done`);
+  await v.press("find");
+  await v.gone();
+  v.check((await site(v)).replace("#study", "#home") === was, `it was ${was}, now it is ${await site(v)}`);
+  await v.end();
+}
+// Next in the middle of everything, Skip at each step, and Reduce Motion switched in the middle: no errors, and the site is as it was
+async function hasty(size, iphone, still) {
+  const name = `${kindOf(size, iphone)}, in a hurry${still ? ", Reduce Motion" : ""}`,
+    v = await visitor(name, { size, iphone, still, once: false, map: false });
+  await v.open();
+  const was = await site(v),
+    same = async (what) => {
+      await v.gone();
+      await v.page.waitForTimeout(60);
+      const now = `${await site(v)}${await v.page.evaluate(() => document.querySelectorAll("dialog[open], #bsheet, #dmenu").length + document.querySelector("#main").style.opacity)}`;
+      v.check(now === `${was}0`, `${what}: it was ${was}, now it is ${now}`);
+    };
+  for (const wait of [40, 260, 700]) {
+    v.where = `${name}, Next every ${wait} ms`;
+    await v.start();
+    await v.press("start");
+    for (const n of ALL) {
+      await v.page.waitForTimeout(wait + 37 * n);
+      v.check((await v.step()) === n, `it is step ${await v.step()}, not ${n}`);
+      if (n === 4) await v.press("back").then(() => v.page.waitForTimeout(wait)).then(() => v.press("next"));
+      await v.press("next");
+    }
+    await v.page.waitForTimeout(wait);
+    v.check((await v.step()) === 8, "no end card");
+    await v.press("find");
+    await v.gone();
+    await v.page.evaluate(() => { location.hash = "#home"; });
+    await v.page.waitForTimeout(150);
+  }
+  for (const n of ALL) {
+    v.where = `${name}, Skip at ${n}`;
+    await v.start();
+    await v.press("start");
+    await v.page.waitForTimeout(30);
+    if (n > 1) await v.click(`#tour [data-a=go][data-n="${n}"]`);
+    await v.page.waitForTimeout(300 + 230 * n);
+    await v.press("skip");
+    await same("after Skip");
+  }
+  v.where = `${name}, switched`;
+  await v.start();
+  await v.press("start");
+  for (const n of ALL) {
+    await v.page.waitForTimeout(500);
+    const now = (still ? n : n + 1) % 2 === 1, // with n = 1 as it was at the beginning
+      { less: is } = await card(v);
+    v.check(is === now, `step ${n} is ${is ? "the one for Reduce Motion" : "the normal one"}`);
+    await v.page.emulateMedia({ reducedMotion: now ? "no-preference" : "reduce" });
+    await v.page.waitForTimeout(120);
+    v.check((await card(v)).less === now, `step ${n} changed in the middle`);
+    if (n < 7) await v.press("next");
+  }
+  await v.page.emulateMedia({ reducedMotion: still ? "reduce" : "no-preference" });
+  await v.press("skip");
+  await same("afterwards");
+  await v.end();
+}
+// How fast he walks: on desktops faster in the two steps on the map, in both tours, on phones the same everywhere. And there Next is full
+// when he is done
+async function speed(size, iphone, route) {
+  const name = `${kindOf(size, iphone)}, walking, ${route}`,
+    v = await visitor(name, { size, iphone, still: false, map: "fast" }),
+    list = route === "quick" ? [1, 4, 5] : ALL;
+  await v.open();
+  await v.start();
+  await v.page.evaluate(() => {
+    const { stage } = document.querySelector("#tour"), { walk, tw } = stage;
+    window.walks = [];
+    let now = null;
+    stage.walk = function (to, ...more) { now = Math.hypot(to[0] - this.X[0], to[1] - this.X[1]); return walk.call(this, to, ...more); };
+    stage.tw = function (ms, ...more) { if (now > 200) window.walks.push([+document.querySelector("#tour").dataset.step, Math.round(now / ms * 1000)]); now = null; return tw.call(this, ms, ...more); };
+  });
+  await watchHim(v);
+  await v.press(route);
+  for (const n of list) {
+    await v.page.waitForTimeout(80);
+    await v.done();
+    if (n !== list.at(-1)) await v.press("next");
+  }
+  const walks = await v.page.evaluate(() => window.walks), { full } = await v.page.evaluate(() => window.seen);
+  const want = (n) => (v.phone ? 475 : n === 5 || n === 6 ? 900 : 700);
+  v.check(walks.filter(([n]) => n === 5 || n === 6).length >= (route === "quick" ? 2 : 3), `only ${walks.length} walks`);
+  for (const [n, fast] of walks) v.check(Math.abs(fast - want(n)) < 4, `step ${n}: ${fast} px per second instead of ${want(n)}`);
+  for (const n of [5, 6].filter((x) => list.includes(x))) v.check(full[n] > 0.85, `step ${n}: Next is only ${Math.round(full[n] * 100)}% full when he is there`);
+  await v.end();
+}
+// The language on the welcome card: after each change it is there again, in the new language, and the choice stays
+async function language(iphone) {
+  const name = iphone ? "iphone, language" : "desktop, language",
+    v = await visitor(name, { size: iphone ? PHONE : DESKTOP, iphone, once: false, map: false }),
+    asked = [];
+  v.page.on("request", (r) => /img\/tour\/(\w+)\//.test(r.url()) && asked.push(r.url().match(/tour\/(\w+)\//)[1]));
+  v.page.on("framenavigated", () => (asked.length = 0)); // only what the page in the new language asks for
+  const pick = async (lang, there) => {
+    const loaded = v.page.waitForEvent("load");
+    await v.page.locator("#tour .t-lang select").selectOption(lang);
+    await loaded;
+    await v.done();
+    await v.page.waitForTimeout(500);
+    const c = await card(v),
+      title = await v.page.textContent("#tour #tour-h");
+    v.check(title === WORDS[lang].welcome && c.lang === lang && c.select === lang, `the card says "${title}", the language is ${c.lang}, the select ${c.select}`);
+    v.check(c.focus === "quick", `the focus is on ${c.focus}`);
+    v.check(c.all === there, `the switch is ${c.all}, not ${there}`);
+    if (iphone) v.check(asked.length > 25 && asked.every((x) => x === lang), `for ${lang} it asks for pictures in ${[...new Set(asked)]}`);
+    v.check((await v.page.evaluate(() => sessionStorage.length)) === 0, "the card would come again");
+  };
+  const reload = async () => {
+    await v.page.reload();
+    await v.page.waitForFunction(() => document.querySelector("#main")?.firstChild);
+    await v.page.waitForTimeout(1400);
+    return v.page.evaluate(() => [document.documentElement.lang.slice(0, 2), !!document.querySelector("#tour")].join());
+  };
+  // by itself, for a new visitor
+  await v.page.goto(`${URL0}robots.txt`);
+  await v.page.evaluate(() => localStorage.clear());
+  await v.page.goto(URL0);
+  await v.done();
+  v.where = `${name}, by itself`;
+  await pick("de", false);
+  await v.page.locator("#tour .t-box .switch").click();
+  await pick("zh", true);
+  await pick("en", true);
+  await pick("de", true);
+  await v.press("done");
+  await v.gone();
+  v.check((await reload()) === "de,false", `after Skip and a reload: ${await reload()}`);
+  v.check((await v.page.evaluate(() => JSON.parse(localStorage.tour).asked)) === 1, "it was counted more than once");
+  // from the menu, on another page
+  v.where = `${name}, from the menu`;
+  await v.open("#mensa", { mensaHide: { pork: -1 }, tour: { done: true } });
+  const kept = () => v.page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !/^(lang|addApp)$/.test(k)).sort())),
+    was = await kept();
+  await v.start();
+  await pick("zh", false);
+  v.check((await v.page.evaluate(() => location.hash)) === "#mensa", "it isn't on the page it was started on");
+  // the tour runs in that language, and nothing but the language is kept
+  await v.press("quick");
+  await v.page.waitForTimeout(900);
+  v.check((await v.page.textContent("#tour .t-card h2")) === WORDS.zh.s1, "the first step is in another language");
+  await v.press("skip");
+  await v.gone();
+  v.check((await kept()) === was, `kept: ${await kept()} instead of ${was}`);
+  v.check((await reload()) === "zh,false", `after a normal reload: ${await reload()}`);
+  // without a connection
+  v.where = `${name}, no connection`;
+  await v.start();
+  await v.page.route("**/i18n/fr.json*", (r) => r.abort());
+  await v.page.locator("#tour .t-lang select").selectOption("fr");
+  await v.page.waitForSelector("#tour .toast.on");
+  const c = await card(v),
+    [text, wanted, above] = [
+      await v.page.textContent("#tour .toast"),
+      JSON.parse(await readFile(join(SITE, "i18n/zh.json"), "utf8")).common.checkConnection,
+      await v.page.evaluate(() => { const e = document.querySelector("#tour .toast"), b = e.getBoundingClientRect(); e.style.pointerEvents = "auto"; return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === e || getComputedStyle(e).transform !== "none"; }),
+    ];
+  v.check(text === wanted && above, `the message says "${text}"`);
+  v.check(c.lang === "zh" && c.select === "zh" && (await v.step()) === 0, `the language is ${c.lang}, the select says ${c.select}`);
+  await v.press("done");
+  await v.gone();
+  v.check((await reload()) === "zh,false", `without a connection it became ${await reload()}`);
+  await v.end();
+}
+// With how to turn it off open the card is higher than the phone: a finger scrolls it, and nothing under it. And a browser that doesn't say
+// when Reduce Motion was switched off: then the page looks when somebody comes back
+async function cardFinger() {
+  const v = await visitor("iphone, welcome card by finger", { size: { width: 320, height: 568 }, iphone: true, once: false, map: false }),
+    { page } = v,
+    top = () => page.evaluate(() => [Math.round(document.querySelector("#tour .t-modal").scrollTop), Math.round(scrollY)]);
+  await page.addInitScript("MediaQueryList.prototype.addEventListener = () => {};");
+  await v.open();
+  await v.start();
+  await page.waitForTimeout(700);
+  const cdp = await page.context().newCDPSession(page),
+    drag = async (from, to) => {
+      const at = (y) => [{ x: 150, y }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + ((to - from) * i) / 12) });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(500);
+    };
+  await drag(500, 250);
+  v.check(String(await top()) === "0,0", `closed, a finger moves it to ${await top()}`);
+  await v.press("how");
+  await page.evaluate(() => (document.querySelector("#tour .t-modal").scrollTop = 0));
+  await drag(500, 60);
+  const [went, below] = await top(),
+    most = await page.evaluate(() => { const m = document.querySelector("#tour .t-modal"); return m.scrollHeight - m.clientHeight; });
+  v.check(most > 40 && Math.abs(went - most) < 2 && below === 0, `open, a finger scrolls the card by ${went} of ${most} and the page by ${below}`);
+  v.check(await page.evaluate(() => document.querySelector("#tour [data-a=done]").getBoundingClientRect().bottom <= innerHeight), "Skip can't be reached");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  v.check((await card(v)).how, "back on the page with Reduce Motion still on, the steps are closed");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.waitForTimeout(100);
+  v.check((await card(v)).title === "Reduce Motion is on", "it knew without looking");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  v.check(/^Reduce Motion is off/.test((await card(v)).box), `back on the page the box says ${(await card(v)).box}`);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow")));
+  v.check((await card(v)).title === "Reduce Motion is on", "pageshow doesn't make it look");
+  await v.end();
+}
+// By keyboard: the language, the switch and how to turn it off can be reached and used, and don't start the tour
+async function cardKeys() {
+  const name = "desktop, welcome card by keyboard",
+    v = await visitor(name, { size: DESKTOP, map: false }),
+    key = (k) => v.page.keyboard.press(k),
+    on = () => v.page.evaluate(() => { const e = document.activeElement; return [e.dataset.a || e.localName, e.labels?.[0]?.innerText.split("\n")[0] || e.textContent.trim()].join(": "); });
+  await v.open();
+  await v.start();
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    await key("Tab");
+    seen.push(await on());
+  }
+  v.check(seen.join(", ") === "start: Full tour, 7 steps, done: Skip, select: Language, input: All animations, how: How to turn it off, quick: Quick tour, 3 steps", `Tab reaches ${seen.join(", ")}`);
+  await key("Shift+Tab");
+  await key("Enter");
+  v.check((await card(v)).how, "Enter doesn't open how to turn it off");
+  await key("Shift+Tab");
+  await key("Space");
+  v.check((await card(v)).all, "Space doesn't press the switch");
+  await key("ArrowRight");
+  v.check((await v.step()) === 0, "an arrow on the switch starts the tour");
+  await key("Escape");
+  await v.gone();
+  await v.end();
+}
+// The other languages: the welcome card with its box fits, and the tour for Reduce Motion goes through, with nothing cut off and nothing English
+const fits = (v) =>
+  v.page.evaluate(() => {
+    const bad = [], W = innerWidth, H = innerHeight;
+    for (const e of document.querySelectorAll("#tour .t-hud :is(h2, h3, p, b, small, button, li, select)")) {
+      if (!e.checkVisibility()) continue;
+      const b = e.getBoundingClientRect();
+      if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline") bad.push(`cut off: ${e.textContent.slice(0, 40)}`);
+      if (b.left < 0 || b.right > W + 1 || b.top < 0 || b.bottom > H + 1) bad.push(`outside: ${e.textContent.slice(0, 40)}`);
+    }
+    return { bad, texts: [...document.querySelectorAll("#tour .t-hud :is(h2, h3, p, b, small, button, li)")].map((e) => (e.children.length ? "" : e.textContent.trim())).filter(Boolean) };
+  });
+async function inLanguage(lang) {
+  const own = new Set(Object.values(WORDS[lang])),
+    english = new Set(Object.values(WORDS.en).filter((text) => text.length > 2 && !own.has(text)));
+  const lookAt = async (v) => {
+    const { bad, texts } = await fits(v);
+    v.check(!bad.length, bad.join("; "));
+    v.check(!texts.some((x) => english.has(x)), `English: ${texts.filter((x) => english.has(x))}`);
+  };
+  // on the real pages: each step at once
+  for (const size of [PHONE, DESKTOP]) {
+    const v = await visitor("", { size, map: false, lang });
+    await v.open();
+    await v.start();
+    await v.press("start");
+    for (const n of ALL) {
+      v.where = `${kindOf(size)}, ${lang}, step ${n}`;
+      await v.page.waitForTimeout(60);
+      await v.done();
+      await good(v, n, n, 7);
+      await lookAt(v);
+      if (n < 7) await v.press("next");
+    }
+    await v.end();
+  }
+  const name = `iphone, ${lang}`,
+    v = await visitor(name, { iphone: true, once: false, lang }),
+    look = () => lookAt(v);
+  for (const size of [{ width: 320, height: 568 }, PHONE]) {
+    v.where = `${name}, welcome card ${size.width}x${size.height}`;
+    await v.size(size);
+    await v.open();
+    await v.start();
+    await v.page.waitForTimeout(700); // it has come up
+    await look();
+    const { high, seen } = await v.page.evaluate(() => { const m = document.querySelector("#tour .t-modal"); return { high: m.scrollHeight, seen: m.clientHeight }; });
+    v.check(high <= seen, `the card has to be scrolled: ${high} in ${seen}`);
+    await v.shot(`card-${size.width}`);
+    await v.press("how");
+    v.check((await v.page.locator("#tour-how li").count()) === 4, "the steps for the iPhone aren't there");
+    if (size !== PHONE) await v.press("done").then(v.gone);
+  }
+  await v.press("start");
+  for (const n of ALL) {
+    v.where = `${name}, step ${n}`;
+    await v.page.waitForTimeout(80);
+    await v.done();
+    await v.page.waitForTimeout(250);
+    await good(v, n, n, 7);
+    await look();
+    const off = await v.page.evaluate(() => { const { stage } = document.querySelector("#tour"), want = stage.box(stage.cs.s); return Math.max(...stage.F.slice(0, 4).map((x, i) => Math.abs(x - want[i]))); });
+    v.check(off < 2, `the frame is ${Math.round(off)} px off`);
+    await v.press("next");
+  }
+  await v.page.waitForTimeout(900);
+  v.where = `${name}, end`;
+  await look();
+  await v.end();
+}
+
 const PARTS = [
   ["desktop motion", () => motion(DESKTOP)],
   ["phone motion", () => motion(PHONE)],
@@ -954,6 +1404,25 @@ const PARTS = [
         true,
       ),
   ],
+  ["iphone less", () => less(PHONE, true)],
+  ["phone less", () => less(PHONE)],
+  ["desktop less", () => less(DESKTOP)],
+  ["iphone which", () => which(PHONE, true)],
+  ["desktop which", () => which(DESKTOP)],
+  ["iphone hasty", () => hasty(PHONE, true, true)],
+  ["phone hasty", () => hasty(PHONE, false, true)],
+  ["desktop hasty", () => hasty(DESKTOP, false, true)],
+  ["iphone hurry", () => hasty(PHONE, true, false)],
+  ["desktop hurry", () => hasty(DESKTOP, false, false)],
+  ["desktop walking, start", () => speed(DESKTOP, false, "start")],
+  ["desktop walking, quick", () => speed(DESKTOP, false, "quick")],
+  ["phone walking", () => speed(PHONE, false, "quick")],
+  ["iphone walking", () => speed(PHONE, true, "quick")],
+  ["iphone language", () => language(true)],
+  ["desktop language", () => language(false)],
+  ["desktop card keys", cardKeys],
+  ["iphone card finger", cardFinger],
+  ...["de", "fr", "it", "zh"].map((lang) => [`words ${lang}`, () => inLanguage(lang)]),
   ["phone fixed", () => fixed(PHONE)],
   ["desktop fixed", () => fixed(DESKTOP)],
   ["phone new", () => byItself(PHONE)],
@@ -985,7 +1454,7 @@ const PARTS = [
   ["desktop escape", () => leaving(DESKTOP)],
   ["phone own settings", () => untouched(PHONE)],
   ["desktop own settings", () => untouched(DESKTOP)],
-].filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY));
+].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(",").some((part) => n.includes(part)));
 const t0 = Date.now();
 await Promise.all(
   [0, 1, 2, 3].map(async () => {

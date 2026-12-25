@@ -8,7 +8,8 @@ import { sortDishes, view as mensaView, setMine, sameDish, myEntry, mineFor, set
 import { mensaPlan } from "../site/mensa-plan.js";
 import { dishWhen } from "../site/dish-when.js";
 import { popupDue } from "../site/addapp.js";
-import { tourDue, visited } from "../site/tour-due.js";
+import { cardAgain, comeAgain, tourDue, visited } from "../site/tour-due.js";
+import { deviceKind, isLimited, isReduced } from "../site/js/tour/motion.js";
 import { closureLine, issueUrl, missing } from "../site/admin/closure-line.js";
 import { darkness, lampLevel, sunPosition } from "../site/sun.js";
 import { forcedSky, weatherNow, weatherTemp, weatherWord } from "../site/weather.js";
@@ -622,6 +623,22 @@ assert.equal(tourOf({ asked: 1, visits: 3 }), true);
 assert.equal(tourOf({ asked: 1, visits: 4 }), true); // the third visit began on another page
 assert.equal(tourOf({ asked: 2, visits: 3 }), false); assert.equal(tourOf({ asked: 2, visits: 30 }), false); // said no twice
 for (const s of [{}, { asked: 1, visits: 3 }]) assert.equal(tourOf({ ...s, done: true }), false); // started or finished
+// Which tour runs: the switch on the welcome card, then Animations if it was set by hand, then the device
+for (const [all, byHand, device, reduced, box] of [
+  [false, null, false, false, false], [false, null, true, true, true], [true, null, true, false, true], [false, true, true, false, false],
+  [false, false, true, true, false], [false, false, false, true, false], [false, true, false, false, false], [true, false, true, false, false],
+]) { assert.equal(isReduced({ all, byHand, device }), reduced, `${[all, byHand, device]}`); assert.equal(isLimited({ byHand, device }), box, `${[byHand, device]}`); }
+for (const [userAgent, maxTouchPoints, kind] of [
+  ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15", 5, "ios"], ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", 5, "ios"],
+  ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", 0, "mac"], ["Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile", 5, "android"],
+  ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", 10, "windows"], ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36", 0, "unknown"],
+]) assert.equal(deviceKind({ userAgent, maxTouchPoints }), kind, userAgent);
+{ // the welcome card after a change of the language: only for the one time the page loads again
+  const kept = new Map(), had = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) } });
+  assert.equal(cardAgain(), null); comeAgain({ all: true }); assert.deepEqual(cardAgain(), { all: true }); assert.equal(cardAgain(), null); assert.equal(kept.size, 0);
+  if (had) Object.defineProperty(globalThis, "sessionStorage", had); else delete globalThis.sessionStorage;
+}
 // a visit: opened again after at least 30 minutes away
 assert.deepEqual(visited({ visits: 1, seen: T1, asked: 1 }, T1 + H1 / 2 - 1), { visits: 1, seen: T1 + H1 / 2 - 1, asked: 1 });
 assert.deepEqual(visited({ visits: 1, seen: T1, asked: 1 }, T1 + H1 / 2), { visits: 2, seen: T1 + H1 / 2, asked: 1 });

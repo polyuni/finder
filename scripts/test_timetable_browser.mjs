@@ -127,6 +127,12 @@ async function finger() {
   const all = [await seen()]; for (let i = 0; i < 2; i++) { await v.act("ttturn"); all.push(await seen()); } check(all.join() === "123,234,123", `the arrow shows ${all}`); await v.looks("four at once"); check(/1 more at the same time/.test(await page.getAttribute(".ttturn", "aria-label")), "the arrow doesn't say what it does"); await v.ctx.close();
   // nothing moves with "reduce motion"
   test.where = "finger, reduced motion"; const w = await person({ width: 390, height: 844, kept: { still: "true" } }); await w.tt(); await w.upload(exampleFile()); await w.done(); check(await w.page.evaluate(() => document.querySelector("#ttswipe").getAnimations().length) === 0, "something moves"); await w.ctx.close();
+  // the device asks for less motion, but Animations was switched on by hand: the choice by hand counts. And without one the device
+  for (const still of ["false", null]) {
+    test.where = `finger, reduced motion on the device, still: ${still}`; const u = await person({ width: 390, height: 844, kept: still ? { still } : {} }), touches = await u.ctx.newCDPSession(u.page); await u.page.emulateMedia({ reducedMotion: "reduce" }); await u.tt(); await u.upload(exampleFile()); await u.done(); await u.page.locator(".ttgrid").scrollIntoViewIfNeeded();
+    for (const [type, x] of [["touchStart", 200], ["touchMove", 170], ["touchMove", 120]]) await touches.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y: 500 }] });
+    const mid = await u.page.evaluate(() => document.querySelector("#ttswipe").style.transform); check(still ? /translateX/.test(mid) : !mid, `the day follows the finger: "${mid}"`); await touches.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await u.ctx.close();
+  }
 }
 
 /* ---- The clock: the line for now, what is over, the weekend, Saturday, after the semester ---- */

@@ -17,7 +17,7 @@ import { askService, features, learnFeatures, loginOn } from "./js/service.js";
 import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
-import { firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
+import { cardAgain, comeAgain, firstLook, isTourDue, lookAway, lookIn, tourShown, tourStarted } from "./tour-due.js";
 import { startBuddy } from "./buddy.js";
 import { keepFocus, moveInMenu, stayInside, trace } from "./focus.js";
 import { asItWas, fetchPhotos, loadAhead, openWay, photosIn, smaller, startPhotos, thrifty } from "./photos.js";
@@ -25,11 +25,11 @@ import { asItWas, fetchPhotos, loadAhead, openWay, photosIn, smaller, startPhoto
 const ETH = "https://ethz.ch";
 firstLook(); // for the guided tour, before anything is kept
 // store.trial: what is set while the tour shows how things work. It is never kept, and gone when the tour ends. Meanwhile the pages
-// are as a new visitor sees them: only the look and Animations stay as they were set
+// are as a new visitor sees them: only the look and Animations stay as they were set. The language is no trial, it is always kept
 const store = {
   trial: null,
   get(k, d) { if (store.trial && !["theme", "still"].includes(k)) return store.trial.get(k) ?? d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { if (store.trial) { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
+  set(k, v) { if (store.trial && k !== "lang") { store.trial.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: not kept */ } },
 };
 startCounting({ page: () => S.tab, busy: () => !!store.trial }); // js/hits/: which pages are opened and what goes wrong, not in the tour
 const $ = (q, el = document) => el.querySelector(q);
@@ -529,13 +529,16 @@ const HOURT = () => {
   for (let h = Math.ceil((a + 90) / 120) * 2; h * 60 <= 1290; h += 2) L.push([h * 60, `${h}:00`]);
   return L;
 };
-const calm = { get matches() { return !!S.still; } }; document.documentElement.classList.toggle("still", !!S.still);
+// Nothing moves. While the guided tour is on it says so itself (tourUi.calm), so that the map goes along with the tour that runs
+let tourCalm = null;
+const calm = { get matches() { return tourCalm ?? !!S.still; } };
+const showCalm = () => { document.documentElement.classList.toggle("still", calm.matches); if (E3) { E3.o.calm = calm.matches; E3.dirty = true; } };
+document.documentElement.classList.toggle("still", !!S.still);
 const scrolling = () => (calm.matches || store.trial ? "auto" : "smooth"); // in the tour at once: it measures where things are
 // Until Animations is set by hand, it follows the device
 motion.addEventListener("change", () => {
   if (store.get("still", null) != null) return;
-  S.still = lessMotion(); document.documentElement.classList.toggle("still", S.still);
-  if (E3) { E3.o.calm = S.still; E3.dirty = true; }
+  S.still = lessMotion(); showCalm();
 });
 const seen = new IntersectionObserver((L) => {
   for (const e of L) if (e.isIntersecting) { seen.unobserve(e.target); if (e.target.dataset.n) countUp(e.target); else e.target.classList.add("in"); }
@@ -1702,7 +1705,7 @@ const paintMap = (fresh) => {
   E3.snowy = snowOn() ? 1 : 0;
   wxBox();
   if (E3.q?.life) E3.q.life.busy = S.t < 480 ? .5 : S.t < 780 ? 1 : S.t < 1080 ? .8 : Math.max(.2, 1.05 - (S.t - 1080) / 240);
-  if (calm.matches || S.still) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }
+  if (calm.matches) { E3.N.value = E3.night; E3.L.value = E3.lights; E3.snow.value = E3.snowy; }
 };
 let truckPins = ""; // as they were drawn last
 const drawPins = () => {
@@ -1927,11 +1930,11 @@ const startMap = async () => {
     door3 = S.geo ? geoDoor() : homeDoor();
     const b = S.mapb, spot = S.mapspot, view = spot ? closeTo(spot) : fit(spots()); S.mapspot = null;
     E3.fly(view, true);
-    if (first && !calm.matches && !S.still) { E3.up.value = 0; Object.assign(E3.c, { d: view.d * 1.5, az: view.az - 34, tilt: 32 }); } else E3.up.value = 1;
+    if (first && !calm.matches) { E3.up.value = 0; Object.assign(E3.c, { d: view.d * 1.5, az: view.az - 34, tilt: 32 }); } else E3.up.value = 1;
     E3.way();
     E3.rings(D.b[S.at]?.c === S.mapc || geoDoor() ? door3 : null, [307, 615]);
     E3.snowy = snowOn() ? 1 : 0;
-    if (S.still || calm.matches) E3.snow.value = E3.snowy;
+    if (calm.matches) E3.snow.value = E3.snowy;
     paintMap(true);
     E3.N.value = E3.night;
     E3.L.value = E3.lights;
@@ -1967,7 +1970,7 @@ const showCard = (b) => {
 // Runs fn when the card's fold-out animation is over (or after a second, if there is none)
 const whenOpen = (el, fn) => {
   const fold = $(".in", el); let t = 0;
-  if (getComputedStyle(fold).transitionDuration === "0s") return fn();
+  if (store.trial || getComputedStyle(fold).transitionDuration === "0s") return fn(); // in the tour it is open at once
   const end = (e) => { if (e && e.propertyName !== "grid-template-rows") return; clearTimeout(t); fold.removeEventListener("transitionend", end); fn(); };
   fold.addEventListener("transitionend", end); t = setTimeout(end, 1000);
 };
@@ -2019,7 +2022,7 @@ const pick = (b, from) => {
       E3.fly({ x: s[0] * share + a[0] * (1 - share), y: s[1] * share + a[1] * (1 - share), d: Math.max(smallMap() ? 1150 : 760, far * (smallMap() ? 5 : 2.5) + 420) });
     }
     // a place without a count: the little figure walks there and the card says how long it takes and how many seats there are
-    if (from === "pin" && S.mapk === "study" && state(b)[0] === "n" && !spotShut(b) && E3.q.way && !S.still && !calm.matches) setTimeout(() => S.mapb === b && stroll(), 450);
+    if (from === "pin" && S.mapk === "study" && state(b)[0] === "n" && !spotShut(b) && E3.q.way && !calm.matches) setTimeout(() => S.mapb === b && stroll(), 450);
   } else { E3.way(); E3.fly(fit(spots())); }
   force3 = 1; E3.dirty = true;
 };
@@ -2816,13 +2819,15 @@ const remindRow = () => `<button type="button" class="srow" role="switch" data-a
 const appRows = () => `<div class="scard">${srow("phone", "gr", tx("settings.addApp"), ic("go"), "addhow")}${addApp.inApp() ? "" : remindRow()}</div>`;
 /* ---- The language (js/i18n.js), in Settings and in the menu: only those that are complete. The page loads again in the other one ---- */
 const languages = () => Object.entries(LANGUAGES).filter(([k]) => READY.includes(k) || k === lang);
-const languageRow = () => languages().length < 2 ? "" : `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${psel("lang", opt(languages(), lang))}</label>`;
-async function speak(language) {
-  if (language === lang || !LANGUAGES[language]) return;
+const languageSelect = () => languages().length < 2 ? "" : psel("lang", opt(languages(), lang));
+const languageRow = () => languageSelect() && `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${languageSelect()}</label>`;
+// say: shows a message, leave: what is left to do before the page loads again. False if it stays in the old language
+async function speak(language, { say = toast, leave = () => {} } = {}) {
+  if (language === lang || !LANGUAGES[language]) return false;
   // its file first: without a connection the page would come back empty
   const there = await fetch(`i18n/${language}.json${window.pickedWords?.stamp ?? ""}`).then((res) => res.ok, () => false);
-  if (!there) { toast(tx("common.checkConnection")); if (prefs.open) reprefs(); return; }
-  store.set("lang", language); location.reload();
+  if (!there) { say(tx("common.checkConnection")); if (prefs.open) reprefs(); return false; }
+  store.set("lang", language); leave(); location.reload(); return true;
 }
 const prefsHtml = () => {
   const B = BLIST().filter((b) => D.b[b].n || D.spaces.some((s) => s.b === b)).sort((a, b) => btitle(a).localeCompare(btitle(b))),
@@ -2964,7 +2969,7 @@ const ACT = {
   snow() {
     S.snow = !snowOn();
     store.set("snow", S.snow);
-    if (E3) { E3.snowy = S.snow ? 1 : 0; if (calm.matches || S.still) E3.snow.value = E3.snowy; E3.dirty = true; }
+    if (E3) { E3.snowy = S.snow ? 1 : 0; if (calm.matches) E3.snow.value = E3.snowy; E3.dirty = true; }
     showSwitch("snow", snowOn());
   },
   wx() {
@@ -2989,8 +2994,7 @@ const ACT = {
   still() {
     S.still = !S.still;
     store.set("still", S.still);
-    document.documentElement.classList.toggle("still", S.still);
-    if (E3) { E3.o.calm = calm.matches; E3.dirty = true; }
+    showCalm();
     showSwitch("still", !S.still);
     toast(S.still ? tx("settings.animationsOff") : tx("settings.animationsOn"));
   },
@@ -3429,7 +3433,7 @@ const roomAt = (text) => {
   return { href: room ? `#room-${room.i}` : "", building: D.b[b] ? `#bld-${b}` : "", map: D.b[b] ? `#map-rooms-${b}` : "" };
 };
 const tableUi = {
-  toast: (t) => toast(t), say: (t) => { $("#say").textContent = t; }, isPhone: smallMap, isStill: () => S.still || lessMotion(),
+  toast: (t) => toast(t), say: (t) => { $("#say").textContent = t; }, isPhone: smallMap, isStill: () => calm.matches,
   roomAt, roomNames: () => D.rooms.map((r) => r.title),
 };
 const wantTable = () => tableWait ??= import("./js/timetable/main.js").then((m) => m.start(tableUi)).then((part) => { timetable = part; Object.assign(ACT, part.actions); })
@@ -3518,7 +3522,7 @@ const catchUp = () => {
 };
 const tourPause = () => {
   tourUndo = ({ to, left } = {}) => {
-    tourUndo = null; store.trial = null; paused = false; favs = new Set(store.get("favs", [])); badge(); E3?.still(false);
+    tourUndo = null; store.trial = null; paused = false; tourUi.calm(null); favs = new Set(store.get("favs", [])); badge(); E3?.still(false);
     if (to) { history.replaceState(null, "", `#${to}`); show(to); scrollTo({ top: 0, behavior: "instant" }); }
     if (left) showWhen(); // the browser's Back drew another page under them
     catchUp();
@@ -3547,7 +3551,7 @@ const tourEnd = (was, live, { tab, hash, top, side, view }, { to, drawn, left })
   store.trial = null; favs = new Set(store.get("favs", [])); warming = null;
   showMoment(null); files = SITE_FILES; loads++;
   ({ D, RAW } = live); Object.assign(META, live.meta);
-  document.documentElement.classList.remove("tour-shows"); E3?.still(false);
+  document.documentElement.classList.remove("tour-shows"); E3?.still(false); tourUi.calm(null);
   if (was.auto) pickWhen(); else { tick(); putWhen(was.date, was.t); }
   const { date, t, day, md, tday } = S; // following the clock: now, not the time the tour began
   Object.assign(S, was, was.auto ? { date, t, day, md, tday } : {});
@@ -3600,7 +3604,13 @@ const tourUi = {
     const mine = warming = warmMap().catch((e) => { console.warn(e); return false; }).then((done) => { if (!done && warming === mine) warming = null; });
   },
   started: tourStarted,
-  still: () => S.still || lessMotion(),
+  // The language on the welcome card. again(card): the card comes back once the page is loaded in the new one
+  languageSelect, speak, again: comeAgain,
+  // What decides which tour runs (js/tour/motion.js): Animations, if it was ever set by hand, and Reduce Motion on the device, asked again each time
+  motion: () => { const still = store.get("still", null); return { byHand: still == null ? null : !still, device: matchMedia(motion.media).matches }; },
+  onMotion: (then, signal) => motion.addEventListener("change", then, { signal }),
+  // That tour runs now: true is the one for Reduce Motion. null: no tour any more
+  calm(is) { tourCalm = is; showCalm(); },
   has: () => ({ places: D.spaces.length > 0, dishes: menu(S.md).length > 0 }),
   redraw() { tourShows(); showWhen(); },
   show(page) {
@@ -3617,10 +3627,11 @@ const tourUi = {
     if (S.tab === "mensa") render("-");
   },
 };
-const openTour = async () => {
+// again: the welcome card as it was before the page loaded in another language. Then it was already counted
+const openTour = async (again) => {
   if (prefs.open) prefs.close();
-  tourUi.shut(); addApp.later(); tourShown();
-  try { await (await import("./tour.js")).startTour(tourUi); } catch (e) {
+  tourUi.shut(); addApp.later(); if (!again) tourShown();
+  try { await (await import("./tour.js")).startTour(tourUi, again); } catch (e) {
     tourUndo?.({}); console.warn(e); toast(tx("tour.failed"));
   }
 };
@@ -3663,6 +3674,7 @@ const mapFirst = () => {
   loadMap3(LAND[campus]).catch(() => { /* the map says so itself */ });
 };
 (async () => {
+  const again = cardAgain();
   mapFirst(); openWay(photoServers()); startPhotos();
   await load();
   index();
@@ -3673,6 +3685,7 @@ const mapFirst = () => {
   badge();
   stale();
   read();
+  if (again) openTour(again);
   visitTour();
   addApp.start();
   useBuddy().catch((e) => console.warn(e));

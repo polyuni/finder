@@ -148,7 +148,7 @@ async function moving(name, options, pictures) {
 async function sizes(list) {
   const v = await visitor("iphone sizes", { agent: IPHONE, width: 390, height: 664 });
   for (const [w, h] of list) {
-    await v.size(w, h); v.name = `iphone ${w}x${h}`; await v.open("#home", { still: true }); await v.start();
+    await v.size(w, h); v.name = `iphone ${w}x${h}`; await v.open("#home", { still: true }); await v.run(() => { globalThis.tourAtOnce = true; }); await v.start();
     for (let n = 1; n <= 7; n++) { await v.done(); await good(v, n, true); if (n < 7) await v.click("#tour [data-a=next]"); await sleep(60); }
     await v.click("#tour [data-a=skip]"); await v.gone();
   }

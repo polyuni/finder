@@ -1033,7 +1033,41 @@
       "when": "Close the date and time"
     },
     "title": "Guided tour",
-    "lunch": "Lunch"
+    "lunch": "Lunch",
+    "motion": {
+      "on": "Reduce Motion is on",
+      "text": "Your device limits animations. For the full experience, turn it off in your settings.",
+      "off": "Reduce Motion is off. You’ll see all animations.",
+      "all": "All animations",
+      "allText": "Only for this tour",
+      "how": "How to turn it off",
+      "ios": {
+        "1": "Open Settings.",
+        "2": "Tap Accessibility, then Motion.",
+        "3": "Turn off Reduce Motion.",
+        "4": "Come back here."
+      },
+      "iosMore": "Still on? Look in Accessibility, Per-App Settings.",
+      "android": {
+        "1": "Open Settings.",
+        "2": "Tap Accessibility.",
+        "3": "Turn off the switch that removes or reduces animations.",
+        "4": "Come back here."
+      },
+      "mac": {
+        "1": "Open System Settings.",
+        "2": "Click Accessibility, then Motion (Display on older versions).",
+        "3": "Turn off Reduce motion.",
+        "4": "Come back here."
+      },
+      "windows": {
+        "1": "Open Settings.",
+        "2": "Click Accessibility, then Visual effects.",
+        "3": "Turn on Animation effects.",
+        "4": "Come back here."
+      },
+      "unknown": "Look for Reduce Motion in your device’s accessibility settings."
+    }
   },
   "diet": {
     "vegan": "Vegan",

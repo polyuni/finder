@@ -1066,7 +1066,41 @@
       "when": "Fermer la date et l’heure"
     },
     "title": "Visite guidée",
-    "lunch": "Un repas"
+    "lunch": "Un repas",
+    "motion": {
+      "on": "« Réduire les animations » est activé",
+      "text": "Ton appareil limite les animations. Pour tout voir, désactive cette option dans ses réglages.",
+      "off": "« Réduire les animations » est désactivé. Tu verras toutes les animations.",
+      "all": "Toutes les animations",
+      "allText": "Seulement pour cette visite",
+      "how": "Comment la désactiver",
+      "ios": {
+        "1": "Ouvre Réglages.",
+        "2": "Touche « Accessibilité », puis « Mouvements » (« Animation » sur les anciennes versions).",
+        "3": "Désactive « Réduire les animations ».",
+        "4": "Reviens ici."
+      },
+      "iosMore": "Toujours activé ? Regarde dans « Accessibilité », « Réglages selon les apps ».",
+      "android": {
+        "1": "Ouvre Paramètres.",
+        "2": "Touche « Accessibilité ».",
+        "3": "Désactive l’option qui supprime ou réduit les animations.",
+        "4": "Reviens ici."
+      },
+      "mac": {
+        "1": "Ouvre Réglages Système.",
+        "2": "Clique sur « Accessibilité », puis sur « Mouvements » (« Affichage » sur les anciennes versions).",
+        "3": "Désactive « Réduire les animations ».",
+        "4": "Reviens ici."
+      },
+      "windows": {
+        "1": "Ouvre Paramètres.",
+        "2": "Clique sur « Accessibilité », puis sur « Effets visuels ».",
+        "3": "Active « Effets d’animation ».",
+        "4": "Reviens ici."
+      },
+      "unknown": "Cherche « Réduire les animations » dans les réglages d’accessibilité de ton appareil."
+    }
   },
   "diet": {
     "vegan": "Végane",

@@ -4,11 +4,14 @@
 // hands over what it may use of the app (ui, see startTour). When it comes by itself: tour-due.js. Its look: tour.css.
 // The figure, the way everything moves and all numbers were tuned by hand in a clickable reference: keep them.
 
-import { t as tx } from "./js/i18n.js";
+import { lang, t as tx } from "./js/i18n.js";
+import { isLimited, isReduced } from "./js/tour/motion.js";
+import { boxHtml, languageHtml } from "./js/tour/welcome.js";
 
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
 const V = {
   walkSpeed: 700,        // px per second, desktop
+  walkSpeedMap: 900,     // px per second, desktop, in the steps on the map, where the ways are long
   walkSpeedPhone: 475,   // px per second, phone
   stepLength: 58,        // px, one step
   stepHeight: 11,        // px, how high each step bounces
@@ -40,6 +43,24 @@ const V = {
   s5Size: 160,           // %, step 5: how big both get while they meet (half of the extra on phone)
   s5After: 500,          // ms, step 5: after the high five
   remindAfter: 5000,     // ms without a press until the reminder
+};
+/* The same tour with Reduce Motion: only short ways, no zoom, nothing tilts or turns. The pauses and all other times are those above */
+const LESS = {
+  walkIn: 40,            // px, so far before the next spot he appears. No way he goes while he can be seen is longer
+  walkTime: 420,         // ms, for these last steps
+  walkSteps: 3,          // steps
+  figure: 200,           // ms, he fades out
+  hopLength: 20,         // px, from next to the button onto it
+  hopHeight: 20,         // px, also in the high five
+  frameNear: 9,          // px, the frame closes the last bit around the next spot
+  rise: 24,              // px, popups, sheets and cards come up while they fade in
+  textSlide: 8,          // px, the lines of the text box
+  ringFrom: 0.45,        // the rings of a click, 1: as big as they get in the other tour
+  ringTo: 0.6,
+  scrollTime: 700,       // ms, the page fades from one place to another instead of scrolling
+  goodbye: 700,          // ms, step 5: the other one waves before he goes on
+  cheer: 3000,           // ms, the two behind the end card
+  paper: 2600,           // ms, the confetti
 };
 
 /* ==================== DRAWINGS ==================== */
@@ -154,6 +175,7 @@ const N = 7,
   END = N + 1,
   SHUT = N + 2,
   QUICKSTEPS = [1, 4, 5];
+const MAIN = ".t-go, .t-full"; // the button of the welcome and the end card that counts
 
 /* ==================== MOTION HELPERS ==================== */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -177,6 +199,9 @@ const el = (t, c, p) => {
   return e;
 };
 const near = (a, b) => a && b && a.every((v, i) => Math.abs(v - b[i]) < 0.5);
+const wayTo = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+// A box with so many px more on each side
+const around = ([x, y, w, h, r], by) => [x - by, y - by, w + 2 * by, h + 2 * by, r + by];
 
 /* one little person: feet at x,y. hop up in px, rot in degrees, q squash 0..1, la/ra arm angles (0 = hidden, 180 = straight up).
    He is drawn twice as big and shown at half the size (tour.css), so he stays sharp when he grows. That is the 2 below */
@@ -206,7 +231,8 @@ class Person {
    S.W is the tour's walker, S.M the one from the map. X and Y are the feet of M, g the distance between them */
 const highFive = (S, X, Y, g) => {
   const u = S.u * S.k,
-    h = S.u;
+    h = S.less ? u : S.u,
+    high = S.less ? LESS.hopHeight : 34 * h;
   let hit = 0;
   return S.tw(V.s5Scene, even, (p) => {
     const up = io(part(p, 0.05, 0.24)) * (1 - io(part(p, 0.68, 0.84))),
@@ -214,15 +240,15 @@ const highFive = (S, X, Y, g) => {
       j = arc(part(p, 0.32, 0.62));
     const joy = p > 0.84 ? Math.abs(Math.sin(part(p, 0.84, 1) * Math.PI * 2)) * 9 * h : 0,
       arm = 130 * up,
-      hop = j * 34 * h + joy,
+      hop = j * high + joy,
       close = 0.5 * u * j;
     S.W({ x: X + g - close, y: Y, hop, rot: -3 * j, q: dip, la: arm, ra: joy ? 120 * arc(part(p, 0.84, 1)) : 0 });
     S.M({ x: X + close, y: Y, hop, rot: 3 * j, q: dip, ra: arm, la: joy ? 120 * arc(part(p, 0.84, 1)) : 0 });
     if (p > 0.45 && !hit) {
       hit = 1;
       if (p < 0.9) {
-        S.spark(X + g / 2, Y - 34 * u - 34 * h, 0.6);
-        S.ring(X + g / 2, Y - 34 * u - 34 * h);
+        S.spark(X + g / 2, Y - 34 * u - high, 0.6);
+        S.ring(X + g / 2, Y - 34 * u - high);
       }
     }
   });
@@ -238,6 +264,7 @@ class Stage {
     this.ph = innerWidth <= 760;
     this.u = this.ph ? 1 : 50 / 38;
     this.live = new Set();
+    this.quiet = this.atOnce = !!globalThis.tourAtOnce; // for scripts: each step is there at once, without its movements and pauses
     this.tok = 0;
     this.n = -1;
     this.steps = this.ph ? phoneSteps() : desktopSteps(listCard(ui.minutes));
@@ -273,6 +300,7 @@ class Stage {
     this.ring1 = 0;
     this.draw = 1;
     this.G = null;
+    this.see = this.seeG = 1; // how clear the frame (F) and the second one (G) are
     this.dimA = 0;
     this.way = []; // the dots of his way: [x, y, opacity]
     this.colour();
@@ -303,8 +331,14 @@ class Stage {
     g.lineCap = "round";
     return Object.assign(q, { w, h });
   }
-  get still() {
-    return this.ui.still();
+  // Which tour runs, for the next step: the switch and the settings may have changed. less: the one for Reduce Motion. Each kind of
+  // movement has one place that knows how it looks in both
+  decide() {
+    this.less = isReduced({ all: this.app.all, ...this.ui.motion() });
+    this.dlg.classList.toggle("t-less", this.less);
+    this.ui.calm(this.less);
+    if (this.less) this.draw = 1;
+    else this.see = this.k = 1;
   }
 
   /* --- the page below. js/tour/pictures.js puts pictures of the pages in its place and changes only what is in this part --- */
@@ -330,6 +364,10 @@ class Stage {
   scrollNow(y) {
     scrollTo({ top: y, behavior: "instant" });
   }
+  // What scrolls, to fade it
+  sheets() {
+    return $$("#hero, #main, #foot");
+  }
   maxY() {
     return document.documentElement.scrollHeight - innerHeight;
   }
@@ -349,6 +387,7 @@ class Stage {
   // Step 4: one more tap on a dish type
   tap(a) {
     $(a.q)?.click();
+    if (this.less) this.glide($("#res"), { opacity: [0, 1] }, 320);
   }
 
   /* --- one clock for everything, so pressing Next early can finish every running movement at once --- */
@@ -377,14 +416,14 @@ class Stage {
         },
       };
       this.live.add(o);
-      if (this.still || this.quiet || (ms <= 0 && delay <= 0)) o.end();
+      if (this.quiet || (ms <= 0 && delay <= 0)) o.end();
       else fn(ease(0));
     });
   }
   // The same for an element that only moves or fades: the browser does it by itself, so it goes on while the page is busy. frames:
   // the keyframes (transform, translate, opacity). Afterwards the element is as its style says, so that has to be the end of it
   glide(e, frames, ms, easing = IO, delay = 0) {
-    if (this.still || this.quiet || ms + delay <= 0) return Promise.resolve();
+    if (this.quiet || ms + delay <= 0) return Promise.resolve();
     return new Promise((res) => {
       const a = e.animate(frames, { duration: ms, easing, delay, fill: "both" }),
         o = {
@@ -426,7 +465,10 @@ class Stage {
       g.fillRect(0, 0, w, h);
       g.globalAlpha = 1;
       g.globalCompositeOperation = "destination-out";
-      for (const b of [this.F, this.G]) if (b && this.outline(b)) g.fill();
+      for (const [b, clear] of [[this.F, this.see], [this.G, this.seeG]]) {
+        g.globalAlpha = clear;
+        if (b && clear > 0 && this.outline(b)) g.fill();
+      }
       g.globalCompositeOperation = "source-over";
     }
     g.fillStyle = way;
@@ -440,15 +482,16 @@ class Stage {
     g.strokeStyle = ring;
     g.lineWidth = 3;
     g.lineCap = "butt";
-    if (this.draw > 0.001 && this.ring1 > 0) {
+    if (this.draw > 0.001 && this.ring1 * this.see > 0) {
       const long = this.outline(this.F, 1.5);
-      g.globalAlpha = this.ring1;
+      g.globalAlpha = this.ring1 * this.see;
       if (this.draw < 1) g.setLineDash([this.draw * long, long * 1.1]);
       if (long) g.stroke();
       g.setLineDash([]);
     }
-    g.globalAlpha = 1;
+    g.globalAlpha = this.seeG;
     if (this.G && this.outline(this.G, 1.5)) g.stroke();
+    g.globalAlpha = 1;
   }
   // The path around a box with round corners, x px inside it. Gives its length, 0 if nothing is left of it
   outline([l, t, w, h, r], x = 0) {
@@ -560,10 +603,12 @@ class Stage {
     this.X = [o.x, o.y];
     this.w.set({ ...o, s: (o.s || 1) * this.k });
   }
-  // The map's own figure is smaller than the tour's on a desktop: it grows while the two come together
+  // The map's own figure is smaller than the tour's on a desktop: it grows while the two come together. With Reduce Motion it stays as
+  // it is, and the tour's comes in as small as that
   M(o) {
-    const [x, y] = this.matePos;
-    this.m.set({ x, y, ...o, s: (o.s || 1) * mix(1 / this.u, this.bigger, part(this.k, 1, this.bigger)) });
+    const [x, y] = this.matePos,
+      size = this.less ? 1 / this.u : mix(1 / this.u, this.bigger, part(this.k, 1, this.bigger));
+    this.m.set({ x, y, ...o, s: (o.s || 1) * size });
   }
   pose(hop = 0, rot = 0) {
     this.w.set({
@@ -586,6 +631,10 @@ class Stage {
     return (p) => [(1 - p) ** 2 * a[0] + 2 * p * (1 - p) * mx + p * p * b[0], (1 - p) ** 2 * a[1] + 2 * p * (1 - p) * my + p * p * b[1]];
   }
   leap(to, ms = V.jumpTime, h = V.jumpHeight * (this.ph ? 0.73 : 1)) {
+    if (this.less) {
+      if (this.tooFar(to)) return this.walk(to);
+      h = Math.min(h, LESS.hopHeight);
+    }
     const a = this.X ? [...this.X] : [to[0], to[1] - 140],
       o = this.xo;
     return this.tw(ms, even, (p) => {
@@ -602,15 +651,17 @@ class Stage {
       this.pose();
     });
   }
-  async walk(to, each = () => {}) {
+  // each: what goes along with him, p: how much of the way he has gone. small: how big he is with Reduce Motion (the high five)
+  async walk(to, each = () => {}, small = 1) {
+    if (this.less) return this.comeIn(to, small);
     const k = this.tok,
       x0 = [...this.X],
       c = this.curve(x0, to, 120),
       d = Math.hypot(to[0] - x0[0], to[1] - x0[1]),
       ms = this.walkMs(d),
-      n = Math.max(2, Math.round(d / V.stepLength)),
+      n = Math.max(2, Math.round(d / this.stepLength())),
       J = Math.max(2, Math.round(d / V.dotGap));
-    const ds = (this.way = [...Array(J)].map((_, i) => [...c((i + 0.5) / J), 0]));
+    const ds = (this.way = this.dots(c, J));
     await this.tw(
       ms,
       (p) => p * p * (3 - 2 * p),
@@ -623,15 +674,70 @@ class Stage {
         each(p);
       },
     );
-    if (k !== this.tok) {
-      this.way = [];
-      return;
-    }
+    if (k !== this.tok) this.way = [];
+    else this.dotsOut(ds);
+  }
+  // The dots of a way c(0) to c(1), not to be seen yet; and how they go again
+  dots(c, n) {
+    return [...Array(n)].map((_, i) => [...c((i + 0.5) / n), 0]);
+  }
+  dotsOut(ds) {
     this.tw(V.dotsFade, even, (p) => {
-      ds.forEach((q, i) => (q[2] = 0.95 * clamp(1 - (p * 2 - i / J))));
+      ds.forEach((q, i) => (q[2] = 0.95 * clamp(1 - (p * 2 - i / ds.length))));
       if (p === 1 && this.way === ds) this.way = [];
       this.paint();
     });
+  }
+  /* Reduce Motion: he fades out where he is, the dots show his way, and he comes in for its last steps */
+  tooFar(to) {
+    return !this.X || !this.xo || wayTo(this.X, to) > LESS.walkIn + 1;
+  }
+  vanish() {
+    if (!this.X || !this.xo) return null;
+    const o = this.xo;
+    this.last = [...this.X];
+    return this.tw(LESS.figure, even, (p) => {
+      this.xo = o * (1 - p);
+      this.pose();
+    });
+  }
+  // Where his last steps to a spot begin: on the side he comes from, more beside it than above or below, and inside the window
+  lastSteps(from, to) {
+    let dx = from ? to[0] - from[0] : 1,
+      dy = from ? (to[1] - from[1]) * 0.3 : 0;
+    if (Math.abs(dx) < 1) dx = to[0] < this.W0 / 2 ? -1 : 1;
+    const d = Math.hypot(dx, dy) / LESS.walkIn,
+      x = to[0] - dx / d;
+    return [x < 24 || x > this.W0 - 24 ? to[0] + dx / d : x, to[1] - dy / d];
+  }
+  async comeIn(to, size) {
+    const k = this.tok;
+    await this.vanish();
+    if (k !== this.tok) return;
+    const from = this.last,
+      a = this.lastSteps(from, to),
+      d = from ? wayTo(from, to) : 0,
+      ds = (this.way = d > LESS.walkIn ? this.dots(this.curve(from, to, 120), Math.round(d / V.dotGap)) : []);
+    this.last = null;
+    this.k = size;
+    await this.tw(LESS.walkTime, even, (p) => {
+      const e = p < 1 ? 1 : 0;
+      this.X = mixA(a, to, p);
+      this.xo = clamp(p * 2.5);
+      this.pose(Math.abs(Math.sin(p * LESS.walkSteps * Math.PI)) * V.stepHeight * e, Math.sin(p * LESS.walkSteps * Math.PI) * V.lean * e);
+      for (const q of ds) q[2] = 0.95 * this.xo;
+      this.paint();
+    });
+    if (k !== this.tok) this.way = [];
+    else this.dotsOut(ds);
+  }
+  // Next to a point he jumps on, so close that a small hop is enough
+  nextTo([x, y]) {
+    return [x + (x > this.W0 / 2 ? -1 : 1) * LESS.hopLength, y];
+  }
+  // As high as he can stand without his head leaving the window
+  low([x, y]) {
+    return [x, Math.max(y, this.ph ? 50 : 66)];
   }
   // The point he jumps on, and the one where he closes it
   mid(q) {
@@ -656,13 +762,18 @@ class Stage {
     if (b[1] < tall && b[0] > 40) return [b[0] - 26, b[1] + b[3]];
     return [b[2] < 100 ? b[0] + b[2] / 2 : t !== null && t > b[0] + b[2] / 2 + 2 ? b[0] + 34 : b[0] + b[2] - 34, Math.max(b[1] + 2, tall)];
   }
+  // Where he stops at a spot. With Reduce Motion right next to the button he is about to press
+  arrive(to) {
+    const s = this.cs;
+    return this.less && this.want && s?.pop && to === s.b ? this.nextTo(this.low(this.tp(s))) : this.stand(to);
+  }
   chip(a) {
     const b = this.box(spot(a.q, 0, 16));
-    return { b, p: [b[0] + b[2] * 0.54, b[1] + b[3] * 0.68] };
+    return { b, p: [this.less ? b[0] + b[2] - 16 : b[0] + b[2] * 0.54, b[1] + b[3] * 0.68] };
   }
   beside(a) {
     const { b } = this.chip(a);
-    return [b[0] + b[2] + (this.ph ? 26 : 34), b[1] + b[3] + 2];
+    return [b[0] + b[2] + (this.less ? 18 : this.ph ? 26 : 34), b[1] + b[3] + 2];
   }
 
   /* --- the green frame, with him walking to the next one. there: the page that has it is drawn --- */
@@ -673,6 +784,7 @@ class Stage {
         this.paint();
       };
     this.fs = this.xs = null;
+    if (this.less) return this.swap(to, there);
     const a = [...this.F];
     if (a[2] >= this.W0 || !this.X) {
       await there;
@@ -711,9 +823,36 @@ class Stage {
     }
     if (k === this.tok) this.settle(to);
   }
+  // Reduce Motion: it fades out where it is, he comes in at the next spot, and there it closes the last bit around that. there: what has
+  // to happen before; goal: where he goes, if that can't be measured then; tap: he stays there, also when the frame moves
+  async swap(to, there, goal, tap) {
+    const k = this.tok,
+      was = this.F[2] >= this.W0 ? 0 : this.see;
+    this.see = was;
+    await Promise.all([
+      there,
+      this.fading,
+      this.vanish(),
+      was &&
+        this.tw(V.frameClose, even, (p) => {
+          this.see = was * (1 - p);
+          this.paint();
+        }),
+    ]);
+    if (k !== this.tok) return;
+    await this.walk(goal ?? this.arrive(to));
+    if (k !== this.tok) return;
+    const b = this.box(to);
+    await this.tw(V.frameOpen, out, (p) => {
+      this.see = p;
+      this.F = around(b, LESS.frameNear * (1 - p));
+      this.paint();
+    });
+    if (k === this.tok) this.settle(to, tap);
+  }
   settle(to, stay) {
     this.fs = to;
-    this.xs = stay ? null : () => this.stand(to);
+    this.xs = stay ? null : () => this.arrive(to);
   }
   /* the frame grows from the button to the popup while he jumps off */
   async grow(to, s) {
@@ -723,8 +862,13 @@ class Stage {
       x = [...this.X],
       tap = s.acts && to === s.s,
       open = this.box(to),
-      goal = tap ? this.beside(s.acts[0]) : this.stand(to),
+      goal = tap ? this.beside(s.acts[0]) : this.arrive(to),
       h = s.drag ? 0 : V.jumpHeight * 0.73;
+    if (this.less) {
+      // the list on the map still scrolls to the card that folds out: measured after that
+      const folds = s.pop.k === "expand" && to === s.s;
+      return folds ? this.swap(to, this.steady(s.pop.q, cardShown)) : this.swap(to, null, goal, tap);
+    }
     await this.tw(s.drag ? this.popMs(s) : V.backTime, io, (p) => {
       this.X = mixA(x, goal, p);
       this.pose(arc(p) * h);
@@ -733,8 +877,10 @@ class Stage {
     });
     if (k === this.tok) this.settle(to, tap);
   }
+  // The second frame goes to a box, and stays on its spot s
   gTo(b, s) {
     this.gs = null;
+    if (this.less) return this.swapG(b, s);
     const k = this.tok,
       a = this.G ? [...this.G] : [b[0] + b[2] / 2, b[1] + b[3] / 2, 0, 0, b[4]];
     return this.tw(480, io, (p) => {
@@ -745,12 +891,28 @@ class Stage {
     });
   }
 
+  async swapG(b, s) {
+    const k = this.tok;
+    if (this.G)
+      await this.tw(160, even, (p) => {
+        this.seeG = 1 - p;
+        this.paint();
+      });
+    if (k !== this.tok) return;
+    await this.tw(320, out, (p) => {
+      this.seeG = p;
+      this.G = around(b, LESS.frameNear * (1 - p));
+      this.paint();
+    });
+    if (k === this.tok && s) this.gs = s;
+  }
+
   /* --- from one page to the next: it fades out, the app draws the next one while nobody sees it, and that fades in --- */
   // change: draws the new page. There: it is drawn. Done: it has faded in. ready: what to wait for before it is shown
   slide(change, ready = () => null) {
     const v = this.veil,
       k = this.tok;
-    if (this.still || this.quiet) {
+    if (this.quiet) {
       change();
       return { there: Promise.resolve(), done: Promise.resolve() };
     }
@@ -831,9 +993,22 @@ class Stage {
     const a = this.top();
     if (Math.abs(a - y) < 1) return null;
     this.goal = y;
+    if (this.less && Math.abs(a - y) > LESS.walkIn) return (this.fading = this.fadeTo(y));
     return this.tw(V.s1Scroll, io, (p) => {
       this.scrollNow(mix(a, y, p));
       if (p === 1) this.goal = null;
+    });
+  }
+
+  // Reduce Motion: the page fades out, and in again at the other place
+  fadeTo(y) {
+    const all = this.sheets();
+    return this.tw(LESS.scrollTime, even, (p) => {
+      if (p >= 0.5 && this.goal != null) {
+        this.scrollNow(y);
+        this.goal = null;
+      }
+      for (const e of all) e.style.opacity = p === 1 ? "" : Math.abs(2 * p - 1);
     });
   }
 
@@ -844,7 +1019,7 @@ class Stage {
     d.top = `${pt[1]}px`;
     this.dv = 1;
     d.opacity = 1;
-    return this.glide(this.dot, { opacity: [0, 1], transform: ["scale(2.2)", "none"] }, 320, OUT);
+    return this.glide(this.dot, { opacity: [0, 1], transform: [this.less ? "none" : "scale(2.2)", "none"] }, 320, OUT);
   }
   dotOff() {
     this.dot.classList.remove("idle");
@@ -858,8 +1033,9 @@ class Stage {
     r.style.left = `${x}px`;
     r.style.top = `${y}px`;
     const fades = Array.from({ length: 11 }, (_, i) => 1 - (i / 10) ** 2); // 1 - p * p
+    const grow = this.less ? [`scale(${LESS.ringFrom})`, `scale(${LESS.ringTo})`] : ["scale(.16)", "none"];
     r.style.opacity = 0;
-    this.glide(r, { opacity: fades, transform: ["scale(.16)", "none"] }, V.ringTime, OUT, delay).then(() => r.remove());
+    this.glide(r, { opacity: fades, transform: grow }, V.ringTime, OUT, delay).then(() => r.remove());
   }
   clickFx(pt, b) {
     if (b) {
@@ -875,6 +1051,11 @@ class Stage {
       dead = () => k !== this.tok;
     this.dotOff();
     this.xs = null;
+    const [x, y] = this.low(pt);
+    if (this.less && this.tooFar([x, y])) {
+      await this.walk(this.nextTo([x, y]));
+      if (dead()) return false;
+    }
     if (pulse && hold > 0) {
       const f = [...this.F];
       this.fs = null;
@@ -886,9 +1067,7 @@ class Stage {
     }
     await this.wait(hold);
     if (dead()) return false;
-    const low = this.ph ? 50 : 66,
-      y = Math.max(pt[1], low);
-    await this.leap([pt[0], y], V.jumpTime, clamp(V.jumpHeight * (this.ph ? 0.73 : 1), 0, Math.max(8, y - low - 4)));
+    await this.leap([x, y], V.jumpTime, clamp(V.jumpHeight * (this.ph ? 0.73 : 1), 0, Math.max(8, y - (this.ph ? 50 : 66) - 4)));
     if (dead()) return false;
     await this.tw(110, io, (p) => {
       this.dk = p;
@@ -907,18 +1086,18 @@ class Stage {
     return !dead();
   }
 
-  /* --- the reminder: he waves and Next wiggles --- */
+  /* --- the reminder: he waves and Next wiggles, with Reduce Motion it lights up --- */
   async nudge(k) {
     for (let i = 0; i < 4; i++) {
       this.waits = true; // only the reminder waits: he stands still
       await this.wait(V.remindAfter);
       this.waits = false;
-      if (k !== this.tok || this.still || !this.X || this.X[0] === undefined) return;
+      if (k !== this.tok || !this.X || this.X[0] === undefined) return;
       const b = this.cd && $(".t-go", this.cd.e);
       if (b) {
-        b.classList.remove("t-wig");
+        b.classList.remove("t-wig", "t-lit");
         void b.offsetWidth;
-        b.classList.add("t-wig");
+        b.classList.add(this.less ? "t-lit" : "t-wig");
       }
       await this.tw(1500, even, (p) => {
         const a = io(part(p, 0, 0.15)) * (1 - io(part(p, 0.85, 1)));
@@ -940,7 +1119,7 @@ class Stage {
     const e = el("div", "t-party");
     e.setAttribute("aria-hidden", "true");
     m.before(e);
-    const ph = this.ph,
+    const { ph, less } = this,
       W = this.W0,
       H = this.H0,
       top = ph ? H - m.offsetHeight : parseFloat(m.style.top),
@@ -950,7 +1129,7 @@ class Stage {
       a = new Person(e),
       b = new Person(e),
       d = ph ? 62 : 88;
-    this.tw(3600, even, (p) => {
+    this.tw(less ? LESS.cheer : 3600, even, (p) => {
       const up = soft(part(p, 0.08, 0.2)),
         arms = io(part(p, 0.14, 0.22)),
         beat = p * Math.PI * 11,
@@ -958,11 +1137,11 @@ class Stage {
       [a, b].forEach((q, i) =>
         q.set({
           x: cx + (i ? d : -d),
-          y: top + 10 + (1 - up) * 80 * u,
+          y: top + 10 + (1 - up) * (less ? LESS.rise : 80 * u),
           s: z,
-          o: up > 0 ? 1 : 0,
+          o: less ? up : up > 0 ? 1 : 0,
           hop: Math.abs(Math.sin(beat + (i ? 0.8 : 0))) * 12 * u * arms * on,
-          rot: Math.sin(beat + (i ? 0.8 : 0)) * 9 * on,
+          rot: less ? 0 : Math.sin(beat + (i ? 0.8 : 0)) * 9 * on,
           la: (135 + 18 * Math.sin(beat * 1.5)) * arms,
           ra: (135 - 18 * Math.sin(beat * 1.5)) * arms,
         }),
@@ -975,15 +1154,25 @@ class Stage {
         return v - Math.floor(v);
       };
     const L = [...Array(n)].map((_, i) => [this.ink.paper[i % 5], rnd(i) * W, rnd(i + 500), rnd(i + 900)]);
-    this.tw(4200, even, (p) => {
+    // one piece of paper, t: from 0 to 1. It falls and turns; with Reduce Motion it appears in its place and fades
+    const falls = (t, i, w) => {
+        g.translate(Math.sin(t * 9 + i) * 26, -20 + t * (H + 60) * (0.75 + 0.5 * w));
+        g.rotate(((t * 900 * (w - 0.5) + i * 40) * Math.PI) / 180);
+        g.scale(1, Math.cos(t * 16 + i));
+      },
+      fades = (t, i, w) => {
+        g.globalAlpha = clamp(t * 6) * (1 - io(part(t, 0.45, 1)));
+        g.translate(0, w * H * 0.95);
+        g.rotate((i * 40 * Math.PI) / 180);
+      };
+    this.tw(less ? LESS.paper : 4200, even, (p) => {
       g.clearRect(0, 0, W, H);
       L.forEach(([color, x, v, w], i) => {
         const t = clamp((p - v * 0.35) / 0.65);
         if (t <= 0 || t >= 1) return;
         g.save();
-        g.translate(x + Math.sin(t * 9 + i) * 26, -20 + t * (H + 60) * (0.75 + 0.5 * w));
-        g.rotate(((t * 900 * (w - 0.5) + i * 40) * Math.PI) / 180);
-        g.scale(1, Math.cos(t * 16 + i));
+        g.translate(x, 0);
+        (less ? fades : falls)(t, i, w);
         g.fillStyle = color;
         g.fillRect(-5, -3.5, 10, 7);
         g.restore();
@@ -998,6 +1187,7 @@ class Stage {
   way01(s = this.ps) {
     const far = this.far || 0,
       rest = this.down || 0;
+    if (this.less) return [{ translate: `0 ${rest + LESS.rise}px`, opacity: 0 }, { translate: `0 ${rest}px`, opacity: 1 }];
     if (s.drag) return [{ translate: `0 ${far}px`, opacity: 0 }, { opacity: 1, offset: 1 / 7 }, { translate: "0 0", opacity: 1 }];
     if (s.pop.k === "sheet") return [{ translate: `0 ${far}px` }, { translate: `0 ${rest}px` }];
     if (s.pop.k === "side") return [{ translate: `${far}px 0` }, { translate: "0 0" }];
@@ -1035,7 +1225,7 @@ class Stage {
   // The card in the map's list folds out at once; what is around it moves to its new place from where it was, and the inside fades in
   unfold(b, s) {
     this.reorder(() => $("[data-pin]", b)?.click(), V.backTime, () => this.box(s.s));
-    this.moving = true;
+    this.moving = !this.less; // then it only fades, and can be measured
     this.glide($(".in", b) || b, { opacity: [0, 0, 1] }, V.backTime, IO).then(() => (this.moving = false));
   }
   reorder(change, ms, then) {
@@ -1043,7 +1233,7 @@ class Stage {
     change();
     const moved = rows.map(([e, top]) => [e, top - e.getBoundingClientRect().top]);
     then?.();
-    for (const [e, by] of moved) if (Math.abs(by) > 0.5) this.glide(e, { transform: [`translateY(${by}px)`, "none"] }, ms, IO);
+    for (const [e, by] of moved) if (Math.abs(by) > 0.5) this.glide(e, this.less ? { opacity: [0, 1] } : { transform: [`translateY(${by}px)`, "none"] }, ms, IO);
   }
   // Step 4 on phone: how far the sheet stays down, so that the dishes above it and the tapped chip in it can both be seen
   halfway(s, r) {
@@ -1080,6 +1270,16 @@ class Stage {
     }
     this.ui.shut();
   }
+  // A short message over everything of the tour. The site's own one is under it
+  say(text) {
+    const e = el("div", "toast", this.root);
+    e.setAttribute("role", "alert");
+    e.textContent = text;
+    void e.offsetWidth;
+    e.classList.add("on");
+    setTimeout(() => e.classList.remove("on"), 2200);
+    setTimeout(() => e.remove(), 2700);
+  }
   // The site's own dialog opens on top of everything: the tour goes over it again in the same moment
   raise() {
     if ($$("dialog[open]").every((d) => d === this.dlg)) return;
@@ -1098,7 +1298,7 @@ class Stage {
       u.style.transform = `scaleX(${i === j ? 1 : 0})`;
       if (i !== j) return;
       this.glide(u, { transform: ["scaleX(0)", "scaleX(1)"] }, ms, "linear");
-      this.glide($("svg", e), { transform: ["scale(1)", "scale(1.25)", "scale(1.35)", "scale(1.25)", "scale(1)"] }, 420, "linear");
+      if (!this.less) this.glide($("svg", e), { transform: ["scale(1)", "scale(1.25)", "scale(1.35)", "scale(1.25)", "scale(1)"] }, 420, "linear");
     });
   }
   // Step 4 on small phones: the page scrolls a little further, so that enough of the dishes shows between text box and sheet
@@ -1174,7 +1374,7 @@ class Stage {
       g.save();
       g.translate(R, R);
       g.scale(k, k);
-      g.rotate((40 * p * Math.PI) / 180);
+      if (!this.less) g.rotate((40 * p * Math.PI) / 180);
       g.fillStyle = this.ink.star;
       g.fill(star);
       g.strokeStyle = this.ink.line;
@@ -1232,15 +1432,18 @@ class Stage {
       dead = () => k !== this.tok,
       [X, Y] = this.matePos,
       g = this.ph ? 36 : 47;
-    const big = (this.bigger = this.ph ? 1 + (V.s5Size / 100 - 1) * 0.5 : V.s5Size / 100),
-      G = g * big;
+    // both get bigger while they meet. With Reduce Motion they are as big as the figure on the map
+    const small = 1 / this.u,
+      big = (this.bigger = this.ph ? 1 + (V.s5Size / 100 - 1) * 0.5 : V.s5Size / 100),
+      G = g * (this.less ? small : big);
     this.xs = null;
     this.M({});
     this.mateOn(true);
-    await this.walk([X + G, Y], (p) => {
+    const growing = (p) => {
       this.k = mix(1, big, io(part(p, 0.45, 1)));
       this.M({});
-    });
+    };
+    await this.walk([X + G, Y], growing, small);
     if (dead()) return;
     this.mate.classList.add("busy");
     await highFive(this, X, Y, G);
@@ -1249,12 +1452,13 @@ class Stage {
     if (dead()) return;
     await this.wait(V.s5After);
     if (dead()) return;
-    await this.tw(260, io, (p) => {
-      this.k = mix(big, 1, p);
-      this.X = [X + mix(G, g, p), Y];
-      this.M({});
-      this.pose();
-    });
+    if (!this.less)
+      await this.tw(260, io, (p) => {
+        this.k = mix(big, 1, p);
+        this.X = [X + mix(G, g, p), Y];
+        this.M({});
+        this.pose();
+      });
     if (dead()) return;
     /* the other one waves goodbye, and is the map's own figure again */
     this.tw(1300, even, (p) => {
@@ -1262,6 +1466,7 @@ class Stage {
       this.M({ ra: (150 + 24 * Math.sin(p * 26)) * a });
       if (p === 1) this.mateOn(false);
     });
+    if (this.less) await this.wait(LESS.goodbye);
   }
 
   /* --- the text box --- */
@@ -1332,7 +1537,8 @@ class Stage {
     this.fill();
     const words = () => {
       const d = old && old.n > n ? -1 : 1;
-      if (!moved) txt.forEach((t, i) => this.glide(t, { opacity: [0, 1], transform: [`translateX(${24 * d}px)`, "none"] }, T, OUT, T && 100 + i * 70));
+      const by = (this.less ? LESS.textSlide : 24) * d;
+      if (!moved) txt.forEach((t, i) => this.glide(t, { opacity: [0, 1], transform: [`translateX(${by}px)`, "none"] }, T, OUT, T && 100 + i * 70));
     };
     if (old && (old.key === key || !ph)) {
       // The box is there at its new size at once: its paper stretches, and what is at the edge that moves goes along
@@ -1341,6 +1547,13 @@ class Stage {
         up = e.offsetHeight - old.e.offsetHeight,
         side = old.e.offsetLeft - e.offsetLeft,
         ms = side ? T * 1.5 : T;
+      if (this.less && (side || Math.abs(up) > LESS.walkIn)) {
+        // that would be a long way: the new one fades in over the paper of the old one
+        $(".t-in", old.e).style.visibility = "hidden";
+        this.leave(old.e, { opacity: [1, 1, 0] }, T);
+        words();
+        return this.glide(e, { opacity: [0, 1], transform: [`translateY(${side ? LESS.rise : 0}px)`, "none"] }, T, OUT);
+      }
       old.e.remove();
       words();
       if (side) this.glide(e, { transform: [`translateX(${side}px)`, "none"] }, ms, IO);
@@ -1349,9 +1562,10 @@ class Stage {
       return this.glide($(".t-bg", e), { transform: [`scaleY(${h})`, "none"] }, ms, IO);
     }
     const from = ph && key !== "sheet" ? -1 : 1;
-    if (old) this.leave(old.e, { opacity: [1, 0], transform: ["none", `translateY(${old.key === "sheet" ? 30 : -30}px)`] }, 240, INN);
+    const away = this.less ? 0 : 30;
+    if (old) this.leave(old.e, { opacity: [1, 0], transform: ["none", `translateY(${old.key === "sheet" ? away : -away}px)`] }, 240, INN);
     words();
-    const far = ph && key === "sheet" ? e.offsetHeight : 40;
+    const far = this.less ? LESS.rise : ph && key === "sheet" ? e.offsetHeight : 40;
     return this.glide(e, [{ opacity: 0, transform: `translateY(${far * from}px)` }, { opacity: 1, offset: 2 / 3 }, { opacity: 1, transform: "none" }], 460, SOFT, old ? 220 : 160);
   }
   dropCard() {
@@ -1359,7 +1573,7 @@ class Stage {
       q = c?.e;
     this.cd = this.cb = null;
     if (!q) return;
-    const y = this.ph ? (c.key === "sheet" ? q.offsetHeight : -60) : 20;
+    const y = this.less ? LESS.rise : this.ph ? (c.key === "sheet" ? q.offsetHeight : -60) : 20;
     this.leave(q, { opacity: [1, 0], transform: ["none", `translateY(${y}px)`] }, 260, INN);
   }
   // Narrow windows: another place for the text box, or a narrower one, if it would cover much of what is framed
@@ -1404,44 +1618,100 @@ class Stage {
       ? `<svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="32" fill="var(--selected)"/><path d="m21 33 8 8 15-17" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>
       <h2 id="tour-h">${tx("tour.ready")}</h2><p id="tour-t">${tx("tour.readyText")}</p><button type="button" class="t-go" data-a="find">${tx("head.study")}</button>
       ${route === quick && more ? `<button type="button" class="t-full" data-a="rest">${tx("tour.others", { n: more })}</button>` : ""}<button type="button" class="t-no" data-a="start">${tx("tour.restart")}</button>`
-      : `<svg aria-hidden="true" width="64" height="64" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="var(--accent)"/><g class="t-lens" transform="translate(1 1)"><circle cx="19" cy="19" r="11" stroke-width="3.5"/><path d="M28.1 28.2 37.5 37.2" stroke-width="6"/></g></svg>
-      <h2 id="tour-h">${tx("tour.welcome")}</h2><p id="tour-t">${tx("tour.welcomeText")}</p>
-      <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}${tx("tour.seat")}</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}${tx("tour.lunch")}</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}${tx("tour.way")}</li></ul>
+      : `${languageHtml(this.app.languageSelect())}<svg aria-hidden="true" width="64" height="64" viewBox="-3 -3 54 54"><circle cx="24" cy="24" r="27" fill="var(--accent)"/><g class="t-lens" transform="translate(1 1)"><circle cx="19" cy="19" r="11" stroke-width="3.5"/><path d="M28.1 28.2 37.5 37.2" stroke-width="6"/></g></svg>
+      <h2 id="tour-h">${tx("tour.welcome")}</h2><p id="tour-t" class="t-lead">${tx("tour.welcomeText")}</p>
+      <ul><li>${ic("M12 6.6C10.3 5.2 7.7 4.7 3.5 4.9v13.3c4.2-.2 6.8.3 8.5 1.7 1.7-1.4 4.3-1.9 8.5-1.7V4.9c-4.2-.2-6.8.3-8.5 1.7ZM12 6.6v13.3")}${tx("tour.seat")}</li><li>${ic("M4.500 3v5.200a3 3 0 0 0 6 0V3M7.500 3v18M17.500 14V3c-2 1.300-3.300 4.200-3.300 8 0 1.900 1.200 3 3.300 3Zm0 0v7")}${tx("tour.lunch")}</li><li>${ic("M9 4.2 3.2 6.4v13.4L9 17.6l6 2.2 5.8-2.2V4.2L15 6.4 9 4.2ZM9 4.2v13.4M15 6.4v13.4")}${tx("tour.way")}</li></ul><section class="t-box" aria-live="polite" hidden></section>
       ${quick.length ? `<button type="button" class="t-go" data-a="quick">${tx("tour.quick", { n: quick.length })}</button>` : ""}<button type="button" class="t-full" data-a="start">${tx("tour.full", { n: full.length })}</button><button type="button" class="t-no" data-a="done">${tx("tour.skip")}</button>`;
+    this.limitBox();
+    this.centre();
     const h = m.offsetHeight;
-    if (!ph) {
-      m.style.left = `${(this.W0 - m.offsetWidth) / 2}px`;
-      m.style.top = `${(this.H0 - h) / 2}px`;
-    }
-    $("[data-a]", m).focus({ preventScroll: true });
+    $(MAIN, m).focus({ preventScroll: true }); // the tour itself, not the language
     if (end) {
       this.glide($("path", m), { strokeDashoffset: [1, 0] }, 460, OUT, 300);
       // The party begins once the page behind it is drawn
-      if (!this.quiet && !this.still) Promise.resolve(there).then(() => this.md === m && this.party(m));
+      if (!this.quiet) Promise.resolve(there).then(() => this.md === m && this.party(m));
     }
     if (ph) m.style.boxShadow = "0 60px 0 var(--surface)";
+    return this.glide(m, this.modalWay(h), 520, SOFT);
+  }
+  // How the welcome and the end card come. h: how high the card is
+  modalWay(h) {
     const tilt = (a) => `perspective(1400px) rotateX(${a}deg)`;
-    this.mv = ph ? [{ transform: `translateY(${h}px)` }, { transform: "none" }] : [{ opacity: 0, transform: tilt(-70) }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: tilt(0) }];
-    return this.glide(m, this.mv, 520, SOFT);
+    if (this.less) return [{ opacity: 0, transform: `translateY(${LESS.rise}px)` }, { opacity: 1, transform: "none" }];
+    if (this.ph) return [{ transform: `translateY(${h}px)` }, { transform: "none" }];
+    return [{ opacity: 0, transform: tilt(-70) }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: tilt(0) }];
+  }
+  // The box about Reduce Motion on the welcome card. Again when somebody comes back to it: then it only changes if that was changed on the
+  // device. app.limited: undefined if it was never on, then there is no box; false if it was on and is off now
+  limitBox() {
+    const { app } = this,
+      before = app.limited,
+      now = isLimited(this.ui.motion()),
+      box = this.md && $(".t-box", this.md);
+    if (now || before) app.limited = now;
+    if (!box || app.limited === undefined || (app.limited === before && box.innerHTML)) return;
+    const was = box.contains(document.activeElement);
+    box.hidden = false;
+    box.innerHTML = boxHtml(app.limited, app.all);
+    if (was) $(MAIN, this.md).focus({ preventScroll: true });
+    this.fit();
+  }
+  // The welcome card with the box fits into the window without scrolling: first with smaller gaps, then without its list. How to turn it
+  // off is closed while that is measured; open, the card may scroll
+  fit() {
+    const m = this.md,
+      box = $(".t-box", m),
+      how = $("#tour-how", m),
+      closed = how?.hidden;
+    m.classList.remove("t-tight", "t-short");
+    if (how) how.hidden = true;
+    for (const smaller of box && !box.hidden ? ["t-tight", "t-short"] : []) if (m.scrollHeight > m.clientHeight) m.classList.add(smaller);
+    if (how) how.hidden = closed;
+    this.centre();
+  }
+  // Wide windows: in the middle. On phones it stands at the bottom
+  centre() {
+    const m = this.md;
+    if (this.ph) return;
+    m.style.left = `${(this.W0 - m.offsetWidth) / 2}px`;
+    m.style.top = `${(this.H0 - m.offsetHeight) / 2}px`;
+  }
+  // "How to turn it off" on the welcome card opens and closes
+  how(b) {
+    const how = $("#tour-how", this.md),
+      open = how.hidden;
+    how.hidden = !open;
+    b.setAttribute("aria-expanded", open);
+    this.centre();
+    if (open) how.scrollIntoView({ block: "nearest" });
   }
   dropModal() {
     const m = this.md,
-      f = this.mv,
       q = this.pt;
     this.md = null;
     this.pt = null;
     if (q) this.leave(q, { opacity: [1, 0] }, 240, OUT);
     if (!m) return null;
     $$("[id]", m).forEach((x) => x.removeAttribute("id"));
-    return this.leave(m, [...f].reverse(), 300, IO);
+    return this.leave(m, this.modalWay(m.offsetHeight).reverse(), 300, IO);
   }
 
   /* --- Next: busy while he moves, with a guess of how long it takes, then done --- */
-  walkMs(d) {
-    return Math.max(200, (d / (this.ph ? V.walkSpeedPhone : V.walkSpeed)) * 1000);
+  // How fast he walks in a step (the one that comes, or this one). On a desktop faster on the map
+  speed(s = this.cs) {
+    if (this.ph) return V.walkSpeedPhone;
+    return s?.page === "map" ? V.walkSpeedMap : V.walkSpeed;
+  }
+  walkMs(d, s) {
+    return Math.max(200, (d / this.speed(s)) * 1000);
+  }
+  // Where he walks faster his steps are longer, not quicker: so it looks as natural as elsewhere
+  stepLength(s) {
+    return this.ph ? V.stepLength : (V.stepLength * this.speed(s)) / V.walkSpeed;
   }
   guess(s, slid) {
-    const far = (a, b) => this.walkMs(Math.hypot(a[0] - b[0], a[1] - b[1])),
+    if (this.less) return this.guessLess(s, slid);
+    const far = (a, b) => this.walkMs(Math.hypot(a[0] - b[0], a[1] - b[1]), s),
       fr = (x, to) => V.frameClose + far(x, this.stand(to)) + V.frameOpen,
       pre = s.pre,
       first = pre ? pre.s : s.pop ? s.b : s.s,
@@ -1465,9 +1735,29 @@ class Stage {
     }
     return t;
   }
+  // The same with Reduce Motion: there each way takes the same time
+  guessLess(s, slid) {
+    const { pre } = s,
+      go = LESS.figure + LESS.walkTime,
+      frame = go + V.frameOpen,
+      jump = V.jumpTime + 250,
+      scroll = this.goal != null ? LESS.scrollTime : 0; // the page is on its way to where the step begins
+    let t = Math.max(frame - LESS.figure + Math.max(slid ? V.pageOut + 60 : LESS.figure, scroll), this.pe ? V.popClose : 0);
+    if (pre) {
+      t += pre.g ? V.s1Card + 480 + V.s1Live : V[pre.wait];
+      if (pre.g) t -= 160; // the second frame was nowhere before
+      if (pre.meet) t += 300 + go + V.s5Scene + V.s5After + LESS.goodbye;
+      t += frame + (s.scroll ? LESS.scrollTime - LESS.figure + 320 : 0);
+    }
+    if (s.pop) {
+      t += V.jumpPause + jump + Math.max(this.popMs(s), frame);
+      if (s.acts) t += 480 + V.s4Open + V.jumpPause + 2 * jump + V.s4Once + V.s4Twice + go;
+    }
+    return t;
+  }
   setBusy(ms) {
     this.dlg.classList.add("busy");
-    if (this.still || this.quiet) return;
+    if (this.quiet) return;
     this.busyFor = ms ? { ms, from: performance.now() } : null;
     this.fill();
   }
@@ -1477,7 +1767,7 @@ class Stage {
       t = this.busyFor;
     this.filling?.cancel();
     this.filling = null;
-    if (!b || !t || this.still || this.quiet) return;
+    if (!b || !t || this.quiet) return;
     this.filling = b.animate({ transform: ["scaleX(0)", "scaleX(.97)"] }, { duration: Math.max(1, t.ms), fill: "forwards" });
     this.filling.currentTime = performance.now() - t.from;
   }
@@ -1486,7 +1776,7 @@ class Stage {
     const was = this.dlg.classList.contains("busy");
     this.dlg.classList.remove("busy");
     const b = this.cd && $(".t-go", this.cd.e);
-    if (b && was && !this.still && !this.quiet)
+    if (b && was && !this.less && !this.quiet)
       b.animate([{ transform: "scale(1)" }, { transform: "scale(1.09)" }, { transform: "scale(1)" }], {
         duration: 320,
         easing: "ease-out",
@@ -1510,6 +1800,7 @@ class Stage {
     await 0;
     if (dead()) return;
     this.finish();
+    this.decide();
     const prev = this.n,
       was = prev > 0 && prev <= N;
     this.n = n;
@@ -1517,7 +1808,6 @@ class Stage {
     this.want = true;
     this.hit.hidden = true;
     this.dk = 0;
-    this.k = 1;
     this.fs = this.gs = this.xs = null;
     this.goal = null;
     this.pose();
@@ -1536,6 +1826,7 @@ class Stage {
       this.F = [-40, -40, this.W0 + 80, this.H0 + 80, 40];
     }
     this.G = null;
+    this.seeG = 1;
     this.card(n, s.c0);
     this.setBusy();
     const cl = moves ? null : this.close(),
@@ -1573,14 +1864,14 @@ class Stage {
       ring = this.ring1,
       full = [-40, -40, this.W0 + 80, this.H0 + 80, 40];
     this.cs = null;
-    this.G = null;
+    this.G = this.last = null;
     this.dropCard();
     this.dropModal();
     if (this.X) this.fade();
     const { there, done } = this.app.outside(n) || {};
     if (!done) this.close();
     this.tw(420, out, (p) => {
-      this.F = mixA(f, full, p);
+      this.F = this.less && p < 1 ? f : mixA(f, full, p);
       this.dimA = d * (1 - p);
       this.ring1 = ring * (1 - p);
       this.draw = 1;
@@ -1610,7 +1901,7 @@ class Stage {
       await this.wait(V.s1Live);
     } else await this.wait(V[pre.wait]);
     if (dead()) return false;
-    if (pre.meet && !this.still && !this.quiet && (await this.mapReady())) await this.meet();
+    if (pre.meet && !this.quiet && (await this.mapReady())) await this.meet();
     if (dead()) return false;
     const bar = this.bar,
       half = () => {
@@ -1653,6 +1944,7 @@ class Stage {
     if (!(await this.press(this.tp(s), this.box(s.b), { pulse: 1 }))) return;
     if (!s.solo) {
       this.G = [...this.box(s.b)];
+      this.seeG = 1;
       this.gs = s.b;
     }
     this.open(s);
@@ -1679,7 +1971,7 @@ class Stage {
     await 0;
     if (dead()) return;
     this.finish();
-    this.k = 1;
+    if (!this.less) this.k = 1;
     this.mateOn(false);
     this.dk = 0;
     this.fs = this.gs = this.xs = null;
@@ -1704,7 +1996,7 @@ class Stage {
     try {
       await this.go(n);
     } finally {
-      this.quiet = false;
+      this.quiet = this.atOnce;
     }
   }
 }
@@ -1728,15 +2020,18 @@ const css = () =>
         document.head.append(l);
       });
 
-/* ui, from app.js: S the app's state, minutes(building) how far to walk, has() what there is to show, still() nothing may move,
+/* ui, from app.js: S the app's state, minutes(building) how far to walk, has() what there is to show, motion() and onMotion() what says
+   which tour runs (js/tour/motion.js), calm(is) the map under it moves less, too,
    begin() the pages as a new visitor sees them, always with the same content (it gives back a function that puts everything back), redraw(), show(page),
    open(link), shut() every popup, panel(up) and unpick() on the map, clean() the menu without filters, ahead() loads the pictures and
    builds the map while the welcome card is read, warm() only the map,
+   languageSelect() and speak() the language, again() so that the welcome card comes back after it was changed,
    pictures() whether to try the tour from pictures, pause() the pages stay as they are (it gives back a function like begin()),
    started() so that it doesn't come by itself again */
 let starting = null;
-export const startTour = (ui) => (starting ??= openTour(ui).finally(() => { starting = null; }));
-async function openTour(real) {
+// again: the welcome card is there again after the language was changed on it (tour-due.js)
+export const startTour = (ui, again) => (starting ??= openTour(ui, again).finally(() => { starting = null; }));
+async function openTour(real, again) {
   if ($("#tour")) return;
   await css();
   // The pages the tour runs on: the real ones, or on an iPhone pictures of them (js/tour/pictures.js)
@@ -1767,6 +2062,8 @@ async function openTour(real) {
     route: can,
     n: 0,
     stage: null,
+    all: !!again?.all, // "All animations" on the welcome card, for this tour only
+    languageSelect: real.languageSelect,
     next(d) {
       const { route, n } = app,
         i = route.indexOf(n);
@@ -1869,6 +2166,7 @@ async function openTour(real) {
     hit: () => app.stage.toggle(),
     skip: leave,
     done: leave,
+    how: (b) => app.stage.how(b),
     find: () => app.end("study"),
     quick() {
       app.route = app.quick;
@@ -1894,6 +2192,21 @@ async function openTour(real) {
     const b = e.target.closest("[data-a]");
     if (b) DO[b.dataset.a](b);
   });
+  // Another language on the welcome card: the page loads again, and this card with it
+  const speak = async (select) => {
+    const goes = await real.speak(select.value, { say: (text) => app.stage.say(text), leave: () => app.n !== SHUT && real.again({ all: app.all }) });
+    if (!goes) select.value = lang;
+  };
+  on("change", (e) => {
+    if (!ours(e)) return;
+    if (e.target.matches("select")) speak(e.target);
+    if (e.target.matches(".switch")) app.all = e.target.checked;
+  });
+  // Reduce Motion was changed in the device's settings. Some browsers only say so when somebody comes back to the page, or not at all
+  const motionNow = () => app.n === 0 && app.stage.limitBox();
+  real.onMotion(motionNow, over.signal);
+  on("visibilitychange", motionNow, document);
+  on("pageshow", motionNow);
   on("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopPropagation();
@@ -1903,13 +2216,14 @@ async function openTour(real) {
       leave();
       return;
     }
+    if (e.key !== "Tab" && e.target.closest?.("select, input")) return; // its own keys
     if (e.key === "ArrowRight" && app.n < END) nav(1);
     if (e.key === "ArrowLeft" && app.n > 0) nav(-1);
     if (e.key === "Tab") tab(e);
     else if (/^(Arrow|Page|Home|End)/.test(e.key) || (e.key === " " && !e.target.closest?.("button"))) e.preventDefault();
   });
   const tab = (e) => {
-    const L = $$("button:not([hidden])", dlg).filter(shown),
+    const L = $$("button:not([hidden]), select, input", dlg).filter(shown),
       i = L.indexOf(document.activeElement),
       to = i < 0 ? L[0] : L[(i + (e.shiftKey ? -1 : 1) + L.length) % L.length];
     e.preventDefault();
@@ -1989,6 +2303,7 @@ async function openTour(real) {
         s.drawDim();
       }
       s.sized();
+      if (s.md) s.fit();
       if (s.cd) s.cb = [s.cd.e.offsetLeft, s.cd.e.offsetTop, s.cd.e.offsetWidth, s.cd.e.offsetHeight];
       if (!dlg.classList.contains("busy")) s.follow();
       return;
@@ -2030,5 +2345,5 @@ async function openTour(real) {
       }),
     );
   }
-  app.go(0)?.then(() => app.n !== SHUT && ui.ahead());
+  (again ? app.stage.jump(0) : app.go(0))?.then(() => app.n !== SHUT && ui.ahead());
 }

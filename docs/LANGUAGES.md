@@ -47,6 +47,17 @@ Short and friendly, to one person: German "du", French and Italian "tu", Chinese
 | home base | Mein Ort | point de départ | punto di partenza | 默认位置 |
 | settings | Einstellungen | paramètres | impostazioni | 设置 |
 
+## The device's own settings
+
+"How to turn it off" on the tour's welcome card (`tour.motion`) and the steps of "Add the app to your phone" name buttons of the device. They are called there what people see on a device in that language, not what we would call them (checked on the help pages of Apple, Google and Microsoft in December 2026):
+
+| | English | German | French | Italian | Chinese |
+|---|---|---|---|---|---|
+| iPhone, Mac | Reduce Motion | Bewegung reduzieren | Réduire les animations | Riduci movimento | 减弱动态效果 |
+| iPhone, Mac: where | Accessibility, Motion | Bedienungshilfen, Bewegung | Accessibilité, Mouvements | Accessibilità, Movimento | 无障碍, 动态效果 |
+| iPhone: for one app | Per-App Settings | App-spezifische Einstellungen | Réglages selon les apps | Impostazioni per app | 按 App 启用设置 |
+| Windows | Accessibility, Visual effects, Animation effects | Barrierefreiheit, Visuelle Effekte, Animationseffekte | Accessibilité, Effets visuels, Effets d’animation | Accessibilità, Effetti visivi, Effetti di animazione | 辅助功能, 视觉效果, 动画效果 |
+
 ## How each language writes
 
 - **German:** Swiss, never ß; «these quotes»; Velo, Trottinett, Mittag and Abend.
