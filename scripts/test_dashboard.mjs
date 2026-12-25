@@ -1,5 +1,6 @@
 // node scripts/test_dashboard.mjs
-// The owner's page and what it shows: counting visits, the check of every 10 minutes and the routes with the admin key in the Worker
+// The owner's page and what it shows: counting visits, the check of every 10 minutes, and the owner's login (the admin key,
+// then a code by email) with its routes in the Worker
 // (sync/worker.js) on the real tables (sync/schema.sql). Nothing goes over the network. Without the SQLite of Node (before 22.5) the
 // parts with the database are left out, and the last line says so.
 import "./words.mjs";
@@ -86,7 +87,21 @@ const D = await import("../site/js/hits/data.js");
 }
 
 const db = await fakeD1();
-if (db) { await counting(); await siteCheck(); await ownersPage(); }
+// What the tests of the owner's login and routes share
+const KEY = "a key made up for these tests", OWNER = "hello@polystudy.ch";
+const ownersEnv = async () => ({ FAVS: fakeKv(), DB: await fakeD1(), ADMIN_KEY: KEY, LOGIN_SECRET: "0123456789abcdef".repeat(4), LOGIN_SENDER: "test", TEST_MAILS: [] });
+const freshOwner = async () => { env = await ownersEnv(); worker = await freshWorker(); };
+const as = (secret, method, path, body, how = {}) => call(method, path, method === "POST" ? body ?? { do: "delete", id: 1 } : undefined, { ...how, headers: { ...(secret === null ? {} : { Authorization: `Bearer ${secret}` }), ...how.headers } });
+const start = (key = KEY, body = {}, how) => as(key, "POST", "/admin/start", body, how), check = (code, ask, key = KEY, how) => as(key, "POST", "/admin/check", { code, ask }, how), summaryAs = (token, how) => as(token, "GET", "/admin/summary", undefined, how);
+const lastCode = () => env.TEST_MAILS.at(-1).text.match(/\b\d{6}\b/)[0], other = (code, n = 1) => String((Number(code) + n) % 1e6).padStart(6, "0"), says = (r) => [r.status, r.json.why];
+// Both steps: the token
+async function enter() {
+  at += 2 * MINUTE; const asked = await start(env.ADMIN_KEY); assert.equal(asked.status, 200, asked.text);
+  const r = await check(lastCode(), asked.json.ask, env.ADMIN_KEY); assert.equal(r.status, 200, r.text); return r.json.token;
+}
+const user = async (email) => { at += 2 * MINUTE; const { json } = await call("POST", "/login/start", { email }); return (await call("POST", "/login/check", { email, code: lastCode(), ask: json.ask })).json.token; };
+
+if (db) { await counting(); await siteCheck(); await ownersLogin(); await ownersPage(); }
 
 async function counting() {
   /* ---- A database without the table, or one that fails: off, the rest goes on ---- */
@@ -192,42 +207,140 @@ async function siteCheck() {
   env.DB = await fakeD1(""); await assert.rejects(tick()); globalThis.fetch = real;
 }
 
-/* ---- The routes for the owner: nothing without the key ---- */
+/* ---- The owner's login: the key, then a code by email ---- */
+async function ownersLogin() {
+  at = Date.parse("2026-12-24T10:00:00Z");
+  const rows = (table) => env.DB.rows(table);
+
+  // the key alone opens nothing, however it comes, and nothing was sent or changed by trying
+  await freshOwner(); await call("POST", "/feedback", { kind: "feedback", text: "My secret message", open: 9000 });
+  for (const [m, path] of [["GET", "/admin/summary"], ["GET", "/admin/feedback"], ["POST", "/admin/feedback"], ["POST", "/admin/out"]]) {
+    worker = await freshWorker(); const r = await as(KEY, m, path); assert.deepEqual(says(r), [401, "session"], `${m} ${path}`); assert.ok(!r.text.includes("secret message"));
+  }
+  assert.equal(rows("feedback").length, 1); assert.equal(env.TEST_MAILS.length, 0);
+
+  // the right way
+  let asked = await start(); assert.deepEqual([asked.status, Object.keys(asked.json).sort().join(), asked.json.again, asked.json.works], [200, "again,ask,sent,works", 60, 600]);
+  const [mail, ...more] = env.TEST_MAILS; assert.equal(more.length, 0); assert.equal(mail.to, OWNER); assert.equal(mail.subject, "Your PolyStudy dashboard code");
+  assert.match(mail.text, /You didn't ask for it\? Then somebody has your admin key: change ADMIN_KEY in Cloudflare now\./); assert.match(mail.html, /Then somebody has your admin key: change ADMIN_KEY in Cloudflare now\./);
+  assert.ok(mail.html.includes(lastCode()) && !/[{}]\s*code|\$\{|undefined/.test(mail.html + mail.text)); assert.ok(!asked.text.includes(lastCode()) && !/polystudy|@/.test(asked.text), "neither the code nor the address is in the answer");
+  let r = await check(lastCode(), asked.json.ask); assert.equal(r.status, 200); assert.deepEqual(Object.keys(r.json), ["token", "days"]); assert.match(r.json.token, /^[0-9a-f]{64}$/); assert.equal(r.json.days, 30);
+  const { token } = r.json; assert.equal((await summaryAs(token)).status, 200); assert.match((await as(token, "GET", "/admin/feedback")).text, /secret message/);
+  assert.deepEqual(says(await check(lastCode(), asked.json.ask)), [410, "expired"], "a code works once");
+  assert.deepEqual(says(await as(token, "POST", "/admin/start")), [401, "key"], "the token isn't the key");
+
+  // what is kept: only hashes, marked as admin
+  const kept = JSON.stringify([rows("login_codes"), rows("login_sessions"), rows("login_accounts"), rows("day_counts")]), sha = async (x) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(x))).toString("hex");
+  for (const x of [KEY, token, lastCode(), asked.json.ask, OWNER, "polystudy", env.LOGIN_SECRET, await sha(token), await sha(KEY)]) assert.ok(!kept.includes(x), `${x} is in the tables`);
+  assert.deepEqual([rows("login_codes").map((x) => x.who), rows("login_sessions").map((x) => x.who), rows("login_accounts")], [["admin"], ["admin"], []]);
+
+  // no address can be sent in, whichever way it is tried
+  for (const body of [{ email: "evil@example.ch" }, { to: "evil@example.ch", address: "evil@example.ch", mail: { to: "evil@example.ch" } }, { __proto__: null, ADMIN_EMAIL: "evil@example.ch" }]) { await freshOwner(); assert.equal((await start(KEY, body)).status, 200); assert.deepEqual(env.TEST_MAILS.map((m) => m.to), [OWNER]); }
+  await freshOwner(); assert.equal((await call("POST", "/admin/start?email=evil@example.ch&to=evil@example.ch", undefined, { raw: "email=evil@example.ch", headers: { Authorization: `Bearer ${KEY}`, From: "evil@example.ch", "X-Email": "evil@example.ch" } })).status, 200); assert.deepEqual(env.TEST_MAILS.map((m) => m.to), [OWNER]);
+  // Resend gets it too, with the same address
+  await freshOwner(); Object.assign(env, { LOGIN_SENDER: "mail", MAIL_KEY: "k", MAIL_FROM: "from@example.ch" }); const real = globalThis.fetch, sent = [];
+  globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response("{}", { status: sent.length > 1 ? 403 : 200 }); };
+  assert.equal((await start()).status, 200); assert.deepEqual([sent[0].to, sent[0].from], [OWNER, "from@example.ch"]);
+  at += 2 * MINUTE; assert.deepEqual(says(await start()), [502, "send"], "the mail service refuses"); globalThis.fetch = real;
+
+  // a wrong, an old and a replaced code; somebody else's "ask"
+  await freshOwner(); asked = await start(); const code = lastCode();
+  for (const [c, ask] of [["12345", asked.json.ask], ["1234567", asked.json.ask], [Number(code), asked.json.ask], [code, ""], [code, undefined], [undefined, asked.json.ask]]) assert.deepEqual(says(await check(c, ask)), [400, "code"]);
+  assert.deepEqual(says(await check(code, "b".repeat(32))), [410, "expired"], "a code without its ask"); r = await check(other(code), asked.json.ask); assert.deepEqual([...says(r), r.json.left], [401, "wrong", 4]);
+  for (const key of ["wrong, but long enough for a key", null]) assert.deepEqual(says(await check(code, asked.json.ask, key)), [401, "key"], "the right code without the key");
+  at += 10 * MINUTE; assert.deepEqual(says(await check(code, asked.json.ask)), [410, "expired"], "after 10 minutes");
+  await freshOwner(); asked = await start(); const first = lastCode(); assert.deepEqual(says(await start()), [429, "wait"], "one a minute"); at += MINUTE; const again = await start(); assert.equal(again.status, 200);
+  assert.deepEqual(says(await check(first, asked.json.ask)), [410, "expired"], "a newer one was sent"); at += 10 * MINUTE - 1; assert.equal((await check(lastCode(), again.json.ask)).status, 200, "just in time");
+
+  // 5 wrong tries, also many at once and from many addresses; the right one of two at the same time gets in once
+  await freshOwner(); asked = await start(); for (const left of [4, 3, 2, 1]) assert.equal((await check(other(lastCode(), left), asked.json.ask)).json.left, left);
+  assert.deepEqual(says(await check(other(lastCode(), 9), asked.json.ask)), [429, "tries"]); assert.deepEqual(says(await check(lastCode(), asked.json.ask)), [429, "tries"], "after 5 wrong ones not even the right one works"); assert.equal(rows("login_sessions").length, 0);
+  at += 2 * MINUTE; asked = await start(); const many = await Promise.all(Array.from({ length: 40 }, (_, i) => check(other(lastCode(), i + 1), asked.json.ask, KEY, { ip: `192.0.2.${i}` }))); assert.equal(many.filter((x) => x.json.why === "wrong").length, 4); assert.equal(many.filter((x) => x.json.why === "tries").length, 36);
+  at += 2 * MINUTE; asked = await start(); const both = await Promise.all([check(lastCode(), asked.json.ask), check(lastCode(), asked.json.ask)]); assert.deepEqual(both.map((x) => x.status).sort(), [200, 410]);
+
+  // 3 a day, the 4th isn't sent; the next day, or with a new key, it starts again
+  at += 2 * MINUTE; assert.deepEqual(says(await start()), [429, "mailbox"]); assert.equal(env.TEST_MAILS.length, 3); worker = await freshWorker(); at += 60 * MINUTE; assert.deepEqual(says(await start()), [429, "mailbox"], "also from another Worker");
+  env.ADMIN_KEY = "another key made up for the tests"; assert.equal((await start(env.ADMIN_KEY)).status, 200, "a new key"); env.ADMIN_KEY = KEY; assert.deepEqual(says(await start()), [429, "mailbox"]); at += DAY; assert.equal((await start()).status, 200, "the next day"); assert.equal(env.TEST_MAILS.length, 5);
+
+  // the 97 codes of the users are used up: the owner's still comes, and doesn't count there. Nor does the login of a user with the owner's address
+  await freshOwner(); const day = "2026-12-25"; at = Date.parse(`${day}T10:00:00Z`); env.DB.exec(`INSERT INTO day_counts VALUES ('${day}', 'login-code', 97)`);
+  assert.deepEqual(says(await call("POST", "/login/start", { email: "kim@example.ch" })), [429, "today"]); assert.equal((await start()).status, 200); assert.equal(rows("day_counts").find((x) => x.what === "login-code").n, 97);
+  await freshOwner(); for (let i = 0; i < 5; i++) { at += 2 * MINUTE; assert.equal((await call("POST", "/login/start", { email: OWNER })).status, 200); } assert.deepEqual(says(await call("POST", "/login/start", { email: OWNER })), [429, "mailbox"]); assert.equal((await start()).status, 200, "its own count");
+
+  // a user's code and token never work here, the owner's never at /login/
+  await freshOwner(); const theirs = await user(OWNER), mine = await enter(); worker = await freshWorker();
+  for (const [m, path] of [["GET", "/admin/summary"], ["GET", "/admin/feedback"], ["POST", "/admin/out"]]) assert.deepEqual(says(await as(theirs, m, path)), [401, "session"], path);
+  const login = (secret, method, path, body) => call(method, path, body, { headers: { Authorization: `Bearer ${secret}` } });
+  assert.equal((await login(theirs, "GET", "/login/me")).status, 200);
+  for (const [m, path, body] of [["GET", "/login/me"], ["POST", "/login/out", { everywhere: true }], ["DELETE", "/login/account", { synced: true }]]) assert.deepEqual(says(await login(mine, m, path, body)), [401, "session"], path);
+  await login(mine, "POST", "/login/out", {}); assert.equal((await summaryAs(mine)).status, 200, "/login/out doesn't end it"); await login(theirs, "DELETE", "/login/account", { synced: true }); assert.equal((await summaryAs(mine)).status, 200, "a deleted account doesn't either");
+  at += 2 * MINUTE; const users = (await call("POST", "/login/start", { email: OWNER })).json; assert.deepEqual(says(await check(lastCode(), users.ask)), [410, "expired"], "a user's code");
+  asked = await start(); assert.deepEqual(says(await call("POST", "/login/check", { email: OWNER, code: lastCode(), ask: asked.json.ask })), [410, "expired"], "the owner's code at /login/");
+
+  // signing out ends only this login, at once; the others go on
+  const [one, two] = [await (async () => { await freshOwner(); return enter(); })(), await enter()]; assert.deepEqual((await as(one, "POST", "/admin/out")).json, { out: true }); assert.deepEqual(says(await summaryAs(one)), [401, "session"]); assert.equal((await summaryAs(two)).status, 200); assert.equal(rows("login_sessions").length, 1);
+  assert.deepEqual(says(await as(one, "POST", "/admin/out")), [401, "session"]);
+  // 30 days, then it is over and deleted
+  at += 29 * DAY; assert.equal((await summaryAs(two)).status, 200, "after 29 days"); at += DAY; assert.deepEqual(says(await summaryAs(two)), [401, "session"], "after 30 days"); worker = await freshWorker(); await call("GET", "/ratings"); assert.equal(rows("login_sessions").length, 0); assert.equal(rows("login_codes").length, 0);
+  // a new ADMIN_KEY, or a new LOGIN_SECRET, ends all of them
+  for (const change of [{ ADMIN_KEY: "another key made up for the tests" }, { LOGIN_SECRET: "f".repeat(64) }]) { await freshOwner(); const old = [await enter(), await enter()]; Object.assign(env, change); for (const x of old) assert.deepEqual(says(await summaryAs(x)), [401, "session"], Object.keys(change)[0]); assert.equal((await summaryAs(await enter())).status, 200); }
+  // a code that was sent before the key was changed
+  await freshOwner(); asked = await start(); env.ADMIN_KEY = "another key made up for the tests"; assert.deepEqual(says(await check(lastCode(), asked.json.ask)), [401, "key"]); assert.deepEqual(says(await check(lastCode(), asked.json.ask, env.ADMIN_KEY)), [410, "expired"]);
+
+  // something is missing: closed, also with a token, and it says why. Never the key alone
+  const ways = [["secret", { LOGIN_SECRET: undefined }], ["secret", { LOGIN_SECRET: "x".repeat(31) }], ["sender", { LOGIN_SENDER: undefined }], ["sender", { LOGIN_SENDER: "none" }], ["sender", { TEST_MAILS: undefined }], ["db", { DB: undefined }], ["db", { DB: await fakeD1("") }]];
+  for (const [why, change] of ways) {
+    await freshOwner(); const had = await enter(); at += 2 * MINUTE; Object.assign(env, change);
+    for (const x of [await start(), await check("123456", "a".repeat(32)), await summaryAs(had), await as(had, "GET", "/admin/feedback")]) assert.deepEqual(says(x), [503, why], Object.keys(change)[0]);
+    assert.ok([401, 503].includes((await summaryAs(KEY)).status), "never the key alone");
+    assert.deepEqual(says(await start("wrong, but long enough for a key")), [401, "key"], "only the owner hears why");
+    if (why === "sender") assert.deepEqual((await as(had, "POST", "/admin/out")).json, { out: true }, "signing out needs no mail");
+  }
+  await freshOwner(); const had = await enter(); env.DB.broken = true; assert.deepEqual(says(await summaryAs(had)), [503, "db"]); assert.deepEqual(says(await start()), [503, "db"]);
+
+  // wrong tokens count like wrong keys, together with them
+  await freshOwner(); const good = await enter(), from = (secret, ip, path = "/admin/summary") => as(secret, path === "/admin/start" ? "POST" : "GET", path, undefined, { ip }).then((x) => x.status);
+  for (let i = 0; i < 3; i++) assert.equal(await from(`${i}`.repeat(64), "192.0.2.1"), 401); for (let i = 0; i < 2; i++) assert.equal(await from("a wrong key that is long enough", "192.0.2.1", "/admin/start"), 401);
+  assert.equal(await from(good, "192.0.2.1"), 429); assert.equal(await from(KEY, "192.0.2.1", "/admin/start"), 429); assert.equal(await from(good, "192.0.2.2"), 200); at += 11 * MINUTE; assert.equal(await from(good, "192.0.2.1"), 200);
+  const guesses = await Promise.all(Array.from({ length: 50 }, () => from("0".repeat(64), "192.0.2.9"))); assert.equal(guesses.filter((x) => x === 401).length, 5, "many at once don't get more tries");
+}
+
+/* ---- The routes for the owner: nothing without the token ---- */
 async function ownersPage() {
-  const KEY = "a key made up for these tests", ROUTES = [["GET", "/admin/summary"], ["GET", "/admin/summary?days=7"], ["GET", "/admin/feedback"], ["GET", "/admin/feedback?state=new"], ["POST", "/admin/feedback"], ["DELETE", "/admin/feedback"], ["GET", "/admin"], ["GET", "/admin/"], ["GET", "/admin/key"], ["GET", "/admin/__proto__"]];
-  at = Date.parse("2026-12-24T10:00:00Z"); worker = await freshWorker(); env = { FAVS: fakeKv(), DB: await fakeD1() }; const secret = /secret|kim@/i, rows = () => env.DB.rows("feedback");
+  const ROUTES = [["GET", "/admin/summary"], ["GET", "/admin/summary?days=7"], ["GET", "/admin/feedback"], ["GET", "/admin/feedback?state=new"], ["POST", "/admin/feedback"], ["DELETE", "/admin/feedback"], ["POST", "/admin/start"], ["GET", "/admin/start"], ["POST", "/admin/check"], ["POST", "/admin/out"], ["GET", "/admin"], ["GET", "/admin/"], ["GET", "/admin/key"], ["GET", "/admin/__proto__"]];
+  at = Date.parse("2026-12-24T10:00:00Z"); await freshOwner(); const secret = /secret|kim@/i, rows = () => env.DB.rows("feedback");
   const write = (text, more) => call("POST", "/feedback", { kind: "feedback", text, open: 9000, ...more });
   await write("My secret message", { email: "kim@example.ch" });
-  const as = (key, method, path, body, how = {}) => call(method, path, method === "POST" ? body ?? { do: "delete", id: 1 } : undefined, { ...how, headers: { ...(key === null ? {} : { Authorization: `Bearer ${key}` }), ...how.headers } });
 
   // no secret set: like a route that doesn't exist, with any key, letter for letter
   const nowhere = await call("GET", "/nothing-here"); assert.equal(nowhere.status, 404);
   for (const key of [undefined, "", "   "]) { env.ADMIN_KEY = key; for (const given of [null, "", KEY, "undefined"]) for (const [m, path] of ROUTES) { const r = await as(given, m, path); assert.deepEqual([r.status, r.text], [404, nowhere.text], `${key} ${given} ${m} ${path}`); } }
   // a key that is too short is refused, also the right one
-  env.ADMIN_KEY = "short key of 19 car"; assert.equal(env.ADMIN_KEY.length, 19); let r = await as(env.ADMIN_KEY, "GET", "/admin/summary"); assert.deepEqual([r.status, r.json.why], [503, "short"]); assert.equal(rows().length, 1);
+  env.ADMIN_KEY = "short key of 19 car"; assert.equal(env.ADMIN_KEY.length, 19); let r = await start(env.ADMIN_KEY); assert.deepEqual(says(r), [503, "short"]); assert.equal(env.TEST_MAILS.length, 0); assert.equal(rows().length, 1);
 
-  // set: only with exactly this key, and nothing of the messages in any other answer
-  env.ADMIN_KEY = KEY; const good = await as(KEY, "GET", "/admin/feedback"); assert.equal(good.status, 200); assert.match(good.text, secret); assert.equal(good.headers.get("cache-control"), "no-store"); assert.equal(good.cors, SITE);
-  for (const given of [null, "", " ", KEY.slice(1), `${KEY}x`, KEY.toUpperCase(), "undefined", "null", "x".repeat(5000), KEY.replaceAll(" ", "%20")]) for (const [m, path] of ROUTES) {
-    worker = await freshWorker(); r = await as(given, m, path); assert.equal(r.status, /^\/admin\/(summary|feedback)(\?|$)/.test(path) ? 401 : 404, `${given} ${m} ${path}`); assert.ok(!secret.test(r.text));
+  // set: only with the token (or, for the two steps, exactly this key), and nothing of the messages in any other answer
+  env.ADMIN_KEY = KEY; let token = await enter(); const good = await as(token, "GET", "/admin/feedback"); assert.equal(good.status, 200); assert.match(good.text, secret); assert.equal(good.headers.get("cache-control"), "no-store"); assert.equal(good.cors, SITE); const mails = env.TEST_MAILS.length;
+  for (const given of [null, "", " ", KEY.slice(1), `${KEY}x`, KEY.toUpperCase(), "undefined", "null", "x".repeat(5000), KEY.replaceAll(" ", "%20"), token.slice(1), `${token}0`, token.toUpperCase().replace(/^\d*$/, "A")]) for (const [m, path] of ROUTES) {
+    worker = await freshWorker(); r = await as(given, m, path); assert.equal(r.status, /^\/admin\/(summary|feedback|start|check|out)(\?|$)/.test(path) ? 401 : 404, `${given} ${m} ${path}`); assert.ok(!secret.test(r.text));
   }
-  worker = await freshWorker();
-  for (const Authorization of [KEY, `Basic ${btoa(`owner:${KEY}`)}`, `Token ${KEY}`, `bearer ${KEY}`]) assert.equal((await call("GET", "/admin/summary", undefined, { headers: { Authorization } })).status, 401, Authorization);
-  for (const path of [`/admin/summary?key=${encodeURIComponent(KEY)}`, `/admin/feedback?Authorization=Bearer%20${encodeURIComponent(KEY)}`]) assert.equal((await call("GET", path)).status, 401, "never in the address");
-  assert.equal((await call("POST", "/admin/feedback", { do: "delete", id: 1, key: KEY })).status, 401); assert.equal(rows().length, 1);
-  assert.equal((await as(` ${KEY} `, "GET", "/admin/summary")).status, 200); env.ADMIN_KEY = `${KEY}\n`; assert.equal((await as(KEY, "GET", "/admin/summary")).status, 200, "a line break after the secret, from pasting it"); env.ADMIN_KEY = KEY;
+  worker = await freshWorker(); assert.equal(env.TEST_MAILS.length, mails, "a wrong key sends nothing");
+  for (const [real, m, path] of [[KEY, "POST", "/admin/start"], [token, "GET", "/admin/summary"]]) for (const Authorization of [real, `Basic ${btoa(`owner:${real}`)}`, `Token ${real}`, `bearer ${real}`]) assert.equal((await call(m, path, undefined, { headers: { Authorization } })).status, 401, Authorization);
+  for (const path of [`/admin/summary?token=${token}`, `/admin/feedback?Authorization=Bearer%20${token}`]) assert.equal((await call("GET", path)).status, 401, "never in the address");
+  assert.equal((await call("POST", "/admin/feedback", { do: "delete", id: 1, key: KEY, token })).status, 401); assert.equal(rows().length, 1);
+  at += 2 * MINUTE; assert.equal((await start(` ${KEY} `)).status, 200); env.ADMIN_KEY = `${KEY}\n`; assert.equal((await as(token, "GET", "/admin/summary")).status, 200, "a line break after the secret, from pasting it"); env.ADMIN_KEY = KEY;
+  for (const [m, path, whose] of [["GET", "/admin/start", KEY], ["GET", "/admin/check", KEY], ["GET", "/admin/out", token]]) assert.equal((await as(whose, m, path)).status, 405, path);
 
   // only our own site: not another one, not none, and not localhost either
-  for (const from of ["https://evil.example", "null", null, "http://localhost:8765", "https://polyuni.github.io.evil.example"]) for (const m of ["GET", "OPTIONS"]) { r = await as(KEY, m, "/admin/summary", undefined, { from }); assert.deepEqual([r.status, r.cors], [403, null], `${from} ${m}`); }
+  for (const from of ["https://evil.example", "null", null, "http://localhost:8765", "https://polyuni.github.io.evil.example"]) for (const [m, path, whose] of [["GET", "/admin/summary", token], ["OPTIONS", "/admin/summary", token], ["POST", "/admin/start", KEY], ["POST", "/admin/check", KEY]]) { r = await as(whose, m, path, undefined, { from }); assert.deepEqual([r.status, r.cors], [403, null], `${from} ${m}`); }
   const allowed = async (path, from = SITE) => (await call("OPTIONS", path, undefined, { from })).headers.get("access-control-allow-headers");
-  assert.equal(await allowed("/admin/summary"), "Content-Type, Authorization"); for (const path of ["/ratings", "/hits", "/feedback", "/favs/blue-tiger-4821", "/administrator"]) assert.equal(await allowed(path), "Content-Type", path);
+  for (const path of ["/admin/summary", "/admin/start"]) assert.equal(await allowed(path), "Content-Type, Authorization"); for (const path of ["/ratings", "/hits", "/feedback", "/favs/blue-tiger-4821", "/administrator"]) assert.equal(await allowed(path), "Content-Type", path);
 
-  // wrong keys: 5 from one address, then nothing for 10 minutes, not even with the right one; others go on
-  worker = await freshWorker(); const from = (key, ip) => as(key, "GET", "/admin/summary", undefined, { ip }).then((x) => x.status);
-  for (let i = 0; i < 5; i++) assert.equal(await from(`wrong ${i}, but long enough for a key`, "192.0.2.1"), 401); assert.equal(await from(KEY, "192.0.2.1"), 429); assert.equal(await from(KEY, "192.0.2.2"), 200);
-  at += 9 * MINUTE; assert.equal(await from(KEY, "192.0.2.1"), 429); at += 2 * MINUTE; assert.equal(await from(KEY, "192.0.2.1"), 200);
-  for (let i = 0; i < 40; i++) assert.equal(await from(KEY, "192.0.2.1"), 200, "the right one can be used as often as needed");
-  for (let i = 0; i < 4; i++) await from("wrong", "192.0.2.1"); assert.equal(await from(KEY, "192.0.2.1"), 200); for (let i = 0; i < 4; i++) assert.equal(await from("wrong", "192.0.2.1"), 401, "the right one starts the count again");
+  // wrong keys: 5 from one address, then nothing for 10 minutes, not even with the right one; others go on. GET: the key is looked at, but no code is sent (405)
+  worker = await freshWorker(); const from = (key, ip) => as(key, "GET", "/admin/start", undefined, { ip }).then((x) => x.status);
+  for (let i = 0; i < 5; i++) assert.equal(await from(`wrong ${i}, but long enough for a key`, "192.0.2.1"), 401); assert.equal(await from(KEY, "192.0.2.1"), 429); assert.equal(await from(KEY, "192.0.2.2"), 405);
+  at += 9 * MINUTE; assert.equal(await from(KEY, "192.0.2.1"), 429); at += 2 * MINUTE; assert.equal(await from(KEY, "192.0.2.1"), 405);
+  for (let i = 0; i < 40; i++) assert.equal((await as(token, "GET", "/admin/summary", undefined, { ip: "192.0.2.1" })).status, 200, "the right token can be used as often as needed");
+  for (let i = 0; i < 4; i++) await from("wrong", "192.0.2.1"); assert.equal(await from(KEY, "192.0.2.1"), 405); for (let i = 0; i < 4; i++) assert.equal(await from("wrong", "192.0.2.1"), 401, "the right one starts the count again");
   const many = await Promise.all(Array.from({ length: 50 }, () => from("wrong", "192.0.2.9"))); assert.equal(many.filter((x) => x === 401).length, 5, "many at once don't get more tries");
   // the two are compared by their hashes and every character is looked at, as sameHash does (its own test: test_buddy.mjs)
   const code = (await import("node:fs")).readFileSync(new URL("../sync/worker.js", import.meta.url), "utf8"), body = code.match(/async function refused\([\s\S]*?\n}/)[0];
@@ -235,7 +348,7 @@ async function ownersPage() {
   assert.ok(!/console\.|waitUntil/.test(code), "nothing is logged");
 
   /* ---- The numbers ---- */
-  env.DB = await fakeD1(); env.FAVS = fakeKv(); worker = await freshWorker(); const summary = async (days = "") => (await as(KEY, "GET", `/admin/summary${days && `?days=${days}`}`)).json;
+  await freshOwner(); token = await enter(); const summary = async (days = "") => (await as(token, "GET", `/admin/summary${days && `?days=${days}`}`)).json;
   const none = await summary(); assert.deepEqual(none, { today: "2026-12-24", days: 30, perDay: [], counts: [], names: [], errors: [], checks: [], last: null, places: { places: 0, stars: null, votes: null }, top: [], reports: [], messages: [], since: { hits: null, counts: null, checks: null }, dishes: { votes: 0, stars: 0 }, hitsMost: 60000 });
   for (const [asked, days] of [["7", 7], ["90", 90], ["900", 90], ["0", 30], ["-5", 1], ["x", 30], ["1e1", 10], ["", 30]]) assert.equal((await summary(asked)).days, days, asked);
   const put = (what, name, ago, n) => env.DB.exec(`INSERT INTO hits VALUES ('${N.dayBefore("2026-12-24", ago)}', '${what}', '${name}', ${n})`), N = await import("../site/admin/dashboard-numbers.js");
@@ -260,19 +373,18 @@ async function ownersPage() {
   put("first", "tablet", 3, 21); put("first", "tablet", 0, 500); n = N.numbersOf(await summary("7")); assert.equal(n.visitors.change, 50, "today isn't in it"); assert.equal(N.numbersOf(await summary("30")).visitors.change, 12); assert.equal(N.numbersOf(await summary("45")).visitors.change, null, "80 days aren't enough to compare 45 with 45");
   assert.equal(N.changeOf(5, 0), null); assert.equal(N.changeOf(0, 5), -100); assert.equal(n.isFull, false); env.DB.exec("INSERT INTO day_counts VALUES ('2026-12-24', 'hits', 60000)"); assert.equal(N.numbersOf(await summary("7")).isFull, true);
   // tables that aren't there yet: only what needs them is missing
-  const older = await fakeD1(SCHEMA.slice(0, SCHEMA.indexOf("/* How often something was counted"))); env.DB = older; worker = await freshWorker(); await write("Written before the tables came"); n = N.numbersOf(await summary()); assert.deepEqual([n.visitors, n.check, n.pages, n.devices, n.newest], [null, null, null, null, null]); assert.deepEqual([n.messages.new, n.ratings.total], [1, 0]);
-  env.DB = await fakeD1(""); n = N.numbersOf(await summary()); assert.deepEqual([n.messages, n.top, n.ratings, n.today_reports], [null, null, null, null]); assert.equal((await as(KEY, "GET", "/admin/feedback")).status, 503);
-  env.DB = undefined; r = await as(KEY, "GET", "/admin/summary"); assert.deepEqual([r.status, r.json.why], [503, "db"]);
+  await freshOwner(); env.DB.exec("DROP TABLE hits; DROP TABLE checks"); token = await enter(); await write("Written before the tables came"); n = N.numbersOf(await summary()); assert.deepEqual([n.visitors, n.check, n.pages, n.devices, n.newest], [null, null, null, null, null]); assert.deepEqual([n.messages.new, n.ratings.total], [1, 0]);
+  for (const table of ["day_counts", "place_votes", "place_totals", "place_reports", "place_report_totals", "feedback"]) env.DB.exec(`DROP TABLE ${table}`); worker = await freshWorker(); n = N.numbersOf(await summary()); assert.deepEqual([n.messages, n.top, n.ratings, n.today_reports], [null, null, null, null]); assert.equal((await as(token, "GET", "/admin/feedback")).status, 503);
 
   /* ---- The messages: read, mark, delete ---- */
-  env.DB = await fakeD1(); const list = async (q = "") => (await as(KEY, "GET", `/admin/feedback${q}`)).json, change = (body) => as(KEY, "POST", "/admin/feedback", body), texts = async (q) => (await list(q)).messages.map((m) => m.text.split(" ").at(-1)).join();
+  await freshOwner(); token = await enter(); const list = async (q = "") => (await as(token, "GET", `/admin/feedback${q}`)).json, change = (body) => as(token, "POST", "/admin/feedback", body), texts = async (q) => (await list(q)).messages.map((m) => m.text.split(" ").at(-1)).join();
   for (let i = 1; i <= 120; i++) { if (i % 60 === 0) { at += DAY; } env.DB.exec(`INSERT INTO feedback (day, kind, text, email, state) VALUES ('2026-12-24', '${i % 2 ? "problem" : "request"}', 'Number ${i}', ${i > 117 ? "'Kim@Example.ch'" : "NULL"}, 'new')`); }
   let page = await list(); assert.deepEqual([page.messages.length, page.more, page.messages[0].text], [50, true, "Number 120"]); page = await list(`?before=${page.messages.at(-1).id}`); assert.equal(page.messages[0].text, "Number 70"); page = await list("?before=21"); assert.deepEqual([page.messages.length, page.more], [20, false]);
   assert.equal(await texts("?kind=problem&before=6"), "5,3,1"); assert.equal(await texts("?state=done"), ""); assert.deepEqual((await change({ do: "done", id: 3 })).json, { changed: 1 }); assert.equal(await texts("?state=done"), "3"); assert.equal(await texts("?state=new&before=6"), "5,4,2,1");
   assert.deepEqual((await change({ do: "new", id: 3 })).json, { changed: 1 }); assert.deepEqual((await change({ do: "delete", id: 3 })).json, { changed: 1 }); assert.deepEqual((await change({ do: "delete", id: 3 })).json, { changed: 0 }); assert.deepEqual((await change({ do: "deleteFrom", email: "kim@example.ch" })).json, { changed: 3 }); assert.equal(rows().length, 116);
   const left = rows().length;
   for (const body of [{}, { do: "delete" }, { do: "delete", id: "1" }, { do: "delete", id: null }, { do: "delete", id: 1.5 }, { do: "constructor", id: 1 }, { do: ["delete"], id: 1 }, { do: "deleteFrom" }, { do: "deleteFrom", email: null }, { do: "deleteFrom", email: "" }, { do: "deleteFrom", email: "%" }, { do: "deleteFrom", id: 1 }, { do: "gone", id: 1 }]) assert.equal((await change(body)).status, 400, JSON.stringify(body));
-  for (const q of ["?state=gone", "?kind=x", "?before=x", "?before=1%20OR%201", "?state=new'--"]) assert.equal((await as(KEY, "GET", `/admin/feedback${q}`)).status, 400, q); assert.equal((await as(KEY, "PUT", "/admin/feedback")).status, 405); assert.equal((await as(KEY, "POST", "/admin/summary")).status, 405); assert.equal(rows().length, left);
+  for (const q of ["?state=gone", "?kind=x", "?before=x", "?before=1%20OR%201", "?state=new'--"]) assert.equal((await as(token, "GET", `/admin/feedback${q}`)).status, 400, q); assert.equal((await as(token, "PUT", "/admin/feedback")).status, 405); assert.equal((await as(token, "POST", "/admin/summary")).status, 405); assert.equal(rows().length, left);
 }
 
 console.log(db ? "dashboard ok" : "dashboard ok, but without the database: this Node has no node:sqlite");
