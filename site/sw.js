@@ -115,7 +115,9 @@ function keep(want) {
   });
 }
 async function keepAll(want) {
-  if (want) await put(await caches.open(STATE), WANT, asJson(want)); else want = await wanted();
+  const isPage = !!want; // else sw.js looks by itself, with what a page wanted last
+  if (isPage) await put(await caches.open(STATE), WANT, asJson(want)); else want = await wanted();
+  if (!want.lang) return;
   const res = await fetch(LIST, { cache: "no-cache", signal: limit(20e3) }); if (!res.ok) throw new Error("no list");
   const list = await res.json(), now = await newest(), name = APP + list.v, copy = await caches.open(name), version = { name, copy, list };
   if (!await copy.match(LIST)) await put(copy, LIST, asJson(list));
@@ -126,7 +128,7 @@ async function keepAll(want) {
   await keepFiles(version, [...list.first, ...words, ...have]);
   if (!await copy.match(READY)) { await put(copy, READY, asJson({ at: Date.now() })); known = null; }
   await keepData(list.data);
-  await tidy(list, words, want);
+  if (isPage) await tidy(list, words, want);
   await keepFiles(version, want.extras || []);
 }
 // What isn't needed any more. An older version goes when no page can still ask for its files

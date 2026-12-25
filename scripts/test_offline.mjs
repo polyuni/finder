@@ -1,8 +1,10 @@
 // node scripts/test_offline.mjs: the list of what a device keeps for offline (scripts/offline_list.py), without a browser: that nothing a
 // page needs is missing, and that a new version is one only when something has changed. How it works in a browser: test_offline_browser.mjs
+import "./words.mjs";
 import assert from "node:assert/strict";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { extrasFor } from "../site/js/offline/keep.js";
 import { publish } from "./published.mjs";
 
 const listIn = (site) => JSON.parse(readFileSync(join(site, "offline.json"), "utf8"));
@@ -47,5 +49,11 @@ const missingIn = (made) => { const all = new Set([...made.first, ...Object.valu
   const next = listIn(publish((at) => { appendFileSync(join(at, "sun.js"), "\n// new\n"); writeFileSync(join(at, "js/new-part.js"), "export {};\n"); }));
   assert.notEqual(next.v, list.v); assert.ok(next.first.includes("js/new-part.js"), "a new file is on it by itself");
   assert.deepEqual(next.files["img/model/zentrum.js"], list.files["img/model/zentrum.js"]); assert.notDeepEqual(next.files["sun.js"], list.files["sun.js"]);
+}
+{ // the big files: of the campuses somebody uses, on Wi-Fi of all, with data saver or a very slow connection none
+  const needs = { campuses: ["Zentrum"], all: ["Zentrum", "Irchel"], filesOf: (c) => [`${c}.js`], always: ["three.js"] };
+  assert.deepEqual(extrasFor(needs, undefined), ["three.js", "Zentrum.js"]); assert.deepEqual(extrasFor(needs, { type: "cellular", effectiveType: "4g" }), ["three.js", "Zentrum.js"]);
+  assert.deepEqual(extrasFor(needs, { type: "wifi", effectiveType: "4g" }), ["three.js", "Zentrum.js", "Irchel.js"]);
+  for (const slow of [{ saveData: true, effectiveType: "4g" }, { type: "wifi", effectiveType: "2g" }]) assert.deepEqual(extrasFor(needs, slow), []);
 }
 console.log(`offline ok: ${Object.keys(list.files).length} files on the list`);

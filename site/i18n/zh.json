@@ -1636,7 +1636,7 @@
     "noRoom": "这台设备没有空间了",
     "cant": "这个浏览器不支持",
     "now": "立即保存",
-    "size": "{n} MB",
+    "size": "{n} MB",
     "slow": "网络不好",
     "savedFrom": "已保存的数据：{time}",
     "usually": "平时 {n}%",
