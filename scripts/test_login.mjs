@@ -227,11 +227,11 @@ async function limits() {
   }
   worker = await freshWorker(); let r;
   for (let i = 0; i < 61; i++) r = await check("kim@example.ch", "123456", "a".repeat(32), "", { ip: "192.0.2.9" }); assert.deepEqual(says(r), [429, "often"], "typing codes too");
-  // everybody together: 90 a day, also when they come at once
+  // everybody together: 97 a day, also when they come at once
   at += DAY; const sent = env.TEST_MAILS.length;
-  for (let i = 0; i < 85; i++) assert.equal((await start(`all${i}@example.ch`)).status, 200);
+  for (let i = 0; i < 92; i++) assert.equal((await start(`all${i}@example.ch`)).status, 200);
   const rush = await Promise.all(Array.from({ length: 40 }, (_, i) => start(`rush${i}@example.ch`).then(says)));
-  assert.equal(rush.filter(([s]) => s === 200).length, 5); assert.ok(rush.every(([s, why]) => s === 200 || why === "today")); assert.equal(env.TEST_MAILS.length, sent + 90);
+  assert.equal(rush.filter(([s]) => s === 200).length, 5); assert.ok(rush.every(([s, why]) => s === 200 || why === "today")); assert.equal(env.TEST_MAILS.length, sent + 97);
   assert.equal((await call("GET", "/ratings")).json.features.login, true, "who is logged in still needs it"); at += DAY; assert.equal((await start("all1@example.ch")).status, 200);
 }
 // The same mailbox under other names doesn't get more mails, but each address is an account of its own
@@ -258,8 +258,10 @@ async function resend() {
     const [{ url, method, headers, body, signal }] = asked, mail = JSON.parse(body);
     assert.deepEqual([url, method], ["https://api.resend.com/emails", "POST"]); assert.ok(signal instanceof AbortSignal, "it gives up after a while");
     assert.equal(headers.Authorization, "Bearer re_pretend"); assert.equal(headers["Content-Type"], "application/json"); assert.ok(headers["User-Agent"], "Resend refuses requests without one");
-    assert.deepEqual(Object.keys(mail).sort(), ["from", "subject", "text", "to"], "plain text only"); assert.deepEqual([mail.from, mail.to, mail.subject], ["hello@polystudy.ch", "kim@example.ch", "Your code for PolyStudy"]);
+    assert.deepEqual(Object.keys(mail).sort(), ["from", "html", "subject", "text", "to"], "nothing else"); assert.deepEqual([mail.from, mail.to, mail.subject], ["hello@polystudy.ch", "kim@example.ch", "Your code for PolyStudy"]);
     assert.match(mail.text, /\nPolyStudy is not affiliated with ETH Zurich or UZH\.\n\nhttps:\/\/polystudy\.ch\/\n$/);
+    assert.ok(mail.html.startsWith("<!doctype html>")); assert.ok(mail.html.includes(`>${codeIn(mail)}</span>`), "the same code in the HTML");
+    for (const part of [mail.text, mail.html]) assert.ok(!part.includes("{code}"), "the code is filled in");
     assert.equal((await check("kim@example.ch", codeIn(mail), r.json.ask)).status, 200, "the code in it works");
     for (const [i, bad] of [() => new Response('{"message":"kim@example.ch"}', { status: 403 }), () => new Response("", { status: 429 }), () => { throw new Error("no connection to kim@example.ch"); }].entries()) {
       answer = bad; const no = await start(`kim${i}@example.ch`); assert.deepEqual(says(no), [502, "send"]); assert.ok(!no.text.includes("kim"));

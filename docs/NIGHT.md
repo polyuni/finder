@@ -197,7 +197,7 @@ Log in with an email address and a code of 6 digits, no password, in Settings un
 **To make the Worker ready**
 1. Resend > Domains: add `polystudy.ch`, put the entries it shows into the DNS of the domain, wait until it says verified. Leave the tracking of opens and clicks off. This is the step that takes time.
 2. Resend > API keys: make one that may only send, and save it in your password manager.
-3. Already done in the code: the sender `mail` in `SENDERS`, `"login-code": 90`, Resend on the privacy page, `LOGIN = true`.
+3. Already done in the code: the sender `mail` in `SENDERS`, `"login-code": 97`, Resend on the privacy page, `LOGIN = true`.
 4. Cloudflare > D1 > `polyuni` > Console: paste all of `sync/schema.sql`, Execute. The tab Tables must list `login_codes`, `login_accounts`, `login_sessions`.
 5. Make a secret. In any browser: F12, Console, paste this line, and save the 64 characters in your password manager:
    `[...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("")`
@@ -208,7 +208,7 @@ Log in with an email address and a code of 6 digits, no password, in Settings un
 
 **To switch it off again:** `LOGIN = false` and publish. Or at once: delete the variable `LOGIN_SENDER`. Devices go on with their sync codes.
 
-**What somebody could still do** (details in the README): have up to 5 mails a day sent to somebody else's address, or use up the 90 codes of a day, so that nobody can log in anew until midnight. More would need a captcha, and that is an outside service. A lost phone that isn't locked also gets new codes in its mail app.
+**What somebody could still do** (details in the README): have up to 5 mails a day sent to somebody else's address, or use up the 97 codes of a day, so that nobody can log in anew until midnight. More would need a captcha, and that is an outside service. A lost phone that isn't locked also gets new codes in its mail app.
 
 **Check by hand, once the Worker is ready:** whether the mail arrives and isn't in the spam folder; whether an iPhone and an Android phone offer the code above the keyboard; the app on the home screen: go to the mail app and back, the field for the code must still be there.
 

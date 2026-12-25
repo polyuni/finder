@@ -127,7 +127,7 @@ async function failures(width) {
   await again(); await v.says(/A code was sent less than a minute ago/); ahead += 61e3; const old = code(); await v.press("[data-act=lgagain]"); await wait(300); if (old !== code()) { await page.fill("#lgCode", old); await v.says(/This code is wrong/); }
   // another address: back to the first field, with the old one in it
   await v.press("[data-act=lgchange]"); await v.says(/^The same/); check(await page.inputValue("#lgEmail") === KIM && await v.focus() === "#lgEmail" && await v.stored("loginAsk") === null, "the address can't be changed");
-  await v.wait(300); service.env.DB.exec("UPDATE day_counts SET n = 90 WHERE what = 'login-code'"); await page.fill("#lgEmail", "lea@example.ch"); await v.press("#lgSend"); await v.says(/No more codes can be sent today/); await v.looks("today");
+  await v.wait(300); service.env.DB.exec("UPDATE day_counts SET n = 97 WHERE what = 'login-code'"); await page.fill("#lgEmail", "lea@example.ch"); await v.press("#lgSend"); await v.says(/No more codes can be sent today/); await v.looks("today");
   // what is typed survives when Settings are drawn again (they are once the earlier lists have come), and goes on where it was
   await put("red-fox-1111", [HG], 5); await put("red-fox-1111", [ZB], 6); let late = null;
   const inner = service.worker; service.worker = { fetch: async (q, env) => { const r = await inner.fetch(q, env); if (/history/.test(q.url)) await late; return r; } };
