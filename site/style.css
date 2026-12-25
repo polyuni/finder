@@ -2243,3 +2243,10 @@ dialog.sheet:has(.pd)>.close.shr { right: 56px; }
   .ql { grid-template-columns: repeat(3, 1fr); }
   .ql a { min-height: 64px; font-size: 12.5px; }
 }
+
+/* ---- Flags next to the languages (js/flags.js): the thin line shows where a white part ends ---- */
+.flag { flex: none; display: block; width: 21px; height: 14px; border-radius: 2px; object-fit: cover; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); }
+.lnow { display: inline-flex; align-items: center; gap: 8px; }
+.lsel > .flag { position: absolute; top: 50%; left: 12px; margin-top: -7px; pointer-events: none; }
+.lsel:has(> .flag) select { padding-left: 42px; }
+.pset .lsel { flex: none; max-width: 62%; } /* the name of the language is never cut */

@@ -17,6 +17,7 @@ import * as sync from "./sync.js";
 import { askService, features, learnFeatures, loginOn } from "./js/service.js";
 import { dishLink, dishOf, mensaLink, mensaOf, placeLink, placeOf, readLink, roomLink, roomOf, siteAddress, slug, wordsOf } from "./js/links.js";
 import { shareActions, shareButton } from "./js/share.js";
+import { flag, flagSelect } from "./js/flags.js";
 import { quickLinks, quickSection } from "./js/quick-links.js";
 import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
@@ -2900,7 +2901,7 @@ const remindRow = () => `<button type="button" class="srow" role="switch" data-a
 const appRows = () => `<div class="scard">${srow("phone", "gr", tx("settings.addApp"), ic("go"), "addhow")}${addApp.inApp() ? "" : remindRow()}</div>`;
 /* ---- The language (js/i18n.js), in Settings and in the menu: only those that are complete. The page loads again in the other one ---- */
 const languages = () => Object.entries(LANGUAGES).filter(([k]) => READY.includes(k) || k === lang);
-const languageSelect = () => languages().length < 2 ? "" : psel("lang", opt(languages(), lang));
+const languageSelect = () => languages().length < 2 ? "" : flagSelect(languages().map(([k]) => k), lang, ic("down"));
 const languageRow = () => languageSelect() && `<label class="srow"><span class="sic bl">${ic("globe")}</span><span class="st"><b>${tx("look.language")}</b></span>${languageSelect()}</label>`;
 // say: shows a message, leave: what is left to do before the page loads again. False if it stays in the old language
 async function speak(language, { say = toast, leave = () => {} } = {}) {
@@ -3128,12 +3129,12 @@ const ACT = {
     const r = b.getBoundingClientRect(), n = nsaved(), dark = document.documentElement.dataset.mode === "dark",
       row = (act, i, t, x = "", st = "") => `<button type="button" role="menuitem" data-act="${act}"${st}>${ic(i)}<span>${t}</span>${x}</button>`,
       tog = (act, i, t, on) => `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-act="${act}">${ic(i)}<span>${t}</span><i class="sw"></i></button>`;
-    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${languages().length < 2 ? "" : row("language", "globe", tx("look.language"), `<em>${LANGUAGES[lang]}</em>`, ' data-for="menu"')}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("shareapp", "share", tx("settings.share"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="dmenu" id="dmenu" role="menu" aria-label="${tx("common.menu")}" style="top:${Math.round(r.bottom + 12)}px;right:${Math.round(innerWidth - r.right)}px">${row("find", "find", tx("common.search"))}${row("saved", "heart", tx("sort.fav"), n ? `<em class="cnt">${n}</em>` : "", ' class="fav"')}${row("look", dark ? "sun" : "moon", tx("look.theme"))}${languages().length < 2 ? "" : row("language", "globe", tx("look.language"), `<em class="lnow">${flag(lang)}${LANGUAGES[lang]}</em>`, ' data-for="menu"')}${S.tab === "map" ? `<div class="sep"></div><small>${tx("page.map")}</small>${tog("snow", "flake", tx("settings.snowShort"), snowOn())}${tog("wx", "rain", tx("settings.weather"), S.wx)}${tog("still", "still", tx("settings.animations"), !S.still)}` : ""}${S.tab === "trends" && S.tr === "places" && smallMap() ? `<div class="sep"></div><small>${tx("page.trends")}</small>${tog("trendwe", "cal", tx("settings.weekend"), weekendOn())}` : ""}<div class="sep"></div>${legi("menu")}${row("prefs", "gear", tx("settings.title"))}${row("shareapp", "share", tx("settings.share"))}${row("tour", "nav", tx("settings.tour"))}${row("about", "spark", tx("settings.about"))}</div>`);
     b.setAttribute("aria-expanded", "true");
     $("#dmenu button").focus({ preventScroll: true });
   },
   prefs() { openPrefs(); },
-  language() { sheetOpen(`<h3>${tx("look.language")}</h3><div class="slist langs">${languages().map(([k, name]) => `<button type="button" data-act="speak" data-v="${k}" lang="${k === "zh" ? "zh-Hans" : k}" aria-pressed="${k === lang}"><span class="sic gr">${ic("globe")}</span><span><b>${name}</b></span>${k === lang ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button>`).join("")}</div>`, "sm", $("#menuBtn")); },
+  language() { sheetOpen(`<h3>${tx("look.language")}</h3><div class="slist langs">${languages().map(([k, name]) => `<button type="button" data-act="speak" data-v="${k}" lang="${k === "zh" ? "zh-Hans" : k}" aria-pressed="${k === lang}"><span class="sic">${flag(k)}</span><span><b>${name}</b></span>${k === lang ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button>`).join("")}</div>`, "sm", $("#menuBtn")); },
   speak(b) { sheetClose(); speak(b.dataset.v); },
   about() { S.ppage = "about"; openPrefs("pabout"); },
   ppage(b) {

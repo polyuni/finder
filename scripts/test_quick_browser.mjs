@@ -22,5 +22,27 @@ async function links(size) {
   await settings(v, "links"); const on = page.locator("[data-act=quickstart]"); check(await on.getAttribute("aria-checked") === "false", "Settings know it"); await on.click(); await v.press("#prefs [data-act=close]"); check(await v.there(".qls"), "back again"); await v.ctx.close();
 }
 
-await Promise.all(SIZES.map(links));
-await finish("quick links");
+/* ---- Flags: in every place where a language can be chosen, always with the name. hasEmoji: false as on Windows ---- */
+const FLAG = { en: "gb", de: "de", fr: "fr", it: "it", zh: "cn" }, NAME = { en: "English", de: "Deutsch", fr: "Français", it: "Italiano", zh: "中文" };
+async function flags(size, hasEmoji) {
+  for (const lang of size.width === 320 ? LANGUAGES : ["en", "zh"]) {
+    const v = await visitor({ ...size, theme: "light", kept: { lang: JSON.stringify(lang) } }), check = checker(v), { page } = v; v.at = `flags ${size.width} ${lang}${hasEmoji ? "" : " without emoji"}`;
+    if (!hasEmoji) await v.ctx.addInitScript(() => { CanvasRenderingContext2D.prototype.fillText = () => {}; });
+    const flagsIn = (q) => page.locator(`${q} img.flag`).evaluateAll((L) => L.filter((i) => i.checkVisibility()).map((i) => [i.src.match(/(\w+)\.svg$/)[1], i.naturalWidth > 0, i.alt, i.getAttribute("aria-hidden"), getComputedStyle(i).boxShadow !== "none"].join()));
+    const good = (k) => `${FLAG[k]},true,,true,true`, select = async (box) => {
+      const [now, ...options] = await page.locator(`${box} select[data-set=lang]`).evaluate((e) => [e.selectedOptions[0].textContent, ...[...e.options].map((o) => o.textContent)]), beside = (await flagsIn(`${box} .lsel`)).join("|");
+      check(now.endsWith(NAME[lang]) && options.every((o, i) => o.endsWith(Object.values(NAME)[i])), `names: ${options}`); check(options.every((o) => /^\p{RI}{2} /u.test(o) === hasEmoji) && beside === (hasEmoji ? "" : good(lang)), `${box}: ${options} ${beside}`);
+    };
+    await v.open("#home"); await v.press("#menuBtn"); check((await flagsIn("#dmenu")).join() === good(lang) && (await v.text("#dmenu [data-act=language]")).includes(NAME[lang]), "the menu"); await v.shot(`${size.width}-${lang}-menu`);
+    await v.press("#dmenu [data-act=language]"); await v.wait(300); check((await flagsIn("#bsheet")).join("|") === LANGUAGES.map(good).join("|") && (await v.text("#bsheet .langs button")) === Object.values(NAME).join(" | "), `the list: ${await flagsIn("#bsheet")}`); await v.shot(`${size.width}-${lang}-list`);
+    await v.press("#bsheet .bsx"); await settings(v, "look"); await page.locator("#prefs select[data-set=lang]").scrollIntoViewIfNeeded(); await select("#prefs"); check(!(await tooWide(page, "#plook .srow, #plook .psel")).length && await page.locator("#prefs .lsel select").evaluate((e) => { const c = Object.assign(document.createElement("canvas").getContext("2d"), { font: getComputedStyle(e).font }), s = getComputedStyle(e); return c.measureText(e.selectedOptions[0].textContent).width <= e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }), "Settings: the name isn’t cut"); await v.shot(`${size.width}-${lang}-settings${hasEmoji ? "" : "-own"}`);
+    // the welcome card of the tour
+    await v.press("#prefs [data-act=close]"); await page.evaluate(() => { location.hash = "#tour"; }); await page.waitForSelector("#tour .t-lang select", { timeout: 20000 }); await v.wait(900); await select("#tour");
+    const box = await page.evaluate(() => { const c = document.querySelector("#tour .t-modal"), r = c.getBoundingClientRect(), l = c.querySelector(".t-lang").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, high: innerHeight, over: c.scrollHeight - c.clientHeight, left: l.left - r.left, right: r.right - l.right, others: [...c.querySelectorAll("h2, svg[width='64'], button")].filter((e) => { const x = e.getBoundingClientRect(); return e.checkVisibility() && x.top < l.bottom && x.bottom > l.top && x.left < l.right && x.right > l.left; }).map((e) => e.localName) }; });
+    check(box.top >= 0 && box.bottom <= box.high && box.over <= 0 && box.left >= 0 && box.right >= 0 && !box.others.length, `the welcome card: ${JSON.stringify(box)}`); await v.shot(`${size.width}-${lang}-welcome${hasEmoji ? "" : "-own"}`); await v.ctx.close();
+  }
+}
+
+await Promise.all([...SIZES.map(links), flags(SIZES[0], true), flags(SIZES[2], false)]);
+await flags(SIZES[0], false);
+await finish("quick links and flags");
