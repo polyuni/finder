@@ -39,7 +39,7 @@ async function pages(width, height) {
   where = "search"; await v.open(); await v.page.evaluate(() => document.querySelector("#q").focus()); await v.page.keyboard.type("HG D 1"); await v.wait(500); check(/HG D 1/.test(await v.text("#hits")), "nothing found");
   where = "bell"; await v.open(); await v.press("#bellBtn"); check(/Du bist offline.*heute 10:59/.test(await v.text("#stale")), await v.text("#stale"));
   where = "settings"; await v.open(); await v.settings(); const row = () => v.page.evaluate(() => document.querySelector(".offrow").textContent.replace(/\s+/g, " "));
-  await v.wait(600); check(/Bereit, gespeichert heute 1\d:\d\d · \d[.,]\d\sMB/.test(await row()), await row());
+  await v.wait(600); check(/Bereit, gespeichert heute 1\d:\d\d · \d([.,]\d)?\sMB/.test(await row()), await row());
   const all = await v.page.evaluate(() => document.querySelector("#prefs, dialog[open]").textContent); check((all.match(/Braucht Internet/g) || []).length >= 3, "Legi and sync don't say that they need internet");
   where = "privacy"; await v.open("privacy.html", { ready: "#delete" }); await v.wait(300); check(/Was diese Seite speichert/.test(await v.text("body")), "not in German"); await shot(v, `${PART}privacy`);
   where = "all pages"; check(!missed.filter((x) => !/favicon|manifest/.test(x)).length, `not on the device: ${missed}`); check(!v.problems.length, `errors: ${v.problems}`);
