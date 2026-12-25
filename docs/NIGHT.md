@@ -153,6 +153,8 @@ Nobody is told when a message comes: look now and then. Treat every text and lin
 
 ## 4/8: Owner dashboard
 
+**New since December 2026: the key alone is no longer enough.** After the right key a code of 6 digits goes to hello@polystudy.ch, and only with it the dashboard opens. So the dashboard now needs the email login's setup too ([5/8](#58-email-code-login), steps 1 to 7).
+
 New: `site/admin/dashboard.html`, only for you: visitors and views, pages, devices, errors, failed requests, uptime, age of the data, ratings, reports, and the messages from the form (answer, mark as done, delete). Nothing links to it. **Look at it now, without any setup:** `https://polyuni.github.io/finder/admin/dashboard.html?demo=1` once it is merged (invented numbers).
 
 The site now counts its visits, and the privacy page says so. No cookies, no IP address, no browser, no number per person: only totals per day.
@@ -163,15 +165,21 @@ The site now counts its visits, and the privacy page says so. No cookies, no IP 
    `[...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("")`
 3. polyuni-sync > Settings > Variables and Secrets > Add. Type: **Secret** (not Text). Name: `ADMIN_KEY`. Value: the key. Deploy.
 4. polyuni-sync > Settings > Trigger Events > Add > Cron Triggers: `*/10 * * * *`. Without it "Uptime" and "Age of the data" say "Not set up".
-5. Open `https://polyuni.github.io/finder/admin/dashboard.html`, type the key. Tick "Stay signed in" only on your own device.
+5. Do steps 1 to 7 of [5/8](#58-email-code-login), if they aren't done: without `LOGIN_SECRET`, the mail service and the tables the dashboard stays closed and says what is missing.
+6. Open `https://polyuni.github.io/finder/admin/dashboard.html`, type the key, then the code from the mail (it goes on by itself after the 6th digit). Leave the page open while you look at your mail: after loading it again you need a new code. Tick "Stay signed in on this device for 30 days" only on your own device.
 
-**Change the key:** steps 2 and 3 again with the same name. The old one stops working at once. **Switch the page off:** delete the secret. **Stop counting:** in the D1 Console `DROP TABLE hits;`
+**If the dashboard ran before the codes came:** paste the newest `sync/worker.js` (Edit code, Deploy) right after the merge. The tables stay as they are. **Until then nothing is safer:** the page says that the Worker is too old, but the old Worker itself still answers to the key alone. You have to sign in again, and a key that a browser had saved is deleted when the page opens.
+
+**Codes:** 3 a day, one a minute, each works once, for 10 minutes, with 5 tries. No more today and you need to get in: set a new `ADMIN_KEY`, that starts the count again. **A code that you didn't ask for** means that somebody has your key: change it at once.
+
+**Change the key:** steps 2 and 3 again with the same name. The old one stops working at once, and every login on the dashboard ends. **Switch the page off:** delete the secret. **Stop counting:** in the D1 Console `DROP TABLE hits;`
 
 **Check that it works**
 - The line for the browser's console from 2/8 says `places`, `feedback` and `hits`: `true` (`login: false` is right).
 - Open the site on your phone, two pages, go to another app. Reload the dashboard: 1 visitor, 2 views.
 - After 10 minutes Uptime shows 100%. Every run is listed at Cloudflare too: the Worker > Settings > Trigger Events > the trigger.
 - Write a message in the form, mark it as done, delete it.
+- Type the key: the mail must arrive, and not in the spam folder. Sign out, load the page again: it must ask for the key.
 - Your own visits count too. Settings, About, "Count my visits" switches them off per device.
 
 **What the free plan carries:** 100,000 rows written a day. The first visit of a day with two pages writes 4 rows, a later visit with one page 2. The counting may use 60,000, that is about 15,000 first visits with two pages a day, or 30,000 later ones. Above that the counting stops until midnight (the dashboard says so), and the site, ratings, reports, messages and sync go on. The check every 10 minutes writes about 150 rows a day. KV isn't used, except to read the dishes' ratings.
@@ -180,7 +188,7 @@ The site now counts its visits, and the privacy page says so. No cookies, no IP 
 
 **Your decision:** visits are counted without asking, because nothing in it points to a person. The site keeps the day of the last visit on the device for it. If you would rather ask first, tell me; it is off for everybody whose browser sends "Do Not Track" or "Global Privacy Control".
 
-**Not tested:** the real Worker, D1, secret and cron trigger (it ran against the real `worker.js` and `schema.sql` with a pretend KV and D1). The names in Cloudflare's menus are from memory. Safari itself and real phones: on an iPhone, check that the visit from "Check that it works" arrives. The dashboard with the invented numbers was looked at once in WebKitGTK, the same engine on Linux: fine. A real screen reader.
+**Not tested:** a real mail with a code for the dashboard, the real Worker, D1, secret and cron trigger (it ran against the real `worker.js` and `schema.sql` with a pretend KV and D1). The names in Cloudflare's menus are from memory. Safari itself and real phones: on an iPhone, check that the visit from "Check that it works" arrives. The dashboard with the invented numbers was looked at once in WebKitGTK, the same engine on Linux: fine. A real screen reader.
 
 **Assumptions**
 - The picture of the layout didn't arrive, so the tiles are arranged after the text of the plan.

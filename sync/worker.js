@@ -34,11 +34,17 @@
 //   Whatever isn't one of these is left out. How it is kept, and for how long: see "Counting" below.
 // The check of every 10 minutes whether the site can be reached isn't a route but the cron trigger: see "Is the site up?".
 //
-// The owner's page (site/admin/dashboard.html). It needs the secret ADMIN_KEY and the header "Authorization: Bearer <key>"; without the
-// secret these don't exist:
+// The owner's page (site/admin/dashboard.html). It needs the secret ADMIN_KEY (without it these don't exist) and all that the login by email
+// needs. First with the header "Authorization: Bearer <key>":
+//   POST /admin/start                               → {"sent": true, "ask": "<32 hex>", "again": 60, "works": 600}: a code went to the owner's mailbox
+//   POST /admin/check     ← {"code": "123456", "ask"}  → {"token": "<64 hex>", "days": 30}
+// Then with "Authorization: Bearer <token>", the key opens none of these:
+//   POST /admin/out                                 → {"out": true}: this token doesn't work any more
 //   GET  /admin/summary?days=30                     → everything the page shows but the messages
 //   GET  /admin/feedback?state=new&kind=&before=12  → {"messages": [...], "more": false}   (the newest first, 50 at once; "spam": true for possible spam)
 //   POST /admin/feedback  ← {"do": "done" | "new" | "delete", "id": 12} or {"do": "deleteFrom", "email": "…"}  → {"changed": 1}
+//   What is wrong is in "why": 400 "code"; 401 "key", "wrong" (with "left"), "session"; 410 "expired"; 429 "often", "tries", "wait",
+//   "mailbox" (no more codes today); 502 "send"; 503 "short" (the key), "db", "secret", "sender": what the Worker lacks.
 //
 // Login by email (switched off: it needs the secret LOGIN_SECRET and a sending service). It leads a device to the sync code of its account:
 //   POST   /login/start    ← {"email"}  → {"sent": true, "ask": "<32 hex>", "again": 60, "works": 600}   (the same whether there is an account or not)
@@ -513,13 +519,21 @@ const cleanAll = (db) => Promise.all([dropOldReports, dropOldMessages, dropOldHi
 
 /* ---- The owner's page (site/admin/dashboard.html) ----
    The key is the secret ADMIN_KEY of this Worker, at least KEY_LEAST characters. It comes only in a header, never in the address, and only
-   from our own site (not from localhost). Without the secret these routes answer like any unknown one. After WRONG_MOST wrong keys from
-   one address nothing works from there for 10 minutes, not even the right one. */
+   from our own site (not from localhost). Without the secret these routes answer like any unknown one. After WRONG_MOST wrong keys or
+   tokens from one address nothing works from there for 10 minutes, not even the right one.
+   The key alone opens nothing: with it a code goes to ADMIN_EMAIL, and only the token that the code gives opens the rest. How codes are
+   made, kept and tried: see "Login by email". Their rows stand in the same tables with ADMIN as who, which no account can have (theirs is
+   a hash), and both the box of the code and the hash of the token are made with the key: with a new ADMIN_KEY every login here is over and
+   the codes of the day are counted anew. If something for the codes is missing, all of this stays closed. */
 const KEY_LEAST = 20, WRONG_MOST = 5;
+const ADMIN = "admin", ADMIN_EMAIL = "hello@polystudy.ch"; // the only address for these codes: nothing in a request can change it
+// Codes a day, and how long a login lasts. These codes aren't part of DAY_MOST["login-code"], so nobody can use them up without the key;
+// together they are the 100 mails a day of the sending service
+const ADMIN_CODES_A_DAY = 3, ADMIN_DAYS = 30;
 const SPAN_MOST = 90; // days
 const unknown = (json) => json(404, { error: "unknown path or invalid code" });
 
-// null: it is the owner. Otherwise the answer for whoever it is. A try is counted before the key is looked at, so that many at once don't help
+// null: it is the owner's key. Otherwise the answer for whoever it is. A try is counted before the key is looked at, so that many at once don't help
 async function refused(req, key, json) {
   if (key.length < KEY_LEAST) return json(503, { error: `ADMIN_KEY needs at least ${KEY_LEAST} characters`, why: "short" });
   const who = `admin from ${address(req)}`, [, given] = (req.headers.get("Authorization") || "").match(/^Bearer +(\S.*)$/) || [];
@@ -528,6 +542,42 @@ async function refused(req, key, json) {
   if (!sameHash(await sha256(given.trim()), await sha256(key))) return json(401, { error: "wrong key", why: "key" });
   calls.delete(who);
   return null;
+}
+
+// What is missing for codes and tokens, null if nothing is. Then everything stays closed: the key alone is never enough
+const lacks = (env) => (!env.DB ? "db" : loginSecret(env).length < SECRET_LEAST ? "secret" : !senderOf(env) ? "sender" : null);
+const adminBox = (env, key) => keyed(env, "admin mailbox", key);
+const adminSession = (env, key, token) => keyed(env, "admin session", `${key}|${token}`);
+
+// The same for the token of a login, with the same count of wrong tries. The hash in the database is what "session" is from then on
+async function notSignedIn(call, key) {
+  const { req, env, json } = call, who = `admin from ${address(req)}`, [, token] = (req.headers.get("Authorization") || "").match(/^Bearer +(\S.*)$/) || [];
+  if (!token) return json(401, { error: "not signed in", why: "session" });
+  if (tooOften(who, WRONG_MOST)) return json(429, { error: "too many wrong tokens", why: "often" });
+  call.session = SESSION.test(token) ? await env.DB.prepare("SELECT session FROM login_sessions WHERE session = ? AND who = ? AND until > ?").bind(await adminSession(env, key, token), ADMIN, zurichDay()).first("session") : null;
+  if (!call.session) return json(401, { error: "this login is over", why: "session" });
+  calls.delete(who);
+  return null;
+}
+
+// Whatever comes with the request, the code goes to ADMIN_EMAIL
+async function startAdmin({ env, key, json }) {
+  const made = await newCode(env, await adminBox(env, key), ADMIN, ADMIN_CODES_A_DAY);
+  if (made.why) return json(429, { error: "too many for now", why: made.why });
+  return mailCode(env, json, ADMIN_EMAIL, made, ADMIN_MAIL);
+}
+async function checkAdmin({ req, env, key, json }) {
+  const body = await smallBody(req);
+  if (!text(body?.code, /^\d{6}$/) || !text(body.ask, TOKEN)) return json(400, { error: "expected {code: 6 digits, ask}", why: "code" });
+  const no = await wrongCode({ env, body, json }, await adminBox(env, key), ADMIN);
+  if (no) return no;
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare("INSERT INTO login_sessions (session, who, until) VALUES (?, ?, ?)").bind(await adminSession(env, key, token), ADMIN, daysAgo(-ADMIN_DAYS)).run();
+  return json(200, { token, days: ADMIN_DAYS });
+}
+async function leaveAdmin({ env, session }) {
+  await env.DB.prepare("DELETE FROM login_sessions WHERE session = ? AND who = ?").bind(session, ADMIN).run();
+  return { out: true };
 }
 
 const dayBefore = (day, n) => new Date(Date.parse(day) - n * 24 * 3600e3).toISOString().slice(0, 10);
@@ -576,15 +626,23 @@ async function changeMessages({ env, req }) {
   return { changed: await CHANGE[what](env.DB, body) };
 }
 
-const ADMIN = { "/admin/summary": { GET: summary }, "/admin/feedback": { GET: messagesPage, POST: changeMessages } };
+const WITH_KEY = { "/admin/start": { POST: startAdmin }, "/admin/check": { POST: checkAdmin } };
+const WITH_TOKEN = { "/admin/out": { POST: leaveAdmin }, "/admin/summary": { GET: summary }, "/admin/feedback": { GET: messagesPage, POST: changeMessages } };
 async function admin(req, env, url, json) {
-  const key = (env.ADMIN_KEY || "").trim(), route = Object.hasOwn(ADMIN, url.pathname) ? ADMIN[url.pathname] : null;
+  const key = (env.ADMIN_KEY || "").trim(), path = url.pathname, isStart = Object.hasOwn(WITH_KEY, path);
+  const route = isStart ? WITH_KEY[path] : Object.hasOwn(WITH_TOKEN, path) ? WITH_TOKEN[path] : null;
   if (!key || !route) return unknown(json);
-  const no = await refused(req, key, json);
-  if (no) return no;
-  if (!Object.hasOwn(route, req.method)) return json(405, { error: "method not allowed" });
+  const lack = lacks(env), why = lack === "sender" && path === "/admin/out" ? null : lack; // signing out needs no mail
+  const call = { req, env, url, key, json }, closed = () => json(503, { error: "not available", why });
   try {
-    if (env.DB) { const answer = await route[req.method]({ req, env, url }); return answer ? json(200, answer) : json(400, { error: "can't be read" }); }
+    if (!isStart && why) return closed(); // without them no token can be looked up
+    const no = isStart ? await refused(req, key, json) : await notSignedIn(call, key);
+    if (no) return no;
+    if (!Object.hasOwn(route, req.method)) return json(405, { error: "method not allowed" });
+    if (why) return closed();
+    const answer = await route[req.method](call);
+    if (answer instanceof Response) return answer;
+    return answer ? json(200, answer) : json(400, { error: "can't be read" });
   } catch { /* no table, or a limit of D1 */ }
   return json(503, { error: "not available", why: "db" });
 }
@@ -619,13 +677,8 @@ function senderOf(env) {
   const name = env.LOGIN_SENDER || "none"; // none: the login is off
   return Object.hasOwn(SENDERS, name) && (name !== "test" || Array.isArray(env.TEST_MAILS)) ? SENDERS[name] : null;
 }
-const MAIL = {
-  subject: "Your code for PolyStudy", // without the code: a subject also shows on a locked phone
-  text: "Your code is {code}\n\nType it on the page where you asked for it. It works once, for 10 minutes. Never tell it to anybody.\n\n"
-    + "You didn't ask for a code? Then somebody typed your address. You can ignore this mail: without the code nobody gets in.\n\n"
-    + "PolyStudy is not affiliated with ETH Zurich or UZH.\n\nhttps://polystudy.ch/\n",
-  // The same with a design, light and dark. Mail apps without HTML show the text above
-  html: `<!doctype html>
+// The design of a mail, light and dark. Mail apps without HTML show its text instead
+const mailHtml = ({ title, preview, head, where, note }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -633,7 +686,7 @@ const MAIL = {
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
-<title>Your code for PolyStudy</title>
+<title>${title}</title>
 <style>
 :root { color-scheme: light dark; supported-color-schemes: light dark; }
 @media (prefers-color-scheme: dark) {
@@ -647,20 +700,20 @@ const MAIL = {
 </style>
 </head>
 <body class="bg" style="margin:0;padding:0;background-color:#f3f6f4;">
-<div style="display:none;max-height:0;overflow:hidden;">Use it to log in on PolyStudy. It works once, for 10 minutes, on the page where you asked for it.</div>
+<div style="display:none;max-height:0;overflow:hidden;">${preview}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" bgcolor="#f3f6f4" style="background-color:#f3f6f4;font-family:Nunito,'Segoe UI',Helvetica,Arial,sans-serif;">
 <tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
 
 <tr><td align="center" class="card" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #d5dfd9;border-radius:20px;padding:32px 20px 28px;">
-<div class="strong" style="font-size:22px;line-height:28px;font-weight:700;color:#14201a;">Your login code</div>
-<div class="soft" style="font-size:15px;line-height:22px;color:#596961;margin-top:6px;">Type or paste it into PolyStudy.</div>
+<div class="strong" style="font-size:22px;line-height:28px;font-weight:700;color:#14201a;">${head}</div>
+<div class="soft" style="font-size:15px;line-height:22px;color:#596961;margin-top:6px;">${where}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;">
 <tr><td align="center" class="codebox" bgcolor="#e6f3eb" style="background-color:#e6f3eb;border:2px solid #237a4b;border-radius:16px;padding:22px 8px;">
 <span class="strong" style="font-family:Menlo,Consolas,'Courier New',monospace;font-size:46px;line-height:52px;font-weight:700;letter-spacing:6px;margin-right:-6px;color:#14201a;white-space:nowrap;-webkit-user-select:all;user-select:all;">{code}</span>
 </td></tr></table>
 <div class="strong" style="font-size:15px;line-height:22px;font-weight:700;color:#14201a;margin-top:18px;">Works once, for 10 minutes</div>
-<div class="soft" style="font-size:13px;line-height:20px;color:#596961;margin-top:14px;">Never tell this code to anybody. You didn&rsquo;t ask for it? Then you can ignore this email: without the code nobody gets in.</div>
+<div class="soft" style="font-size:13px;line-height:20px;color:#596961;margin-top:14px;">${note}</div>
 </td></tr>
 
 <tr><td height="16" style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>
@@ -680,11 +733,33 @@ const MAIL = {
 </td></tr></table>
 </body>
 </html>
-`,
+`;
+const MAIL = {
+  subject: "Your code for PolyStudy", // without the code: a subject also shows on a locked phone
+  text: "Your code is {code}\n\nType it on the page where you asked for it. It works once, for 10 minutes. Never tell it to anybody.\n\n"
+    + "You didn't ask for a code? Then somebody typed your address. You can ignore this mail: without the code nobody gets in.\n\n"
+    + "PolyStudy is not affiliated with ETH Zurich or UZH.\n\nhttps://polystudy.ch/\n",
+  html: mailHtml({
+    title: "Your code for PolyStudy", preview: "Use it to log in on PolyStudy. It works once, for 10 minutes, on the page where you asked for it.",
+    head: "Your login code", where: "Type or paste it into PolyStudy.",
+    note: "Never tell this code to anybody. You didn&rsquo;t ask for it? Then you can ignore this email: without the code nobody gets in.",
+  }),
 };
-const sendCode = (env, email, code) => {
-  const text = MAIL.text.replace("{code}", code), html = MAIL.html.replace("{code}", code);
-  return senderOf(env)(env, { to: email, subject: MAIL.subject, text, html });
+// For the owner's page
+const ADMIN_MAIL = {
+  subject: "Your PolyStudy dashboard code",
+  text: "Your dashboard code is {code}\n\nType it on the dashboard, where you asked for it. It works once, for 10 minutes. Never tell it to anybody.\n\n"
+    + "You didn't ask for it? Then somebody has your admin key: change ADMIN_KEY in Cloudflare now.\n\n"
+    + "PolyStudy is not affiliated with ETH Zurich or UZH.\n\nhttps://polystudy.ch/\n",
+  html: mailHtml({
+    title: "Your PolyStudy dashboard code", preview: "Use it to open the dashboard. It works once, for 10 minutes, on the page where you asked for it.",
+    head: "Your dashboard code", where: "Type or paste it into the dashboard.",
+    note: "Never tell this code to anybody. You didn&rsquo;t ask for it? Then somebody has your admin key: change ADMIN_KEY in Cloudflare now.",
+  }),
+};
+const sendCode = (env, email, code, mail) => {
+  const text = mail.text.replace("{code}", code), html = mail.html.replace("{code}", code);
+  return senderOf(env)(env, { to: email, subject: mail.subject, text, html });
 };
 // ==== end of the sending service ====
 
@@ -758,6 +833,19 @@ const NEW_CODE = `INSERT INTO login_codes (box, who, ask, code, until, tries, se
   WHERE sent_at <= excluded.sent_at - ?8 AND (day <> excluded.day OR sent < ?9) RETURNING sent`;
 const codeHash = (env, who, asked, code) => keyed(env, "code", `${who}|${asked}|${code}`);
 
+// A code for this mailbox: { ask, code }, or { why } if one was sent a moment ago ("wait") or enough were sent today ("mailbox")
+async function newCode(env, box, who, most) {
+  const code = sixDigits(), ask = newToken(), asked = await sha256(ask), now = Date.now(), day = zurichDay(now);
+  const kept = await env.DB.prepare(NEW_CODE).bind(box, who, asked, await codeHash(env, who, asked, code), now + CODE_FOR, now, day, CODE_AGAIN, most).first("sent");
+  if (kept) return { ask, code };
+  const last = await env.DB.prepare("SELECT day, sent FROM login_codes WHERE box = ?").bind(box).first();
+  return { why: last?.day === day && last.sent >= most ? "mailbox" : "wait" };
+}
+async function mailCode(env, json, to, { ask, code }, mail) {
+  try { await sendCode(env, to, code, mail); } catch { return json(502, { error: "the mail could not be sent", why: "send" }); }
+  return json(200, { sent: true, ask, again: CODE_AGAIN / 1000, works: CODE_FOR / 1000 }); // seconds. The same for everybody, account or not
+}
+
 async function startLogin({ env, req, body, json }) {
   const many = (why) => json(429, { error: "too many for now", why }), db = env.DB, from = network(req);
   if (from && tooOften(`login codes from ${from}`, CODES_FROM_ADDRESS)) return many("often");
@@ -765,15 +853,10 @@ async function startLogin({ env, req, body, json }) {
   if (!email) return json(400, { error: "expected {email}", why: "email" });
   if (await dayIsFull(db, "login-code")) return many("today");
   const box = await keyed(env, "mailbox", mailbox(email)), who = await keyed(env, "account", email);
-  const code = sixDigits(), ask = newToken(), asked = await sha256(ask), now = Date.now(), day = zurichDay(now);
-  const kept = await db.prepare(NEW_CODE).bind(box, who, asked, await codeHash(env, who, asked, code), now + CODE_FOR, now, day, CODE_AGAIN, CODES_A_DAY).first("sent");
-  if (!kept) {
-    const last = await db.prepare("SELECT day, sent FROM login_codes WHERE box = ?").bind(box).first();
-    return many(last?.day === day && last.sent >= CODES_A_DAY ? "mailbox" : "wait");
-  }
+  const made = await newCode(env, box, who, CODES_A_DAY);
+  if (made.why) return many(made.why);
   if (!await takeOne(db, "login-code")) return many("today");
-  try { await sendCode(env, email, code); } catch { return json(502, { error: "the mail could not be sent", why: "send" }); }
-  return json(200, { sent: true, ask, again: CODE_AGAIN / 1000, works: CODE_FOR / 1000 }); // seconds. The same for everybody, account or not
+  return mailCode(env, json, email, made, MAIL);
 }
 
 // The code was right: the account of this address, made now if there is none, and a new session
@@ -787,13 +870,10 @@ async function openSession({ env, body }, who) {
   ]);
   return { token, sync, isNew: !has };
 }
-async function checkLogin(call) {
-  const { env, req, body, json } = call, db = env.DB, from = network(req), email = readEmail(body.email);
-  if (from && tooOften(`login tries from ${from}`, TRIES_FROM_ADDRESS)) return json(429, { error: "too many for now", why: "often" });
-  if (!email || !text(body.code, /^\d{6}$/) || !text(body.ask, TOKEN)) return json(400, { error: "expected {email, code: 6 digits, ask, sync?}", why: "code" });
+// One try at the code of this mailbox. null: it was right, and is used up now. Otherwise the answer
+async function wrongCode({ env, body, json }, box, who) {
   const tries = () => json(429, { error: "too many wrong codes", why: "tries" }), expired = () => json(410, { error: "this code doesn't work any more", why: "expired" });
-  const box = await keyed(env, "mailbox", mailbox(email)), who = await keyed(env, "account", email), asked = await sha256(body.ask), now = Date.now();
-  const typed = await codeHash(env, who, asked, body.code);
+  const db = env.DB, asked = await sha256(body.ask), now = Date.now(), typed = await codeHash(env, who, asked, body.code);
   const row = await db.prepare("UPDATE login_codes SET tries = tries + 1 WHERE box = ? AND ask = ? AND until > ? AND tries < ? RETURNING code, tries").bind(box, asked, now, CODE_TRIES).first();
   if (!row) {
     const left = await db.prepare("SELECT tries FROM login_codes WHERE box = ? AND ask = ? AND until > ?").bind(box, asked, now).first("tries");
@@ -802,7 +882,14 @@ async function checkLogin(call) {
   if (!sameHash(row.code, typed)) return row.tries >= CODE_TRIES ? tries() : json(401, { error: "wrong code", why: "wrong", left: CODE_TRIES - row.tries });
   // Used up, in one step: of two at the same time only one gets in
   const mine = await db.prepare("UPDATE login_codes SET code = '', until = 0 WHERE box = ? AND ask = ? AND code = ? AND until > ? RETURNING box").bind(box, asked, typed, now).first("box");
-  return mine ? json(200, await openSession(call, who)) : expired();
+  return mine ? null : expired();
+}
+async function checkLogin(call) {
+  const { env, req, body, json } = call, from = network(req), email = readEmail(body.email);
+  if (from && tooOften(`login tries from ${from}`, TRIES_FROM_ADDRESS)) return json(429, { error: "too many for now", why: "often" });
+  if (!email || !text(body.code, /^\d{6}$/) || !text(body.ask, TOKEN)) return json(400, { error: "expected {email, code: 6 digits, ask, sync?}", why: "code" });
+  const box = await keyed(env, "mailbox", mailbox(email)), who = await keyed(env, "account", email);
+  return await wrongCode(call, box, who) ?? json(200, await openSession(call, who));
 }
 
 // Who is logged in with the header "Authorization: Bearer <token>": { session, who, sync, used }, or null
