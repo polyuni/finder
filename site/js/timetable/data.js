@@ -6,15 +6,19 @@
 //   hasTimetable()                is there a file or a course made by hand
 //   slotsKept()                   the weekly slots that somebody goes to: without the hidden ones, only between the dates they chose
 //   lessonsOn("2027-03-01")       the lessons of that day in order: [{ date, start, end, room, name, type, who, link, color, key, course, … }]
-//                                 start and end in minutes since midnight, room "" when it isn't known. allDay: a whole day, without times
+//                                 start and end in minutes since midnight, room "" when it isn't known. allDay: a whole day, without times.
+//                                 isSkipped: somebody doesn't go to this one ("Not going"). It is still in the list, because the calendar shows it
+//                                 in gray; whoever asks where somebody is has to leave it out. In slotsKept(): not going every week
+//   setSkip(lesson.key, lesson.date, true)   not going on this date, false: going. Without a date ("") every week. false: it couldn't be kept
 //   setRoom(lesson.key, "HG E 3") keeps a room for this slot ("" takes it back). It stays when a newer file comes, unless that has a room itself.
 //                                 false: it couldn't be kept
 //   setNoRoom(lesson.key)         somebody was asked for the room and doesn't know it: lesson.noRoom, until there is one
 //   firstDay(), lastDay()         the first and last day with a lesson, null without one
-//   dayFrom("2027-03-27", 1)      the next day with a lesson from this one on (-1: before it), null: none
+//   dayFrom("2027-03-27", 1)      the next day with a lesson from this one on (-1: before it), null: none. Skipped ones count, they are shown
+//   goingFrom("2027-03-27", 1)    the same without the skipped ones
 //   watch(run)                    run() after every change, also one in another tab
 import { readCalendar, textOf, BYTES_MOST, cleanText } from "./ics.js";
-import { choices, compare, courseKey, inOrder, safeLink, toSlots, weeklyDates } from "./slots.js";
+import { choices, compare, courseKey, inOrder, safeLink, timeKey, toSlots, weeklyDates } from "./slots.js";
 import { dayOf, plusDays } from "./days.js";
 
 export { BYTES_MOST };
@@ -22,7 +26,8 @@ export const COLORS = 8; // --tt1 to --tt8 in css/tokens.css
 
 /* ---- Kept on the device ----
    slots: as the file has them (slots.js); own: [{ id, course, name, type, who, room, link, wd, start, end, from, to, every }], made by hand;
-   picks: { slot key: { hide, from, to, room, noRoom, color } }; courses: { course: { hide, from, to, color, tint } }, tint: the color it got by itself;
+   picks: { slot key: { hide, from, to, room, noRoom, color, skip, skipOn, goOn } }, skip: not going every week, skipOn and goOn: ["2027-03-01", …],
+   the dates somebody doesn't go, or goes although "skip" is on: a date always wins; courses: { course: { hide, from, to, color, tint } }, tint: the color it got by itself;
    news: what a newer file changed, until it was read */
 const EMPTY = { v: 1, day: "", slots: [], own: [], picks: {}, courses: {}, news: null };
 const isKept = (all) => all?.v === 1 && Array.isArray(all.slots) && Array.isArray(all.own) && all.slots.every((s) => Array.isArray(s?.dates)) && !!all.picks && !!all.courses;
@@ -44,21 +49,24 @@ function keep(next) {
 function change(run) { const next = structuredClone(state); run(next); before = null; return keep(next); }
 
 /* ---- Slots with what was chosen for them ---- */
+const listOf = (dates) => (Array.isArray(dates) ? dates : []);
+const isSkippedOn = (pick, date) => !listOf(pick.goOn).includes(date) && (!!pick.skip || listOf(pick.skipOn).includes(date));
 const isBetween = (date, from, to) => (!from || date >= from) && (!to || date <= to);
 const ownSlot = (o) => { const slot = { ...o, no: "", allDay: false, dates: weeklyDates(o) }; return { ...slot, key: `own:${o.id}`, isOwn: true }; };
 function withChoices(slot) {
   const pick = state.picks[slot.key] ?? {}, course = state.courses[slot.course] ?? {}, from = pick.from || course.from || "", to = pick.to || course.to || "";
   return {
     ...slot, room: pick.room || slot.room, noRoom: !!pick.noRoom && !pick.room && !slot.room, fileRoom: slot.room, dates: slot.dates.filter((date) => isBetween(date, from, to)), allDates: slot.dates,
-    color: pick.color || course.color || course.tint || 1, isHidden: !!(course.hide || pick.hide), isCourseHidden: !!course.hide,
+    color: pick.color || course.color || course.tint || 1, isHidden: !!(course.hide || pick.hide), isCourseHidden: !!course.hide, isSkipped: !!pick.skip,
   };
 }
 function work() {
   if (made) return made;
   const all = [...state.slots, ...state.own.map(ownSlot)].sort(inOrder).map(withChoices), kept = all.filter((s) => !s.isHidden && s.dates.length), days = new Map();
-  for (const slot of kept) for (const date of slot.dates) { if (!days.has(date)) days.set(date, []); days.get(date).push({ ...slot, date }); }
-  for (const list of days.values()) list.sort((a, b) => b.allDay - a.allDay || a.start - b.start || a.end - b.end);
-  return (made = { all, kept, days, dates: [...days.keys()].sort() });
+  for (const slot of kept) for (const date of slot.dates) { if (!days.has(date)) days.set(date, []); days.get(date).push({ ...slot, date, isSkipped: isSkippedOn(state.picks[slot.key] ?? {}, date) }); }
+  for (const list of days.values()) list.sort((a, b) => b.allDay - a.allDay || a.start - b.start || a.isSkipped - b.isSkipped || a.end - b.end);
+  const dates = [...days.keys()].sort();
+  return (made = { all, kept, days, dates, going: dates.filter((date) => days.get(date).some((x) => !x.isSkipped)) });
 }
 export const hasTimetable = () => state.slots.length + state.own.length > 0;
 export const slotsAll = () => work().all;
@@ -67,10 +75,9 @@ export const slotOf = (key) => work().all.find((s) => s.key === key) ?? null;
 export const lessonsOn = (date) => work().days.get(date) ?? [];
 export const firstDay = () => work().dates[0] ?? null;
 export const lastDay = () => work().dates.at(-1) ?? null;
-export function dayFrom(date, step = 1) {
-  const { dates } = work();
-  return (step > 0 ? dates.find((d) => d >= date) : dates.filter((d) => d < date).at(-1)) ?? null;
-}
+const nearest = (dates, date, step) => (step > 0 ? dates.find((d) => d >= date) : dates.filter((d) => d < date).at(-1)) ?? null;
+export const dayFrom = (date, step = 1) => nearest(work().dates, date, step);
+export const goingFrom = (date, step = 1) => nearest(work().going, date, step);
 // What was chosen for a slot or a course itself: { hide, from, to, room, color }
 export const pickOf = (key) => state.picks[key] ?? {};
 export const courseOf = (course) => state.courses[course] ?? {};
@@ -118,7 +125,8 @@ function setPick(all, key, name, value) {
   if (value == null || value === "") delete pick[name]; else pick[name] = value;
   if (Object.keys(pick).length) all[key] = pick; else delete all[key];
 }
-const FIELDS = ["hide", "from", "to", "room", "noRoom", "color"], CLEAN = { hide: (v) => (v == null ? undefined : !!v), noRoom: (v) => (v ? true : undefined), room: (v) => cleanText(v, 60), color: (v) => (v >= 1 && v <= COLORS ? +v : undefined), from: (v) => (dayOf(v) == null ? "" : v), to: (v) => (dayOf(v) == null ? "" : v) };
+const cleanDates = (dates) => { const all = [...new Set(listOf(dates))].filter((date) => dayOf(date) != null).sort(); return all.length ? all : undefined; };
+const FIELDS = ["hide", "from", "to", "room", "noRoom", "color", "skip", "skipOn", "goOn"], CLEAN = { skip: (v) => (v ? true : undefined), skipOn: cleanDates, goOn: cleanDates, hide: (v) => (v == null ? undefined : !!v), noRoom: (v) => (v ? true : undefined), room: (v) => cleanText(v, 60), color: (v) => (v >= 1 && v <= COLORS ? +v : undefined), from: (v) => (dayOf(v) == null ? "" : v), to: (v) => (dayOf(v) == null ? "" : v) };
 const choose = (all, key, values) => { for (const name of FIELDS) if (name in values) setPick(all, key, name, CLEAN[name](values[name])); };
 // values: { hide, from, to, room, color }, only what changes; "" or null takes it back
 export const setSlot = (key, values) => change((s) => choose(s.picks, key, values));
@@ -128,6 +136,21 @@ export function setRoom(key, room) {
   if (own) return change((s) => { s.own.find((o) => o.id === own.id).room = cleanText(room, 60); });
   return setSlot(key, { room: cleanText(room, 60) === slot.fileRoom ? "" : room, noRoom: "" });
 }
+/* ---- "Not going": on one date or every week ---- */
+const withDate = (dates, date) => [...listOf(dates), date], withoutDate = (dates, date) => listOf(dates).filter((d) => d !== date);
+// Going every week again, or not at all: then the dates somebody went all the same mean nothing any more. The single dates they don't go stay
+export function setSkip(key, date, isSkipped) {
+  if (!slotOf(key)) return false;
+  const { skip, skipOn, goOn } = pickOf(key); if (!date) return setSlot(key, { skip: isSkipped, goOn: [] });
+  if (isSkipped) return setSlot(key, { goOn: withoutDate(goOn, date), ...(!skip && { skipOn: withDate(skipOn, date) }) });
+  return setSlot(key, { skipOn: withoutDate(skipOn, date), ...(skip && { goOn: withDate(goOn, date) }) });
+}
+// "I'm going", for a lesson: takes back what keeps somebody from it, every week or only this date
+export function goAgain(key, date) {
+  const { skip, skipOn } = pickOf(key); if (!slotOf(key)) return false;
+  return skip ? setSlot(key, { skip: false, goOn: [], skipOn: withoutDate(skipOn, date) }) : setSkip(key, date, false);
+}
+
 export const setNoRoom = (key) => !!slotOf(key) && setSlot(key, { noRoom: true });
 
 /* ---- Colors: each new course gets the one that is used least ---- */
@@ -167,7 +190,7 @@ export function saveOwn(values, id = "") {
   const own = { id: id || newId(), course: courseByName(name), name, type: TYPES.includes(values.type) ? values.type : "", who: cleanText(values.who, 120), room: cleanText(values.room, 60), link: safeLink(values.link), wd, start, end, from, to, every: values.every === 2 ? 2 : 1 };
   const done = change((s) => {
     const at = s.own.findIndex((o) => o.id === id); if (at < 0) s.own.push(own); else s.own[at] = own;
-    choose(s.picks, `own:${own.id}`, { color: values.color }); giveTints(s);
+    choose(s.picks, `own:${own.id}`, { color: values.color }); keepDates(s.picks, `own:${own.id}`, weeklyDates(own)); giveTints(s);
   });
   return done ? `own:${own.id}` : "";
 }
@@ -177,12 +200,30 @@ export const deleteOwn = (key) => change((s) => { s.own = s.own.filter((o) => `o
 
 /* ---- A file: the first one, or a newer one ---- */
 let before = null; // the state before the last file, until something else changes: "Take it back"
+// Single dates that a slot doesn't have any more are forgotten
+function keepDates(picks, key, dates) {
+  for (const name of ["skipOn", "goOn"]) if (picks[key]?.[name]) setPick(picks, key, name, cleanDates(listOf(picks[key][name]).filter((date) => dates.includes(date))));
+}
+// A slot whose lessons went into another one of the same time, as when a room is the same again: where somebody didn't go, they still don't.
+// A slot that had a lesson of its own on that day is another group
+function moveSkips(was, now, pairs, picks) {
+  const hadIt = (slot, date) => was.slots.some((s) => pairs.get(s.key) === slot.key && s.dates.includes(date));
+  for (const old of was.slots) {
+    const pick = was.picks[old.key]; if (pairs.has(old.key) || !pick) continue;
+    for (const date of old.dates.filter((d) => isSkippedOn(pick, d))) {
+      const slot = now.find((s) => timeKey(s) === timeKey(old) && s.dates.includes(date) && !hadIt(s, date));
+      if (slot && !picks[slot.key]?.skip) setPick(picks, slot.key, "skipOn", cleanDates(withDate(picks[slot.key]?.skipOn, date)));
+    }
+  }
+}
 // What somebody chose goes from the old slots to the same ones in the new file
 function moveChoices(was, now, { pairs, like }) {
   const picks = {};
   for (const [key, pick] of Object.entries(was.picks)) if (key.startsWith("own:")) picks[key] = pick;
   for (const [old, key] of pairs) if (was.picks[old]) picks[key] = { ...was.picks[old] };
-  for (const [key, old] of like) if (was.picks[old]?.hide != null) picks[key] = { hide: was.picks[old].hide };
+  for (const [key, old] of like) for (const name of ["hide", "skip", "skipOn", "goOn"]) setPick(picks, key, name, was.picks[old]?.[name]);
+  for (const slot of now) keepDates(picks, slot.key, slot.dates);
+  moveSkips(was, now, pairs, picks);
   // a room that was typed for a missing one: the file knows better once it has one
   const old = new Map([...pairs].map(([a, b]) => [b, was.slots.find((s) => s.key === a)]));
   for (const slot of now) if (picks[slot.key]?.room && slot.room && slot.room !== old.get(slot.key)?.room) setPick(picks, slot.key, "room", "");

@@ -46,7 +46,7 @@ export function toSlots(events) {
 }
 
 /* ---- "Which exercise times do you go to?" ---- */
-const timeKey = (s) => [s.course, s.type, s.wd, s.start, s.end].join("|");
+export const timeKey = (s) => [s.course, s.type, s.wd, s.start, s.end].join("|");
 const meet = (a, b) => a.dates.some((date) => b.dates.includes(date));
 // Courses whose exercises or practicals are at more than one time: [{ course, name, type, times: [{ keys, wd, start, end, rooms }] }]. The same time
 // twice with other days is one time (it changes its room), on the same days it is two groups

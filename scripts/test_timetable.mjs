@@ -238,6 +238,47 @@ const T = await import("../site/js/timetable/data.js");
   take(exampleFile()); T.deleteAll(); assert.equal(kept(), undefined); assert.equal(T.hasTimetable(), false); assert.equal(T.canTakeBack(), false);
 }
 
+/* ---- "Not going": on one date, every week, one exception; hidden, by hand, a full browser, a newer file ---- */
+{
+  const [, storage] = heard.find(([name]) => name === "storage"), kept = () => mem.get("lessons"), again = () => storage({ key: "lessons" }), take = (text) => T.takeFile(bytes(text), TODAY), D = ["2027-03-01", "2027-03-08", "2027-03-15", "2027-03-22"];
+  // the lessons of a file: a slot is [name, dates, from, to, room]
+  const file = (...slots) => calendar(slots.flatMap(([name, dates, from = "0915", to = "1100", room = ""], i) => dates.flatMap((date) => { const day = date.replaceAll("-", ""); return event(`DTSTART:${day}T${from}00`, `DTEND:${day}T${to}00`, `SUMMARY:${name} (V) K. Noten`, `LOCATION:${room}`, `UID:${i}-${date}`); })));
+  const KNOTS = "name:knots|V|0|555-660|", skipped = () => T.firstDay() && D.filter((date) => T.lessonsOn(date).some((x) => x.course === "name:knots" && x.isSkipped)).map((date) => +date.slice(8)), pick = () => JSON.parse(kept()).picks[KNOTS];
+  take(file(["Knots", D], ["Juggling", D, "1000", "1200"]));
+  // an old timetable without the marks reads as before, and stays word for word
+  const old = kept(); again(); assert.deepEqual([skipped(), T.slotOf(KNOTS).isSkipped, kept()], [[], false, old]);
+  // one date, and back
+  assert.ok(T.setSkip(KNOTS, D[1], true)); assert.deepEqual([skipped(), pick(), T.slotOf(KNOTS).isSkipped], [[8], { skipOn: [D[1]] }, false]); again(); assert.deepEqual(skipped(), [8], "after a reload"); T.setSkip(KNOTS, D[1], true); assert.deepEqual(pick(), { skipOn: [D[1]] }, "twice is once");
+  assert.equal(T.lessonsOn(D[1]).length, 2, "it is still in the list"); assert.ok(T.goAgain(KNOTS, D[1])); assert.deepEqual([skipped(), pick()], [[], undefined]);
+  // every week, one exception, the exception taken back, and everything back
+  T.setSkip(KNOTS, "", true); assert.deepEqual([skipped(), pick(), T.slotOf(KNOTS).isSkipped], [[1, 8, 15, 22], { skip: true }, true]); T.setSkip(KNOTS, D[2], false); again(); assert.deepEqual([skipped(), pick()], [[1, 8, 22], { skip: true, goOn: [D[2]] }]);
+  T.setSkip(KNOTS, D[2], true); assert.deepEqual([skipped(), pick()], [[1, 8, 15, 22], { skip: true }]); T.setSkip(KNOTS, D[2], false); T.goAgain(KNOTS, D[0]); assert.deepEqual([skipped(), pick()], [[], undefined], "an exception means nothing without its rule");
+  // a single date stays when every week is taken back from another one, and goes when it is taken back there
+  T.setSkip(KNOTS, D[1], true); T.setSkip(KNOTS, "", true); T.goAgain(KNOTS, D[0]); assert.deepEqual(skipped(), [8]); T.setSkip(KNOTS, "", true); T.goAgain(KNOTS, D[1]); assert.deepEqual(skipped(), []);
+  // days: with a skipped lesson they still have one; whoever asks where somebody goes gets another answer
+  T.setSkip(KNOTS, D[0], true); assert.equal(T.goingFrom(D[0]), D[0]); T.setSkip("name:juggling|V|0|600-720|", D[0], true); assert.deepEqual([T.dayFrom(D[0]), T.goingFrom(D[0]), T.goingFrom(D[1], -1), T.firstDay()], [D[0], D[1], null, D[0]]);
+  // hidden wins, and shown again it is still marked; other choices don't touch it; nonsense isn't kept
+  T.setSlot(KNOTS, { hide: true }); assert.equal(T.lessonsOn(D[0]).length, 1); T.setSlot(KNOTS, { hide: false }); assert.deepEqual(skipped(), [1]); T.setRoom(KNOTS, "HG E 7"); T.setSlot(KNOTS, { color: 3, skipOn: ["2027-02-30", 5, D[0], D[0]] }); assert.deepEqual(pick().skipOn, [D[0]]); assert.equal(T.setSkip("nothing", D[0], true), false); assert.equal(T.goAgain("nothing", D[0]), false);
+  { const now = JSON.parse(kept()); now.picks[KNOTS] = { skipOn: 5, goOn: "x" }; const had = kept(); mem.set("lessons", JSON.stringify(now)); again(); assert.deepEqual(skipped(), []); assert.ok(T.setSkip(KNOTS, D[0], true)); mem.set("lessons", had); again(); }
+  // a full browser: nothing changes
+  isFull = true; const before = kept(); assert.equal(T.setSkip(KNOTS, "", true), false); assert.equal(T.goAgain(KNOTS, D[0]), false); assert.deepEqual([skipped(), kept()], [[1], before]); isFull = false;
+
+  // a newer file. The same slot; another room; a part with another room, and one room again; another time; gone
+  const start = (run) => { T.deleteAll(); take(file(["Knots", D])); run(); }, week = (...L) => L.map((i) => D[i]);
+  start(() => T.setSkip(KNOTS, D[1], true)); take(file(["Knots", D], ["Juggling", D])); assert.deepEqual(skipped(), [8]); take(file(["Knots", D, "0915", "1100", "HG E 3"])); assert.deepEqual(skipped(), [8], "another room");
+  start(() => { T.setSkip(KNOTS, "", true); T.setSkip(KNOTS, D[3], false); }); take(file(["Knots", week(0, 1)], ["Knots", week(2, 3), "0915", "1100", "HG E 3"])); assert.deepEqual([skipped(), T.slotsKept().map((s) => s.isSkipped)], [[1, 8, 15], [true, true]], "a part with another room"); assert.deepEqual(pick(), { skip: true }, "the exception went with its date");
+  start(() => T.setSkip(KNOTS, D[3], true)); take(file(["Knots", week(0, 1)], ["Knots", week(2, 3), "0915", "1100", "HG E 3"])); assert.deepEqual([skipped(), pick()], [[22], undefined]); take(file(["Knots", D])); assert.deepEqual(skipped(), [22], "one room again");
+  start(() => { T.setSkip(KNOTS, "", true); T.setSkip(KNOTS, D[1], false); }); take(file(["Knots", ["2027-03-02", "2027-03-09"]])); assert.deepEqual([T.lessonsOn("2027-03-02")[0].isSkipped, T.lessonsOn("2027-03-09")[0].isSkipped, Object.values(JSON.parse(kept()).picks)], [true, true, [{ skip: true }]], "another weekday: every week stays, the dates don't");
+  start(() => T.setSkip(KNOTS, D[1], true)); take(file(["Knots", D, "1315", "1500"])); assert.deepEqual(skipped(), [8], "another time on the same day"); take(file(["Knots", ["2027-03-02"]])); assert.deepEqual(JSON.parse(kept()).picks, {}); start(() => T.setSkip(KNOTS, D[1], true)); take(file(["Juggling", D])); assert.deepEqual(JSON.parse(kept()).picks, {}, "gone"); assert.ok(T.takeBack()); assert.deepEqual(skipped(), [8]);
+  // two groups at the same time: when one is gone, the other one isn't skipped for it
+  T.deleteAll(); take(file(["Knots", D], ["Knots", D, "0915", "1100", "HG E 3"])); T.setSkip(`${KNOTS}hg e 3`, "", true); take(file(["Knots", D])); assert.deepEqual(skipped(), []);
+
+  // by hand: kept through a new file and a change, only dates that are left, and gone with the course
+  T.deleteAll(); const own = { name: "Chess", type: "U", who: "", room: "", wd: 0, start: 1080, end: 1170, from: D[0], to: D[3], every: 1, color: 5 }, key = T.saveOwn(own), marks = () => D.map((date) => T.lessonsOn(date).find((x) => x.key === key)?.isSkipped);
+  T.setSkip(key, D[1], true); again(); take(file(["Knots", D])); assert.deepEqual(marks(), [false, true, false, false]); T.saveOwn({ ...own, start: 1090 }, "1"); assert.deepEqual(marks(), [false, true, false, false]); T.setSkip(key, "", true); T.setSkip(key, D[3], false); assert.deepEqual(marks(), [true, true, true, false]);
+  T.saveOwn({ ...own, wd: 1 }, "1"); assert.deepEqual(JSON.parse(kept()).picks[key], { color: 5, skip: true }); T.deleteOwn(key); assert.deepEqual(JSON.parse(kept()).picks, {}); assert.equal(T.saveOwn(own), key); assert.deepEqual(marks(), [false, false, false, false], "a new course isn't skipped for an old one"); T.deleteAll(); assert.equal(kept(), undefined);
+}
+
 /* ---- Nothing of it can get out: no way to send anything in its code, not counted, no words in a reported error ---- */
 const at = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), "utf8"), files = readdirSync(new URL("../site/js/timetable/", import.meta.url)), code = Object.fromEntries(files.map((name) => [name, at(`js/timetable/${name}`)]));
 {
