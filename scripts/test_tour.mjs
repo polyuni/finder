@@ -975,7 +975,9 @@ async function which(size, iphone) {
     if (x.all) await v.page.locator("#tour .t-box .switch").click();
     if (x.turned) {
       await v.page.emulateMedia({ reducedMotion: x.turned });
-      await v.page.waitForTimeout(100);
+      // a busy computer tells the page later. If the text never comes, the check below says what is there instead
+      const says = `Reduce Motion is ${x.turned === "reduce" ? "on" : "off"}`;
+      await v.page.waitForFunction((text) => document.querySelector("#tour .t-box:not([hidden])")?.innerText.startsWith(text), says, { polling: 30, timeout: 8000 }).catch(() => {});
       c = await card(v);
       v.check(x.turned === "reduce" ? c.title === "Reduce Motion is on" : /^Reduce Motion is off\. You’ll see all animations\.$/.test(c.box), `after the change the box says ${c.box}`);
     }
