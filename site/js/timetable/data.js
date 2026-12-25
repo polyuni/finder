@@ -152,6 +152,9 @@ export function goAgain(key, date) {
   return skip ? setSlot(key, { skip: false, goOn: [], skipOn: withoutDate(skipOn, date) }) : setSkip(key, date, false);
 }
 
+// "I'm always going": every mark of this slot is gone
+export const goAlways = (key) => !!slotOf(key) && setSlot(key, { skip: false, skipOn: [], goOn: [] });
+
 export const setNoRoom = (key) => !!slotOf(key) && setSlot(key, { noRoom: true });
 
 /* ---- Colors: each new course gets the one that is used least ---- */

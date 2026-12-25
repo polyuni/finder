@@ -258,6 +258,7 @@ const T = await import("../site/js/timetable/data.js");
   T.setSkip(KNOTS, D[2], true); assert.deepEqual([skipped(), pick()], [[1, 8, 15, 22], { skip: true }]); T.setSkip(KNOTS, D[2], false); T.goAgain(KNOTS, D[0]); assert.deepEqual([skipped(), pick()], [[], undefined], "an exception means nothing without its rule");
   // a single date stays when every week is taken back from another one, and goes when it is taken back there
   T.setSkip(KNOTS, D[1], true); T.setSkip(KNOTS, "", true); T.goAgain(KNOTS, D[0]); assert.deepEqual(skipped(), [8]); T.setSkip(KNOTS, "", true); T.goAgain(KNOTS, D[1]); assert.deepEqual(skipped(), []);
+  T.setSkip(KNOTS, D[1], true); T.setSkip(KNOTS, "", true); T.setSkip(KNOTS, D[2], false); assert.ok(T.goAlways(KNOTS)); assert.deepEqual([skipped(), pick()], [[], undefined], "always means every date");
   // days: with a skipped lesson they still have one; whoever asks where somebody goes gets another answer
   T.setSkip(KNOTS, D[0], true); assert.equal(T.goingFrom(D[0]), D[0]); T.setSkip("name:juggling|V|0|600-720|", D[0], true); assert.deepEqual([T.dayFrom(D[0]), T.goingFrom(D[0]), T.goingFrom(D[1], -1), T.firstDay()], [D[0], D[1], null, D[0]]);
   // hidden wins, and shown again it is still marked; other choices don't touch it; nonsense isn't kept

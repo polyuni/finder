@@ -48,7 +48,7 @@ const goButton = (act, on, text, tone = "ghost", small = "") => `<button type="b
 function skipState(slot, on) {
   const isOnce = slot.allDates.length < 2, day = on ? dayLong(on) : "", every = slot.allDay ? TEXT.everyTime : TEXT.every1;
   if (!data.isSkipped(slot.key, on)) {
-    if (slot.isSkipped) return { isOff: true, text: fill(TEXT.notBut, { day }), buttons: goButton("ttskip", "day", fill(TEXT.notOn, { day })) + goButton("ttgoing", "every", TEXT.goAlways) };
+    if (slot.isSkipped) return { isOff: true, text: fill(TEXT.notBut, { day }), buttons: goButton("ttskip", "day", fill(TEXT.notOn, { day })) + goButton("ttgoing", "always", TEXT.goAlways) };
     return { text: TEXT.skipWhy, buttons: (on ? goButton("ttskip", "day", fill(TEXT.only1, { from: day })) : "") + (isOnce && on ? "" : goButton("ttskip", "every", every)) };
   }
   if (!slot.isSkipped) return { isOff: true, text: fill(TEXT.notOn, { day }), buttons: goButton("ttgoing", "", TEXT.going, "main") };
@@ -194,7 +194,7 @@ export const actions = {
   ttskip(b) { changeSkip((key, date) => data.setSkip(key, b.dataset.v === "day" ? date : "", true)); },
   ttgoing(b) {
     const { v } = b.dataset, wasEvery = data.pickOf(now.key).skip && v !== "day";
-    changeSkip((key, date) => (v ? data.setSkip(key, v === "day" ? date : "", false) : data.goAgain(key, date)), goingText(wasEvery, now.date));
+    changeSkip((key, date) => (v === "always" ? data.goAlways(key) : v ? data.setSkip(key, date, false) : data.goAgain(key, date)), goingText(wasEvery, now.date));
   },
   tthide() { done(now.kind === "course" ? data.setCourse(now.course, { hide: true }) : data.setSlot(now.key, { hide: true }), TEXT.hiddenNow); },
   ttunhide() { done((!data.courseOf(now.course).hide || data.setCourse(now.course, { hide: false })) && data.setSlot(now.key, { hide: false }), TEXT.shownNow); },
