@@ -8,8 +8,15 @@ OnFailure=eth-room-finder-alert@%n.service
 Type=oneshot
 User=roomfinder
 Group=roomfinder
+Environment=TZ=Europe/Zurich
+# CRAFTPLACES_DIPS (food trucks); the other settings in there are not for this job
+EnvironmentFile=-/etc/eth-room-finder.env
+UnsetEnvironment=STATS_PASSWORD NTFY_TOPIC
 ExecStart=/opt/eth-room-finder/scripts/fetch_live.sh
-TimeoutStartSec=2min
+# also after a failed run, as on GitHub
+ExecStopPost=/bin/sh /opt/eth-room-finder/deploy/status.sh
+# every 3 hours it loads the menus too, up to a few hundred pages
+TimeoutStartSec=10min
 # hardening: the job can only write the site's data folder
 NoNewPrivileges=true
 ProtectSystem=strict

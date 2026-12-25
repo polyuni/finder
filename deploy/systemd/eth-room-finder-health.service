@@ -1,0 +1,17 @@
+[Unit]
+Description=PolyUni Room Finder: is every part of the data fresh?
+OnFailure=eth-room-finder-alert@%n.service
+
+[Service]
+Type=oneshot
+User=roomfinder
+Group=roomfinder
+Environment=TZ=Europe/Zurich
+# writes site/data/health.json; exits 1 for a new problem and once a day while it lasts, which sends the alert
+ExecStart=/usr/bin/python3 -I /opt/eth-room-finder/scripts/health.py
+TimeoutStartSec=1min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/eth-room-finder/site/data

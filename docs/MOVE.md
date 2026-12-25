@@ -21,7 +21,7 @@ From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with 
 | a push to `main` publishes, with the `?v=` stamps | `eth-room-finder-pull`, every 5 minutes: `git pull`, then `deploy/build.sh` into `_site/` |
 | hiding `.history` and `.mtimes` | the Caddyfile answers 404 for hidden files |
 | restore and save the `data` branch | not needed, the files stay on the disk; make a copy now and then (step 9) |
-| add the tour's pictures for iPhones | copy the files of the `tour-pictures` branch into `img/tour/`; without them iPhones get the live tour |
+| add the tour's pictures for iPhones | `deploy/build.sh` too, from the `tour-pictures` branch; the pull job also notices a new set. Without them iPhones get the live tour |
 | `check.yml`, `closure-issue.yml` | stay on GitHub; `closure-issue.yml` reads the list of places from the `data` branch, so keep that branch |
 
 ## Prepare
@@ -29,7 +29,7 @@ From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with 
 1. **The server files, as a pull request.** They change nothing on GitHub Pages. The patch is [below](#patch-1-server-files); the second command fills in the sync service's address and the hashes of the inline scripts.
    ```bash
    sed -n '/^```diff server/,/^```$/p' docs/MOVE.md | sed '1d;$d' | git apply
-   sed -i "s#HASHES#$(python3 -I deploy/csp.py site | paste -sd' ')#; s#SYNC_URL\"#$(sed -nE 's/^export const SYNC_URL = "([^"]+)".*/\1/p' site/sync.js)\"#" deploy/docker-web/Caddyfile
+   sed -i "/Content-Security-Policy/{s#HASHES#$(python3 -I deploy/csp.py site | paste -sd' ')#; s#SYNC_URL#$(sed -nE 's/^export const SYNC_URL = "([^"]+)".*/\1/p' site/sync.js)#}" deploy/docker-web/Caddyfile
    ```
    Worked: `grep Content-Security deploy/docker-web/Caddyfile` shows six `sha256-…` and an address ending in `workers.dev`, and `git diff --summary` lists `mode change` for `scripts/*.sh`. (The installer makes these scripts executable. If git doesn't know that, the first `git pull` that touches one of them stops.) Commit and merge.
 

@@ -8,7 +8,7 @@ OnFailure=eth-room-finder-alert@%n.service
 Type=oneshot
 User=roomfinder
 Group=roomfinder
-Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONUNBUFFERED=1 TZ=Europe/Zurich
 ExecStart=/usr/bin/python3 -I /opt/eth-room-finder/scripts/scrape_rooms.py
 TimeoutStartSec=20min
 Nice=10
