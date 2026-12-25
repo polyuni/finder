@@ -25,9 +25,16 @@ function deleteKept() {
     if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
   }
 }
+// sw.js stops loading and saving, and says so: it may be in the middle of it
+const stopWorker = (worker) => new Promise((done) => {
+  if (!worker) return done();
+  const { port1, port2 } = new MessageChannel(); port1.onmessage = done; setTimeout(done, 3000);
+  worker.postMessage({ stop: true }, [port2]);
+});
 // The offline copy (sw.js). The worker goes first, so that it doesn't save anything again
 async function deleteCopy() {
   const worker = await navigator.serviceWorker?.getRegistration();
+  await stopWorker(worker?.active);
   await worker?.unregister();
   if (!globalThis.caches) return;
   const copies = (await caches.keys()).filter((name) => name.startsWith("rf-"));

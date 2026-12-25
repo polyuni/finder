@@ -266,6 +266,7 @@
   "home": {
     "expected": "预计",
     "placesFree": "{of} 个有统计的地点中 {n} 个有空位",
+    "placesUsually": "{of} 个有统计的地点中，平时 {n} 个有空位",
     "roomsFree": "{of} 间中，接下来一小时空闲的有 {n} 间",
     "roomsFreeThen": "{of} 间中有 {n} 间空闲一小时",
     "mensasOpen": "{of} 个食堂中 {n} 个正在营业",
@@ -1171,6 +1172,8 @@
     "source": "来自本站用户，非官方信息。",
     "close": "关闭",
     "failed": "发送失败，所以还没有计入。请检查网络后重试。",
+    "later": "已保存在这台设备上，联网后会自动发送。",
+    "laterToday": "已保存在这台设备上，今天恢复联网后会自动发送。",
     "many": "一下子太多了，所以没有发送。请稍后再试。",
     "closed": {
       "name": "已关闭",
@@ -1620,5 +1623,26 @@
     "hide": "隐藏常用链接",
     "hidden": "你仍可在设置中找到它们",
     "onStart": "在首页显示"
+  },
+  "offline": {
+    "title": "离线使用",
+    "caps": "离线使用",
+    "ready": "已就绪，保存于{time}",
+    "saving": "正在保存…",
+    "missing": "还缺：{what}",
+    "pages": "页面",
+    "numbers": "数据",
+    "map": "3D 地图",
+    "noRoom": "这台设备没有空间了",
+    "cant": "这个浏览器不支持",
+    "now": "立即保存",
+    "size": "{n} MB",
+    "slow": "网络不好",
+    "savedFrom": "已保存的数据：{time}",
+    "usually": "平时 {n}%",
+    "unknown": "没有网络时无法得知",
+    "notCovered": "这台设备上保存的内容不包括那一天。",
+    "noMap": "3D 地图还没有保存到这台设备上，需要联网一次。",
+    "takesLong": "这次加载比平时久。"
   }
 }

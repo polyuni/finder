@@ -2,7 +2,7 @@
 // The layout follows the design a friend made (the "Room finder website" artifact); everything shown comes from the
 // real data in data/*.json (updated by the GitHub workflow). Where there is no data the page says so.
 import { atStart, dateText, joined, lang, LANGUAGES, READY, sentence, sentences, t as tx, weekdayName } from "./js/i18n.js";
-import { esc, ic, iso, BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, getJSON, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, openingOn, hoursMayDiffer, HOLIDAY_NOTE, minutesLeft, closingText, tooLate, hoursText } from "./logic.js";
+import { esc, ic, iso, BUILDINGS, BUILDING_NAMES, campusOf, uniOf, ofUniversity, roomTitle, withExtra, openSpan, parseClosures, closureOn, allClosed, untilText, closedText, opensText, madeOf, stayLevel, parseExamHours, examLines, examHoursOn, examHoursText, examLineText, phaseOn, forecastOn, examModeOn, quietFirst, openingOn, hoursMayDiffer, HOLIDAY_NOTE, minutesLeft, closingText, tooLate, hoursText } from "./logic.js";
 import { nowMs, nowDate, realMs, showMoment } from "./clock.js";
 import { SEASONS, pickedSeason, seasonLook } from "./seasons.js";
 import { skyAt } from "./sun.js";
@@ -19,6 +19,9 @@ import { dishLink, dishOf, mensaLink, mensaOf, placeLink, placeOf, readLink, roo
 import { shareActions, shareButton } from "./js/share.js";
 import { flag, flagSelect } from "./js/flags.js";
 import { quickLinks, quickSection } from "./js/quick-links.js";
+import { endRound, filesOf, isOff, isPoor, startRound } from "./js/offline/net.js";
+import * as offline from "./js/offline/keep.js";
+import * as outbox from "./js/offline/outbox.js";
 import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
@@ -76,7 +79,7 @@ const campPic = (c) => `img/${document.documentElement.dataset.mode === "dark" ?
 const bfill = (b, cls = "") => D.b[b] ? img(render3(CAMPUS_PIC[D.b[b].c] || "HG"), "", cls) : "";
 
 /* ---- The data, in one shape (D) for every page ---- */
-let D = { days: [], b: {}, spaces: [], rooms: [], mensas: [], dishes: [], runknown: [] }, RAW = {},
+let D = { days: [], b: {}, spaces: [], rooms: [], mensas: [], dishes: [], runknown: [], munknown: [] }, RAW = {},
   META = { updated: null, roomsAt: null, menusAt: null, run: null, loaded: false };
 const FEATKEY = {
   "aus.rollstuhl": "wheel", "aus.stromviel": "sockets", "aus.stromwenig": "fewsockets", "um.laut": "lively", "um.normal": "somenoise", "um.ruhig": "quiet", "aus.fenster": "sun",
@@ -111,7 +114,9 @@ const weekData = (days) => {
   D.days = days; const rooms = RAW.rooms || { rooms: [] }, have = new Set();
   for (const r of rooms.rooms || []) for (const [a] of r.busy || []) have.add(iso(new Date(a)));
   const models = [...have].filter((x) => normalDay(x) && wdOf(x) < 5), far = (d) => (x) => (wdOf(x) === wdOf(d) ? 0 : 1000) + Math.abs(ddays(x, d));
-  const alt = days.map((d) => have.has(d) ? d : models.sort((x, y) => far(d)(x) - far(d)(y))[0] || null);
+  // Saved bookings and menus say nothing about a day they don't cover: without internet that isn't guessed either
+  const beyond = (d) => isPoor() && (!rooms.generated || d > plusDays(iso(new Date(rooms.generated)), 7));
+  const alt = days.map((d) => have.has(d) ? d : beyond(d) ? null : models.sort((x, y) => far(d)(x) - far(d)(y))[0] || null);
   D.rpred = days.map((d, k) => alt[k] !== d); D.runknown = alt.map((d) => !d);
   D.rooms = (rooms.rooms || []).filter((r) => D.b[r.building]).map((r, i) => {
     const x = days.map((date, k) => !alt[k] ? [[OPEN, CLOSE]] : outside(openingOf(date, { b: r.building, uni: r.uni || uniOf(r.building) })?.hours));
@@ -135,7 +140,8 @@ const weekData = (days) => {
     };
   });
   const MI = RAW.MI || {}, plan = makePlan();
-  const menus = days.map((date) => plan.menu(date));
+  D.munknown = days.map((date) => isPoor() && date >= todayIso() && !Object.keys(MI).some((id) => plan.isOut(id, date)));
+  const menus = days.map((date, k) => (D.munknown[k] ? { list: [], predicted: false } : plan.menu(date)));
   D.dishes = menus.flatMap(({ list, predicted }, k) => list.filter((d) => MI[d.m] != null).map((d) => ({
     id: dishNo(dishKey(d)), i: k, m: MI[d.m], l: d.line || "", n: d.name,
     d: (d.desc || "").replace(/\s*\|\s*/g, ", "), p: d.p, v: d.veg || 0, pic: smaller(d.img), w: d.per || "", meal: d.meal || "lunch",
@@ -143,18 +149,21 @@ const weekData = (days) => {
   })));
   // for each day of the week: its hours, null while it is closed, the closure, and are the menus of that week out?
   for (const m of D.mensas) {
-    m.hd = days.map((date) => plan.hours(m.id, date));
+    m.hd = days.map((date, k) => (D.munknown[k] ? null : plan.hours(m.id, date)));
     m.shut = days.map((date) => plan.shut(m.id, date));
     m.out = days.map((date) => plan.isOut(m.id, date));
   }
 };
 // Where the data comes from: the site's files, or what the guided tour shows (js/tour/content.js)
-const SITE_FILES = { json: getJSON, text: (p) => fetch(p, { cache: "no-cache" }).then((x) => (x.ok ? x.text() : "")) };
+const SITE_FILES = filesOf(false), KEPT_FILES = filesOf(true); // KEPT_FILES: what is on the device, without asking again
 let files = SITE_FILES, loads = 0, dropped = false;
+// A count is live for an hour. After that the usual level at this time stands in for it, marked as such (s.est)
+const LIVE_FOR = 60 * 60e3, isFresh = (at) => !!at && nowMs() - at <= LIVE_FOR, isLive = (s) => s.pct != null && !s.est;
 // False if something else was loaded in the meantime (the tour's content): then this answer is dropped
-async function load() {
-  followClock();
-  const mine = ++loads, opt = (p, d) => files.json(p).catch(() => d), text = (p) => files.text(p).catch(() => "");
+async function load(here = false) {
+  followClock(); startRound();
+  const from = here && files === SITE_FILES ? KEPT_FILES : files;
+  const mine = ++loads, opt = (p, d) => from.json(p).catch(() => d), text = (p) => from.text(p).catch(() => "");
   const [spaces, avail, uzh, fc, run, extra, rooms, menus, trucks, health, weather, closures, examHours] = await Promise.all([
     opt("data/spaces.json", { data: [] }), opt("data/availability.json", { data: [] }), opt("data/uzh_spaces.json", { spaces: [] }),
     opt("data/forecast.json", { spaces: {} }), opt("data/status.json", null), opt("data/eth_extra.json", null),
@@ -162,12 +171,14 @@ async function load() {
     opt("data/weather.json", null), text("data/closures.txt"), text("data/exam_hours.txt")
   ]);
   if (mine !== loads) { dropped = true; return false; }
+  endRound();
   RAW = { menus, trucks, fc, health, weather, rooms, hist: null, closures: parseClosures(closures), examHours: parseExamHours(examHours) };
   // "The university is closed except HG" says nothing about the mensas in HG: they need a menu or hours of their own (mensa-plan.js)
   RAW.mensaLines = RAW.closures.filter((c) => !(c.auto && c.open));
-  const days = weekDates(S.auto ? "" : S.date), b = {}; D = { days, b, spaces: [], rooms: [], mensas: [], dishes: [], rpred: [], runknown: [] };
+  const days = weekDates(S.auto ? "" : S.date), b = {}; D = { days, b, spaces: [], rooms: [], mensas: [], dishes: [], rpred: [], runknown: [], munknown: [] };
   const today = fc.generated && new Date(fc.generated).toDateString() === NOWD.toDateString() ? fc.today || {} : {};
   const live = withExtra(new Map((avail.data || []).map((a) => [a.id, a.attributes])), extra), uzhAt = uzh.generated ? new Date(uzh.generated) : null;
+  const ethFresh = !run?.at || isFresh(new Date(run.at)); // "closed" is about the moment it was read, like a count
   const places = [];
   for (const { attributes: a } of spaces.data || []) {
     const l = live.get(a.roomGlobalIdentifier) || {}, ok = l.status && l.status !== "unknown" && l.occupancyPercentage != null,
@@ -175,14 +186,14 @@ async function load() {
     places.push({
       uni: "eth", t: a.title, d: a.description || "", b: a.building, s: +a.seats || 0, hours: a.hours || [], n: !!a.has24HourAccess, keys,
       u: a.locationPageUrl ? ETH + a.locationPageUrl : "",
-      img: a.image ? ETH + a.image : "", id: a.roomGlobalIdentifier, pct: ok ? l.occupancyPercentage : null, closed: l.status === "closed",
+      img: a.image ? ETH + a.image : "", id: a.roomGlobalIdentifier, pct: ok ? l.occupancyPercentage : null, closed: l.status === "closed" && ethFresh,
       upd: ok && l.timestamp ? new Date(l.timestamp) : null,
       max: l.maxPeople
     });
   }
   for (const u of uzh.spaces || []) places.push({
     uni: uniOf(u.building), t: u.title, d: u.description || "", b: u.building, s: +u.seats || 0, hours: u.hours || [], n: false,
-    keys: new Set(), u: u.link || "", img: "", id: `uzh:${u.title}`, pct: u.closed ? null : u.pct ?? null, closed: !!u.closed,
+    keys: new Set(), u: u.link || "", img: "", id: `uzh:${u.title}`, pct: u.closed ? null : u.pct ?? null, closed: !!u.closed && isFresh(uzhAt),
     upd: u.pct != null ? uzhAt : null
   });
   places.forEach((s) => {
@@ -194,6 +205,7 @@ async function load() {
     s.h = s.closed ? null : hoursOn(s.hours, WD);
     s.hw = [0, 1, 2, 3, 4, 5, 6].map((w) => hoursOn(s.hours, w));
     s.late = s.hw.some((h) => h?.[1] > 1440); // it closes after midnight on some day
+    s.est = s.pct != null && !(s.upd ? isFresh(s.upd) : ethFresh); if (s.est) s.pct = usual(s, NOW);
   });
   D.spaces = places.filter((s) => D.b[s.b]).map((s, i) => Object.assign(s, { i }));
   D.spaces.forEach((s) => {
@@ -228,7 +240,7 @@ async function load() {
   RAW.MI = MI;
   weekData(days);
   const raw = RAW;
-  files.json("data/menu_history.json").then((h) => {
+  from.json("data/menu_history.json").then((h) => {
     if (raw !== RAW) { dropped = true; return; }
     RAW.hist = h;
     makePlan();
@@ -304,7 +316,9 @@ const roomsClosed = (L, day = S.day) => allClosed([...new Set(L.map((r) => r.b))
 // Has a mensa something to show for this meal on a day of the shown week? The menus and hours come from mensa-plan.js
 const hasMenu = (m, day) => D.dishes.some((d) => d.i === day && d.m === m.i);
 // A mensa on the day the menus show: closed, open without a menu (none), or done for today
+const UNKNOWN = { word: tx("offline.unknown"), to: null, none: true };
 const mensaShut = (m, day = S.md) => {
+  if (D.munknown[day] && !m.shut[day]?.to && !m.shut[day]?.why) return UNKNOWN;
   if (m.shut[day]) return m.shut[day];
   if (!hasMenu(m, day)) return { word: tx("mensa.noMenuOn", { when: dayWord(day) }), to: null, none: true };
   return nowD() < 5 && nowT() >= m.hd[day][1] ? { to: null } : null;
@@ -489,7 +503,7 @@ const FEAT = {
   somenoise: ["loud", tx("feature.somenoise")], quiet: ["quiet", tx("feature.quiet")], sun: ["sun", tx("feature.sun")], cafe: ["cup", tx("feature.cafe")],
   mensa: ["fork", tx("feature.mensa")], group: ["group", tx("feature.group")], monitors: ["screen", tx("feature.monitors")],
 };
-const TEST = { live: (s) => s.pct != null };
+const TEST = { live: isLive };
 const wide = (t) => `<span class="wide">${t}</span>`;
 const heart = (key, name, flat = "") => `<button class="heart ${flat}" type="button" data-save="${esc(key)}" aria-pressed="${favs.has(key)}" aria-label="${tx("common.saveName", { name: esc(name) })}">${ic("heart")}</button>`;
 const opt = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("");
@@ -501,11 +515,11 @@ const dayWord = (i) => i === WD && (D.days[i] === todayIso() || (S.auto && WEEKE
 /* ---- One shape for everything: the rounded bar that fills up, and the slider with the same shape ---- */
 const tone3 = (p) => p == null ? "n" : p >= 80 ? "r" : p >= 50 ? "a" : "g";
 const meter = (p, share) => `<span class="meter ${share ? "g" : tone3(p)}" style="--p:${((p ?? 0) / 100).toFixed(3)}" aria-hidden="true"><i></i></span>`;
-// next to "% full": says when the number is not a live count (empty for now)
-const upd = (t) => `<small class="upd">${isNow(t) ? "" : t > T0() || !isToday() ? tx("full.predicted") : tx("full.usually")}</small>`;
+// next to "% full": says when the number is not a live count (empty for now, unless the count is too old)
+const upd = (s, t) => `<small class="upd">${isNow(t) ? (s.est ? tx("full.usually") : "") : t > T0() || !isToday() ? tx("full.predicted") : tx("full.usually")}</small>`;
 const occ = (s, t = T0()) => {
   const p = pctAt(s, t);
-  return `<div class="occ ${tone3(p)}" data-full="${s.i}">${meter(p)}<b>${p == null ? tx("full.noCount") : tx("full.percent", { n: p })}</b>${p == null ? "" : upd(t)}</div>`;
+  return `<div class="occ ${tone3(p)}" data-full="${s.i}">${meter(p)}<b>${p == null ? tx("full.noCount") : tx("full.percent", { n: p })}</b>${p == null ? "" : upd(s, t)}</div>`;
 };
 const patchFull = (t) => {
   if ($$("#main .pc[data-id]").some((e) => e.classList.contains("off") !== !!closedAt(D.spaces[+e.dataset.id.slice(1)], t))) return fill();
@@ -516,7 +530,7 @@ const patchFull = (t) => {
     m.style.setProperty("--p", (p ?? 0) / 100);
     $("b", e).textContent = p == null ? tx("full.noCount") : tx("full.percent", { n: p });
     const note = $(".upd", e);
-    if (note) note.outerHTML = p == null ? `<small class="upd"></small>` : upd(t);
+    if (note) note.outerHTML = p == null ? `<small class="upd"></small>` : upd(s, t);
   }
   paintClosing();
 };
@@ -581,7 +595,7 @@ const glide = (q, fn) => {
 /* ---- Filters: a button that opens the choices; each tag is tapped once for "only these", twice for "not these" ---- */
 const SF = [
   ["open", tx("filter.open"), "clock", (s) => openAt(s, S.t, viewDate()) === true && !closedAt(s)],
-  ["live", tx("filter.live"), "live", (s) => s.pct != null],
+  ["live", tx("filter.live"), "live", isLive],
   ["calm", tx("filter.calm"), "quiet", (s) => !s.keys.has("um.laut")],
   ["sockets", tx("filter.sockets"), "sock", (s) => s.keys.has("aus.stromviel")],
   ["food", tx("filter.food"), "fork", (s) => s.keys.has("food.mensa") || s.keys.has("food.cafeteria")],
@@ -647,11 +661,13 @@ const spic = (s, eager) => s.pic ? img(s.pic, modelOf(s.b), "", eager) : bpic(s.
 
 /* ---- Start page ---- */
 const V = {}, R = {};
+// Shown only after some seconds (style.css): what is loading takes long
+const slowly = () => `<span class="slowly"><span>${tx("offline.takesLong")}</span><button class="btn ghost" type="button" data-act="reload">${ic("refresh")}${tx("common.tryAgain")}</button></span>`;
 // today in steps of 2 hours, a rough overview: full bars were measured, hatched ones are the forecast
 const avg5 = (L) => { const V = L.filter((v) => v != null); return V.length ? Math.round(V.reduce((a, b) => a + b, 0) / V.length / 5) * 5 : null; };
 const dayBars = (s) => {
   const H = [8, 10, 12, 14, 16, 18, 20].map((h) => {
-    const K = [0, 1, 2, 3].map((i) => h * 2 + i), was = avg5(K.map((k) => k === NS ? s.pct : k < NS ? s.today?.[k] : null));
+    const K = [0, 1, 2, 3].map((i) => h * 2 + i), was = avg5(K.map((k) => k === NS ? (isLive(s) ? s.pct : null) : k < NS ? s.today?.[k] : null));
     return { h, fc: was == null, v: was ?? avg5(K.map((k) => usual(s, k * 30))) };
   });
   if (H.every((x) => x.v == null)) return "";
@@ -696,7 +712,7 @@ const allShut = (c) => (c && !c.none ? closedShort(c) : "");
 const placesNone = () => allShut(allClosed(D.spaces.filter(ofUni).map((s) => closedAt(s))));
 const mensasNone = () => allShut(mensasShut(mealMensas()));
 // start page: an empty list is left out, unless another day or time is picked: then it offers the way back
-const homeNone = (title, text) => S.auto ? "" : `<div class="head sec0"><h2>${title}</h2></div><div class="none-yet"><p>${text}</p><div class="nyb">${resetBtn()}</div></div>`;
+const homeNone = (title, text, unknown = false) => S.auto && !unknown ? "" : `<div class="head sec0"><h2>${title}</h2></div><div class="none-yet"><p>${text}</p><div class="nyb">${resetBtn()}</div></div>`;
 V.home = () => {
   const when = joined(dayWord(S.tday), hm(S.t)), eatWhen = D.days[S.md] === todayIso() ? "" : tx("day.on", { day: DAYNAMES[S.md] }), dinner = S.meal === "dinner";
   const live = D.spaces.filter((s) => ofUni(s) && pctAt(s) != null && !closedAt(s)),
@@ -706,16 +722,17 @@ V.home = () => {
     openRooms = allRooms.filter((r) => !bShut(r.b)), free = roomsNow(), time = roomT(),
     mensasToday = D.mensas.filter((m) => ofUni(m) && nowD() < 5 && m.hd[nowD()]),
     mensasOpen = mensasToday.filter((m) => eatOpen(m)).length;
+  const noRooms = isPoor() && nowD() < 5 && D.runknown[nowD()], noMenus = nowD() < 5 && D.munknown[nowD()], unknown = tx("offline.unknown");
   const tile = (h, i, t, n, of, what, none) => `<a href="#${h}"><span class="t">${ic(i)}${t}</span>${of ? `<p>${tx(what, { n: `<b data-n="${n}">${n}</b>`, of })}</p>${meter(n / of * 100, 1)}` : `<p>${none}</p>`}</a>`;
   const nearest = [...new Set(free.map((r) => r.b))].sort((a, b) => dist(a) - dist(b))[0],
     rooms = free.filter((r) => r.b === nearest).sort((a, b) => freeTo(b, time, S.day) - freeTo(a, time, S.day)).slice(0, 4),
     eat = plates(S.md, S.meal).slice(0, 4);
-  return `<div class="wrap view">${store.trial ? "" : addBanner}${pals() ? pals().cards() : ""}<div class="now">${tile("study", "book", tx("page.study"), roomy, live.length, "home.placesFree", placesNone() || tx("home.noCounts"))}${tile("rooms", "board", tx("page.rooms"), free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "home.roomsFree" : "home.roomsFreeThen", nowD() > 4 ? tx("home.weekendRooms") : allShut(roomsClosed(allRooms)) || tx("home.closing"))}${tile("mensa", "fork", tx("page.mensa"), mensasOpen, mensasToday.length, S.auto ? "home.mensasOpen" : "home.mensasOpenThen", nowD() > 4 ? tx("home.weekendMenus") : mensasNone() || tx(S.auto ? "home.noMenusToday" : "home.noMenusThen"))}</div>${only()}
-    ${one ? `<div class="head sec0"><h2>${S.auto ? tx("home.best") : tx("home.bestAt", { when })}</h2><a class="btn sm" href="#study">${tx("home.allPlaces")}</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>${placesNone() || (live.length ? tx("home.closeBefore") : tx("home.noCountNow"))}</h2><p>${live.length ? "" : META.updated ? tx("home.lastCount", { time: `${hm(minsOf(META.updated))}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${dateText(META.updated)}`}` }) : tx("home.countsFailed")} ${tx("home.placesStill")}</p><div class="nyb"><a class="btn main" href="#study">${tx("home.lookPlaces")}</a>${resetBtn()}</div></div>`}
+  return `<div class="wrap view">${store.trial ? "" : addBanner}${pals() ? pals().cards() : ""}<div class="now">${tile("study", "book", tx("page.study"), roomy, live.length, live.length && !live.some(isLive) && isNow(S.t) ? "home.placesUsually" : "home.placesFree", placesNone() || tx("home.noCounts"))}${tile("rooms", "board", tx("page.rooms"), free.length, noRooms || nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "home.roomsFree" : "home.roomsFreeThen", nowD() > 4 ? tx("home.weekendRooms") : allShut(roomsClosed(allRooms)) || (noRooms ? unknown : tx("home.closing")))}${tile("mensa", "fork", tx("page.mensa"), mensasOpen, mensasToday.length, S.auto ? "home.mensasOpen" : "home.mensasOpenThen", nowD() > 4 ? tx("home.weekendMenus") : mensasNone() || (noMenus ? unknown : null) || tx(S.auto ? "home.noMenusToday" : "home.noMenusThen"))}</div>${only()}
+    ${one ? `<div class="head sec0"><h2>${S.auto && !one.est ? tx("home.best") : tx("home.bestAt", { when })}</h2><a class="btn sm" href="#study">${tx("home.allPlaces")}</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>${placesNone() || (live.length ? tx("home.closeBefore") : tx("home.noCountNow"))}</h2><p>${live.length ? "" : META.updated ? tx("home.lastCount", { time: `${hm(minsOf(META.updated))}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${dateText(META.updated)}`}` }) : tx("home.countsFailed")} ${tx("home.placesStill")}</p><div class="nyb"><a class="btn main" href="#study">${tx("home.lookPlaces")}</a>${resetBtn()}</div></div>`}
     ${store.trial || store.get("quickHid", false) ? "" : quickSection(S.uni)}
     ${bandHtml()}
-    ${eat.length ? `<div class="head sec0"><h2>${eatWhen ? tx(dinner ? "home.dinnerOn" : "home.lunchOn", { when: eatWhen }) : tx(dinner ? "home.dinner" : "home.lunch")}</h2><a class="btn sm" href="#mensa">${tx("home.allDishes")}</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(tx(dinner ? "home.dinner" : "home.lunch"), mensasNone() ? sentence(mensasNone()) : tx("home.noPhotos"))}
-    ${rooms.length ? `<div class="head sec0"><h2>${tx("home.roomsNear")}</h2><a class="btn sm" href="#rooms">${tx("home.allRooms")}</a></div><section class="bld" style="margin-top:0"><header>${bpic(nearest, "thumb")}<div><h3>${esc(btitle(nearest))}</h3><p>${near(nearest)}, <strong>${tx("rooms.nFree", { n: free.filter((r) => r.b === nearest).length })}</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, time, S.day, 1)).join("")}</ul></section>` : homeNone(tx("home.roomsNear"), allShut(roomsClosed(allRooms)) ? tx("home.roomsClosed") : tx("home.noRoom"))}</div>`;
+    ${eat.length ? `<div class="head sec0"><h2>${eatWhen ? tx(dinner ? "home.dinnerOn" : "home.lunchOn", { when: eatWhen }) : tx(dinner ? "home.dinner" : "home.lunch")}</h2><a class="btn sm" href="#mensa">${tx("home.allDishes")}</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(tx(dinner ? "home.dinner" : "home.lunch"), mensasNone() ? sentence(mensasNone()) : D.munknown[S.md] ? unknown : tx("home.noPhotos"), D.munknown[S.md])}
+    ${rooms.length ? `<div class="head sec0"><h2>${tx("home.roomsNear")}</h2><a class="btn sm" href="#rooms">${tx("home.allRooms")}</a></div><section class="bld" style="margin-top:0"><header>${bpic(nearest, "thumb")}<div><h3>${esc(btitle(nearest))}</h3><p>${near(nearest)}, <strong>${tx("rooms.nFree", { n: free.filter((r) => r.b === nearest).length })}</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, time, S.day, 1)).join("")}</ul></section>` : homeNone(tx("home.roomsNear"), allShut(roomsClosed(allRooms)) ? tx("home.roomsClosed") : noRooms ? unknown : tx("home.noRoom"), noRooms)}</div>`;
 };
 
 /* ---- Study places ---- */
@@ -739,9 +756,9 @@ const restNote = (L) => {
 R.study = () => {
   const list = closedLast(studyBase().filter((s) => (!S.area || areaOf(s.b) === S.area) && (!S.bf || s.b === S.bf)), closedAt, order[S[sortsOf("study")[0]]] || order.near),
     where = S.area ? tx("study.at", { area: AREA[S.area] }) : "", live = list.filter((s) => pctAt(s) != null && !closedAt(s)),
-    rest = list.filter((s) => !live.includes(s)), n = S.more ? rest.length : 8, all = S.live || fcount("study") || S.area || S.max < 100;
+    now = isNow(S.t) && (!live.length || live.some(isLive)), rest = list.filter((s) => !live.includes(s)), n = S.more ? rest.length : 8, all = S.live || fcount("study") || S.area || S.max < 100;
   const updated = META.updated ? hm(minsOf(META.updated)) : "";
-  return `${live.length ? `<div class="head"><h2>${isNow(S.t) ? tx("study.now", { where }) : tx("study.usual", { time: hm(S.t), where })}</h2><p>${!isNow(S.t) ? tx("study.fromCounts") : updated ? tx("study.countedAt", { time: updated }) : tx("study.counted")}</p></div><div class="grid">${live.slice(0, all ? 999 : 8).map((s, i) => card(s, i < 4)).join("")}</div>${live.length > 8 && !all ? `<p class="more"><button class="btn ghost" type="button" data-act="live" data-k="live">${tx("study.allCounted", { n: live.length })}</button></p>` : ""}` : ""}
+  return `${live.length ? `<div class="head"><h2>${now ? tx("study.now", { where }) : tx("study.usual", { time: hm(S.t), where })}</h2><p>${!now ? tx("study.fromCounts") : updated ? tx("study.countedAt", { time: updated }) : tx("study.counted")}</p></div><div class="grid">${live.slice(0, all ? 999 : 8).map((s, i) => card(s, i < 4)).join("")}</div>${live.length > 8 && !all ? `<p class="more"><button class="btn ghost" type="button" data-act="live" data-k="live">${tx("study.allCounted", { n: live.length })}</button></p>` : ""}` : ""}
     ${rest.length ? `<div class="head sec0"><h2>${where ? tx(live.length ? "study.moreAt" : "study.placesAt", { where }) : tx(live.length ? "study.more" : "study.places")}</h2><p>${restNote(rest)}</p></div><div class="grid">${rest.slice(0, n).map((s) => card(s)).join("")}</div>${rest.length > n ? `<p class="more"><button class="btn ghost" type="button" data-act="more" data-k="more">${tx("study.showAll", { n: rest.length })}</button></p>` : ""}` : ""}
     ${list.length ? "" : `<div class="none-yet"><h2>${tx("study.none")}</h2><p>${tx("study.noneHint")}</p>${noneBtns("clear")}</div>`}`;
 };
@@ -958,7 +975,7 @@ R.rooms = () => {
   const hits = roomHits().filter((r) => (!S.ra || areaOf(r.b) === S.ra) && (!S.rbf || r.b === S.rbf)), g = {}; hits.forEach((r) => (g[r.b] ??= []).push(r));
   const B = closedLast(Object.keys(g), bShut, (a, b) => (RSORT[S.rsort] || RSORT.near)(a, b, g)), show = S.bmore ? B : B.slice(0, 5);
   if (!D.rooms.length) return `<div class="none-yet"><h2>${tx("rooms.failed")}</h2><p>${tx("common.tryAgainSoon")}</p></div>`;
-  if (D.runknown[S.day] && !roomsClosed(D.rooms.filter(ofUni))) return `<div class="none-yet"><h2>${tx("rooms.noBookings", { day: DAYNAMES[S.day] })}</h2><p>${tx("rooms.weekAhead")}</p><div class="nyb">${resetBtn()}</div></div>`;
+  if (D.runknown[S.day] && !roomsClosed(D.rooms.filter(ofUni))) return `<div class="none-yet"><h2>${isPoor() ? tx("offline.unknown") : tx("rooms.noBookings", { day: DAYNAMES[S.day] })}</h2><p>${tx(isPoor() ? "offline.notCovered" : "rooms.weekAhead")}</p><div class="nyb">${resetBtn()}</div></div>`;
   const n = hits.filter((r) => !bShut(r.b)).length, key = n ? `<div class="key"><span><i class="a0"></i>${tx("rooms.keyFree")}</span><span><i></i>${tx("rooms.keyBooked")}</span></div>` : `<p>${roomsNone()}</p>`;
   return `${hits.length ? `<div class="head"><h2>${tx("rooms.count", { n })}</h2>${key}</div>` : `<div class="none-yet"><h2>${tx("rooms.none")}</h2><p>${tx("rooms.noneHint")}</p>${noneBtns("clearrooms")}</div>`}
     ${show.map((b, i) => { const L = g[b].sort((x, y) => favs.has(y.key) - favs.has(x.key) || freeTo(y, S.from, S.day) - freeTo(x, S.from, S.day) || y.s - x.s), few = L.length > 5 ? 4 : 5, all = S.open.has(b) ? L : L.slice(0, few), c = bShut(b); return `<section class="bld${c ? " off" : ""}"${i ? "" : ' style="margin-top:0"'}><header class="bhd">${bpic(b, "thumb")}<div><h3><a href="#bld-${b}">${esc(btitle(b))}</a></h3><p>${near(b)}${c ? "" : `, <strong>${tx("rooms.nFree", { n: L.length })}</strong>`}</p>${c ? "" : holidayLine("rooms", D.b[b].u, D.days[S.day])}</div>${c ? `<span class="bshut">${shutTag(c)}${opensLine(c)}</span>` : ""}<a class="btn ghost" href="#map-rooms-${b}" data-act="showmap">${ic("map")}<span>${tx("common.onMap")}</span></a><span class="bgo" aria-hidden="true">${ic("left")}</span></header>
@@ -1059,7 +1076,12 @@ const askRatings = async () => {
   if (!sync.SYNC_URL) return;
   ratingsAt = nowMs();
   const { answer } = await askService("/ratings");
-  if (!answer?.ratings || typeof answer.ratings !== "object") return; // the service has no ratings: your own stars
+  if (!answer?.ratings || typeof answer.ratings !== "object") return keptAnswer(); // the service has no ratings: your own stars
+  store.set("service", answer); takeAnswer(answer);
+};
+// What the service said last, for when it can't be reached: the averages, and that there are stars and a form at all
+const keptAnswer = () => { const kept = isPoor() && !serviceSaid ? store.get("service", null) : null; if (kept?.ratings) takeAnswer(kept); };
+const takeAnswer = (answer) => {
   for (const k of Object.keys(RAT)) delete RAT[k];
   Object.assign(RAT, answer.ratings); learnFeatures(answer);
   usePlaces(answer.places).catch((e) => console.warn(e)); useLogin().catch((e) => console.warn(e));
@@ -1069,12 +1091,18 @@ const devId = () => {
   if (!/^[a-z0-9]{16,40}$/.test(v)) { v = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(36).padStart(2, "0")).join(""); store.set("dev", v); }
   return v;
 };
+// Written down first, then sent: without internet it waits (js/offline/outbox.js)
 const pushRating = (key, r) => {
   if (!sync.SYNC_URL || !key) return;
-  fetch(`${sync.SYNC_URL}/ratings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device: devId(), key, r }) }).then((x) => x.ok
-    ? x.json()
-    : null).then((j) => { if (!j) return; if (j.rating) RAT[key] = j.rating; else delete RAT[key]; }).catch(() => {});
+  outbox.later("dish", key, r); sendWaiting();
 };
+const sendWaiting = () => outbox.flush({
+  device: devId,
+  arrived(what, key, answer) {
+    if (what !== "dish") return said?.arrived(what, key, answer);
+    if (answer?.rating) RAT[key] = answer.rating; else delete RAT[key];
+  },
+}).catch((e) => console.warn(e));
 const score = (d) => { const c = RAT[d.key], r = me(d).r; return Array.isArray(c) && c[1] > 0 ? { v: c[0], n: c[1], r } : r ? { v: r, n: 0, r } : null; };
 const rate2 = (d) => {
   const s = score(d), id = RAW.menus ? d.id : "";
@@ -1140,7 +1168,7 @@ const mensaBlock = ([m, i, L]) => {
 };
 // Sort "Rating" in the Mensas view: the mensa with the best rated dish first, its best rated dishes first
 const topRated = (L) => Math.max(0, ...L.map((d) => score(d)?.v || 0));
-const noDishes = () => `<div class="none-yet"><h2>${mensasNone() || tx("mensa.nothing", { when: dayWord(S.md) })}</h2><p>${D.dishes.some((d) => d.i === S.md) ? tx("mensa.nothingHint") : mensasNone() ? tx("mensa.closedHint") : tx("mensa.notPublished")}</p>
+const noDishes = () => D.munknown[S.md] && !mensasNone() ? `<div class="none-yet"><h2>${tx("offline.unknown")}</h2><p>${tx("offline.notCovered")}</p><div class="nyb">${resetBtn()}</div></div>` : `<div class="none-yet"><h2>${mensasNone() || tx("mensa.nothing", { when: dayWord(S.md) })}</h2><p>${D.dishes.some((d) => d.i === S.md) ? tx("mensa.nothingHint") : mensasNone() ? tx("mensa.closedHint") : tx("mensa.notPublished")}</p>
   <div class="nyb"><button class="btn main" type="button" data-act="clearmensa" data-k="clear">${tx("filter.clear")}</button>${resetBtn()}</div></div>`;
 // Under the dishes: the mensas without any, closed ones last. Before the menus of a week are out, only those that are closed
 const mensasRest = () => {
@@ -1223,7 +1251,7 @@ const goCard = ([s, p], i) => {
   return `<article class="gc${i ? "" : " best-p"}" data-id="k${s.i}">
     <div class="tp">${i ? `<span>0${i + 1}</span>` : `<span class="bp">${tx("trends.bestPick")}</span>`}<span class="way">${ic("walk")}${way}</span></div>
     <div class="ttl"><h3><a href="#place-${s.i}">${esc(s.name)}</a></h3><small>${esc(s.sub || s.b)}<span class="onlyp"> · ${way}${till ? ` · ${till}` : ""}</span></small>${closing("place", s.i)}</div>
-    <div class="bt"><div class="pct" title="${tx("trends.atMost")}">${p}<small>%</small></div><div><span class="mini" aria-hidden="true">${miniBars(s)}</span>${till}</div></div></article>`;
+    <div class="bt"><div class="pct" title="${tx("trends.atMost")}">${p}<small>%</small>${s.est && isNow(S.t) ? `<em>${tx("full.usually")}</em>` : ""}</div><div><span class="mini" aria-hidden="true">${miniBars(s)}</span>${till}</div></div></article>`;
 };
 // Nothing to suggest: every place is closed then, or none was counted for so long
 const goNone = () => {
@@ -1233,9 +1261,9 @@ const goNone = () => {
   return `<div class="none-yet"><h2>${esc(title)}</h2><p>${text}</p></div>`;
 };
 const goNow = () => {
-  const all = ranked().filter(([s]) => inTrends(s.b) && (!S.tlive || s.pct != null));
+  const all = ranked().filter(([s]) => inTrends(s.b) && (!S.tlive || isLive(s)));
   const close = all.filter(([s]) => walk(S.at, s.b) <= 15), L = inTime(close.length ? close : all, ([s]) => placeLeft(s), ([s]) => s.b, () => 0).slice(0, 3);
-  const title = isNow(S.t) ? tx("trends.goNow") : tx("trends.bestPicks", { when: dayWord(S.tday), time: hm(S.t) });
+  const title = isNow(S.t) && !L.some(([s]) => s.est) ? tx("trends.goNow") : tx("trends.bestPicks", { when: dayWord(S.tday), time: hm(S.t) });
   return `<div class="head sec0"><h2>${title}</h2><small>${tx("trends.fromHere", { b: esc(S.at) })}</small></div>
     ${L.length ? `<div class="go3">${L.map(goCard).join("")}</div>${goBasis(L.map(([s]) => s))}` : goNone()}`;
 };
@@ -1336,12 +1364,12 @@ const arriveBy = (s) => {
   const date = viewDate(), c = placeClosure(s, date); if (c) return [tx("closed.word"), untilText(c)];
   const wd = S.tday, isT = wd === WD && isToday(), hours = s.n ? [0, 1440] : hoursOf(s, date), from = fullFrom(s, wd, date), until = mins(fcOn(s, date)?.full?.[wd]?.until);
   if (hours === null || (isT && (s.closed || (hours && NOW >= hours[1])))) return [tx("closed.word"), ""];
-  if (isT && s.pct >= FULL_AT) return [tx("arrive.fullNow"), until > NOW ? tx("arrive.roomFrom", { time: hm(until) }) : ""];
+  if (isT && isLive(s) && s.pct >= FULL_AT) return [tx("arrive.fullNow"), until > NOW ? tx("arrive.roomFrom", { time: hm(until) }) : ""];
   if (from == null) return [tx("arrive.anyTime"), tx("arrive.neverFull")];
   const by = Math.max(Math.ceil(from / 30) * 30 - 30, hours?.[0] ?? OPEN), why = tx("arrive.fullFrom", { time: hm(from) });
   if (!isT || NOW <= by) return [hm(by), why];
   if (until && until <= NOW) return [tx("arrive.anyTime"), tx("arrive.roomSince", { time: hm(until) })];
-  if (s.pct != null) return [tx("time.now"), `${tx("full.percent", { n: s.pct })}, ${why}`];
+  if (isLive(s)) return [tx("time.now"), `${tx("full.percent", { n: s.pct })}, ${why}`];
   return [until ? tx("arrive.after", { time: hm(until) }) : "–", why];
 };
 const arriveRow = (s, i) => {
@@ -1354,7 +1382,7 @@ const predictBody = () => {
   const L = D.spaces.filter((s) => ofUni(s) && s.fc), soon = (s, h) => usual(s, Math.min(1290, NOW + h * 60), WD);
   const room = WEEKEND()
     ? []
-    : D.spaces.filter((s) => ofUni(s) && s.pct != null && s.pct < 60 && !closedAt(s, T0(), todayIso()) && !closedAt(s)).map((s) => [s, Math.max(s.pct, soon(s, 1) ?? 0, soon(s, 2) ?? 0)]).filter((x) => x[1] < 75);
+    : D.spaces.filter((s) => ofUni(s) && isLive(s) && s.pct < 60 && !closedAt(s, T0(), todayIso()) && !closedAt(s)).map((s) => [s, Math.max(s.pct, soon(s, 1) ?? 0, soon(s, 2) ?? 0)]).filter((x) => x[1] < 75);
   const go = inTime(room, ([s]) => placeLeft(s), ([s]) => s.b, (a, b) => dist(a[0].b) - dist(b[0].b) || a[1] - b[1]).slice(0, 4);
   const fills = L.map((s) => [s, fcOn(s, todayIso())?.full?.[WD]]).filter(([s, f]) => f?.by && mins(f.by) > NOW && !placeClosure(s, todayIso())).sort((a, b) => mins(a[1].by) - mins(b[1].by)).slice(0, 8);
   const libs = arriveLibs(), mine = libs.some((s) => favs.has(s.key));
@@ -1370,7 +1398,7 @@ const predictBody = () => {
 matchMedia("(max-width: 760px)").addEventListener("change", () => { if (S.tab === "trends") fill(); });
 
 /* ---- Trends and Prediction: one page, a switch, one graph ---- */
-const tspaces = () => D.spaces.filter((s) => ofUni(s) && s.fc && (!S.tlive || s.pct != null) && inTrends(s.b));
+const tspaces = () => D.spaces.filter((s) => ofUni(s) && s.fc && (!S.tlive || isLive(s)) && inTrends(s.b));
 const trooms = () => D.rooms.filter((r) => ofUni(r) && inTrends(r.b));
 const avgOf = (L, fn) => { const v = L.map(fn).filter((x) => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
 // The minute the graphs stop at: now, or the time set in the Today control
@@ -1423,7 +1451,7 @@ const trendDay = (pred) => {
   const known = rooms && !D.rpred?.[wd], past = isPast(date), was = !rooms && counted(date);
   const solid = rooms ? (known ? tx("rooms.keyBooked") : tx("full.usuallyTitle")) : today ? tx("trends.todayMeasured") : was ? tx("full.measured") : tx("full.usuallyTitle");
   return `<div class="head"><h2 tabindex="-1">${today ? tx("day.todayTitle") : `${DAYNAMES[wd]} ${+date.slice(8)}`}</h2><div class="tswitch" role="tablist"><a href="#trends" role="tab" aria-selected="${!pred}">${tx("page.trends")}</a><a href="#predict" role="tab" aria-selected="${pred}">${tx("page.predict")}</a></div></div>
-  <div class="nowbox"><div class="l"><div class="kl">${today && isNow(S.t) ? tx("time.now").toUpperCase() : today ? tx("day.todayTitle").toUpperCase() : DAYNAMES[wd].toUpperCase()} · ${hm(shownTime)}</div>
+  <div class="nowbox"><div class="l"><div class="kl">${today && isNow(S.t) && (rooms || L.some(isLive)) ? tx("time.now").toUpperCase() : today ? tx("day.todayTitle").toUpperCase() : DAYNAMES[wd].toUpperCase()} · ${hm(shownTime)}</div>
       <div class="huge">${pctOr(v)}${v == null ? "" : "<small>%</small>"}</div>
       ${v == null ? "" : `<div class="lv"><span class="lvl ${heatCell(v)}">${word}</span><b>${trendNext(day, shownTime)}</b></div>`}
       <div class="who">${esc(where)} · ${tx(rooms ? "rooms.nRooms" : "trends.nPlaces", { n: L.length })}${off ? `, ${tx("trends.nClosed", { n: off })}` : ""}</div>
@@ -1447,7 +1475,7 @@ const labRes = () => {
 };
 V.lab = () => {
   const day = LB.day ?? TD(), d = days(), cnt = (k) => D.spaces.filter((s) => ofUni(s) && (!k || areaOf(s.b) === k)).length, A = [["", "All"], ...AREAS];
-  const L = D.spaces.filter((s) => ofUni(s) && s.pct != null).sort((a, b) => dist(a.b) - dist(b.b)).slice(0, 6),
+  const L = D.spaces.filter((s) => ofUni(s) && isLive(s)).sort((a, b) => dist(a.b) - dist(b.b)).slice(0, 6),
     rm = roomsNow().sort((a, b) => dist(a.b) - dist(b.b))[0], eat = plates(TD())[0];
   return `<div class="wrap view lab"><p class="only">A place to try new ideas next to the current design. Everything here uses the real data. Tell me which ones to keep.</p>
     <div class="labgrid">
@@ -1525,7 +1553,7 @@ const spotShut = (b) => S.mapk === "study" ? allClosed(inB("study", b).map((s) =
 const state = (b, t = S.t) => {
   const c = spotShut(b); if (c?.to || (c && S.mapk !== "mensa")) return ["n", null, untilText(c) || tx("closed.word"), closedText(c), true];
   if (S.mapk === "study") {
-    const L = inB("study", b).filter((s) => !closedAt(s)), P = L.map((s) => pctAt(s, t)).filter((x) => x != null),
+    const L = inB("study", b).filter((s) => !closedAt(s)), lives = isNow(t) && L.some(isLive), P = (lives ? L.filter(isLive) : L).map((s) => pctAt(s, t)).filter((x) => x != null),
       p = P.length ? Math.min(...P) : null, seats = L.reduce((a, s) => a + s.s, 0);
     return p == null
       ? [
@@ -1533,7 +1561,7 @@ const state = (b, t = S.t) => {
         seats ? tx("common.seats", { n: seats }) : L.length > 1 ? tx("map.nPlaces", { n: L.length }) : tx("full.noCount"),
         joined(tx("map.nPlaces", { n: L.length }), seats ? tx("common.seats", { n: seats }) : "", nearLow(b))
       ]
-      : [tone3(p), p, `${p}%`, L.length === 1 ? tx("full.percent", { n: p }) : P.length < L.length ? tx("map.oneIs", { n: p }) : tx("map.fromFull", { n: p })];
+      : isNow(t) && !lives ? [tone3(p), p, tx("offline.usually", { n: p }), tx("place.usualNow", { n: p })] : [tone3(p), p, `${p}%`, L.length === 1 ? tx("full.percent", { n: p }) : P.length < L.length ? tx("map.oneIs", { n: p }) : tx("map.fromFull", { n: p })];
   }
   if (S.mapk === "rooms") {
     const L = inB("rooms", b), n = L.filter((r) => freeTo(r, S.from, S.day) - S.from >= 30).length;
@@ -1595,7 +1623,7 @@ const spotLong = (b) => [...new Set([btitle(b), ...(spotName(b) === bname(b) ? [
 const mdish = (d) => `<li class="md">${d.pic ? `<img src="${esc(d.pic)}" width="48" height="48" alt="" loading="lazy">` : `<span class="ic">${ic("fork")}</span>`}<a href="#dish-${d.id}">${esc(d.n)}</a><span class="num">${price(d) || "–"}</span>${dtag(d, 1)}</li>`;
 const inside = (b) => S.mapk === "study" ? closedLast(inB("study", b), closedAt, (a, c) => (full(a, S.t) ?? 200) - (full(c, S.t) ?? 200)).map((s) => {
   const c = closedAt(s), p = c ? null : pctAt(s);
-  return `<li><a href="#place-${s.i}">${esc(s.name)}</a><span class="${tone3(p)}">${c ? closedShort(c) : p == null ? (s.s ? tx("common.seats", { n: s.s }) : tx("full.noCount")) : tx("full.percent", { n: p })}</span>${c ? "" : closing("place", s.i)}</li>`;
+  return `<li><a href="#place-${s.i}">${esc(s.name)}</a><span class="${tone3(p)}">${c ? closedShort(c) : p == null ? (s.s ? tx("common.seats", { n: s.s }) : tx("full.noCount")) : s.est && isNow(S.t) ? tx("offline.usually", { n: p }) : tx("full.percent", { n: p })}</span>${c ? "" : closing("place", s.i)}</li>`;
 }).join("")
   : S.mapk === "rooms" ? inB("rooms", b).map((r) => [r, freeTo(r, S.from, S.day)]).sort((a, c) => c[1] - a[1]).map(([r, e]) => `<li><a href="#room-${r.i}">${esc(rname(r))}</a><span class="${e - S.from >= 30 ? "g" : ""}">${e - S.from >= 30 ? tx("rooms.until", { time: hm(e) }) : tx("rooms.keyBooked")}</span></li>`).join("")
   : inB("mensa", b).sort((x, y) => (y.i === S.mfirst) - (x.i === S.mfirst)).map((m) => {
@@ -1640,7 +1668,7 @@ const xcard = (b) => {
     for (let t = 480; t <= 1260; t += 30) { const v = busyAt(openPlaces, t); if (v != null && v > busiest) { busiest = v; busiestAt = t; } }
     const later = busyAt(openPlaces, S.t + 60), trend = p == null || later == null ? tx("full.noCount") : later > p + 4 ? tx("full.filling") : later < p - 4 ? tx("map.emptying") : tx("map.steady");
     const tags = [...new Set(places.flatMap((s) => s.q || []))].filter((q) => FEAT[q]).slice(0, 4);
-    return `${top}${p == null ? "" : `<div class="xbar ${tone3(p)}">${meter(p)}<b>${Math.round(p)}%</b></div>`}<div class="tiles">${all ? tile("group", tx("map.allSeats"), tx("map.inTotal", { n: all })) : tile("group", tx("map.freeSeats"), seats ? tx("map.nOf", { n: free, of: seats }) : "–")}${tile("clock", tx("map.busiest"), busiest < 0 ? "–" : hm(busiestAt))}${tile("up", tx("map.trend"), trend, spark(openPlaces))}</div>${all ? `<p class="xs xwhy">${seatsWhy(places, openPlaces)}</p>` : ""}${tags.length ? `<div class="feats">${tags.map((q) => `<span>${ic(FEAT[q][0])}${FEAT[q][1]}</span>`).join("")}</div>` : ""}${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
+    return `${top}${p == null ? "" : `<div class="xbar ${tone3(p)}">${meter(p)}<b>${isNow(S.t) && !openPlaces.some(isLive) ? tx("offline.usually", { n: Math.round(p) }) : `${Math.round(p)}%`}</b></div>`}<div class="tiles">${all ? tile("group", tx("map.allSeats"), tx("map.inTotal", { n: all })) : tile("group", tx("map.freeSeats"), seats ? tx("map.nOf", { n: free, of: seats }) : "–")}${tile("clock", tx("map.busiest"), busiest < 0 ? "–" : hm(busiestAt))}${tile("up", tx("map.trend"), trend, spark(openPlaces))}</div>${all ? `<p class="xs xwhy">${seatsWhy(places, openPlaces)}</p>` : ""}${tags.length ? `<div class="feats">${tags.map((q) => `<span>${ic(FEAT[q][0])}${FEAT[q][1]}</span>`).join("")}</div>` : ""}${places.length > 1 ? `<ul class="mini2">${inside(b)}</ul>` : ""}${cardBtns(b, places.length === 1 ? places[0].key : "", spotName(b))}</div>`;
   }
   if (S.mapk === "rooms") {
     const t = S.from, rooms = inB("rooms", b).map((r) => [r, freeTo(r, t, S.day)]).sort((x, y) => y[1] - x[1]), n = rooms.filter(([, e]) => e - t >= 30).length;
@@ -1650,7 +1678,7 @@ const xcard = (b) => {
 };
 const li = (b) => {
   const [k, p, short, long] = state(b), sp = spotPic(b), on = S.mapb === b, c = spotShut(b);
-  return `<div class="li${on ? " on" : ""}${S.mapk === "mensa" ? " mk" : ""}${c ? " off" : ""}" data-li="${b}"><button type="button" data-pin="${b}" aria-expanded="${on}">${sp ? img(sp, modelOf(b)) : bfill(b)}<span class="lt"><b>${esc(spotName(b))}</b><small>${esc(near(b))}${S.mapk === "mensa" && long && !c?.to ? ` · ${k === "g" ? closing("mensas", b, "", `<em class="g">${esc(long)}</em>`) : `<em class="${k}">${esc(long)}</em>`}` : ""}${S.mapk === "study" && !c ? closing("places", b) : ""}</small>${c ? shutTag(c) : S.mapk === "mensa" ? "" : `<span class="occ ${k}">${p == null ? "" : meter(p, S.mapk === "rooms")}<b>${S.mapk === "rooms" ? esc(long) : p == null ? esc(short) : `${Math.round(p)}%`}</b></span>`}</span><span class="cv">${ic("down")}</span></button><div class="in"><div>${on ? xcard(b) : ""}</div></div></div>`;
+  return `<div class="li${on ? " on" : ""}${S.mapk === "mensa" ? " mk" : ""}${c ? " off" : ""}" data-li="${b}"><button type="button" data-pin="${b}" aria-expanded="${on}">${sp ? img(sp, modelOf(b)) : bfill(b)}<span class="lt"><b>${esc(spotName(b))}</b><small>${esc(near(b))}${S.mapk === "mensa" && long && !c?.to ? ` · ${k === "g" ? closing("mensas", b, "", `<em class="g">${esc(long)}</em>`) : `<em class="${k}">${esc(long)}</em>`}` : ""}${S.mapk === "study" && !c ? closing("places", b) : ""}</small>${c ? shutTag(c) : S.mapk === "mensa" ? "" : `<span class="occ ${k}">${p == null ? "" : meter(p, S.mapk === "rooms")}<b>${esc(S.mapk === "rooms" ? long : short)}</b></span>`}</span><span class="cv">${ic("down")}</span></button><div class="in"><div>${on ? xcard(b) : ""}</div></div></div>`;
 };
 const pinIn = (b) => {
   const [k, p, short, long] = state(b), F = S.mapk === "mensa" ? favAt(b) : [], f = F.find((d) => d.pic) || F[0];
@@ -1669,13 +1697,14 @@ const LEG = {
   mensa: [["g", "Open"], ["n", tx("closed.word")]]
 };
 const FIG = `<svg viewBox="0 0 38 56" aria-hidden="true"><ellipse cx="19" cy="51" rx="13" ry="4" fill="rgba(16,19,27,.3)"/><path d="M19 22c-7 0-9 12-10 27 5 3 15 3 20 0-1-15-3-27-10-27z" fill="#12a066" class="fo" stroke-width="2.500"/><circle cx="19" cy="13" r="9.500" fill="#12a066" class="fo" stroke-width="2.500"/></svg>`;
-V.map = () => `<div class="mapv" id="mv"><h1 class="vh">${tx("map.title")}</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>${tx("map.building")}</p></div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><div class="wxout"><div class="wxbox" id="wxbox" role="group" aria-label="${tx("map.weather")}" hidden></div>${outsideBtn()}</div>
+V.map = () => `<div class="mapv" id="mv"><h1 class="vh">${tx("map.title")}</h1><div class="gl" id="gl"></div><div class="pins" id="pins"></div><div class="mload" id="mload"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span class="meter g in" style="--p:.5"><i></i></span><p>${tx("map.building")}</p>${slowly()}</div><p class="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p><p class="savedat"${savedFrom ? "" : " hidden"}>${savedLine()}</p><div class="wxout"><div class="wxbox" id="wxbox" role="group" aria-label="${tx("map.weather")}" hidden></div>${outsideBtn()}</div>
   <div class="mside"><button class="mhide" type="button" data-act="mhide" aria-label="${tx("map.hidePanel")}" aria-expanded="true">${ic("left")}<span class="mhl"><span class="t1">${ic("map")}${tx("map.full")}</span><span class="t2">${ic("list")}${tx("map.list")}</span></span></button><div class="msin"><div class="mtop"><div class="seg3" role="group" aria-label="${tx("map.showOn")}">${[["study", tx("page.study"), "book"], ["rooms", tx("page.rooms"), "board"], ["mensa", tx("page.mensa"), "fork"]].map(([v, t, i]) => `<button type="button" data-sub="mapk:${v}" data-k="mapk:${v}" aria-pressed="${S.mapk === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div><div class="camp" role="group" aria-label="${tx("map.campus")}">${CAMPUSES.map((c) => `<button type="button" data-sub="mapc:${c}" data-k="mapc:${c}" aria-pressed="${S.mapc === c}">${img(campPic(c), "", "", true, 400, 300)}<span>${c}</span></button>`).join("")}</div></div><div class="mlow"><div class="mnear${S.mapk === "mensa" ? " mm" : ""}">${S.mapk === "mensa" ? `<div class="seg2" role="group" aria-label="${tx("common.show")}">${[["dishes", tx("mensa.dishes"), "fork"], ["mensas", tx("mensa.mensas"), "house"]].map(([v, t, i]) => `<button type="button" data-act="mmv" data-v="${v}" aria-pressed="${S.mmv === v}">${ic(i)}<span>${t}</span></button>`).join("")}</div>` : `<span class="sic gr">${ic("nav")}</span><div class="st"><b>${tx("map.nearest")}</b><small>${S.geo ? tx("map.live") : tx("map.home")}</small></div>`}<span class="sp2"></span><div class="spill"><button type="button" class="fh" data-act="mfav" aria-pressed="${!!S.mfav}" aria-label="${tx("sort.favFirst")}">${ic("heart")}</button><span class="sep"></span><button type="button" class="sm" data-act="sortmenu" data-for="map">${ic("nav")}${sortOf("map")[1]}${ic("down")}</button></div></div>${only()}<div class="mlist" id="mlist">${S.mapk === "mensa" && S.mmv === "dishes" ? mapDishes() : spots().map(li).join("") || `<p class="none-yet-s">${tx("map.nothing")}</p>`}</div></div></div>${mdock()}</div>
   <div class="mzoom"><button type="button" data-zoom="1.5" aria-label="${tx("map.zoomIn")}">${ic("plus")}</button><button type="button" data-zoom="0.667" aria-label="${tx("map.zoomOut")}">${ic("minus")}</button><button type="button" data-zoom="turn" aria-label="${tx("map.turn")}">${ic("turn")}</button><button type="button" data-zoom="me" aria-label="${tx("map.toMe")}">${ic("me")}</button></div></div>`;
+const againBtn = () => `<button class="btn ghost" type="button" data-act="mapagain">${ic("refresh")}${tx("common.tryAgain")}</button>`;
 let E3 = null, cv3 = null, raf3 = 0, seq3 = 0; const smallMap = () => innerWidth <= 760, jsFile = {};
 const script = (src) => jsFile[src] ??= new Promise((ok, no) => {
   const s = document.createElement("script");
-  s.src = src;
+  s.src = src + (window.pickedWords?.stamp ?? ""); // the version of the page: sw.js gives the file that belongs to it
   s.onload = ok;
   s.onerror = () => { delete jsFile[src]; no(new Error(src)); };
   document.head.append(s);
@@ -1936,6 +1965,8 @@ document.addEventListener("input", (e) => {
   bandPaint(false);
 });
 addEventListener("resize", () => { if (S.tab === "home") bandSize(); });
+// Its files aren't on the device and can't be loaded: something else than a device that can't show it
+const lacksMap = (e) => /^(vendor|img)\//.test(e.message) || /dynamically imported|module script/i.test(e.message);
 const startMap = async () => {
   wxBox();
   const run = ++seq3, mv = $("#mv"), key = LAND[S.mapc]; mv.classList.remove("ready");
@@ -1970,7 +2001,7 @@ const startMap = async () => {
     mapView = null;
     if (spot && smallMap() && !mv.classList.contains("sidehid")) ACT.mhide($(".mhide")); // the panel would cover it
     S.showOnly = false;
-  } catch (e) { if (run === seq3 && $("#mload")) $("#mload").innerHTML = `<p>${tx("map.no3d")}</p>`; showOutside(); console.warn(e); }
+  } catch (e) { if (run === seq3 && $("#mload")) $("#mload").innerHTML = lacksMap(e) ? `<p>${tx("offline.noMap")}</p>${againBtn()}` : `<p>${tx("map.no3d")}</p>`; showOutside(); console.warn(e); }
 };
 // The panel has moved in or out: the map takes the room
 const panelMoved = () => { listHeight(); if (E3) { sizeMap(); E3.dirty = true; force3 = 1; } };
@@ -2052,7 +2083,7 @@ const pick = (b, from) => {
 const mapTime = () => {
   if ($$("#mlist .li").some((e) => e.classList.contains("off") !== !!spotShut(e.dataset.li))) reMapList();
   for (const b of spots()) {
-    const e = $(`[data-li="${b}"] .occ`), [k, p, short, long] = state(b), text = S.mapk === "rooms" ? long : p == null ? short : `${Math.round(p)}%`;
+    const e = $(`[data-li="${b}"] .occ`), [k, p, short, long] = state(b), text = S.mapk === "rooms" ? long : short;
     if (e) {
       e.className = `occ ${k}`;
       const m = $(".meter", e);
@@ -2325,8 +2356,8 @@ const DETAIL = {
       if (v != null && t >= Math.max(480, isToday() ? NOW : 0) && t <= 1260 && (!best || v < best[1])) best = [t, v];
     });
     const later = usual(s, NOW + 30),
-      note = !now
-        ? `${counted(S.date) ? tx("full.measured") : tx("full.usuallyTitle")} ${dayLab(S.date)}, ${hm(S.t)}`
+      note = !now || s.est
+        ? `${!now && counted(S.date) ? tx("full.measured") : tx("full.usuallyTitle")} ${dayLab(S.date)}, ${hm(S.t)}`
         : p == null || later == null
         ? ""
         : later > p + 3
@@ -2409,7 +2440,7 @@ const plainText = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-�
 let INDEX = [];
 // The right side of a result: its value in the colour of its level, under a Closed badge when the place is closed
 const hitEnd = (text, tone = "", shut = null) => `<em${tone ? ` class="${tone}"` : ""}>${shut ? shutTag({ word: shut.word }) : ""}${text ? `<span>${esc(text)}</span>` : ""}</em>`;
-const placeEnd = (s) => { const p = pctAt(s), c = closedAt(s); return c ? hitEnd(untilText(c), "", c) : hitEnd(p == null ? "" : tx("full.percent", { n: p }), tone3(p)); };
+const placeEnd = (s) => { const p = pctAt(s), c = closedAt(s); return c ? hitEnd(untilText(c), "", c) : hitEnd(p == null ? "" : tx(s.est && isNow(S.t) ? "offline.usually" : "full.percent", { n: p }), tone3(p)); };
 const roomEnd = (r) => {
   const e = freeTo(r, roomT(), S.day), c = roomsShut(r.b);
   return c ? hitEnd(untilText(c), "", c) : hitEnd(e ? tx("rooms.freeUntilTitle", { time: hm(e) }) : tx("rooms.keyBooked"), e ? "g" : "r");
@@ -2859,13 +2890,16 @@ const stamp = (d) => d
   : tx("sync.never");
 let syncErr = "", vers = [];
 const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+// A new code, or one of another device: only with internet, and it says so like the Legi
+const needsNet = (text) => (isOff() ? tx("legi.offline") : text), offAttr = () => (isOff() ? " disabled" : "");
+const syncAgain = () => { const b = $("[data-act=syncnew]", prefs); if (prefs.open && b && b.disabled !== isOff() && !typing()) reprefs(); };
 const syncHtml = () => {
   if (!sync.SYNC_URL) return "";
   const code = sync.syncCode(), h = sync.history().slice(0, 5), name = (k) => esc(k.slice(k.indexOf(":") + 1));
   return `<section class="pg" data-pg="sync" id="syncsec"><div class="psh"><h3>${tx("settings.sync")}</h3>${code ? `<span class="ok2"><i></i>${tx("sync.connected")}</span>` : ""}</div>${code ? `<small class="cap">${tx("sync.capsCode")}</small><div class="codebox"><code>${esc(code)}</code><button class="btn blt" type="button" data-act="copycode">${ic("card")}${tx("sync.copy")}</button></div>${kv(tx("sync.last"), sync.lastSynced() ? stamp(new Date(sync.lastSynced())) : tx("sync.notYet"))}<p class="fnote">${tx("sync.codeNote")}</p>
     ${h.length ? `<small class="cap">${tx("sync.capsChanges")}</small><div class="kvl">${h.map((e) => kv(`${e.from === "here" ? "" : `${tx("sync.otherDevice")} `}${e.note ? esc(e.note) : [...e.add.map((k) => tx("sync.favorited", { name: name(k) })), ...e.del.map((k) => tx("sync.removed", { name: name(k) }))].join(", ")}`, stamp(new Date(e.t)))).join("")}</div>` : ""}
-    <div class="pbtns">${vers.length ? `<button class="btn blt" type="button" data-act="undo">${ic("refresh")}${tx("sync.undo")}</button>` : ""}${loginPart?.isIn() ? "" : `<button class="btn ort" type="button" data-act="syncoff">${ic("x")}${tx("sync.stop")}</button>`}</div>`
-  : `<p class="fnote">${tx("sync.what")}</p><div class="pbtns"><button class="btn main" type="button" data-act="syncnew">${ic("refresh")}${tx("sync.create")}</button></div><form class="join" data-join><label class="pks"><input name="code" placeholder="${tx("sync.placeholder")}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="btn blt" type="submit">${tx("sync.connect")}</button></form>`}${syncErr ? `<p class="err">${esc(syncErr)}</p>` : ""}${loginPart && loginOn() ? loginPart.html() : ""}</section>`;
+    <div class="pbtns">${vers.length ? `<button class="btn blt" type="button" data-act="undo"${offAttr()}>${ic("refresh")}${needsNet(tx("sync.undo"))}</button>` : ""}${loginPart?.isIn() ? "" : `<button class="btn ort" type="button" data-act="syncoff">${ic("x")}${tx("sync.stop")}</button>`}</div>`
+  : `<p class="fnote">${tx("sync.what")}</p><div class="pbtns"><button class="btn main" type="button" data-act="syncnew"${offAttr()}>${ic("refresh")}${needsNet(tx("sync.create"))}</button></div><form class="join" data-join><label class="pks"><input name="code" placeholder="${tx("sync.placeholder")}" autocomplete="off" autocapitalize="none" spellcheck="false"${offAttr()}></label><button class="btn blt" type="submit"${offAttr()}>${needsNet(tx("sync.connect"))}</button></form>`}${syncErr ? `<p class="err">${esc(syncErr)}</p>` : ""}${loginPart && loginOn() ? loginPart.html() : ""}</section>`;
 };
 // What the update couldn't get (data/health.json), without its reasons
 const dataProblems = () => {
@@ -2885,12 +2919,12 @@ const LEGI = "https://eduapp.ethz.ch/eth-card";
 // Without a connection it leads nowhere and says so. In: "row" (Settings) or "menu"
 const legi = (where) => {
   if (S.uni === "uzh") return "";
-  const on = navigator.onLine, lines = on ? [tx("legi.opens"), tx("legi.for")] : [tx("legi.offline")];
+  const on = !isOff(), lines = on ? [tx("legi.opens"), tx("legi.for")] : [tx("legi.offline")];
   const way = on ? ` href="${LEGI}" target="_blank" rel="noopener noreferrer"` : ' aria-disabled="true" tabindex="0"';
   return where === "menu" ? `<a role="menuitem" data-legi="menu" data-k="legi"${way}>${ic("card")}<span>${tx("legi.title")}</span>${on ? ic("go") : `<em>${lines[0]}</em>`}</a>`
     : `<a class="srow"${on ? "" : ' role="link"'} data-legi="row" data-k="legi"${way}><span class="sic gr">${ic("card")}</span><span class="st"><b>${tx("legi.title")}</b>${lines.map((t) => `<small>${t}</small>`).join("")}</span>${on ? ic("go") : ""}</a>`;
 };
-const legiAgain = () => $$("[data-legi]").forEach((e) => keepFocus(e.parentElement, () => { e.outerHTML = legi(e.dataset.legi); }));
+const legiAgain = () => $$("[data-legi]").filter((e) => e.hasAttribute("href") === isOff()).forEach((e) => keepFocus(e.parentElement, () => { e.outerHTML = legi(e.dataset.legi); }));
 const aboutHtml = () => `<div class="about">${$$("#foot [data-about]").map((p) => `<p>${p.innerHTML}</p>`).join("")}${feedbackOn() ? `<p>${tx("settings.questions", { a: '<a href="#feedback">', z: "</a>" })}</p>` : ""}</div>`;
 const PPAGES = [
   ["sync", tx("settings.sync"), "refresh"], ["buddy", tx("settings.buddy"), "group"], ["look", tx("settings.look"), "sun"], ["loc", tx("settings.location"), "pin"],
@@ -2913,7 +2947,7 @@ async function speak(language, { say = toast, leave = () => {} } = {}) {
   if (language === lang || !LANGUAGES[language]) return false;
   // its file first: without a connection the page would come back empty
   const there = await fetch(`i18n/${language}.json${window.pickedWords?.stamp ?? ""}`).then((res) => res.ok, () => false);
-  if (!there) { say(tx("common.checkConnection")); if (prefs.open) reprefs(); return false; }
+  if (!there) { say(tx(isPoor() ? "legi.offline" : "common.checkConnection")); if (prefs.open) reprefs(); return false; }
   store.set("lang", language); leave(); location.reload(); return true;
 }
 const shareHtml = () => {
@@ -2938,13 +2972,14 @@ const prefsHtml = () => {
   ${sec("links", tx("links.title"), `${quickLinks(S.uni)}<div class="scard"><button type="button" class="srow" role="switch" data-act="quickstart" data-k="quickstart" aria-checked="${!store.get("quickHid", false)}"><span class="sic gr">${ic("house")}</span><span class="st"><b>${tx("links.onStart")}</b></span><i class="sw2"></i></button></div>`)}
   ${sec("share", tx("settings.share"), shareHtml())}
   ${feedbackOn() ? sec("feedback", tx("settings.feedback"), `<div class="scard">${feedbackRow()}</div>`) : ""}
-  ${sec("about", tx("settings.about"), `<div class="scard">${srow("nav", "gr", tx("settings.tour"), ic("go"), "tour", tx("settings.tourText"))}${privacyRow()}${countRow()}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`;
+  ${sec("about", tx("settings.about"), `<div class="scard">${srow("nav", "gr", tx("settings.tour"), ic("go"), "tour", tx("settings.tourText"))}${privacyRow()}${countRow()}</div>${aboutHtml()}<small class="cap">${tx("offline.caps")}</small><div class="scard">${offline.rowHtml()}</div>${dataHtml()}`)}</div></div>`;
 };
 const openPrefs = (to) => {
   if (to === "syncsec") S.ppage = "sync";
   prefs.innerHTML = prefsHtml();
   if (!prefs.open) { prefs.showModal(); $(".pset", prefs).focus({ preventScroll: true }); /* not the X: iPhones draw a ring around it */ }
   if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" });
+  offline.look();
   if (buddy) buddy.opened();
   if (loginPart) loginPart.opened();
   if (sync.syncOn()) sync.versions().then((v) => {
@@ -3189,7 +3224,7 @@ const ACT = {
   usehome() { S.geo = null; store.set("homeMode", true); sheetClose(); topChips(); if (S.tab === "map" && E3) { drawPins(); reMapList(); } else render(); },
   update(b) {
     b.disabled = true;
-    refresh().then(() => { toast(navigator.onLine && (META.run || META.updated) ? tx("data.upToDate") : tx("data.failed")); reprefs(); });
+    refresh().then(() => { toast(!isPoor() && (META.run || META.updated) ? tx("data.upToDate") : tx("data.failed")); reprefs(); });
   },
   locate() { sheetClose(); store.set("homeMode", false); locate(); },
   close(b) { const d = b.closest("dialog"); if (d && d !== sheet) d.close(); else closeSheet(); }, more() { S.more = true; fill(1); }, live() { S.live = true; fill(1); },
@@ -3403,12 +3438,21 @@ const wknote = (t) => `<span class="wknote">${ic("cal")}<span>${t}</span></span>
 // Old data or offline: a bell with a badge next to Today, the note in its popover
 // TODO(data): a "New version available" item needs a signal from the service worker
 const stale = () => {
-  const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = !navigator.onLine && !store.trial;
+  const el = $("#stale"), bell = $("#bellBtn"), t = META.run || META.updated, old = t && nowMs() - t > 60 * 60e3, off = isPoor() && !store.trial;
   const show = (old || off) && !(old && !off && S.staleHid === t);
   bell.hidden = !show;
   if (!show && el.matches(":popover-open")) el.hidePopover();
   document.body.classList.toggle("hasstale", show);
-  el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="${tx("common.close")}">${ic("x")}</button><div class="pvh"><b>${tx("stale.title")}</b>${off ? "" : `<button type="button" data-act="stalehide">${tx("stale.dismiss")}</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? tx("stale.offline") : tx("stale.old")}</b><small>${off ? tx("stale.offlineText", { time: stamp(t) }) : tx("stale.oldText", { time: stamp(t) })}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}${tx("stale.refresh")}</button>`}</div></div>`;
+  el.innerHTML = `<div class="pv"><button type="button" class="pvx" popovertarget="stale" popovertargetaction="hide" aria-label="${tx("common.close")}">${ic("x")}</button><div class="pvh"><b>${tx("stale.title")}</b>${off ? "" : `<button type="button" data-act="stalehide">${tx("stale.dismiss")}</button>`}</div><div class="nti"><div><span class="ic">${ic(off ? "cloud" : "clock")}</span><span class="tx"><b>${off ? tx(isOff() ? "stale.offline" : "offline.slow") : tx("stale.old")}</b><small>${off ? tx("stale.offlineText", { time: stamp(t) }) : tx("stale.oldText", { time: stamp(t) })}</small></span><i class="nd"></i></div>${off ? "" : `<button type="button" class="nb" data-act="update">${ic("refresh")}${tx("stale.refresh")}</button>`}</div></div>`;
+  savedNote(off || old ? t : null); legiAgain(); syncAgain();
+};
+// The quiet line on the page: from when the numbers are, as long as they are saved ones
+const WITHOUT_NUMBERS = ["timetable"];
+const savedLine = (t = savedFrom) => (t ? `${ic("cloud")}<span>${tx("offline.savedFrom", { time: stamp(t) })}</span>` : "");
+let savedFrom = null;
+const savedNote = (t) => {
+  savedFrom = t;
+  for (const el of $$(".savedat")) { const html = store.trial || WITHOUT_NUMBERS.includes(S.tab) ? "" : savedLine(); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html; }
 };
 const pullFavs = async () => {
   try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch (e) {
@@ -3416,8 +3460,16 @@ const pullFavs = async () => {
     return false;
   }
 };
-const refresh = async () => { if (!await load()) return; index(); bubbles(); stale(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet(); };
-for (const net of ["online", "offline"]) addEventListener(net, () => { stale(); legiAgain(); });
+const refresh = async () => {
+  if (!await load()) return;
+  index(); bubbles(); stale(); quiet();
+  if (isOff()) return;
+  sendWaiting(); await Promise.all([pullFavs(), ratingsOld() && loadRatings()]); quiet();
+};
+// Answers that came late are on the device now (sw.js): shown without asking again
+const showLate = async () => { if (store.trial || !META.loaded || !await load(true)) return; index(); bubbles(); stale(); quiet(); };
+// Offline the pages say at once what they don't know any more; back online there are new numbers without a tap
+for (const net of ["online", "offline"]) addEventListener(net, () => { stale(); if (META.loaded && !store.trial) refresh(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && META.loaded && !store.trial) refresh(); });
 
 // The labels "Closes in 25 min" on the full minute, and at once when the phone is unlocked or the page comes back: without the
@@ -3533,7 +3585,7 @@ const wantTable = () => tableWait ??= import("./js/timetable/main.js").then((m) 
 V.timetable = () => {
   if (timetable) return timetable.html();
   if (!tableFailed) wantTable();
-  return `<div class="wrap view"><div class="none-yet"><p>${tableFailed ? tx("timetable.failed") : tx("common.loading")}</p>${tableFailed ? `<button class="btn main" type="button" data-act="timetable">${tx("common.tryAgain")}</button>` : ""}</div></div>`;
+  return `<div class="wrap view"><div class="none-yet"><p>${tableFailed ? tx("timetable.failed") : tx("common.loading")}</p>${tableFailed ? `<button class="btn main" type="button" data-act="timetable">${tx("common.tryAgain")}</button>` : slowly()}</div></div>`;
 };
 ACT.timetable = () => { if (prefs.open) prefs.close(); tableFailed = false; if (S.tab === "timetable") render(); else go("#timetable"); };
 
@@ -3558,7 +3610,7 @@ const wantPlan = () => planWait ??= import("./js/dayplan/main.js").then((m) => m
 V.dayplan = () => {
   if (dayPlanPart) return dayPlanPart.html();
   if (!planFailed) wantPlan();
-  return `<div class="wrap view"><div class="none-yet"><p>${planFailed ? tx("dayplan.failed") : tx("common.loading")}</p>${planFailed ? `<button class="btn main" type="button" data-act="dayplan">${tx("common.tryAgain")}</button>` : ""}</div></div>`;
+  return `<div class="wrap view"><div class="none-yet"><p>${planFailed ? tx("dayplan.failed") : tx("common.loading")}</p>${planFailed ? `<button class="btn main" type="button" data-act="dayplan">${tx("common.tryAgain")}</button>` : slowly()}</div></div>`;
 };
 ACT.dayplan = () => { if (prefs.open) prefs.close(); planFailed = false; if (S.tab === "dayplan") render(); else go("#dayplan"); };
 
@@ -3727,9 +3779,9 @@ const openTour = async (again) => {
     tourUndo?.({}); console.warn(e); toast(tx("tour.failed"));
   }
 };
-ACT.tour = () => { openTour(); };
-// By itself only on the start page, once its data is there and nothing else is open. "Add to phone" lets it go first
-const tourComes = () => isTourDue() && !linkWaits && !document.hidden && S.tab === "home" && D.spaces.length > 0 && innerHeight >= 480;
+ACT.tour = () => { if (isOff() && tourPictures()) toast(tx("legi.offline")); else openTour(); }; // its pictures aren't on the device
+// By itself only on the start page, with internet, once its data is there and nothing else is open. "Add to phone" lets it go first
+const tourComes = () => isTourDue() && !isPoor() && !linkWaits && !document.hidden && S.tab === "home" && D.spaces.length > 0 && innerHeight >= 480;
 const offerTour = (tries = 20) => {
   if (!tourComes()) return;
   if (!inTheWay()) openTour(); else if (tries) setTimeout(offerTour, 1000, tries - 1);
@@ -3739,6 +3791,22 @@ const visitTour = () => {
   addApp.later(); setTimeout(offerTour, 600);
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) lookAway(); else visitTour(); });
+
+/* ---- On the device for offline (js/offline/keep.js, sw.js) ---- */
+// The campuses somebody uses: the one they are at or have chosen, and those of the rooms in their timetable
+const myCampuses = () => {
+  const kept = store.get("lessons", null), rooms = [...(kept?.slots || []), ...(kept?.own || [])].map((x) => String(x?.room || "").trim().split(/[\s-]/)[0].toUpperCase());
+  return [...new Set([S.at, ...rooms.filter((b) => BUILDINGS[b])].map(campusOf).filter((c) => LAND[c]))];
+};
+const picturesOf = (campus) => [...RENDERS].filter((b) => campusOf(b) === campus || CAMPUS_PIC[campus] === b).map(render3);
+const offlineUi = {
+  lang, ic, stamp, toast: (text) => toast(text), fresh: () => showLate().catch((e) => console.warn(e)),
+  needs: () => ({
+    campuses: myCampuses(), all: CAMPUSES, filesOf: (c) => [`img/model/${LAND[c]}.js`, ...picturesOf(c)],
+    always: ["vendor/three.min.js", ...CAMPUSES.map(campPic), ...new Set(Object.values(PICS).map(heroPic))],
+  }),
+};
+Object.assign(ACT, offline.actions, { reload() { location.reload(); }, mapagain() { $("#mload").innerHTML = `<p>${tx("map.building")}</p>`; startMap(); } });
 
 /* ---- Photos (photos.js) ---- */
 // Loaded ahead: what Study places and Mensa show first, then the pictures at the top of the pages
@@ -3783,12 +3851,13 @@ const mapFirst = () => {
   useBuddy().catch((e) => console.warn(e));
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
+  if (isPoor()) keptAnswer();
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
-  if (await pullFavs()) quiet();
+  sendWaiting(); pullFavs().then((changed) => { if (changed) quiet(); });
   if (store.get("geoOk", false) && navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(true); }).catch(() => {});
   everyMinute();
   setInterval(() => { if (!document.hidden && !store.trial) refresh(); }, 60e3); // the tour isn't disturbed
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  offline.start(offlineUi);
   if (await loadAhead(photosAhead)) Object.keys(PICS).forEach(loadPic);
 })();
 

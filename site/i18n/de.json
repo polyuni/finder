@@ -290,6 +290,7 @@
   "home": {
     "expected": "erwartet",
     "placesFree": "Platz in {n} von {of} gezählten Orten",
+    "placesUsually": "Üblicherweise Platz in {n} von {of} gezählten Orten",
     "roomsFree": "Die nächste Stunde frei: {n} von {of}",
     "roomsFreeThen": "Eine Stunde lang frei: {n} von {of}",
     "mensasOpen": "Jetzt offen: {n} von {of} Mensen",
@@ -1306,6 +1307,8 @@
     "source": "Von Leuten, die diese Seite benutzen. Nicht offiziell.",
     "close": "Schliessen",
     "failed": "Das konnte nicht gesendet werden und zählt darum noch nicht. Prüfe deine Verbindung und versuch es nochmals.",
+    "later": "Auf diesem Gerät gespeichert. Es wird von selbst gesendet, sobald es Internet gibt.",
+    "laterToday": "Auf diesem Gerät gespeichert. Es wird von selbst gesendet, wenn es heute noch Internet gibt.",
     "many": "Das ist viel auf einmal, darum wurde es nicht gesendet. Bitte versuch es später nochmals.",
     "closed": {
       "name": "Geschlossen",
@@ -1776,5 +1779,26 @@
     "hide": "Schnellzugriff ausblenden",
     "hidden": "Du findest ihn weiterhin in den Einstellungen",
     "onStart": "Auf der Startseite zeigen"
+  },
+  "offline": {
+    "title": "Offline",
+    "caps": "OFFLINE",
+    "ready": "Bereit, gespeichert {time}",
+    "saving": "Wird gespeichert …",
+    "missing": "Fehlt noch: {what}",
+    "pages": "die Seiten",
+    "numbers": "die Zahlen",
+    "map": "die 3D-Karte",
+    "noRoom": "Kein Platz mehr auf diesem Gerät",
+    "cant": "In diesem Browser nicht möglich",
+    "now": "Jetzt speichern",
+    "size": "{n} MB",
+    "slow": "Schlechte Internetverbindung",
+    "savedFrom": "Gespeicherte Zahlen, Stand {time}",
+    "usually": "üblich {n}%",
+    "unknown": "Ohne Internet nicht bekannt",
+    "notCovered": "Was auf diesem Gerät gespeichert ist, reicht nicht bis zu diesem Tag.",
+    "noMap": "Die 3D-Karte ist noch nicht auf diesem Gerät. Sie braucht einmal Internet.",
+    "takesLong": "Das dauert länger als sonst."
   }
 }

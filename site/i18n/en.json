@@ -287,6 +287,7 @@
   "home": {
     "expected": "expected",
     "placesFree": "{n} of {of} counted places have room",
+    "placesUsually": "{n} of {of} counted places usually have room now",
     "roomsFree": "{n} of {of} are free for the next hour",
     "roomsFreeThen": "{n} of {of} are free for an hour",
     "mensasOpen": "{n} of {of} mensas are open now",
@@ -1294,6 +1295,8 @@
     "source": "From people who use this site. Not official.",
     "close": "Close",
     "failed": "This couldn’t be sent, so it doesn’t count yet. Check your connection and try again.",
+    "later": "Saved on this device. It is sent by itself when there is internet.",
+    "laterToday": "Saved on this device. It is sent by itself, if there is internet again today.",
     "many": "That’s a lot for now, so it wasn’t sent. Please try again later.",
     "closed": {
       "name": "Closed",
@@ -1761,5 +1764,26 @@
     "hide": "Hide quick links",
     "hidden": "You still find them in Settings",
     "onStart": "Show on the start page"
+  },
+  "offline": {
+    "title": "Offline",
+    "caps": "OFFLINE",
+    "ready": "Ready, saved {time}",
+    "saving": "Saving…",
+    "missing": "Still missing: {what}",
+    "pages": "the pages",
+    "numbers": "the numbers",
+    "map": "the 3D map",
+    "noRoom": "No room left on this device",
+    "cant": "Not possible in this browser",
+    "now": "Save now",
+    "size": "{n} MB",
+    "slow": "Bad internet connection",
+    "savedFrom": "Saved numbers from {time}",
+    "usually": "usually {n}%",
+    "unknown": "Not known without internet",
+    "notCovered": "What is saved on this device doesn’t cover that day.",
+    "noMap": "The 3D map isn’t saved on this device yet. It needs internet once.",
+    "takesLong": "This takes longer than usual."
   }
 }

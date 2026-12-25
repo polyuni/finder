@@ -32,7 +32,7 @@ setLook();
 <main class="prv">
   <a class="btn sm" href="./#home">Back to Room Finder</a>
   <h1>Privacy</h1>
-  <p class="prvsub">What this site keeps, where, for how long, and how to delete it. Last changed: 24 December 2026.</p>
+  <p class="prvsub">What this site keeps, where, for how long, and how to delete it. Last changed: 25 December 2026.</p>
 
   <section class="panel">
     <h2>In short</h2>
@@ -59,7 +59,8 @@ setLook();
       <li><b>Settings</b> For example the theme, the language, your home base, the price group, the map’s effects, what “Outside” on the map shows, and that you allowed your location (not where you were).</li>
       <li><b>Filters and searches</b> What you picked on each page, your filter profiles, and the last 6 things you opened from the search.</li>
       <li><b>Reminders</b> When the tour and “Add the app to your phone” were shown, and when you were last here, so that they don’t keep coming back.</li>
-      <li><b>Places you rated or reported</b> The stars you gave to study places, and what you reported today.</li>
+      <li><b>Places you rated or reported</b> The stars you gave to study places, and what you reported today. Without internet also the ratings and reports still waiting to be sent.</li>
+      <li><b>Everybody’s ratings</b> The averages and today’s reports as the sync service sent them last, for when it can’t be reached.</li>
       <li><b>A message that isn’t sent yet</b> What you typed in the form for messages, until it has arrived or you empty the form.</li>
       <li><b>Timetable</b> Only if you open one, in Settings under Timetable: the lessons of your calendar file (course, lecturer, room, times, link), the courses you added by hand, and what you chose, such as your exercise times. The file itself isn’t kept. All of it stays in this browser: it is never sent, also not with a sync code, a message or the counted visits, and that page isn’t counted. The day plan is worked out from it on your device each time you open it; nothing of the plan is kept, only a room you type there, with the timetable. “Delete my timetable” on that page deletes it.</li>
       <li><b>A random number</b> Made when you first rate or report something, so that each device counts once.</li>
@@ -67,7 +68,7 @@ setLook();
       <li><b>Sync</b> Only with a sync code: the code, your last 20 changes, and those still waiting to be sent. “Stop syncing on this device” in Settings deletes this part.</li>
       <li data-login hidden><b>Login</b> Only if you log in with your email: a secret number for this login and your account’s sync code, until you log out. While a code is on its way also your email address. It is deleted when you are logged in, after 10 minutes, or on your next visit.</li>
       <li data-buddy hidden><b>Study buddy</b> Your own link with its secret part, your name in it, and the links and names of the friends you added.</li>
-      <li><b>Offline copy</b> The pages, pictures and numbers of this site that you opened, so that it also works without a connection. Newer ones replace them.</li>
+      <li><b>Offline copy</b> The whole site in your language with its numbers, the 3D map and pictures of the campuses you use, and those of other campuses that you opened, so that it also works without a connection. It is loaded on your first visit. Newer ones replace them.</li>
       <li><b>Photos</b> Photos of study places, dishes and food trucks that you saw, and a few loaded ahead, so that they are there at once and aren’t sent again: at most 210. Those from the month before last are deleted.</li>
     </ul>
     <details>
@@ -78,7 +79,8 @@ setLook();
       <p><b>Reminders</b> <code class="stored">tour</code> <code class="stored">addApp</code></p>
       <p><b>Timetable</b> <code class="stored">lessons</code></p>
       <p><b>Random number</b> <code class="stored">dev</code></p>
-      <p><b>Places you rated or reported</b> <code class="stored">placeStars</code> <code class="stored">placeReports</code></p>
+      <p><b>Places you rated or reported</b> <code class="stored">placeStars</code> <code class="stored">placeReports</code> <code class="stored">outbox</code></p>
+      <p><b>Everybody’s ratings</b> <code class="stored">service</code></p>
       <p><b>A message that isn’t sent yet</b> <code class="stored">feedback</code></p>
       <p><b>Counting visits</b> <code class="stored">countedOn</code> <code class="stored">countOff</code></p>
       <p><b>Sync</b> <code class="stored">syncCode</code> <code class="stored">syncedAt</code> <code class="stored">syncLog</code> <code class="stored">favsRev</code> <code class="stored">favsOps</code> <code class="stored">dishOps</code> <code class="stored">likesSeeded</code></p>
@@ -86,7 +88,7 @@ setLook();
       <p data-buddy hidden><b>Study buddy</b> <code class="stored">buddyMe</code> <code class="stored">buddies</code></p>
       <p><b>Wi-Fi test page</b> <code class="stored">wifiTestSamples</code></p>
       <p><b>From older versions of the site, not used any more</b> <code class="stored">compare</code> <code class="stored">digest</code> <code class="stored">emptiest</code> <code class="stored">favFirst</code> <code class="stored">filters</code> <code class="stored">geoAsked</code> <code class="stored">hidden</code> <code class="stored">home</code> <code class="stored">locate</code> <code class="stored">mLoose</code> <code class="stored">mProfile</code> <code class="stored">mProfiles</code> <code class="stored">mview</code> <code class="stored">rProfile</code> <code class="stored">sProfile</code> <code class="stored">truckOpen</code> <code class="stored">startTab</code> <code class="stored">syncHint</code> <code class="stored">tab</code> <code class="stored">timetable</code> <code class="stored">trKind</code> <code class="stored">trPeriod</code> <code class="stored">weekSeen</code></p>
-      <p><b>Offline copy</b> <code>rf-v1</code></p>
+      <p><b>Offline copy</b> <code>rf-app-…</code> <code>rf-data</code> <code>rf-state</code> <code>rf-v1</code></p>
       <p><b>Photos</b> <code>rf-photos-</code> and the month</p>
     </details>
     <h3>Delete everything on this device</h3>

@@ -5,7 +5,7 @@
 // A report never changes what the site itself says of a place: not its state, not the order, filters, suggestions or the map.
 import { oneOrMany, texts } from "../i18n.js";
 import { keepFocus } from "../../focus.js";
-import { kindsOf, known, learn as learnAll, myReport, myStars, ratingOf, refresh, reportsOf, sendReport, sendStars, zurichDay } from "./data.js";
+import { arrived as arrivedLate, kindsOf, known, learn as learnAll, myReport, myStars, ratingOf, refresh, reportsOf, sendReport, sendStars, zurichDay } from "./data.js";
 
 /* ---- Every text is in site/i18n/, section "said". {n}: how many, {avg}: the average ---- */
 const TEXT = texts("said");
@@ -71,12 +71,13 @@ function paint(root = document) {
 
 /* ---- Stars: a tap is the vote. It shows at once, and is taken back if it didn't arrive ---- */
 let sending = null; // { key, stars }
+const WELL = ["ok", "later"]; // later: kept on the device until there is internet
 const spotOf = (b) => b.closest("[data-said]");
 async function sendRating(b, stars) {
   const el = spotOf(b), { key } = el.dataset; if (sending) return;
   sending = { key, stars }; message = null; paint();
   const how = await sendStars(key, stars, ui.device());
-  sending = null; say(el, "stars", how === "ok" ? (stars ? TEXT.thanks : TEXT.removed) : TEXT[how], how !== "ok");
+  sending = null; say(el, "stars", how === "ok" ? (stars ? TEXT.thanks : TEXT.removed) : TEXT[how], !WELL.includes(how));
   paint(); focusIn(el, `[data-k=say${stars || 1}]`);
 }
 // The button that was tapped may be gone: the keyboard goes on next to it
@@ -111,9 +112,9 @@ async function send() {
   const { el, key, kind } = asked, mine = asked; if (mine.waits || !kind) return;
   Object.assign(mine, { waits: true, text: "" }); drawPopup();
   const how = await sendReport(key, kind, ui.device());
-  Object.assign(mine, { waits: false, text: how === "ok" ? "" : TEXT[how] });
-  if (how === "ok") {
-    say(el, "report", reportsOf(key).some(([k]) => k === kind) ? TEXT.joined : TEXT.first);
+  Object.assign(mine, { waits: false, text: WELL.includes(how) ? "" : TEXT[how] });
+  if (WELL.includes(how)) {
+    say(el, "report", how === "later" ? TEXT.laterToday : reportsOf(key).some(([k]) => k === kind) ? TEXT.joined : TEXT.first);
     if (asked === mine) popup.close();
     paint(); focusIn(el, "[data-k=sayreport]");
   } else if (asked === mine) { drawPopup(); focusIn(popup, "[data-k=saysend]"); }
@@ -121,7 +122,7 @@ async function send() {
 async function takeBack(b) {
   const el = spotOf(b); b.disabled = true;
   const how = await sendReport(el.dataset.key, null, ui.device());
-  b.disabled = false; say(el, "report", how === "ok" ? TEXT.undone : TEXT[how], how !== "ok");
+  b.disabled = false; say(el, "report", how === "ok" ? TEXT.undone : TEXT[how], !WELL.includes(how));
   paint(); focusIn(el, "[data-k=sayreport]");
 }
 
@@ -135,6 +136,7 @@ export const actions = {
 };
 
 export function learn(now) { learnAll(now); paint(); }
+function arrived(what, key, answer) { arrivedLate(what, key, answer); paint(); }
 // app: esc, ic, stars(how many, attributes of a button), device() the random number, today(key): does the page show today,
 // busy(): the tour shows the pages
-export function start(app) { ui = app; return { learn, paint, actions }; }
+export function start(app) { ui = app; return { learn, arrived, paint, actions }; }

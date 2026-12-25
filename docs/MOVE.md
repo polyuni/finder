@@ -231,14 +231,14 @@ new file mode 100644
 index 0000000..529bba8
 --- /dev/null
 +++ b/deploy/build.sh
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,36 @@
 +#!/bin/bash
-+# The site as visitors get it: site/ without its data, into _site/, every code file stamped with the commit (?v=).
++# The site as visitors get it: site/ without its data, into _site/, every code file stamped with its version (?v=).
 +# The offline copy (site/sw.js) needs the stamps, or it mixes a new page with old code. The sed lines are those of
 +# "Build the site" in .github/workflows/update.yml. Run by install.sh and by eth-room-finder-pull, as the clone's owner.
 +set -euo pipefail
 +cd "$(dirname "$0")/.."
-+v=$(git rev-parse --short=7 HEAD)
++v=$(python3 -I scripts/offline_list.py --stamp site)
 +new=$(mktemp -d)
 +trap 'rm -rf "$new"' EXIT
 +rsync -a --exclude=/data --exclude='*.tmp' site/ "$new/"
@@ -246,7 +246,7 @@ index 0000000..529bba8
 +(
 +  cd "$new"
 +  sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|js/start\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" ./*.html admin/*.html
-+  sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js js/timetable/*.js js/dayplan/*.js admin/*.js
++  sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" ./*.js js/map/*.js js/buddy/*.js js/outdoor/*.js js/tour/*.js js/*.js js/places/*.js js/feedback/*.js js/hits/*.js js/login/*.js js/timetable/*.js js/dayplan/*.js js/offline/*.js admin/*.js
 +  sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z0-9./-]+\.js)\"#\1?v=$v\"#g" index.html
 +  sed -i -E "s#\"\.\./app\.js\"#\"../app.js?v=$v\"#" js/start.js
 +  sed -i -E "s#data-stamp=\"\"#data-stamp=\"?v=$v\"#" index.html privacy.html
@@ -258,6 +258,8 @@ index 0000000..529bba8
 +  sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" index.html buddy-setup.html privacy.html
 +  sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" js/test/*.js
 +)
++# last, once every file is as it will be: the list of what a device keeps for offline (site/sw.js)
++python3 -I scripts/offline_list.py "$new"
 +# an inline script the Caddyfile doesn't allow would silently not run: stop, and the site stays as it was
 +python3 -I deploy/csp.py "$new" | while read -r hash; do
 +  grep -qF -- "$hash" deploy/docker-web/Caddyfile || { echo "Not in deploy/docker-web/Caddyfile: $hash" >&2; exit 1; }

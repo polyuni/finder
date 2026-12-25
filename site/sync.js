@@ -43,6 +43,7 @@ const newRev = () => Date.now() * 1000 + Math.floor(Math.random() * 1000);
 
 async function call(method, code, body) {
   const res = await fetch(`${SYNC_URL}/favs/${code}`, {
+    signal: AbortSignal.timeout?.(20e3), // with bad reception nothing would come after it, everything here waits for its turn
     method, cache: "no-store", keepalive: method === "PUT", // keepalive: the upload finishes even if the app closes
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,

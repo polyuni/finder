@@ -166,7 +166,7 @@ async function withDatabase() {
 /* ---- The site's side ---- */
 async function siteSide() {
   const kept = new Map(), sent = []; let broken = null; // broken: what fetch does instead of asking the Worker
-  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
   globalThis.fetch = async (url, init = {}) => {
     sent.push(`${init.method || "GET"} ${new URL(url).pathname}`); if (broken) return broken();
     return worker.fetch(new Request(url, { method: init.method, headers: { ...init.headers, Origin: SITE }, body: init.body }), env);
@@ -186,13 +186,28 @@ async function siteSide() {
   assert.deepEqual(P.ratingOf(HG), { avg: 4, n: 1 }); assert.equal(P.myStars(HG), 4); assert.deepEqual(mine("placeStars"), { [HG]: 4 });
   assert.equal(await P.sendStars(HG, 3, me), "ok"); assert.deepEqual(P.ratingOf(HG), { avg: 4, n: 2 }); assert.equal(P.myStars(HG), 3);
   const offline = () => { throw new TypeError("Failed to fetch"); }, says = (status, body = "{}") => () => new Response(body, { status });
-  for (const [how, want] of [[offline, "failed"], [says(500, "<html>"), "failed"], [says(403), "failed"], [says(503), "failed"], [says(429), "many"]]) {
+  for (const [how, want] of [[says(403), "failed"], [says(429), "many"]]) {
     broken = how; assert.equal(await P.sendStars(HG, 1, me), want); assert.equal(await P.sendReport(HG, "closed", me), want);
     assert.equal(P.myStars(HG), 3, "what didn't arrive isn't kept"); assert.equal(P.myReport(HG), null); assert.deepEqual(P.ratingOf(HG), { avg: 4, n: 2 });
   }
   broken = null; const online = Object.getOwnPropertyDescriptor(globalThis, "navigator"), n = sent.length;
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: false } });
-  assert.equal(await P.sendStars(HG, 1, me), "failed"); assert.equal(sent.length, n, "offline nothing is even tried"); Object.defineProperty(globalThis, "navigator", online);
+  // offline: nothing is even tried, it is kept here and waits. The last tap counts, and a report that was taken back again too
+  assert.equal(await P.sendStars(HG, 1, me), "later"); assert.equal(await P.sendStars(HG, 2, me), "later"); assert.equal(await P.sendReport(HG, "closed", me), "later");
+  assert.equal(sent.length, n, "offline nothing is even tried"); assert.equal(P.myStars(HG), 2); assert.equal(P.myReport(HG), "closed");
+  Object.defineProperty(globalThis, "navigator", online);
+  const box = await import("../site/js/offline/outbox.js"), came = [], app = { device: () => me, arrived: (what, key, answer) => { came.push(what); P.arrived(what, key, answer); } };
+  assert.deepEqual(mine("outbox"), { dish: {}, stars: { [HG]: 2 }, reports: { day: box.zurichDay(), kinds: { [HG]: "closed" } } });
+  // a service in trouble, or none: everything waits on. Back again: each goes out once, also if it is asked twice at the same time
+  for (const how of [offline, says(500, "<html>"), says(503), says(429)]) { broken = how; await box.flush(app); assert.ok(mine("outbox").stars[HG] === 2 && !came.length); }
+  broken = null; const before = sent.length; await Promise.all([box.flush(app), box.flush(app)]); await box.flush(app);
+  assert.deepEqual([came, sent.length - before, mine("outbox")], [["reports", "stars"], 2, null]); assert.deepEqual(P.ratingOf(HG), { avg: 3.5, n: 2 });
+  assert.equal(await P.sendReport(HG, null, me), "ok");
+  // what the service refuses isn't tried for ever; a report of yesterday isn't sent
+  box.later("stars", HG, 9); broken = says(400); await box.flush(app); broken = null; assert.equal(mine("outbox"), null);
+  box.later("reports", HG, "closed", "2026-01-01"); const quiet = sent.length; await box.flush(app); assert.deepEqual([sent.length, mine("outbox")], [quiet, null]);
+  // a service that breaks down while something is sent: kept as well
+  broken = says(503); assert.equal(await P.sendStars(HG, 4, me), "later"); broken = null; assert.equal(await P.sendStars(HG, 3, me), "ok"); assert.equal(mine("outbox"), null, "the older one doesn't go out after the new one");
   assert.equal(await P.sendStars(HG, 0, me), "ok"); assert.equal(P.myStars(HG), 0); assert.deepEqual(P.ratingOf(HG), { avg: 5, n: 1 }); assert.deepEqual(mine("placeStars"), {});
 
   // reports: your own is known at once, the line only from 2 on
