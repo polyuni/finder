@@ -66,7 +66,7 @@ async function slow() {
   network(""); await v.ctx.setOffline(false); await v.page.waitForFunction(() => /66% full/.test(document.querySelector("#main").innerText), null, { timeout: 5000 }).catch(() => check(false, "no fresh numbers without a tap"));
   check(!await v.text(".savedat"), "still saved"); check(!v.problems.length, `errors: ${v.problems}`); await v.ctx.close(); net.data["availability.json"] = counts(38);
   where = "nothing on the device"; network("silent", /app\.js|data\//); const w = await visitor(); await w.page.goto(HOME, { waitUntil: "commit" }); await w.wait(9500); check(/longer than usual.*Try again/.test(await w.text("body")), "no way to try again");
-  network(""); await w.press(".slowly a"); await w.page.waitForSelector("#main .view", { timeout: 8000 }); await w.ctx.close();
+  net.mode = ""; /* what hangs goes on hanging: only a tap helps */ await w.press(".slowly a"); await w.page.waitForSelector("#main .view", { timeout: 8000 }); await w.ctx.close();
 }
 
 /* ---- A new version ---- */
