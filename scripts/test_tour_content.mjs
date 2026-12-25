@@ -1,5 +1,5 @@
-// What the guided tour shows (site/js/tour/content.json) and its pictures for iPhones (site/img/tour/): is everything there that the
-// steps need? How it moves and what it leaves behind: scripts/test_tour.mjs, in a browser.   node scripts/test_tour_content.mjs
+// What the guided tour shows (site/js/tour/content.json, season.js), the marks its steps point at (steps.js) and its pictures for iPhones, if
+// they were made (site/img/tour/): is everything there that the steps need? How it moves and what it leaves behind: scripts/test_tour.mjs, in a browser.   node scripts/test_tour_content.mjs
 import "./words.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -29,24 +29,53 @@ const beef = dishes.filter((d) => /Rind/.test(d.orig || ""));
 assert.ok(beef.length >= 3 && beef.length < dishes.length / 2, "some dishes with beef, for the filter");
 for (const m of Object.values(mensas)) { const [from, to] = m.days[date].split("–").map(minute); assert.ok(to - 660 > 60, `${m.name} would close soon`); assert.ok(from < 13 * 60); }
 
-/* ---- The pictures: for each language both modes, small enough, and a place for every spot of the steps on a phone ---- */
-const source = await text("tour.js"), steps = source.slice(source.indexOf("const phoneSteps = "), source.indexOf("const N = 7"));
-const functions = [...steps.matchAll(/spot\((\w+), /g)].map((m) => m[1]).filter((name) => name !== name.toUpperCase());
-assert.ok(functions.length > 4);
-for (const language of await readdir(new URL("img/tour/", site))) {
-  const B = await json(`img/tour/${language}/boxes.json`), names = Object.values(B.files).flat();
-  assert.deepEqual(Object.keys(B.pages).sort(), ["home", "map", "mensa", "study"]);
-  assert.deepEqual(Object.keys(B.pops), ["2", "3", "4", "5", "6", "7"]);
-  assert.equal(new Set(names).size, names.length, "each picture belongs to one page");
-  for (const mode of ["dark", "light"]) {
-    const there = (await readdir(new URL(`img/tour/${language}/${mode}/`, site))).sort();
-    assert.deepEqual(there, names.map((n) => `${n}.webp`).sort(), `${language}, ${mode}: run scripts/render_tour.mjs ${language} again`);
-    let bytes = 0; for (const f of there) bytes += (await stat(new URL(`img/tour/${language}/${mode}/${f}`, site))).size;
-    assert.ok(bytes < 1.7e6, `${language}, ${mode}: ${Math.round(bytes / 1024)} KB are too much for a phone on the way`);
+/* ---- The seasons: every day of the year the tour shows a Wednesday of the season that runs, with weather that fits ---- */
+const [{ allSeasons, idOf, tourSeason }, { SEASONS, seasonsByDate }] = await Promise.all([import("../site/js/tour/season.js"), import("../site/seasons.js")]);
+const nameOn = (day) => idOf(seasonsByDate(new Date(`${day}T12:00`)));
+for (const d = new Date(2026, 0, 1, 12); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) {
+  const { id, day, weather } = tourSeason(d), look = Object.assign({}, ...seasonsByDate(d).map((s) => s.on));
+  assert.equal(id, idOf(seasonsByDate(d))); assert.equal(nameOn(day), id, `${day} isn't in ${id}`); assert.equal(new Date(`${day}T12:00`).getDay(), 3, `${day} isn't a Wednesday`);
+  assert.ok(look.snowGround ? weather.temp < 0 : weather.temp > 0, `${id}: ${weather.temp} °C`); if (look.warm) assert.ok(weather.temp > 20);
+}
+assert.equal(allSeasons().length, new Set(SEASONS.map((s) => s.id)).size, "each season for itself");
+// A new season or event, and one that has other dates now, need nothing in the tour
+SEASONS.push({ id: "lights", name: "Lights", start: "12-10", end: "12-20", on: { bare: true } });
+assert.equal(tourSeason(new Date(2026, 11, 15, 12)).id, "winter+lights"); assert.match(tourSeason(new Date(2026, 11, 15, 12)).day, /-12-1\d$/);
+assert.ok(allSeasons().some((s) => s.id === "winter+lights") && allSeasons().some((s) => s.id === "winter"));
+// Picked by hand (test mode): that one, whatever the date. "none" and switched off change the map, not the weather
+globalThis.testMode = { season: () => "summer" }; assert.match(tourSeason(new Date(2026, 11, 25, 12)).day, /-07-/);
+globalThis.testMode = { season: () => "none" }; assert.equal(tourSeason(new Date(2026, 11, 25, 12)).weather.temp, -1); delete globalThis.testMode;
+SEASONS.pop();
+
+/* ---- The steps: every mark they point at is on the list and on a page, and the other way round ---- */
+const { COUNT, MARKS, fitOf, nameOf, spotsOf, stepsFor } = await import("../site/js/tour/steps.js");
+const pages = (await Promise.all(["app.js", "index.html"].map(text))).join("\n");
+const onPages = new Set([...pages.matchAll(/data-tour="([\w -]+)/g)].flatMap((m) => m[1].trim().split(" ")));
+if (/data-tour="place\$\{c \? " closed"/.test(pages)) onPages.add("closed");
+assert.deepEqual([...onPages].filter((mark) => !MARKS.includes(mark)), [], "data-tour on the pages, but not in MARKS (site/js/tour/steps.js)");
+assert.deepEqual(MARKS.filter((mark) => !onPages.has(mark)), [], "in MARKS (site/js/tour/steps.js), but no element on the pages has that data-tour any more: put it back, a step is left out without it");
+const own = await text("js/tour/steps.js"), code = own.slice(own.indexOf("FINDING THEM")), tour = await text("tour.js");
+for (const isPhone of [true, false]) {
+  const steps = stepsFor(isPhone, () => 3); assert.equal(steps.length, COUNT + 1);
+  for (const s of steps.slice(1)) {
+    for (const q of spotsOf(s)) assert.ok(typeof q === "function" || MARKS.includes(q), `${nameOf(q)} isn't in MARKS`);
+    for (const what of ["p", "h", "t"]) assert.ok(s[what] && !/^\w+\.\w+$/.test(s[what]), `a step has no text: ${s[what]}`);
   }
-  const marks = new Set([...Object.values(B.pages), ...Object.values(B.pops)].flatMap((p) => [p.marks, ...(p.fixed || []).map((f) => f.marks)]).flatMap(Object.keys));
-  for (const name of [...functions, "dishes", ".me", "#todayBtn", "#menuBtn", "#mv .mside", "#mv .mhide", "#bsheet .pkx", "#bsheet .bsx", "#sheet [data-act=close]"]) assert.ok(marks.has(name), `${language}: no place for ${name}, run scripts/render_tour.mjs ${language} again`);
-  assert.equal(B.pages.mensa.changes.length, 2); assert.equal(B.pops[4].changes.length, 2); // one for each tap
+}
+for (const mark of MARKS) assert.ok(`${code}${tour}`.includes(`"${mark}"`), `nothing points at the mark ${mark}`);
+// The pictures fit until a step is another one
+const phone = stepsFor(true, () => 3); assert.equal(fitOf(phone), fitOf(stepsFor(true, () => 5)));
+assert.notEqual(fitOf(phone), fitOf(phone.map((s, i) => (i === 2 ? { ...s, t: "Another text" } : s)))); assert.notEqual(fitOf(phone), fitOf(phone.slice(0, -1)));
+
+/* ---- The pictures, if they were made here: a phone doesn't load more than before December 2026, about 1.15 MB ---- */
+const PICTURES = new URL("img/tour/", site), MOST = 1.2e6;
+for (const file of (await readdir(PICTURES).catch(() => [])).filter((f) => f.endsWith(".json") && f !== "made.json")) {
+  const B = await json(`img/tour/${file}`); assert.deepEqual(Object.keys(B.pages).sort(), ["home", "map", "mensa", "study"]);
+  for (const mode of ["dark", "light"]) for (const id of Object.keys(B.seasons)) {
+    const names = new Set([...Object.values({ ...B.img[mode], ...B.seasons[id][mode] }), ...B.scenes[id][mode]]);
+    let bytes = (await stat(new URL(file, PICTURES))).size; for (const name of names) bytes += (await stat(new URL(`${name}.webp`, PICTURES))).size;
+    assert.ok(bytes < MOST, `${file}, ${mode}, ${id}: ${Math.round(bytes / 1024)} KB are too much for a phone on the way`);
+  }
 }
 
 /* ---- Long calculations in pieces give the same as at once ---- */
