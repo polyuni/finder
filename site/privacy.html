@@ -26,7 +26,7 @@ setLook();
      "Delete everything on this device" deletes; scripts/test_logic.mjs fails when the site keeps one that isn't there.
      data-buddy: shown only once the study buddy is switched on (site/buddy.js); data-feedback: only while the service takes
      messages, data-nofeedback: only while it doesn't; data-hits and data-nohits: the same for counting visits; data-login and
-     data-nologin: for the login by email, which is switched off (LOGIN in site/js/service.js) (privacy.js).
+     data-nologin: only while the login by email is on (LOGIN in site/js/service.js) and the service has it (privacy.js).
      Other languages: site/i18n/privacy/<language>.json has each sentence of this page with its translation. A sentence that changes here has to
      change there too, else it stays English (scripts/test_languages.mjs fails) -->
 <main class="prv">
@@ -118,7 +118,7 @@ setLook();
       <h3>Login with your email</h3>
       <dl>
         <dt>What</dt><dd>Not your email address, but a hash of it, made with a secret key: the address can’t be read from it. With it your sync code, the day the account was made and the day it was last used. For each device where you are logged in a hash of its secret number. While a code is on its way a hash of the code, when it was sent, and how many were sent and typed. Also how many codes were sent per day.</dd>
-        <dt>Your address</dt><dd>Your browser sends it when you ask for a code and when you type the code. It isn’t kept or logged. A mail service delivers the code and so sees your address; it may keep for some time what it has sent.<!-- WHEN THE LOGIN IS SWITCHED ON: name the mail service here, with a link to its privacy policy --></dd>
+        <dt>Your address</dt><dd>Your browser sends it when you ask for a code and when you type the code. It isn’t kept or logged. A mail service delivers the code and so sees your address; it may keep for some time what it has sent. The mail service is Resend. It stores its data in the USA. <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend’s privacy policy</a></dd>
         <dt>Who sees it</dt><dd>Only the person who runs this site can look at the hashes and sync codes.</dd>
         <dt>How long</dt><dd>The account until you delete it, or about 13 months after you last used it. A login until you log out, at most 12 months. What belongs to a code until the next day. What is older is deleted by the next visit of anybody.</dd>
         <dt>Delete</dt><dd>Settings, Sync, “Delete my account”. You choose whether what is saved under your sync code is deleted too. The code itself then stays blocked for 13 months, without anything in it, so that no other device puts its copy back.</dd>
@@ -192,6 +192,7 @@ setLook();
       <dt>Google</dt><dd>The same photos in full size, only if the small ones don’t load <span>storage.googleapis.com</span></dd>
       <dt>Food trucks</dt><dd>Their photos and logos, from Craftplaces, unless you switched the food trucks off <span>www.food-trucks-deutschland.de, s3.eu-central-1.amazonaws.com</span></dd>
       <dt>sharedmobility.ch</dt><dd>Shared bikes and scooters, from the Swiss Federal Office of Energy: only while “Bikes and scooters” is switched on under “Outside” on the map, at most once a minute. It is asked for what is around the campus shown, always the same point. Your location is never sent; how far you walk is worked out on your device. <span>api.sharedmobility.ch</span></dd>
+      <dt data-login hidden>Resend</dt><dd data-login hidden>Sends the code when you log in with your email. Your browser never asks it: the sync service gives it your address and the mail with the code. <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend’s privacy policy</a></dd>
     </dl>
     <p>Links to other sites are opened only when you tap them. “Share” gives a name and a link to the app you choose, nothing about you. “Directions” and “Route” open Google Maps with the place you want to go to, not with your location. The button of a bike provider opens its app or website. “ETH card (Legi)” opens ETH’s EduApp: you log in there, and nothing of your card or login comes to this site.</p>
   </section>
