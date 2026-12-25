@@ -1150,7 +1150,7 @@ async function speed(size, iphone, route) {
     const { stage } = document.querySelector("#tour"), { walk, tw } = stage;
     window.walks = [];
     let now = null;
-    stage.walk = function (to, ...more) { now = Math.hypot(to[0] - this.X[0], to[1] - this.X[1]); return walk.call(this, to, ...more); };
+    stage.walk = function (place, ...more) { const to = place(); now = Math.hypot(to[0] - this.X[0], to[1] - this.X[1]); return walk.call(this, place, ...more); };
     stage.tw = function (ms, ...more) { if (now > 200) window.walks.push([+document.querySelector("#tour").dataset.step, Math.round(now / ms * 1000)]); now = null; return tw.call(this, ms, ...more); };
   });
   await watchHim(v);

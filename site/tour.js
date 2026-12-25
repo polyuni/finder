@@ -85,6 +85,10 @@ const cardShown = () => {
 const END = COUNT + 1,
   SHUT = COUNT + 2;
 const isStep = (n) => n > 0 && n <= COUNT; // not the welcome card (0), the end card, or closed
+// Something changes its size after the frame and he have arrived: how long they take to the new place at least, and how far he only glides
+const GLIDE = 260, // ms
+  TINY = 12; // px
+const CALM = 200; // ms, until he stands upright when he is interrupted
 const MAIN = ".t-go, .t-full"; // the button of the welcome and the end card that counts
 
 /* ==================== MOTION HELPERS ==================== */
@@ -108,10 +112,67 @@ const el = (t, c, p) => {
   if (p) p.append(e);
   return e;
 };
+const same = (a, b) => a && b && a.every((v, i) => v === b[i]);
 const near = (a, b) => a && b && a.every((v, i) => Math.abs(v - b[i]) < 0.5);
 const wayTo = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 // A box with so many px more on each side
 const around = ([x, y, w, h, r], by) => [x - by, y - by, w + 2 * by, h + 2 * by, r + by];
+
+/* A box or a point on its way to a goal that may change meanwhile: it bends to the new one from the speed it has, so it never jumps */
+class Follower {
+  constructor(at) {
+    this.snap(at);
+  }
+  // There at once
+  snap(at) {
+    this.v = [...at];
+    this.goal = [...at];
+    this.speed = at.map(() => 0);
+    this.left = 0;
+  }
+  // The place itself has moved (the page scrolls): along with it at once, what is left of the way stays
+  stick(goal) {
+    this.v = goal.map((x, i) => x + this.v[i] - this.goal[i]);
+    this.goal = [...goal];
+  }
+  to(goal, ms) {
+    this.goal = [...goal];
+    this.left = ms;
+  }
+  // So many ms further. A curve from here, with this speed, to a standstill at the goal
+  go(dt) {
+    const T = this.left;
+    if (T <= 0) return;
+    const s = Math.min(1, dt / T),
+      e = 1 - s;
+    this.left = Math.max(0, T - dt);
+    this.v = this.v.map((x, i) => {
+      const d = x - this.goal[i],
+        v = this.speed[i] * T;
+      this.speed[i] = (-6 * s * e * d + e * (1 - 3 * s) * v) / T;
+      return this.goal[i] + (1 + 2 * s) * e * e * d + s * e * e * v;
+    });
+  }
+}
+// Where an element is laid out, without the movements (transform, translate) of anything around it. Only good to compare two of them
+const laidOut = (e) => {
+  let x = 0,
+    y = 0;
+  for (let p = e; p; p = p.offsetParent) {
+    x += p.offsetLeft + (p === e ? 0 : p.clientLeft);
+    y += p.offsetTop + (p === e ? 0 : p.clientTop);
+  }
+  return [x, y];
+};
+// How far everything around an element is scrolled, but for the page itself. end: up to this one
+const scrolledIn = (e, end) => {
+  let y = 0;
+  for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+    y += p.scrollTop;
+    if (p === end) break;
+  }
+  return y;
+};
 
 /* one little person: feet at x,y. hop up in px, rot in degrees, q squash 0..1, la/ra arm angles (0 = hidden, 180 = straight up).
    He is drawn twice as big and shown at half the size (tour.css), so he stays sharp when he grows. That is the 2 below */
@@ -138,13 +199,14 @@ class Person {
 }
 
 /* ==================== STEP 5: THE HIGH FIVE ====================
-   S.W is the tour's walker, S.M the one from the map. X and Y are the feet of M, g the distance between them */
-const highFive = (S, X, Y, g) => {
+   S.W is the tour's walker, S.M the one from the map (its feet: S.matePos), g the distance between them */
+const highFive = (S, g) => {
   const u = S.u * S.k,
     h = S.less ? u : S.u,
     high = S.less ? LESS.hopHeight : 34 * h;
   let hit = 0;
-  return S.tw(V.s5Scene, even, (p) => {
+  return S.move(V.s5Scene, even, (p) => {
+    const [X, Y] = S.matePos;
     const up = io(part(p, 0.05, 0.24)) * (1 - io(part(p, 0.68, 0.84))),
       dip = arc(part(p, 0.14, 0.34)) * 0.2 + arc(part(p, 0.6, 0.72)) * 0.22,
       j = arc(part(p, 0.32, 0.62));
@@ -213,6 +275,11 @@ class Stage {
     this.see = this.seeG = 1; // how clear the frame (F) and the second one (G) are
     this.dimA = 0;
     this.way = []; // the dots of his way: [x, y, opacity]
+    this.clock = 0; // ms, runs with the frames
+    this.aims = {}; // where the frame (F), the second one (G), he (X) and the figure on the map (M) are going or stand, see aim()
+    this.act = {}; // how he moves: hop, rot
+    this.body = {}; // how he is drawn: the same with q, la, ra
+    this.feet = new Follower([0]); // his steps when he goes along with a frame, a whole number: both feet are on the ground
     this.colour();
     this.pose();
     this.paint();
@@ -248,7 +315,7 @@ class Stage {
     this.dlg.classList.toggle("t-less", this.less);
     this.ui.calm(this.less);
     if (this.less) this.draw = 1;
-    else this.see = this.k = 1;
+    else this.see = 1;
   }
 
   /* --- the page below. js/tour/pictures.js puts pictures of the pages in its place and changes only what is in this part --- */
@@ -294,7 +361,7 @@ class Stage {
   }
   // The click on the real button b
   click(s, b) {
-    if (s.pop.k === "expand") this.unfold(b, s);
+    if (s.pop.k === "expand") this.unfold(b);
     else if (s.pop.q === "place-sheet") this.openLink($("a[href^='#']", b));
     else b?.click();
   }
@@ -310,18 +377,25 @@ class Stage {
   /* --- one clock for everything, so pressing Next early can finish every running movement at once --- */
   beat(now) {
     this.raf = requestAnimationFrame(this.beat);
+    const dt = clamp(now - (this.then ?? now), 0, 50);
+    this.then = now;
+    this.clock += dt;
+    // ten times a second is enough while he stands still
+    const still = (!this.live.size || this.waits) && !this.look && !Object.values(this.aims).some((a) => a.at.left > 0);
+    if (!still || !(this.beats = ((this.beats || 0) + 1) % 6)) this.track(dt); // measured before anything is moved in this frame
+    if (this.calming) this.pose(this.act.hop, this.act.rot);
     for (const o of [...this.live]) o.step?.(now);
-    if ((!this.live.size || this.waits) && !(this.beats = ((this.beats || 0) + 1) % 6)) this.follow(); // ten times a second is enough while he stands still
     if (this.stale) this.drawDim();
   }
-  tw(ms, ease, fn, delay = 0) {
+  // stays: when something else begins it stops where it is, instead of going to its end at once
+  tw(ms, ease, fn, delay = 0, stays = false) {
     return new Promise((res) => {
       let last = performance.now();
       const o = {
         t: -delay,
-        end: () => {
+        end: (cut) => {
           this.live.delete(o);
-          fn(1);
+          if (!(stays && cut === true)) fn(1);
           res();
         },
         step: (now) => {
@@ -336,6 +410,10 @@ class Stage {
       if (this.quiet || (ms <= 0 && delay <= 0)) o.end();
       else fn(ease(0));
     });
+  }
+  // For the frame and the figures: they go on from where they are
+  move(ms, ease, fn) {
+    return this.tw(ms, ease, fn, 0, true);
   }
   // The same for an element that only moves or fades: the browser does it by itself, so it goes on while the page is busy. frames:
   // the keyframes (transform, translate, opacity). Afterwards the element is as its style says, so that has to be the end of it
@@ -363,7 +441,7 @@ class Stage {
     return this.tw(ms, even, () => {});
   }
   finish() {
-    for (const o of [...this.live]) o.end();
+    for (const o of [...this.live]) o.end(!this.quiet);
   }
   paint() {
     this.stale = true;
@@ -434,22 +512,53 @@ class Stage {
   }
 
   /* --- where things are: [left, top, width, height, radius] of a spot in the window --- */
-  // While the page scrolls, where it will be when it has arrived
+  // While the page scrolls, where it will be when it has arrived. seen: how far it was scrolled and how big it was, for track()
   measure(s) {
     const L = s.q.map((q) => this.find(q)).filter(shown);
     if (!L.length) return null;
-    const R = L.map((e) => e.getBoundingClientRect()),
+    const R = L.map((e) => this.rectOf(e)),
       side = (k, f) => f(...R.map((r) => r[k]));
-    const dy = this.goal != null && this.scrolls(L[0]) ? this.top() - this.goal : 0;
+    const onPage = this.scrolls(L[0]),
+      dy = this.goal != null && onPage ? this.top() - this.goal : 0;
     const [l, t, r, b] = s.pad,
       x = side("left", Math.min) - l,
-      y = side("top", Math.min) - t;
-    return [x, y + dy, side("right", Math.max) + r - x, side("bottom", Math.max) + b - y, s.r];
+      y = side("top", Math.min) - t,
+      w = side("right", Math.max) + r - x,
+      h = side("bottom", Math.max) + b - y;
+    s.seen = { top: scrolledIn(L[0]) + (onPage ? (this.goal ?? this.top()) : 0), size: [w, h] };
+    return [x, y + dy, w, h, s.r];
   }
-  // Measured once when a movement begins. While a popup is moving: where it was measured before that, open
+  // Where an element is. In a popup that opens or closes: where it will be then, at the size it has now
+  rectOf(e) {
+    const m = this.moving;
+    if (!m?.box.contains(e) || !e.offsetParent && e !== m.box) return e.getBoundingClientRect();
+    const [x0, y0] = laidOut(m.box),
+      at = m.at || m.box.getBoundingClientRect(); // a list stays where it is, only its rows move
+    let left = at.left,
+      top = at.top,
+      w = e.offsetWidth,
+      h = e.offsetHeight;
+    if (e === m.box) {
+      left += x0 - m.x0;
+      top += y0 - m.y0;
+      w += at.width - m.w; // the browser rounds offsetWidth
+      h += at.height - m.h;
+    } else {
+      const [x, y] = laidOut(e);
+      left += x - x0;
+      top += y - y0 - scrolledIn(e, m.box);
+    }
+    top += m.by;
+    return { left, top, right: left + w, bottom: top + h };
+  }
+  // From here on the popup, or the rows of the list, aren't where they seem to be. by: so far below its open place it ends
+  moves(box, rows, by = 0) {
+    const [x0, y0] = laidOut(box);
+    return (this.moving = { box, by, x0, y0, w: box.offsetWidth, h: box.offsetHeight, at: rows ? null : box.getBoundingClientRect() });
+  }
   box(s) {
     if (s.map) return this.mapBox(s);
-    const b = this.moving && s.last ? null : this.measure(s);
+    const b = this.measure(s);
     if (b) s.last = this.cut(b);
     return s.last || [this.W0 / 2 - 20, this.H0 / 2 - 20, 40, 40, 20];
   }
@@ -486,27 +595,66 @@ class Stage {
     const best = parts.filter((p) => p[2] > 30 && p[3] > 30).sort((p, q) => q[2] * q[3] - p[2] * p[3])[0];
     return best ? [...best, r] : b;
   }
-  // Frames and figure stay on their spots when the page scrolls, is drawn again or its pictures arrive
+  /* The frame, the second one and he go to places that are measured again in each frame. While they move, a change bends their way and they
+     arrive on time. Once they have arrived (fs, gs: the spot, xs: his place on it) they go along with it. All of them get the same
+     measured size at the same moment and take the same time, so they stay together. When the page scrolls they stick to it */
+  // name: F, G, X or M. get: where that is now. s: its spot. ms: until it is there
+  aim(name, get, s, ms) {
+    const at = new Follower(get());
+    return (this.aims[name] = { get, s, at, until: this.clock + ms, seen: s?.seen });
+  }
+  track(dt, atOnce = this.quiet) {
+    this.look = false;
+    const changed = new Map();
+    let ms = GLIDE;
+    for (const a of Object.values(this.aims)) {
+      const goal = a.get(),
+        was = a.seen,
+        now = (a.seen = a.s?.seen);
+      ms = Math.max(ms, a.until - this.clock);
+      if (atOnce) a.at.snap(goal);
+      else if (was && now && was.top !== now.top && near(was.size, now.size)) a.at.stick(goal);
+      else if (goal.some((v, i) => Math.abs(v - a.at.goal[i]) > 0.01)) changed.set(a, goal);
+    }
+    const { F, G, X, M } = this.aims;
+    if (this.xs && changed.has(X)) ms = this.along(X, changed, ms);
+    for (const [a, goal] of changed) a.at.to(goal, ms);
+    for (const a of [...Object.values(this.aims), { at: this.feet }]) a.at.go(dt);
+    if (M) this.matePos = M.at.v;
+    if (this.fs && F && !same(F.at.v, this.F)) {
+      this.F = F.at.v;
+      this.paint();
+    }
+    if (this.gs && G && this.G && !same(G.at.v, this.G)) {
+      this.G = G.at.v;
+      this.paint();
+    }
+    if (this.xs && this.aims.X && !same(X.at.v, this.X)) {
+      this.X = X.at.v;
+      const p = this.feet.v[0] * Math.PI;
+      this.pose(Math.abs(Math.sin(p)) * V.stepHeight, Math.sin(p) * V.lean);
+    }
+    if (!this.hit.hidden && (!this.live.size || this.waits)) this.place(this.hit, this.box(this.cs.b));
+  }
+  // He goes along with the frame: a little way he glides, a longer one takes some steps. With Reduce Motion he comes in again there if
+  // it is far. Gives the time both take
+  along(X, changed, ms) {
+    const d = wayTo(X.at.v, changed.get(X)),
+      s = this.feet;
+    if (this.less && d > LESS.walkIn) {
+      changed.delete(X);
+      this.walk(X.get, X.s);
+      return ms;
+    }
+    if (d > TINY) {
+      ms = Math.max(ms, this.walkMs(d));
+      s.to([Math.ceil(s.v[0] - 0.01 + Math.max(s.left ? 1 : 2, Math.round(d / this.stepLength())))], ms);
+    } else if (s.left) s.to(s.goal, ms);
+    return ms;
+  }
+  // The window has changed: they are there at once
   follow() {
-    if (this.fs) {
-      const b = this.box(this.fs);
-      if (!near(b, this.F)) {
-        this.F = b;
-        this.paint();
-        if (this.xs) {
-          this.X = this.xs();
-          this.pose();
-        }
-      }
-    }
-    if (this.gs) {
-      const b = this.box(this.gs);
-      if (!near(b, this.G)) {
-        this.G = b;
-        this.paint();
-      }
-    }
-    if (!this.hit.hidden) this.place(this.hit, this.box(this.cs.b));
+    this.track(0, true);
   }
   place(e, b) {
     const s = `${b[0]}|${b[1]}|${b[2]}|${b[3]}`;
@@ -518,24 +666,59 @@ class Stage {
   /* --- the walker. X = where his feet are --- */
   W(o) {
     this.X = [o.x, o.y];
-    this.w.set({ ...o, s: (o.s || 1) * this.k });
+    this.shape(o);
   }
   // The map's own figure is smaller than the tour's on a desktop: it grows while the two come together. With Reduce Motion it stays as
   // it is, and the tour's comes in as small as that
   M(o) {
     const [x, y] = this.matePos,
       size = this.less ? 1 / this.u : mix(1 / this.u, this.bigger, part(this.k, 1, this.bigger));
+    this.mateDoes = o;
     this.m.set({ x, y, ...o, s: (o.s || 1) * size });
   }
   pose(hop = 0, rot = 0) {
-    this.w.set({
-      x: this.X?.[0] || 0,
-      y: this.X?.[1] || 0,
-      hop,
-      rot,
-      q: (this.dk * V.squash) / 100,
-      o: this.X ? this.xo : 0,
-      s: this.k,
+    const w = this.wave;
+    this.act = { hop, rot };
+    this.shape({ hop: hop + (w?.hop || 0), rot, q: (this.dk * V.squash) / 100, la: w?.la, ra: w?.ra });
+  }
+  // Draws him. calming: what is left of a movement that was interrupted
+  shape({ hop = 0, rot = 0, q = 0, la = 0, ra = 0 }) {
+    const c = this.calming,
+      left = c ? 1 - io(clamp((this.clock - c.since) / CALM)) : 0;
+    this.body = { hop, rot, q, la, ra };
+    if (c) for (const key of Object.keys(this.body)) this.body[key] += c[key] * left;
+    if (!left) this.calming = null;
+    this.w.set({ x: this.X?.[0] || 0, y: this.X?.[1] || 0, ...this.body, o: this.X ? this.xo : 0, s: this.k });
+  }
+  // Something else begins: the frame and he stay where they are, he comes down to the ground, the dots fade, and the other one is the map's own again
+  halt() {
+    this.fs = this.gs = this.xs = this.does = this.wave = null;
+    this.aims = {};
+    this.feet.snap([0]);
+    this.dk = 0;
+    this.calming = !this.quiet && Object.values(this.body).some((v) => Math.abs(v) > 0.01) ? { ...this.body, since: this.clock } : null;
+    this.pose();
+    const ds = this.way.map((q) => [q, q[2]]);
+    if (ds.length)
+      this.tw(CALM, even, (p) => {
+        for (const [q, o] of ds) q[2] = o * (1 - p);
+        this.paint();
+      });
+    this.shrink();
+  }
+  // Both as big as they were before they met
+  shrink() {
+    const big = this.k,
+      does = this.mateDoes || {},
+      [x0, y0] = this.matePos;
+    if ((this.less || big === 1) && !Object.keys(does).length) return this.mateOn(false);
+    return this.move(CALM, out, (p) => {
+      const left = 1 - p,
+        part0 = (key) => (does[key] || 0) * left;
+      if (!this.less) this.k = mix(big, 1, p);
+      this.M(p === 1 ? {} : { x: x0 + ((does.x ?? x0) - x0) * left, y: y0, hop: part0("hop"), rot: part0("rot"), q: part0("q"), la: part0("la"), ra: part0("ra") });
+      this.pose(this.act.hop, this.act.rot);
+      if (p === 1) this.mateOn(false);
     });
   }
   curve(a, b, amt) {
@@ -547,15 +730,27 @@ class Stage {
       my = (a[1] + b[1]) / 2 - (Math.abs(dx) / d) * o;
     return (p) => [(1 - p) ** 2 * a[0] + 2 * p * (1 - p) * mx + p * p * b[0], (1 - p) ** 2 * a[1] + 2 * p * (1 - p) * my + p * p * b[1]];
   }
-  leap(to, ms = V.jumpTime, h = V.jumpHeight * (this.ph ? 0.73 : 1)) {
+  // He goes to get(), a place on spot s, in so many ms. fn(p, to) moves him, to: where that is by now. Then he stays with it
+  async heads(get, s, ms, ease, fn) {
+    const k = this.tok,
+      mine = (this.does = {}); // what he does now. Another way that begins takes over
+    this.xs = null;
+    const { at } = this.aim("X", get, s, ms);
+    await this.move(ms, ease, (p) => this.does === mine && fn(p, at.v));
+    if (k !== this.tok || this.does !== mine) return;
+    this.feet.snap([0]);
+    this.xs = get;
+  }
+  leap(get, s, ms = V.jumpTime, h = V.jumpHeight * (this.ph ? 0.73 : 1)) {
+    const to = get();
     if (this.less) {
-      if (this.tooFar(to)) return this.walk(to);
+      if (this.tooFar(to)) return this.walk(get, s);
       h = Math.min(h, LESS.hopHeight);
     }
     const a = this.X ? [...this.X] : [to[0], to[1] - 140],
       o = this.xo;
-    return this.tw(ms, even, (p) => {
-      this.X = mixA(a, to, io(p));
+    return this.heads(get, s, ms, even, (p, at) => {
+      this.X = mixA(a, at, io(p));
       this.xo = mix(o, 1, clamp(p * 4));
       this.pose(arc(p) * h);
     });
@@ -569,30 +764,34 @@ class Stage {
     });
   }
   // each: what goes along with him, p: how much of the way he has gone. small: how big he is with Reduce Motion (the high five)
-  async walk(to, each = () => {}, small = 1) {
-    if (this.less) return this.comeIn(to, small);
+  async walk(get, s, each = () => {}, small = 1) {
+    if (this.less) return this.comeIn(get, s, small);
     const k = this.tok,
       x0 = [...this.X],
-      c = this.curve(x0, to, 120),
-      d = Math.hypot(to[0] - x0[0], to[1] - x0[1]),
-      ms = this.walkMs(d),
+      to = get(),
+      d = wayTo(x0, to),
       n = Math.max(2, Math.round(d / this.stepLength())),
       J = Math.max(2, Math.round(d / V.dotGap));
-    const ds = (this.way = this.dots(c, J));
-    await this.tw(
-      ms,
+    const ds = (this.way = this.dots(this.curve(x0, to, 120), J));
+    await this.heads(
+      get,
+      s,
+      this.walkMs(d),
       (p) => p * p * (3 - 2 * p),
-      (p) => {
+      (p, at) => {
+        const c = this.curve(x0, at, 120);
         this.X = c(p);
         const e = p < 1 ? 1 : 0;
         this.pose(Math.abs(Math.sin(p * n * Math.PI)) * V.stepHeight * e, Math.sin(p * n * Math.PI) * V.lean * e);
-        ds.forEach((q, i) => (q[2] = (i + 0.5) / J < p ? 0.95 : 0));
+        ds.forEach((q, i) => {
+          [q[0], q[1]] = c((i + 0.5) / J);
+          q[2] = (i + 0.5) / J < p ? 0.95 : 0;
+        });
         this.paint();
         each(p);
       },
     );
-    if (k !== this.tok) this.way = [];
-    else this.dotsOut(ds);
+    if (k === this.tok) this.dotsOut(ds);
   }
   // The dots of a way c(0) to c(1), not to be seen yet; and how they go again
   dots(c, n) {
@@ -613,7 +812,7 @@ class Stage {
     if (!this.X || !this.xo) return null;
     const o = this.xo;
     this.last = [...this.X];
-    return this.tw(LESS.figure, even, (p) => {
+    return this.move(LESS.figure, even, (p) => {
       this.xo = o * (1 - p);
       this.pose();
     });
@@ -627,26 +826,33 @@ class Stage {
       x = to[0] - dx / d;
     return [x < 24 || x > this.W0 - 24 ? to[0] + dx / d : x, to[1] - dy / d];
   }
-  async comeIn(to, size) {
-    const k = this.tok;
+  async comeIn(get, s, size) {
+    const k = this.tok,
+      mine = (this.does = {});
+    this.xs = null;
     await this.vanish();
-    if (k !== this.tok) return;
+    if (k !== this.tok || this.does !== mine) return;
     const from = this.last,
+      to = get(),
       a = this.lastSteps(from, to),
       d = from ? wayTo(from, to) : 0,
-      ds = (this.way = d > LESS.walkIn ? this.dots(this.curve(from, to, 120), Math.round(d / V.dotGap)) : []);
+      n = Math.round(d / V.dotGap),
+      ds = (this.way = d > LESS.walkIn ? this.dots(this.curve(from, to, 120), n) : []);
     this.last = null;
     this.k = size;
-    await this.tw(LESS.walkTime, even, (p) => {
-      const e = p < 1 ? 1 : 0;
-      this.X = mixA(a, to, p);
+    await this.heads(get, s, LESS.walkTime, even, (p, at) => {
+      const e = p < 1 ? 1 : 0,
+        c = ds.length && this.curve(from, at, 120);
+      this.X = [mix(a[0] + at[0] - to[0], at[0], p), mix(a[1] + at[1] - to[1], at[1], p)];
       this.xo = clamp(p * 2.5);
       this.pose(Math.abs(Math.sin(p * LESS.walkSteps * Math.PI)) * V.stepHeight * e, Math.sin(p * LESS.walkSteps * Math.PI) * V.lean * e);
-      for (const q of ds) q[2] = 0.95 * this.xo;
+      ds.forEach((q, i) => {
+        [q[0], q[1]] = c((i + 0.5) / n);
+        q[2] = 0.95 * this.xo;
+      });
       this.paint();
     });
-    if (k !== this.tok) this.way = [];
-    else this.dotsOut(ds);
+    if (k === this.tok) this.dotsOut(ds);
   }
   // Next to a point he jumps on, so close that a small hop is enough
   nextTo([x, y]) {
@@ -685,7 +891,7 @@ class Stage {
     return this.less && this.want && s?.pop && to === s.b ? this.nextTo(this.low(this.tp(s))) : this.stand(to);
   }
   chip(a) {
-    const b = this.box(spot(a.q, 0, 16));
+    const b = this.box((a.spot ??= spot(a.q, 0, 16)));
     return { b, p: [this.less ? b[0] + b[2] - 16 : b[0] + b[2] * 0.54, b[1] + b[3] * 0.68] };
   }
   beside(a) {
@@ -694,25 +900,33 @@ class Stage {
   }
 
   /* --- the green frame, with him walking to the next one. there: the page that has it is drawn --- */
+  // The frame goes to a spot in so many ms. fn(p, box): how it looks on the way, box: the spot by now. Then it stays with it
+  async frameTo(to, ms, ease, fn) {
+    const k = this.tok;
+    this.fs = null;
+    const { at } = this.aim("F", () => this.box(to), to, ms);
+    await this.move(ms, ease, (p) => {
+      this.F = fn(p, at.v);
+      this.paint();
+    });
+    if (k === this.tok) this.fs = to;
+  }
   async frame(to, there) {
     const k = this.tok,
-      set = (f) => {
-        this.F = f;
-        this.paint();
-      };
+      place = () => this.arrive(to);
     this.fs = this.xs = null;
     if (this.less) return this.swap(to, there);
-    const a = [...this.F];
-    if (a[2] >= this.W0 || !this.X) {
+    const a = [...this.F],
+      drawn = this.draw;
+    if (!this.X || !this.xo) {
       await there;
       if (k !== this.tok) return;
-      if (a[2] >= this.W0) this.draw = 0;
+      const from = a[2] >= this.W0 ? 0 : drawn;
       this.X = null;
-      const goal = this.box(to);
-      this.leap(this.stand(to), 620, 0);
-      await this.tw(650, io, (p) => {
-        if (this.draw < 1 || p === 1) this.draw = p;
-        set(mixA(a, goal, p));
+      this.leap(place, to, 620, 0);
+      await this.frameTo(to, 650, io, (p, box) => {
+        this.draw = mix(from, 1, p);
+        return mixA(a, box, p);
       });
     } else {
       const R = this.ph ? 38 : 50,
@@ -721,28 +935,35 @@ class Stage {
         o0 = this.xo;
       await Promise.all([
         there,
-        this.tw(V.frameClose, io, (p) => {
+        this.move(V.frameClose, io, (p) => {
           this.xo = mix(o0, 1, p);
           this.pose();
-          this.draw = 1 - p;
-          set(mixA(a, l0, p));
+          this.draw = drawn * (1 - p);
+          this.F = mixA(a, l0, p);
+          this.paint();
         }),
       ]);
       if (k !== this.tok) return;
-      await this.walk(this.stand(to), () => set(lamp()));
+      await this.walk(place, to, () => {
+        this.F = lamp();
+      });
       if (k !== this.tok) return;
-      const l1 = lamp(),
-        goal = this.box(to);
-      await this.tw(V.frameOpen, io, (p) => {
+      const l1 = lamp();
+      await this.frameTo(to, V.frameOpen, io, (p, box) => {
         this.draw = p;
-        set(mixA(l1, goal, p));
+        return mixA(l1, box, p);
       });
     }
-    if (k === this.tok) this.settle(to);
+  }
+  // The button in the frame was pressed: if the frame was still on its way to this spot, it gets there meanwhile
+  finishFrame(to) {
+    const a = [...this.F];
+    this.see = 1;
+    return this.frameTo(to, near(a, this.box(to)) ? 0 : V.frameClose, out, (p, box) => mixA(a, box, p));
   }
   // Reduce Motion: it fades out where it is, he comes in at the next spot, and there it closes the last bit around that. there: what has
-  // to happen before; goal: where he goes, if that can't be measured then; tap: he stays there, also when the frame moves
-  async swap(to, there, goal, tap) {
+  // to happen before; place, on: where he goes and the spot that is on, if it isn't beside the frame
+  async swap(to, there, place = () => this.arrive(to), on = to) {
     const k = this.tok,
       was = this.F[2] >= this.W0 ? 0 : this.see;
     this.see = was;
@@ -751,74 +972,59 @@ class Stage {
       this.fading,
       this.vanish(),
       was &&
-        this.tw(V.frameClose, even, (p) => {
+        this.move(V.frameClose, even, (p) => {
           this.see = was * (1 - p);
           this.paint();
         }),
     ]);
     if (k !== this.tok) return;
-    await this.walk(goal ?? this.arrive(to));
+    await this.walk(place, on);
     if (k !== this.tok) return;
-    const b = this.box(to);
-    await this.tw(V.frameOpen, out, (p) => {
+    await this.frameTo(to, V.frameOpen, out, (p, box) => {
       this.see = p;
-      this.F = around(b, LESS.frameNear * (1 - p));
-      this.paint();
+      return around(box, LESS.frameNear * (1 - p));
     });
-    if (k === this.tok) this.settle(to, tap);
-  }
-  settle(to, stay) {
-    this.fs = to;
-    this.xs = stay ? null : () => this.arrive(to);
   }
   /* the frame grows from the button to the popup while he jumps off */
   async grow(to, s) {
     this.fs = this.xs = null;
-    const k = this.tok,
-      a = [...this.F],
+    const a = [...this.F],
       x = [...this.X],
-      tap = s.acts && to === s.s,
-      open = this.box(to),
-      goal = tap ? this.beside(s.acts[0]) : this.arrive(to),
-      h = s.drag ? 0 : V.jumpHeight * 0.73;
+      chip = to === s.s && s.acts?.[0], // he goes next to what he taps first
+      place = chip ? () => this.beside(chip) : () => this.arrive(to),
+      h = s.drag ? 0 : V.jumpHeight * 0.73,
+      ms = s.drag ? this.popMs(s) : V.backTime;
+    if (chip) this.chip(chip);
+    const on = chip ? chip.spot : to;
     if (this.less) {
       // the list on the map still scrolls to the card that folds out: measured after that
       const folds = s.pop.k === "expand" && to === s.s;
-      return folds ? this.swap(to, this.steady(s.pop.q, cardShown)) : this.swap(to, null, goal, tap);
+      return this.swap(to, folds ? this.steady(s.pop.q, cardShown) : null, place, on);
     }
-    await this.tw(s.drag ? this.popMs(s) : V.backTime, io, (p) => {
-      this.X = mixA(x, goal, p);
-      this.pose(arc(p) * h);
-      this.F = mixA(a, open, p);
-      this.paint();
-    });
-    if (k === this.tok) this.settle(to, tap);
+    await Promise.all([
+      this.heads(place, on, ms, io, (p, at) => {
+        this.X = mixA(x, at, p);
+        this.pose(arc(p) * h);
+      }),
+      this.frameTo(to, ms, io, (p, box) => mixA(a, box, p)),
+    ]);
   }
   // The second frame goes to a box, and stays on its spot s
-  gTo(b, s) {
+  async gTo(b, s) {
     this.gs = null;
-    if (this.less) return this.swapG(b, s);
     const k = this.tok,
-      a = this.G ? [...this.G] : [b[0] + b[2] / 2, b[1] + b[3] / 2, 0, 0, b[4]];
-    return this.tw(480, io, (p) => {
-      this.G = mixA(a, b, p);
-      this.paint();
-    }).then(() => {
-      if (k === this.tok && s) this.gs = s;
-    });
-  }
-
-  async swapG(b, s) {
-    const k = this.tok;
-    if (this.G)
+      a = this.G ? [...this.G] : [b[0] + b[2] / 2, b[1] + b[3] / 2, 0, 0, b[4]],
+      ms = this.less ? 320 : 480;
+    if (this.less && this.G)
       await this.tw(160, even, (p) => {
         this.seeG = 1 - p;
         this.paint();
       });
     if (k !== this.tok) return;
-    await this.tw(320, out, (p) => {
-      this.seeG = p;
-      this.G = around(b, LESS.frameNear * (1 - p));
+    const { at } = this.aim("G", s ? () => this.box(s) : () => b, s, ms);
+    await this.move(ms, this.less ? out : io, (p) => {
+      if (this.less) this.seeG = p;
+      this.G = this.less ? around(at.v, LESS.frameNear * (1 - p)) : mixA(a, at.v, p);
       this.paint();
     });
     if (k === this.tok && s) this.gs = s;
@@ -963,39 +1169,37 @@ class Stage {
     this.ring(...pt);
     this.ring(...pt, 150);
   }
-  async press(pt, b, { pulse, hold = V.jumpPause } = {}) {
+  // at: the point he jumps on, on spot s. flash: what lights up
+  async press(at, s, { flash, pulse, hold = V.jumpPause } = {}) {
     const k = this.tok,
-      dead = () => k !== this.tok;
+      dead = () => k !== this.tok,
+      place = () => this.low(at());
     this.dotOff();
-    this.xs = null;
-    const [x, y] = this.low(pt);
-    if (this.less && this.tooFar([x, y])) {
-      await this.walk(this.nextTo([x, y]));
+    if (this.less && this.tooFar(place())) {
+      await this.walk(() => this.nextTo(place()), s);
       if (dead()) return false;
     }
-    if (pulse && hold > 0) {
-      const f = [...this.F];
+    if (pulse && hold > 0 && this.fs) {
+      const f = this.F,
+        stays = this.fs;
       this.fs = null;
-      this.tw(hold, even, (p) => {
-        const g = 7 * arc(p);
-        this.F = p === 1 ? f : [f[0] - g, f[1] - g, f[2] + 2 * g, f[3] + 2 * g, f[4] + g];
+      this.move(hold, even, (p) => {
+        this.F = around(this.aims.F?.at.v || f, 7 * arc(p));
         this.paint();
+        if (p === 1) this.fs = stays;
       });
     }
     await this.wait(hold);
     if (dead()) return false;
-    await this.leap([x, y], V.jumpTime, clamp(V.jumpHeight * (this.ph ? 0.73 : 1), 0, Math.max(8, y - (this.ph ? 50 : 66) - 4)));
+    await this.leap(place, s, V.jumpTime, clamp(V.jumpHeight * (this.ph ? 0.73 : 1), 0, Math.max(8, place()[1] - (this.ph ? 50 : 66) - 4)));
     if (dead()) return false;
-    await this.tw(110, io, (p) => {
+    await this.move(110, io, (p) => {
       this.dk = p;
       this.pose();
     });
-    if (dead()) {
-      this.dk = 0;
-      return false;
-    }
-    this.clickFx(pt, b);
-    this.tw(240, out, (p) => {
+    if (dead()) return false;
+    this.clickFx(at(), flash?.());
+    this.move(240, out, (p) => {
       this.dk = 1 - p;
       this.pose();
     });
@@ -1016,17 +1220,10 @@ class Stage {
         void b.offsetWidth;
         b.classList.add(this.less ? "t-lit" : "t-wig");
       }
-      await this.tw(1500, even, (p) => {
+      await this.move(1500, even, (p) => {
         const a = io(part(p, 0, 0.15)) * (1 - io(part(p, 0.85, 1)));
-        const [x, y] = this.X;
-        this.w.set({
-          x,
-          y,
-          hop: Math.abs(Math.sin(p * Math.PI * 3)) * 14 * this.u * a,
-          ra: (150 + 24 * Math.sin(p * 30)) * a,
-          la: (150 - 24 * Math.sin(p * 30)) * a,
-          o: this.xo,
-        });
+        this.wave = { hop: Math.abs(Math.sin(p * Math.PI * 3)) * 14 * this.u * a, ra: (150 + 24 * Math.sin(p * 30)) * a, la: (150 - 24 * Math.sin(p * 30)) * a };
+        this.pose(this.act.hop, this.act.rot);
       });
       if (k !== this.tok) return;
     }
@@ -1117,9 +1314,9 @@ class Stage {
     if (!this.pe || s.pop.k === "expand") return;
     const e = this.pe;
     if (this.down) e.style.translate = `0 ${this.down}px`;
-    this.moving = true;
+    const mine = this.moves(e);
     await this.glide(e, this.way01(s), this.popMs(s), s.drag ? IO : SOFT);
-    if (this.pe === e) this.moving = false;
+    if (this.moving === mine) this.moving = null;
   }
   popMs(s) {
     return V.popOpen * (s.drag ? 1.5 : s.pop.k === "pop" ? 1 : 1.2);
@@ -1140,17 +1337,17 @@ class Stage {
     if (this.down) e.style.translate = `0 ${this.down}px`;
   }
   // The card in the map's list folds out at once; what is around it moves to its new place from where it was, and the inside fades in
-  unfold(b, s) {
-    this.reorder(() => $("[data-pin]", b)?.click(), V.backTime, () => this.box(s.s));
-    this.moving = !this.less; // then it only fades, and can be measured
-    this.glide($(".in", b) || b, { opacity: [0, 0, 1] }, V.backTime, IO).then(() => (this.moving = false));
+  unfold(b) {
+    this.reorder(() => $("[data-pin]", b)?.click(), V.backTime);
+    this.glide($(".in", b) || b, { opacity: [0, 0, 1] }, V.backTime, IO);
   }
-  reorder(change, ms, then) {
+  async reorder(change, ms) {
     const rows = $$("#mlist .li").map((e) => [e, e.getBoundingClientRect().top]);
     change();
-    const moved = rows.map(([e, top]) => [e, top - e.getBoundingClientRect().top]);
-    then?.();
-    for (const [e, by] of moved) if (Math.abs(by) > 0.5) this.glide(e, this.less ? { opacity: [0, 1] } : { transform: [`translateY(${by}px)`, "none"] }, ms, IO);
+    const moved = rows.map(([e, top]) => [e, top - e.getBoundingClientRect().top]),
+      mine = this.moves($("#mlist"), true);
+    await Promise.all(moved.filter(([, by]) => Math.abs(by) > 0.5).map(([e, by]) => this.glide(e, this.less ? { opacity: [0, 1] } : { transform: [`translateY(${by}px)`, "none"] }, ms, IO)));
+    if (this.moving === mine) this.moving = null;
   }
   // Step 4 on phone: how far the sheet stays down, so that the dishes above it and the tapped chip in it can both be seen
   halfway(s, r) {
@@ -1169,7 +1366,7 @@ class Stage {
       this.reorder(() => this.ui.unpick(), V.popClose);
       await this.wait(V.popClose);
     } else {
-      this.moving = true;
+      this.moves(e, false, s.drag ? this.far : 0);
       const back = this.way01(s).reverse().map(({ offset, ...x }) => (offset ? { ...x, offset: 1 - offset } : x));
       await this.glide(e, back, V.popClose, IO);
     }
@@ -1180,7 +1377,8 @@ class Stage {
     const e = this.pe,
       s = this.ps;
     this.pe = this.ps = null;
-    this.isOpen = this.moving = false;
+    this.isOpen = false;
+    this.moving = null;
     this.down = 0;
     if (e) {
       if (s.drag) this.ui.panel(false);
@@ -1255,17 +1453,16 @@ class Stage {
     await this.wait(V.s4Open);
     if (dead()) return;
     for (const [i, a] of s.acts.entries()) {
-      const { p, b } = this.chip(a);
-      if (!(await this.press(p, b, { hold: i ? 0 : V.jumpPause }))) return;
+      const { b } = this.chip(a);
+      if (!(await this.press(() => this.chip(a).p, a.spot, { flash: () => b, hold: i ? 0 : V.jumpPause }))) return;
       this.tap(a, i);
       this.mark(i, V[a.wait]);
-      this.leap(this.beside(a), V.backTime * 0.75, V.jumpHeight * (this.ph ? 0.4 : 0.5));
+      this.leap(() => this.beside(a), a.spot, V.backTime * 0.75, V.jumpHeight * (this.ph ? 0.4 : 0.5));
       await this.wait(V[a.wait]);
       if (dead()) return;
     }
     this.hitbox(s);
-    await this.leap(this.stand(s.s), V.backTime * 1.1, V.jumpHeight * (this.ph ? 0.6 : 0.8));
-    if (!dead()) this.settle(s.s);
+    await this.leap(() => this.arrive(s.s), s.s, V.backTime * 1.1, V.jumpHeight * (this.ph ? 0.6 : 0.8));
   }
 
   /* --- step 5: the meeting --- */
@@ -1348,7 +1545,6 @@ class Stage {
   async meet() {
     const k = this.tok,
       dead = () => k !== this.tok,
-      [X, Y] = this.matePos,
       g = this.ph ? 36 : 47;
     // both get bigger while they meet. With Reduce Motion they are as big as the figure on the map
     const small = 1 / this.u,
@@ -1357,32 +1553,41 @@ class Stage {
     this.xs = null;
     this.M({});
     this.mateOn(true);
+    // should the map still move, both stay with its own figure
+    this.aim("M", () => {
+      const r = this.find("me")?.getBoundingClientRect();
+      return r ? [r.left, r.top] : this.matePos;
+    }, null, 0);
     const growing = (p) => {
       this.k = mix(1, big, io(part(p, 0.45, 1)));
       this.M({});
     };
-    await this.walk([X + G, Y], growing, small);
+    await this.walk(() => [this.matePos[0] + G, this.matePos[1]], null, growing, small);
     if (dead()) return;
+    this.xs = null; // they move together now
+    delete this.aims.X;
     this.mate.classList.add("busy");
-    await highFive(this, X, Y, G);
+    await highFive(this, G);
+    if (dead()) return;
     this.M({});
     this.pose();
-    if (dead()) return;
     await this.wait(V.s5After);
     if (dead()) return;
     if (!this.less)
-      await this.tw(260, io, (p) => {
+      await this.move(260, io, (p) => {
         this.k = mix(big, 1, p);
-        this.X = [X + mix(G, g, p), Y];
+        this.X = [this.matePos[0] + mix(G, g, p), this.matePos[1]];
         this.M({});
         this.pose();
       });
     if (dead()) return;
     /* the other one waves goodbye, and is the map's own figure again */
-    this.tw(1300, even, (p) => {
+    this.move(1300, even, (p) => {
       const a = io(part(p, 0, 0.2)) * (1 - io(part(p, 0.8, 1)));
-      this.M({ ra: (150 + 24 * Math.sin(p * 26)) * a });
-      if (p === 1) this.mateOn(false);
+      this.M(p === 1 ? {} : { ra: (150 + 24 * Math.sin(p * 26)) * a });
+      if (p < 1) return;
+      delete this.aims.M;
+      this.mateOn(false);
     });
     if (this.less) await this.wait(LESS.goodbye);
   }
@@ -1735,13 +1940,9 @@ class Stage {
     this.dlg.dataset.step = n;
     this.want = true;
     this.hit.hidden = true;
-    this.dk = 0;
-    this.fs = this.gs = this.xs = null;
     this.goal = null;
-    this.pose();
-    this.mateOn(false);
+    this.halt();
     this.fx.replaceChildren();
-    this.way = [];
     this.dotOff();
     if (!isStep(n)) return this.outside(n);
     const s = (this.cs = this.steps[n]),
@@ -1870,13 +2071,14 @@ class Stage {
   async show(s) {
     const k = this.tok;
     this.mark(-1);
-    if (!(await this.press(this.tp(s), this.box(s.b), { pulse: 1 }))) return;
+    if (!(await this.press(() => this.tp(s), s.b, { flash: () => this.box(s.b), pulse: 1 }))) return;
+    this.open(s); // the page may scroll a little, so that there is room for the popup
     if (!s.solo) {
       this.G = [...this.box(s.b)];
       this.seeG = 1;
+      this.aim("G", () => this.box(s.b), s.b, 0);
       this.gs = s.b;
     }
-    this.open(s);
     const gone = this.missing(needsInPopup(s));
     if (gone) {
       this.G = this.gs = null;
@@ -1901,13 +2103,11 @@ class Stage {
     await 0;
     if (dead()) return;
     this.finish();
-    if (!this.less) this.k = 1;
-    this.mateOn(false);
-    this.dk = 0;
-    this.fs = this.gs = this.xs = null;
+    this.halt();
+    this.finishFrame(this.want || !this.pe ? s.b : s.s);
     if (this.want) return this.show(s);
     this.isOpen = false;
-    if (this.pe && !(await this.press(s.x ? this.mid(s.x) : this.tp(s), null))) return;
+    if (this.pe && !(await this.press(() => (s.x ? this.mid(s.x) : this.tp(s)), null))) return;
     this.G = null;
     this.mark(-1);
     const c = this.close();
@@ -2236,6 +2436,7 @@ async function openTour(real, again) {
       app.left = true;
       app.end();
     }); // the browser's own Back: stay where it went
+  on("scroll", () => { if (app.stage) app.stage.look = true; });
   let turn = 0;
   on("resize", () => {
     const s = app.stage,

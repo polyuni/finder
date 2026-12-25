@@ -3075,8 +3075,20 @@ const tdSync = () => {
   if (g) g.textContent = tx("when.show", { when: joined(dayLab(TDW.d), hm(TDW.t)) });
   for (const b of $$(".tdays [data-act=tdday]")) b.setAttribute("aria-pressed", b.dataset.v === TDW.d);
   $(".tdays .ical")?.classList.toggle("on", !nextDays().includes(TDW.d));
+  const field = $("#tdcal"); if (field && field.value !== TDW.d) field.value = TDW.d; // or choosing the day it had before wouldn't change anything
 };
 document.addEventListener("input", (e) => { if (e.target.id === "tdr") { TDW.t = +e.target.value; tdSync(); } });
+// The buttons with a calendar (here .ical, in the day plan .dppick): a label with the browser's own date field in it, which can't be seen.
+// They open it themselves: the browser only does that on a part of the field. If it can't or won't, the click goes its normal way
+const openCalendar = (e) => {
+  const field = e.target.closest?.(".ical, .dppick")?.querySelector("input[type=date]");
+  if (!field?.showPicker) return;
+  try { field.focus({ preventScroll: true }); field.showPicker(); } catch { return; }
+  e.preventDefault(); // or the field would open or close it once more
+};
+// A phone opens its own calendar by itself
+document.addEventListener("click", (e) => { if (!matchMedia("(pointer: coarse)").matches) openCalendar(e); });
+document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) openCalendar(e); });
 document.addEventListener("change", (e) => { if (e.target.id === "tdcal" && e.target.value) { TDW.d = e.target.value; tdSync(); } });
 const locHtml = () => `<div class="slist loc"><button type="button" data-act="locate" aria-pressed="${!!S.geo}"><span class="sic gr">${ic("pin")}</span><span><b>${tx("map.live")}</b><small>${S.geo ? tx("location.using") : tx("location.share")}</small></span>${S.geo ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button><button type="button" data-act="usehome" aria-pressed="${homeMode()}"><span class="sic bl">${ic("house")}</span><span><b>${tx("location.homeIs", { b: esc(S.at) })}</b><small>${tx("location.homeText")}</small></span>${homeMode() ? `<svg class="i ok" aria-hidden="true"><use href="#check"/></svg>` : ""}</button><button type="button" data-act="campsheet" data-for="at"><span class="sic">${ic("find")}</span><span><b>${tx("pick.title")}</b><small>${tx("location.search")}</small></span></button></div>`;
 // A switch in Settings and in the menu, by the action it has
