@@ -13,11 +13,24 @@ const json = (x, status = 200) => new Response(JSON.stringify(x), { status, head
 const down = () => { throw new TypeError("Failed to fetch (test mode)"); };
 export const SAMPLE_CODE = "test-mode-0000";
 
+/* ---- No or bad internet: the data from the device, marked as sw.js marks a copy. With bad internet it takes 2.5 seconds, then for a while
+   the copies come at once, as there ---- */
+const LIMIT = 2500, SLOW_FOR = 45e3;
+let end = 0, slowUntil = 0;
+async function deviceFile(how, file, input) {
+  const time = Date.now();
+  if (how === "slow" && time > slowUntil) { if (time > end + 1000) end = time + LIMIT; await new Promise((ok) => setTimeout(ok, end - time)); slowUntil = Date.now() + SLOW_FOR; }
+  const res = await fakeFile(file, await fetchReal(input, { cache: "force-cache" }), fetchReal);
+  return new Response(await res.arrayBuffer(), { status: res.status, headers: { "x-copy": how } });
+}
+const noInternet = () => ({ 1: "off", bad: "slow" })[fake("offline")];
+
 async function dataFile(file, input, init) {
   const age = covers(file) ? fake("age") : "";
   if (age === "missing") return new Response("", { status: 404 });
   if (age === "error") down();
   if (age === "slow") await new Promise((ok) => setTimeout(ok, 5000));
+  if (noInternet()) return deviceFile(noInternet(), file, input);
   return fakeFile(file, await fetchReal(input, init), fetchReal);
 }
 
@@ -53,6 +66,7 @@ export function fakeNetwork() {
       const file = url.pathname.match(/\/data\/([\w.]+)$/)?.[1];
       return file && method === "GET" ? dataFile(file, input, init) : fetchReal(input, init);
     }
+    if (noInternet() && /^\/(favs|ratings|places|feedback|login|buddy)/.test(url.pathname)) { if (noInternet() === "slow") await new Promise((ok) => setTimeout(ok, 5000)); down(); }
     const sync = url.pathname.match(/^\/favs\/([\w-]+)(\/history)?$/);
     if ((sync || /^\/(ratings|places|feedback|login)/.test(url.pathname)) && fake("sync") === "down") down();
     if (url.pathname.startsWith("/buddy/")) {

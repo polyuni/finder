@@ -3,7 +3,10 @@
 //   placeReports  {day, kinds: {key: kind}}  what you reported today
 // A key is the one of the favorites, "space:HG E 30.7" or "room:HG F 7". A report counts for its day in Zurich, wherever the device is.
 import { nowMs } from "../../clock.js";
+import { isPoor } from "../offline/net.js";
+import { done, later, zurichDay } from "../offline/outbox.js";
 import { askService } from "../service.js";
+export { zurichDay } from "../offline/outbox.js";
 
 export const KINDS = { space: ["closed", "full", "wifi", "power", "noise", "other"], room: ["locked"] };
 export const kindsOf = (key) => KINDS[key.split(":")[0]] || [];
@@ -13,7 +16,6 @@ const OLD = 2 * 60e3;
 const read = (key, none) => { try { return JSON.parse(localStorage.getItem(key)) ?? none; } catch { return none; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: not kept */ } };
 
-export const zurichDay = (ms = nowMs()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(ms); // "2026-12-24"
 
 /* ---- Everybody's: null while the service doesn't have it ---- */
 let all = null, learnedAt = 0;
@@ -52,23 +54,33 @@ export const myReport = (key) => { const kind = today().kinds[key]; return kinds
 const without = (map, key) => Object.fromEntries(Object.entries(map).filter(([k]) => k !== key));
 const put = (map, key, value) => (value ? { ...map, [key]: value } : without(map, key));
 
-/* ---- Sending: "ok", "many" when the service says it is too much for now, else "failed". Only what arrived is kept ---- */
-const outcome = (status) => (status === 200 ? "ok" : status === 429 ? "many" : "failed");
+/* ---- Sending: "ok", "many" when the service says it is too much for now, "later" when it can't be reached: then it is kept here and
+   goes out by itself (js/offline/outbox.js), a report only today. "failed": the service doesn't want it ---- */
+const outcome = (status) => (status === 429 ? "many" : "failed");
+const keepStars = (key, stars) => write("placeStars", put(read("placeStars", {}), key, stars));
+const keepReport = (key, kind) => { const mine = today(); write("placeReports", { day: mine.day, kinds: put(mine.kinds, key, kind) }); };
+async function send(what, path, key, value, body) {
+  const answered = isPoor() ? { status: 0 } : await askService(path, body);
+  if (answered.status && answered.status < 500) { done(what, key); return answered; } // an older one that still waited is over
+  later(what, key, value, zurichDay()); return { status: 0 };
+}
 export async function sendStars(key, stars, device) {
-  const { status, answer } = await askService("/places/rate", { device, place: key, stars });
-  if (status !== 200) return outcome(status);
-  write("placeStars", put(read("placeStars", {}), key, stars));
-  if (all && isMap(answer) && "rating" in answer) all.ratings = put(all.ratings, key, answer.rating);
-  return "ok";
+  const { status, answer } = await send("stars", "/places/rate", key, stars, { device, place: key, stars });
+  if (status && status !== 200) return outcome(status);
+  keepStars(key, stars); if (!status) return "later";
+  starsArrived(key, answer); return "ok";
 }
 export async function sendReport(key, kind, device) {
-  const { status, answer } = await askService("/places/report", { device, place: key, kind });
-  if (status !== 200) return outcome(status);
-  const mine = today();
-  write("placeReports", { day: mine.day, kinds: put(mine.kinds, key, kind) });
-  if (all && isMap(answer?.reports)) {
-    if (answer.day !== all.day) Object.assign(all, { day: answer.day, reports: {} }); // midnight has passed
-    all.reports = put(all.reports, key, answer.reports);
-  }
-  return "ok";
+  const { status, answer } = await send("reports", "/places/report", key, kind, { device, place: key, kind });
+  if (status && status !== 200) return outcome(status);
+  keepReport(key, kind); if (!status) return "later";
+  reportArrived(key, answer); return "ok";
 }
+function starsArrived(key, answer) { if (all && isMap(answer) && "rating" in answer) all.ratings = put(all.ratings, key, answer.rating); }
+function reportArrived(key, answer) {
+  if (!all || !isMap(answer?.reports)) return;
+  if (answer.day !== all.day) Object.assign(all, { day: answer.day, reports: {} }); // midnight has passed
+  all.reports = put(all.reports, key, answer.reports);
+}
+// What waited has been sent
+export const arrived = (what, key, answer) => (what === "stars" ? starsArrived : reportArrived)(key, answer);

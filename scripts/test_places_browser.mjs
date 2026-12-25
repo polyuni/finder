@@ -144,14 +144,17 @@ for (const [w, h, theme] of [[390, 844, "dark"], [390, 844, "light"], [1440, 900
 
 /* ---- It can't be sent: said, not kept, and another try works ---- */
 {
-  where = "sending fails"; await fresh(); const v = await visitor(), { page } = v; await v.open("#study"); await v.go("#place-0"); const FAILED = /couldn’t be sent, so it doesn’t count yet\. Check your connection and try again\./;
-  v.service = (r) => r.abort(); await v.press("#sheet [data-k=say5]"); check(FAILED.test(await v.text(BOX)), `no answer: "${await v.text(BOX)}"`); check(await page.$$eval("#sheet .dstars [aria-pressed=true]", (L) => L.length) === 0, "the stars look as if they counted");
-  await v.press("#sheet [data-act=sayreport]"); await v.press("#sayPopup [data-v=full]"); await v.press("#sayPopup .scok"); check(FAILED.test(await v.text("#sayPopup")) && await page.locator("#sayPopup [data-v=full]").getAttribute("aria-pressed") === "true", `the choice is gone: "${await v.text("#sayPopup")}"`); await v.shot("failed");
+  // no answer: it is kept on the device and sent later by itself (js/offline/outbox.js, more in test_offline_browser.mjs). Too many: said, not kept
+  where = "sending fails"; await fresh(); const v = await visitor(), { page } = v; await v.open("#study"); await v.go("#place-0"); const LATER = /Saved on this device\. It is sent by itself/, waits = () => page.evaluate(() => localStorage.getItem("outbox"));
+  const lit = () => page.$$eval("#sheet .dstars [aria-pressed=true]", (L) => L.length);
+  v.service = json({ error: "too many for now" }, 429); await v.press("#sheet [data-k=say5]"); check(/That’s a lot for now, so it wasn’t sent/.test(await v.text(BOX)), `too many: "${await v.text(BOX)}"`); check(await lit() === 0 && await waits() === null, "the stars look as if they counted");
+  await v.press("#sheet [data-act=sayreport]"); await v.press("#sayPopup [data-v=full]"); await v.press("#sayPopup .scok"); check(/That’s a lot for now/.test(await v.text("#sayPopup")) && await page.locator("#sayPopup [data-v=full]").getAttribute("aria-pressed") === "true", `the choice is gone: "${await v.text("#sayPopup")}"`); await v.shot("failed");
   check(!(await contrast(page, "#sayPopup *, #sheet .said *")).length, "contrast of the message");
-  v.service = json({ error: "too many for now" }, 429); await v.press("#sayPopup .scok"); check(/That’s a lot for now, so it wasn’t sent/.test(await v.text("#sayPopup")), `too many: "${await v.text("#sayPopup")}"`);
-  v.service = "real"; await v.press("#sayPopup .scok"); check(/Thank you! Others see it once/.test(await v.text(BOX)), "the next try doesn't work");
-  await v.ctx.setOffline(true); await v.press("#sheet [data-k=say2]"); check(FAILED.test(await v.text(BOX)), `offline: "${await v.text(BOX)}"`); check(await page.evaluate(() => localStorage.getItem("placeStars")) === null, "kept although it wasn't sent");
-  await v.ctx.setOffline(false); await v.press("#sheet [data-k=say2]"); check(/Your rating counts/.test(await v.text(BOX)), "online again it doesn't work"); await v.ctx.close();
+  v.service = (r) => r.abort(); await v.press("#sayPopup .scok"); check(LATER.test(await v.text(BOX)) && /if there is internet again today/.test(await v.text(BOX)), `no answer: "${await v.text(BOX)}"`);
+  await v.press("#sheet [data-k=say4]"); check(LATER.test(await v.text(BOX)) && await lit() === 4 && !!await waits(), `the stars don't wait: "${await v.text(BOX)}"`);
+  v.service = "real"; await v.press("#sheet [data-k=say5]"); check(/Your rating counts/.test(await v.text(BOX)) && !Object.keys(JSON.parse(await waits()).stars).length, "the next try doesn't work, or the older one still waits");
+  await v.ctx.setOffline(true); await v.press("#sheet [data-k=say2]"); check(LATER.test(await v.text(BOX)), `offline: "${await v.text(BOX)}"`); check(await lit() === 2, "offline: the stars");
+  await v.ctx.setOffline(false); for (let i = 0; i < 20 && await waits(); i++) await page.waitForTimeout(250); check(await waits() === null, `online again it isn't sent: ${await waits()}`); await v.ctx.close();
 }
 
 /* ---- Midnight in Zurich while the page and a popup stay open; another day picked ---- */

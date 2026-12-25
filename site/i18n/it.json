@@ -296,6 +296,7 @@
   "home": {
     "expected": "previsto",
     "placesFree": "Con posto: {n} su {of} luoghi con conteggio",
+    "placesUsually": "Di solito con posto: {n} su {of} luoghi con conteggio",
     "roomsFree": "Libere per la prossima ora: {n} su {of}",
     "roomsFreeThen": "Libere per un’ora: {n} su {of}",
     "mensasOpen": "Mense aperte adesso: {n} su {of}",
@@ -1327,6 +1328,8 @@
     "source": "Da chi usa questo sito. Non ufficiale.",
     "close": "Chiudi",
     "failed": "Invio non riuscito, quindi ancora non conta. Controlla la connessione e riprova.",
+    "later": "Salvato su questo dispositivo. Verrà inviato da solo appena c’è Internet.",
+    "laterToday": "Salvato su questo dispositivo. Verrà inviato da solo se oggi torna Internet.",
     "many": "È molto in una volta, quindi non è stato inviato. Riprova più tardi.",
     "closed": {
       "name": "Chiuso",
@@ -1803,5 +1806,27 @@
     "hide": "Nascondi i link rapidi",
     "hidden": "Li trovi ancora nelle impostazioni",
     "onStart": "Mostra nella pagina iniziale"
+  },
+  "offline": {
+    "title": "Offline",
+    "caps": "OFFLINE",
+    "ready": "Pronto, salvato: {time}",
+    "saving": "Salvataggio…",
+    "missing": "Manca ancora: {what}",
+    "pages": "le pagine",
+    "numbers": "i numeri",
+    "map": "la mappa 3D",
+    "noRoom": "Non c’è più spazio su questo dispositivo",
+    "cant": "Non possibile in questo browser",
+    "now": "Salva ora",
+    "size": "{n} MB",
+    "slow": "Connessione Internet lenta",
+    "savedFrom": "Numeri salvati: {time}",
+    "usually": "di solito {n}%",
+    "unknown": "Sconosciuto senza Internet",
+    "unknownShort": "Sconosciuto",
+    "notCovered": "Quello che è salvato su questo dispositivo non arriva fino a quel giorno.",
+    "noMap": "La mappa 3D non è ancora su questo dispositivo. Serve Internet una volta.",
+    "takesLong": "Ci vuole più tempo del solito."
   }
 }

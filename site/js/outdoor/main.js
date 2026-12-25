@@ -4,6 +4,7 @@
 import { nowMs } from "../../clock.js";
 import { joined, t } from "../i18n.js";
 import { count, nearest, readOutdoor } from "./data.js";
+import { isOff } from "../offline/net.js";
 import { ASK_EVERY, ageText, askSharing, isLive, stillThere } from "./sharing.js";
 import { addIcons } from "./icons.js";
 import { Pins, spread } from "./pins.js";
@@ -88,17 +89,17 @@ function retell() {
 }
 
 /* ---- The switches ---- */
-const NONE = t("common.notNow");
+const none = () => t(isOff() ? "legi.offline" : "common.notNow"); // "Needs internet"
 const isWaiting = (id) => (id === "share" ? !liveHere() || (liveHere().busy && !liveHere().list) : waiting || (!outdoor && !fileFails));
 function stateOf(id) {
   const kind = KINDS.find((k) => k.id === id); if (!on.has(id)) return kind.off;
-  if (isWaiting(id)) return t("common.loading");
+  if (isWaiting(id)) return id === "share" && isOff() ? none() : t("common.loading");
   if (id === "share") {
     const { list, at, fails } = liveHere(), newest = list?.length ? Math.max(...list.map((p) => p.at)) : at, old = !isLive({ at: newest }, nowMs());
-    if (!list || (fails && old)) return NONE;
+    if (!list || (fails && old)) return none();
     return old ? t("outside.oldData", { ago: ageText(newest, nowMs()) }) : here(id).length ? t("outside.onCampus", { n: here(id).length, ago: ageText(newest, nowMs()) }) : t("outside.noneOnCampus", { ago: ageText(newest, nowMs()) });
   }
-  if (!lists()[id]) return NONE;
+  if (!lists()[id]) return none();
   const best = nearest(here(id), (p) => app.away(p.pos).m); if (!best) return t("outside.noneNear");
   return t("outside.nearest", { what: joined(app.away(best.pos).text, shortOf(best, nowMs())) });
 }

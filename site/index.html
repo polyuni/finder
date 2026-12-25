@@ -44,6 +44,9 @@
 <link rel="modulepreload" href="js/share.js">
 <link rel="modulepreload" href="js/quick-links.js">
 <link rel="modulepreload" href="js/flags.js">
+<link rel="modulepreload" href="js/offline/net.js">
+<link rel="modulepreload" href="js/offline/keep.js">
+<link rel="modulepreload" href="js/offline/outbox.js">
 <link rel="modulepreload" href="js/hits/main.js">
 <link rel="modulepreload" href="js/hits/data.js">
 <link rel="modulepreload" href="profiles.js">
@@ -144,6 +147,7 @@
 </section>
 <div class="ntf" id="stale" popover role="dialog" data-t-label="stale.title" aria-label="Notifications"></div>
 <main id="main" tabindex="-1"></main>
+<p class="slowly wrap"><span data-t="offline.takesLong">This takes longer than usual.</span><a class="btn ghost" href="" data-t="common.tryAgain">Try again</a></p><!-- only seen while app.js hasn't drawn the page after some seconds -->
 <p class="vh" id="say" aria-live="polite"></p><div class="toast" id="toast" aria-hidden="true"></div>
 <footer id="foot"><div class="wrap">
   <div class="f1"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><h2 data-t="foot.title">A place to study, a free room, lunch.</h2></div>

@@ -296,6 +296,7 @@
   "home": {
     "expected": "attendu",
     "placesFree": "Lieux comptés avec de la place : {n} sur {of}",
+    "placesUsually": "D’habitude, lieux avec de la place : {n} sur {of}",
     "roomsFree": "Libres pendant la prochaine heure : {n} sur {of}",
     "roomsFreeThen": "Libres pendant une heure : {n} sur {of}",
     "mensasOpen": "Mensas ouvertes : {n} sur {of}",
@@ -1327,6 +1328,8 @@
     "source": "Signalé par les personnes qui utilisent ce site. Non officiel.",
     "close": "Fermer",
     "failed": "L’envoi a échoué, cela ne compte donc pas encore. Vérifie ta connexion et réessaie.",
+    "later": "Enregistré sur cet appareil. L’envoi se fera tout seul dès qu’il y a Internet.",
+    "laterToday": "Enregistré sur cet appareil. L’envoi se fera tout seul s’il y a de nouveau Internet aujourd’hui.",
     "many": "C’est beaucoup d’un coup, l’envoi n’a donc pas eu lieu. Réessaie plus tard.",
     "closed": {
       "name": "Fermé",
@@ -1803,5 +1806,27 @@
     "hide": "Masquer l’accès rapide",
     "hidden": "Tu le retrouves dans les paramètres",
     "onStart": "Afficher sur la page d’accueil"
+  },
+  "offline": {
+    "title": "Hors ligne",
+    "caps": "HORS LIGNE",
+    "ready": "Prêt, enregistré : {time}",
+    "saving": "Enregistrement…",
+    "missing": "Il manque encore : {what}",
+    "pages": "les pages",
+    "numbers": "les chiffres",
+    "map": "la carte 3D",
+    "noRoom": "Plus de place sur cet appareil",
+    "cant": "Pas possible dans ce navigateur",
+    "now": "Enregistrer",
+    "size": "{n} Mo",
+    "slow": "Mauvaise connexion Internet",
+    "savedFrom": "Chiffres enregistrés : {time}",
+    "usually": "{n}% d’habitude",
+    "unknown": "Inconnu sans Internet",
+    "unknownShort": "Inconnu",
+    "notCovered": "Ce qui est enregistré sur cet appareil ne va pas jusqu’à ce jour.",
+    "noMap": "La carte 3D n’est pas encore sur cet appareil. Il faut Internet une fois.",
+    "takesLong": "Cela prend plus de temps que d’habitude."
   }
 }

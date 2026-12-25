@@ -22,7 +22,7 @@ assert.ok(thrifty({ saveData: true, effectiveType: "4g" })); assert.ok(thrifty({
 assert.ok(!thrifty({ saveData: false, effectiveType: "4g" })); assert.ok(!thrifty({ effectiveType: "3g" })); assert.ok(!thrifty(null));
 
 /* ---- Photos on the device: sw.js with a made-up clock, network and storage ---- */
-const answer = (type, status = 200) => ({ type, status: type === "opaque" ? 0 : status, ok: type !== "opaque" && status === 200, clone() { return this; } });
+const answer = (type, status = 200) => ({ headers: new Headers(), arrayBuffer: async () => new ArrayBuffer(2), type, status: type === "opaque" ? 0 : status, ok: type !== "opaque" && status === 200, clone() { return this; } });
 const error = (name) => Object.assign(new Error(name), { name });
 
 // One copy, in the order in which things were saved
@@ -47,9 +47,9 @@ function device({ month = "2026-12", net = () => answer("opaque"), saveData = fa
     match: async (req, { cacheName } = {}) => { for (const [name, c] of all) { const hit = (cacheName ?? name) === name && await c.match(req); if (hit) return hit; } },
   };
   class Day extends Date { constructor(...a) { super(...(a.length ? a : [`${at.month}-15T12:00:00Z`])); } }
-  const fetch = async (req) => { at.asked.push({ url: req.url, mode: req.mode }); return at.net(req); };
+  const fetch = async (what) => { const req = typeof what === "string" ? { url: what, mode: "cors" } : what; at.asked.push({ url: req.url, mode: req.mode }); return at.net(req); };
   const self = { addEventListener: (name, f) => { on[name] = f; }, skipWaiting() {}, clients: { claim: async () => {} } };
-  vm.runInNewContext(SW, { self, caches, fetch, Request, URL, Date: Day, location: { origin: SITE }, navigator: { connection: { saveData } } });
+  vm.runInNewContext(SW, { self, caches, fetch, Request, URL, Date: Day, location: { origin: SITE, href: `${SITE}/finder/sw.js` }, AbortSignal, AbortController, Response, crypto, setTimeout, clearTimeout, navigator: { connection: { saveData } } });
   const fire = async (name, more) => {
     const waits = []; let given = null;
     on[name]({ ...more, waitUntil: (p) => waits.push(p), respondWith: (p) => { given = p; } });
@@ -127,7 +127,7 @@ const DEC = "rf-photos-2026-12", JAN = "rf-photos-2027-01";
 /* ---- The pages say what is kept and who is asked ---- */
 {
   const page = read("site/privacy.html"), app = read("site/app.js"), hosts = [...SW.matchAll(/from: "https:\/\/([^/"]+)/g)].map((m) => m[1]);
-  const [, name] = SW.match(/const PHOTOS = "([^"]+)"/), most = [...SW.matchAll(/most: (\d+)/g)].reduce((sum, m) => sum + +m[1], 0);
+  const [, name] = SW.match(/\bPHOTOS = "([^"]+)"/), most = [...SW.matchAll(/most: (\d+)/g)].reduce((sum, m) => sum + +m[1], 0);
   assert.equal(hosts.length, 6);
   for (const host of hosts) assert.match(page, new RegExp(`<span>[^<]*\\b${host.replaceAll(".", "\\.")}\\b`), `${host}: not on site/privacy.html`);
   assert.ok(name.startsWith("rf-") && page.includes(`<code>${name}</code>`), `${name}: not on site/privacy.html`); // "rf-": what privacy.js deletes

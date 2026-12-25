@@ -38,7 +38,7 @@ function hasLevels(s, date, app) {
 }
 const NONE = Array(DAY / HALF).fill(null);
 const levelsOf = (s, date, app) => (hasLevels(s, date, app) ? NONE.map((_, k) => app.usual(s, k * HALF, weekdayOf(date), date)) : NONE);
-const placesOn = (date, app) => app.places().filter(app.ofUni).map((s) => ({ id: s.i, name: s.name, b: s.b, room: s.t, ...spansOf(s, date, app), levels: levelsOf(s, date, app), now: date === app.today() ? s.pct : null, link: `#place-${s.i}` }));
+const placesOn = (date, app) => app.places().filter(app.ofUni).map((s) => ({ id: s.i, name: s.name, b: s.b, room: s.t, ...spansOf(s, date, app), levels: levelsOf(s, date, app), now: date === app.today() && !s.est ? s.pct : null, link: `#place-${s.i}` }));
 
 /* ---- Free classrooms ---- */
 // What is left between the bookings, from 7:00 to 22:00

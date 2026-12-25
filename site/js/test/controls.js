@@ -119,7 +119,7 @@ export const CONTROLS = [
 
   { group: "You and your device" },
   { id: "location", label: "Location", options: placesToBe, then: located },
-  { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"], ["saver", "Data saver"], ["slow", "Very slow (2G)"]], then: connection },
+  { id: "offline", label: "Connection", options: [["", "Real"], ["1", "Offline"], ["bad", "Bad internet"], ["saver", "Data saver"], ["slow", "Very slow (2G)"]], then: connection },
   { id: "saved", label: "Saved (♥)", options: [["", "Real"], ["none", "Nothing saved"], ["some", "Some places and dishes"]], then: saved },
   { id: "sync", label: "Sync", options: [["", "Real"], ["off", "Not connected"], ["on", "Connected, with changes"], ["down", "Service can’t be reached"]], then: syncState },
   { id: "login", label: "Email login", options: [["", "Real"], ["on", "On"], ["sent", "Code sent"], ["wrong", "Code wrong"], ["tries", "Too many wrong codes"], ["expired", "Code too old"], ["limit", "No more codes today"], ["in", "Logged in"], ["other", "Logged in, another sync code"], ["ended", "Logged out elsewhere"], ["down", "Can’t be reached"]], then: loginState, hint: "Real: switched off for now. Settings, Sync. No email is sent; every code works but 000000." },

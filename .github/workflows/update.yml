@@ -124,11 +124,12 @@ jobs:
           # the history and bookkeeping files stay private (the VPS's Caddyfile hid them too)
           rm -rf _site/data/.history _site/data/.mtimes
           find _site -name '*.tmp' -delete
-          # Stamp the code files with this commit, so a phone never mixes a new page with an old cached stylesheet
-          # or script (GitHub Pages lets browsers keep files for 10 minutes).
-          v=${GITHUB_SHA::7}
+          # Stamp the code files with their version, so a phone never mixes a new page with an old cached stylesheet
+          # or script (GitHub Pages lets browsers keep files for 10 minutes). The stamp comes from the files themselves: a commit
+          # that changes nothing in site/ doesn't make anybody load the site again.
+          v=$(python3 scripts/offline_list.py --stamp site)
           sed -i -E "s#(href|src)=\"((\.\./)?(style\.css|css/tokens\.css|legacy\.css|js/start\.js|map\.js|closure\.css|closure\.js|dashboard\.css|dashboard\.js|buddy\.css|buddy-setup\.js|privacy\.css|privacy\.js))\"#\1=\"\2?v=$v\"#g" _site/*.html _site/admin/*.html
-          sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" _site/*.js _site/js/map/*.js _site/js/buddy/*.js _site/js/outdoor/*.js _site/js/tour/*.js _site/js/*.js _site/js/places/*.js _site/js/feedback/*.js _site/js/hits/*.js _site/js/login/*.js _site/js/timetable/*.js _site/js/dayplan/*.js _site/admin/*.js
+          sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" _site/*.js _site/js/map/*.js _site/js/buddy/*.js _site/js/outdoor/*.js _site/js/tour/*.js _site/js/*.js _site/js/places/*.js _site/js/feedback/*.js _site/js/hits/*.js _site/js/login/*.js _site/js/timetable/*.js _site/js/dayplan/*.js _site/js/offline/*.js _site/admin/*.js
           # what the page asks for ahead of time: the same addresses as in the imports
           sed -i -E "s#(rel=\"modulepreload\" href=\"[a-z0-9./-]+\.js)\"#\1?v=$v\"#g" _site/index.html
           sed -i -E "s#\"\.\./app\.js\"#\"../app.js?v=$v\"#" _site/js/start.js
@@ -142,6 +143,8 @@ jobs:
           # TEST MODE: remove before release (docs/TESTING.md)
           sed -i -E "s#src=\"js/test/load\.js\"#src=\"js/test/load.js?v=$v\"#" _site/index.html _site/buddy-setup.html _site/privacy.html
           sed -i -E "s#from \"(\.\.?/[a-z0-9./-]+\.js)\"#from \"\1?v=$v\"#g" _site/js/test/*.js
+          # last, once every file is as it will be: the list of what a device keeps for offline (site/sw.js)
+          python3 scripts/offline_list.py _site
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

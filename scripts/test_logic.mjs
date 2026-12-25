@@ -761,8 +761,8 @@ assert.equal(forcedSky("?weather=heavy_rain"), "heavy_rain"); assert.equal(force
   assert.ok(kept.size > 40 && ["favs", "mprof", "tour", "syncCode", "buddyMe", "wifiTestSamples"].every((key) => kept.has(key)), [...kept.keys()].join(" "));
   assert.deepEqual([...kept].filter(([key]) => !named.has(key)).map((x) => x.join(" in ")), [], "kept, but not on site/privacy.html");
   // the offline copy: its name, and that "Delete everything" finds it
-  const [, copy] = textOf("sw.js").match(/const CACHE = "([^"]+)"/);
-  assert.ok(copy.startsWith("rf-") && page.includes(`<code>${copy}</code>`), `${copy}: not on site/privacy.html`);
+  const copies = [...textOf("sw.js").matchAll(/\b(APP|DATA|STATE|PHOTOS|BEFORE) = "([^"]+)"/g)].map((m) => m[2]); assert.equal(copies.length, 5);
+  for (const copy of copies) assert.ok(copy.startsWith("rf-") && page.includes(`<code>${copy}${copy === "rf-app-" ? "…" : ""}</code>`), `${copy}: not on site/privacy.html`);
 }
 { // index.html asks ahead of time for exactly what app.js imports, also what those files import, and the deploy step stamps these addresses too
   const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
