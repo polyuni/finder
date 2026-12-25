@@ -7,7 +7,7 @@ const WAIT = 10e3; // milliseconds
 
 // The only switch of the login by email (README, "Email login"). While it is off nothing of js/login/ is loaded, shown or asked, whatever
 // the service says
-export const LOGIN = false;
+export const LOGIN = true;
 
 // From the answer of GET /ratings, which the site asks for at its start anyway: { places: true }. {} until it is there
 let on = {};

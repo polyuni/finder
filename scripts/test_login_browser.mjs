@@ -1,5 +1,5 @@
 // The login by email in the browser: the real site and the real Worker (sync/worker.js) behind it, with a pretend sending service, KV and D1.
-// First as the site has it, switched off: nothing of it is loaded, shown or asked. Then switched on, only in this test.
+// First with LOGIN off, or a service that isn't ready: nothing of it is loaded, shown or asked. Then with both on: the whole way.
 // Needs Playwright, data in site/data and the SQLite of Node (22.5 or newer):  node scripts/test_login_browser.mjs [folder for screenshots]
 import { readFile } from "node:fs/promises";
 import { answers, check, finish, lowContrast, service, test, tooLow, tooWide, URL0, visitor } from "./browser_help.mjs";

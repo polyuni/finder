@@ -136,14 +136,14 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Only the photos in view are loaded: nothing further down, nothing ahead for the other pages (to see in the browser's network tools) | data saver, a very slow connection | Connection: Data saver, Very slow |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
-| Login by email (switched off, `LOGIN` in `site/js/service.js`): Settings, Sync, "Email login": the whole way from the address to "Logged in", log out, log out everywhere, delete the account | the service has it | Email login: On (every code works but 000000) |
+| Login by email (on, with Resend; switch: `LOGIN` in `site/js/service.js`): Settings, Sync, "Email login": the whole way from the address to "Logged in", log out, log out everywhere, delete the account | the service has it | Email login: On (every code works but 000000) |
 | "We sent a code to …", with the time until the next one can be sent | a code was asked for | Email login: Code sent |
 | "This code is wrong", "Too many wrong codes", "This code doesn't work any more" after typing 6 digits | wrong 5 times; older than 10 minutes, used, or a newer one was sent | Email login: Code wrong, Too many wrong codes, Code too old |
 | "No more codes can be sent today" | 90 codes a day for everybody | Email login: No more codes today |
 | "Switch to your account's sync code?" | this device has another sync code than the account | Email login: Logged in, another sync code |
 | "You were logged out" | logged out everywhere, the account deleted, or 12 months over | Email login: Logged out elsewhere |
 | "The service doesn't answer" after typing a code | no connection | Email login: Can't be reached |
-| The parts about the login on the privacy page (`privacy.html`) | the login is switched on | Email login: On, then open the page |
+| The parts about the login on the privacy page (`privacy.html`) | the service has the login | Email login: On, then open the page |
 | Timetable (Settings, Timetable): "Your first lesson is on Monday 22 February", its week opens by itself | today is before the first lesson | Invented timetable: Before the semester |
 | The line for now, what is over steps back; two lessons side by side | a lesson is on right now | Invented timetable: In the semester, now a lesson |
 | "Not going": gray and crossed out, on one date, every week, and next to a lecture at the same time; "I’m going" in the list | marked in the popup of a lesson | Invented timetable: Lectures somebody doesn’t go to |
