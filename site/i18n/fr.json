@@ -1793,5 +1793,15 @@
     "excursion": "Sortie du personnel",
     "summer": "Été",
     "building": "Entretien du bâtiment"
+  },
+  "links": {
+    "title": "Accès rapide",
+    "booking": "Inscription aux modules",
+    "catalogue": "Catalogue des cours",
+    "library": "Recherche en bibliothèque",
+    "webmail": "Webmail",
+    "hide": "Masquer l’accès rapide",
+    "hidden": "Tu le retrouves dans les paramètres",
+    "onStart": "Afficher sur la page d’accueil"
   }
 }

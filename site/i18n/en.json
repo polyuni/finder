@@ -1751,5 +1751,15 @@
     "excursion": "Staff excursion",
     "summer": "Summer",
     "building": "Building maintenance"
+  },
+  "links": {
+    "title": "Quick links",
+    "booking": "Module booking",
+    "catalogue": "Course catalogue",
+    "library": "Library search",
+    "webmail": "Webmail",
+    "hide": "Hide quick links",
+    "hidden": "You still find them in Settings",
+    "onStart": "Show on the start page"
   }
 }

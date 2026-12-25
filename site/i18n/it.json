@@ -1793,5 +1793,15 @@
     "excursion": "Gita del personale",
     "summer": "Estate",
     "building": "Lavori all’edificio"
+  },
+  "links": {
+    "title": "Link rapidi",
+    "booking": "Iscrizione ai moduli",
+    "catalogue": "Catalogo dei corsi",
+    "library": "Ricerca in biblioteca",
+    "webmail": "Webmail",
+    "hide": "Nascondi i link rapidi",
+    "hidden": "Li trovi ancora nelle impostazioni",
+    "onStart": "Mostra nella pagina iniziale"
   }
 }

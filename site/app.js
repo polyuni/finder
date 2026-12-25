@@ -17,6 +17,7 @@ import * as sync from "./sync.js";
 import { askService, features, learnFeatures, loginOn } from "./js/service.js";
 import { dishLink, dishOf, mensaLink, mensaOf, placeLink, placeOf, readLink, roomLink, roomOf, siteAddress, slug, wordsOf } from "./js/links.js";
 import { shareActions, shareButton } from "./js/share.js";
+import { quickLinks, quickSection } from "./js/quick-links.js";
 import { counting, pageOpened, startCounting } from "./js/hits/main.js";
 import { profiles, profileOn, keptBy, lacksAllergens, saveProfile, dropProfile } from "./profiles.js";
 import { addBanner, initAddApp } from "./addapp.js";
@@ -705,6 +706,7 @@ V.home = () => {
     eat = plates(S.md, S.meal).slice(0, 4);
   return `<div class="wrap view">${store.trial ? "" : addBanner}${pals() ? pals().cards() : ""}<div class="now">${tile("study", "book", tx("page.study"), roomy, live.length, "home.placesFree", placesNone() || tx("home.noCounts"))}${tile("rooms", "board", tx("page.rooms"), free.length, nowD() > 4 || nowT() >= CLOSE ? 0 : openRooms.length, S.auto ? "home.roomsFree" : "home.roomsFreeThen", nowD() > 4 ? tx("home.weekendRooms") : allShut(roomsClosed(allRooms)) || tx("home.closing"))}${tile("mensa", "fork", tx("page.mensa"), mensasOpen, mensasToday.length, S.auto ? "home.mensasOpen" : "home.mensasOpenThen", nowD() > 4 ? tx("home.weekendMenus") : mensasNone() || tx(S.auto ? "home.noMenusToday" : "home.noMenusThen"))}</div>${only()}
     ${one ? `<div class="head sec0"><h2>${S.auto ? tx("home.best") : tx("home.bestAt", { when })}</h2><a class="btn sm" href="#study">${tx("home.allPlaces")}</a></div><div class="duo">${card(one, 1, 1)}${rest.map((s) => card(s, 1)).join("")}</div>` : `<div class="none-yet"><h2>${placesNone() || (live.length ? tx("home.closeBefore") : tx("home.noCountNow"))}</h2><p>${live.length ? "" : META.updated ? tx("home.lastCount", { time: `${hm(minsOf(META.updated))}${META.updated.toDateString() === NOWD.toDateString() ? "" : `, ${dateText(META.updated)}`}` }) : tx("home.countsFailed")} ${tx("home.placesStill")}</p><div class="nyb"><a class="btn main" href="#study">${tx("home.lookPlaces")}</a>${resetBtn()}</div></div>`}
+    ${store.trial || store.get("quickHid", false) ? "" : quickSection(S.uni)}
     ${bandHtml()}
     ${eat.length ? `<div class="head sec0"><h2>${eatWhen ? tx(dinner ? "home.dinnerOn" : "home.lunchOn", { when: eatWhen }) : tx(dinner ? "home.dinner" : "home.lunch")}</h2><a class="btn sm" href="#mensa">${tx("home.allDishes")}</a></div><div class="grid few">${eat.map((d) => dish(d, 1)).join("")}</div>` : homeNone(tx(dinner ? "home.dinner" : "home.lunch"), mensasNone() ? sentence(mensasNone()) : tx("home.noPhotos"))}
     ${rooms.length ? `<div class="head sec0"><h2>${tx("home.roomsNear")}</h2><a class="btn sm" href="#rooms">${tx("home.allRooms")}</a></div><section class="bld" style="margin-top:0"><header>${bpic(nearest, "thumb")}<div><h3>${esc(btitle(nearest))}</h3><p>${near(nearest)}, <strong>${tx("rooms.nFree", { n: free.filter((r) => r.b === nearest).length })}</strong></p></div></header><ul class="rows"><li class="row ticks" aria-hidden="true">${ticks}</li>${rooms.map((r) => row(r, time, S.day, 1)).join("")}</ul></section>` : homeNone(tx("home.roomsNear"), allShut(roomsClosed(allRooms)) ? tx("home.roomsClosed") : tx("home.noRoom"))}</div>`;
@@ -2886,7 +2888,7 @@ const legiAgain = () => $$("[data-legi]").forEach((e) => keepFocus(e.parentEleme
 const aboutHtml = () => `<div class="about">${$$("#foot [data-about]").map((p) => `<p>${p.innerHTML}</p>`).join("")}${feedbackOn() ? `<p>${tx("settings.questions", { a: '<a href="#feedback">', z: "</a>" })}</p>` : ""}</div>`;
 const PPAGES = [
   ["sync", tx("settings.sync"), "refresh"], ["buddy", tx("settings.buddy"), "group"], ["look", tx("settings.look"), "sun"], ["loc", tx("settings.location"), "pin"],
-  ["map", tx("page.map"), "map"], ["timetable", tx("page.timetable"), "cal"], ["dayplan", tx("page.dayplan"), "clock"], ["share", tx("settings.share"), "share"], ["feedback", tx("settings.feedback"), "msg"], ["about", tx("settings.about"), "spark"]
+  ["map", tx("page.map"), "map"], ["timetable", tx("page.timetable"), "cal"], ["dayplan", tx("page.dayplan"), "clock"], ["links", tx("links.title"), "link"], ["share", tx("settings.share"), "share"], ["feedback", tx("settings.feedback"), "msg"], ["about", tx("settings.about"), "spark"]
 ];
 const hasPpage = (k) => (k !== "sync" || !!sync.SYNC_URL) && (k !== "buddy" || !!buddy) && (k !== "feedback" || feedbackOn());
 const srow = (i, tone, t, right = "", act = "", sub = "") => `<${act ? `button type="button" data-act="${act}"` : "div"} class="srow"><span class="sic ${tone}">${ic(i)}</span><span class="st"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</${act ? "button" : "div"}>`;
@@ -2927,6 +2929,7 @@ const prefsHtml = () => {
   ${sec("timetable", tx("page.timetable"), `<div class="scard">${tableRow()}</div>`)}
   ${sec("dayplan", tx("page.dayplan"), `<div class="scard">${srow("clock", "bl", tx("head.dayplan"), ic("go"), "dayplan", tx("settings.dayplanText"))}</div>`)}
   ${syncHtml()}${buddy ? buddy.panel() : ""}
+  ${sec("links", tx("links.title"), `${quickLinks(S.uni)}<div class="scard"><button type="button" class="srow" role="switch" data-act="quickstart" data-k="quickstart" aria-checked="${!store.get("quickHid", false)}"><span class="sic gr">${ic("house")}</span><span class="st"><b>${tx("links.onStart")}</b></span><i class="sw2"></i></button></div>`)}
   ${sec("share", tx("settings.share"), shareHtml())}
   ${feedbackOn() ? sec("feedback", tx("settings.feedback"), `<div class="scard">${feedbackRow()}</div>`) : ""}
   ${sec("about", tx("settings.about"), `<div class="scard">${srow("nav", "gr", tx("settings.tour"), ic("go"), "tour", tx("settings.tourText"))}${privacyRow()}${countRow()}</div>${aboutHtml()}${dataHtml()}`)}</div></div>`;
@@ -3140,6 +3143,8 @@ const ACT = {
   }, pclose() { prefs.close(); }, syncnow() { openPrefs("syncsec"); },
   async syncnew() { try { await sync.create(); syncErr = ""; } catch (e) { syncErr = tx("sync.unreachableAgain"); } reprefs(); head(); },
   ...shareActions,
+  quickhide() { store.set("quickHid", true); render(); $("#main").focus({ preventScroll: true }); toast(tx("links.hidden")); },
+  quickstart() { const hide = !store.get("quickHid", false); store.set("quickHid", hide); showSwitch("quickstart", !hide); if (S.tab === "home") render("-"); },
   async qr(b) {
     const box = $("#qrbox"), url = siteAddress(); if (!box) return;
     b.setAttribute("aria-expanded", box.hidden);

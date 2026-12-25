@@ -1610,5 +1610,15 @@
     "excursion": "员工出游",
     "summer": "夏季",
     "building": "楼宇维护"
+  },
+  "links": {
+    "title": "常用链接",
+    "booking": "选课",
+    "catalogue": "课程目录",
+    "library": "图书馆检索",
+    "webmail": "网页邮箱",
+    "hide": "隐藏常用链接",
+    "hidden": "你仍可在设置中找到它们",
+    "onStart": "在首页显示"
   }
 }

@@ -1766,5 +1766,15 @@
     "excursion": "Personalausflug",
     "summer": "Sommer",
     "building": "Gebäudewartung"
+  },
+  "links": {
+    "title": "Schnellzugriff",
+    "booking": "Modul&shy;buchung",
+    "catalogue": "Vorlesungs&shy;verzeichnis",
+    "library": "Bibliotheks&shy;suche",
+    "webmail": "Webmail",
+    "hide": "Schnellzugriff ausblenden",
+    "hidden": "Du findest ihn weiterhin in den Einstellungen",
+    "onStart": "Auf der Startseite zeigen"
   }
 }
