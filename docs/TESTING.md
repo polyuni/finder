@@ -194,6 +194,8 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | The language on the welcome card: the page loads again, and the card is there again | a tap on it | Guided tour, Show now |
 | The tour from pictures instead of the real pages | on an iPhone, or an iPad as narrow as a phone | Guided tour, Runs on: Pictures, then Show now, in a window like a phone held upright (Phone: iPhone does the same) |
 | What the tour shows | always the same Wednesday at 11:00, also in the night, on a holiday and without data | any Clock, then Guided tour, Show now |
+| The season, weather and days in the tour: those of the season that runs | the date (`site/js/tour/season.js`) | Season or event, or the Clock; 3D map, Season effects: Off; then Guided tour, Show now |
+| "Tour: step 4 is left out …" (only in test mode, others see nothing): something the step points at isn't on the page | a `data-tour` that is gone | take a `data-tour` away in the browser's inspector, then Guided tour, Show now |
 | Its map step without the high five | no WebGL | You and your device, 3D map: Can't be shown |
 | Every popup (date, location, building, menu, filters, sort, Settings, About, details, rating, heart, map) | a tap | Popups |
 | Short message at the bottom | many actions | Notifications: Short message |
@@ -250,10 +252,10 @@ Check all controls for errors (needs Playwright and data in `site/data`):
 node scripts/test_testmode.mjs
 ```
 
-The guided tour has a check of its own: both kinds (the real pages, and pictures of them as on an iPhone), every step on phones, tablets and desktops, by keyboard, the tour for Reduce Motion, which of the two runs, the language on the welcome card, the tour in every language, that it always shows the same, that it leaves everything as it was, also after a skip in each step, and when it comes by itself. About four minutes, needs the same.
+The guided tour has a check of its own: both kinds (the real pages, and pictures of them as on an iPhone), every step on phones, tablets and desktops, by keyboard, the tour for Reduce Motion, which of the two runs, the language on the welcome card, the tour in every language, that it always shows the same, that it leaves everything as it was, also after a skip in each step, how it closes, light, dark and automatic, the map in every season, that it goes on when something is missing, and when it comes by itself. About five minutes, needs only Playwright, and for the iPhone the pictures (`node scripts/render_tour.mjs en`, or without `en` for all languages). Pull requests run it in four parts (`.github/workflows/tour-test.yml`).
 
 ```bash
-node scripts/test_tour.mjs              # ONLY=phone runs a part of it, a folder as argument gets screenshots
+node scripts/test_tour.mjs              # ONLY=phone or GROUP=map runs a part of it, a folder as argument gets screenshots
 ```
 
 The weather can also be forced without test mode: `?weather=rain` (or `heavy_rain`, `snow`, `fog`, `cloudy`, `clear`) in the address, and [the season](#seasons) with `?season=`; both together work too.
@@ -271,7 +273,7 @@ The reminder "Test mode still included: remove before release" in the footer and
 1. Before that, tap **Exit test mode** in every browser where it is on (it clears the `test:…` keys).
 2. Move `site/js/test/timetable-example.js` to `scripts/` and change its address in `scripts/test_timetable.mjs`, `scripts/test_timetable_browser.mjs` and `scripts/test_dayplan_browser.mjs`. Delete `site/js/test/`, `scripts/test_testmode.mjs` and this file (move the lines about `scripts/test_tour.mjs` to the README). If you want to keep it, move "Seasons" to the README.
 3. `site/index.html`, `site/buddy-setup.html` and `site/privacy.html`: delete the line with `js/test/load.js`. `site/js/start.js`: `.then(() => globalThis.testStart …)` goes. `scripts/test_logic.mjs`: drop `|js\/test` and the words about test mode in the test of the privacy page.
-4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`. In `tourPictures` leave only `isIOS() && smallMap()`.
+4. `site/app.js`: delete the two lines under `/* ---- Start ---- */` that begin with `// TEST MODE` and `globalThis.testMode?.connect`, `SEASONS, ` in the import of `seasons.js`, and `, test mode` in the comment above `look3`. In `tourPictures` leave only `isIOS() && smallMap()`. `site/tour.js`: in `leaveOut` delete the two lines with `said`, and in `scripts/test_tour.mjs` the part "phone missing, test mode" with what `isTest` does.
 5. `site/js/feedback/main.js`: drop the three choices by `globalThis.testMode` (the thanks stay), and `message.testMode` in all files of `site/i18n/`. `site/buddy.js`: change `globalThis.testMode?.buddy() ?? BUDDY` to `BUDDY`, and drop the comment behind it. `site/js/service.js`: change `(globalThis.testMode?.login() ?? LOGIN)` to `LOGIN`, drop the comment behind it, and delete the lines with `testMode` in `scripts/test_login.mjs` (`theSwitch`). `site/clock.js`: change `globalThis.testMode?.now() ?? Date.now()` to `Date.now()`, and drop the comment about test mode.
 6. `site/seasons.js`: change `globalThis.testMode?.season() || seasonInAddress()` to `seasonInAddress()`, and drop the mentions of test mode in the comments. `scripts/test_logic.mjs`: delete the lines with `globalThis.testMode` under "Seasons".
 7. `site/sun.js`: change `{ ...sunPosition(date), ...globalThis.testMode?.sun() }` to `sunPosition(date)` and `sun.lamps ?? lampLevel(…)` to `lampLevel(…)`, and drop the comment about test mode. `site/sync.js`: drop "also in test mode" from the comment above `newRev`.
