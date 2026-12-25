@@ -934,6 +934,7 @@
     "paid": "A pagamento",
     "freeOfCharge": "Gratis",
     "drinkUnknown": "Non si sa se l’acqua è potabile",
+    "notDrinking": "Acqua non potabile",
     "gone": "Non c’è nei dati più recenti",
     "goneText": "Forse qualcuno l’ha preso",
     "lastData": "Ultimi dati {ago}, quindi nessun numero",

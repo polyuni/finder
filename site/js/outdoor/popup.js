@@ -28,7 +28,7 @@ function facts(p, now) {
     p.roof != null && ["house", p.roof ? t("outside.covered") : t("outside.notCovered")],
     p.fee != null && ["coin", p.fee ? t("outside.paid") : t("outside.freeOfCharge")],
   ];
-  if (p.kind === "water") return [["drop", p.drink ? t("outside.drinking") : t("outside.drinkUnknown"), p.name]];
+  if (p.kind === "water") return [["drop", p.drink == null ? t("outside.drinkUnknown") : p.drink ? t("outside.drinking") : t("outside.notDrinking"), p.name]];
   if (p.gone) return [["alert", t("outside.gone"), t("outside.goneText")]];
   if (!isLive(p, now)) return [["alert", t("outside.notLive"), t("outside.lastData", { ago: ageText(p.at, now) })]];
   // what a station has: "bike" for all kinds of them, "e-scooter" if there is nothing else

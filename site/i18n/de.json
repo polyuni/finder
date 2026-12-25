@@ -916,6 +916,7 @@
     "paid": "Kostenpflichtig",
     "freeOfCharge": "Gratis",
     "drinkUnknown": "Nicht bekannt, ob man es trinken kann",
+    "notDrinking": "Kein Trinkwasser",
     "gone": "Nicht in den neusten Daten",
     "goneText": "Vielleicht hat es jemand genommen",
     "lastData": "Letzte Daten {ago}, darum keine Zahlen",

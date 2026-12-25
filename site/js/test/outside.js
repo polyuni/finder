@@ -17,7 +17,7 @@ const file = () => fake("outside") === "none" ? { v: 1, parking: [], fountains: 
   parking: around(fake("outside") === "many" ? 6 : 2, (i) => ({
     ...(i % 5 ? { n: 6 + i % 60 } : {}), ...(i % 3 ? { roof: i % 2 === 0 } : {}), ...(i % 4 ? { fee: i % 8 === 1 } : {}), ...(i % 7 ? {} : { moto: true }), ...(i % 6 ? {} : { osm: true }),
   })),
-  fountains: around(fake("outside") === "many" ? 3 : 1, (i) => ({ ...(i % 2 ? { water: true } : {}), name: `Test fountain ${i + 1}` })),
+  fountains: around(fake("outside") === "many" ? 3 : 1, (i) => ({ ...(i % 3 ? { water: i % 3 === 1 } : {}), ...(i % 2 ? { osm: true } : {}), name: `Test fountain ${i + 1}` })),
 };
 
 const TYPES = ["E-Scooter", "E-Bike", "Bike", "CargoBike", "Car", "E-Moped"]; // the last two must not show

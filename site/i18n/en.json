@@ -904,6 +904,7 @@
     "paid": "Paid",
     "freeOfCharge": "Free of charge",
     "drinkUnknown": "Not known whether you can drink it",
+    "notDrinking": "Not drinking water",
     "gone": "Not in the newest data",
     "goneText": "Somebody may have taken it",
     "lastData": "Last data {ago}, so no numbers",

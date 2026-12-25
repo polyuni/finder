@@ -832,6 +832,7 @@
     "paid": "收费",
     "freeOfCharge": "免费",
     "drinkUnknown": "不清楚能否饮用",
+    "notDrinking": "非饮用水",
     "gone": "最新数据里没有了",
     "goneText": "可能已被别人骑走",
     "lastData": "最近的数据：{ago}，所以不显示数量",

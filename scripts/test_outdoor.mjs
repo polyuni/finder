@@ -12,10 +12,10 @@ const HG = [47.37642, 8.548], NOW = Date.parse("2026-12-23T12:00:00Z"), MIN = 60
 
 /* ---- outdoor.json ---- */
 const { velo, water } = readOutdoor({ v: 1, parking: [{ pos: HG, n: 40, roof: true, fee: false }, { pos: HG, n: -3, roof: "yes" }, { pos: [47.4] }, { pos: [8.5, 47.4] }, null, { pos: ["47.38", "8.55"], n: "12", osm: true }],
-  fountains: [{ pos: HG, water: true, name: "Polybrunnen" }, { pos: HG, water: "maybe" }] });
+  fountains: [{ pos: HG, water: true, name: "Polybrunnen" }, { pos: HG, water: "maybe" }, { pos: HG, water: false, osm: true }] });
 assert.deepEqual(velo.map((p) => [p.n, p.roof, p.fee, p.osm]), [[40, true, false, false], [null, null, null, false], [12, null, null, true]]);
-assert.deepEqual(water.map(titleOf), ["Drinking water", "Fountain"]); // only if the data says so
-assert.equal(new Set([...velo, ...water].map((p) => p.key)).size, 5);
+assert.deepEqual(water.map(titleOf), ["Drinking water", "Fountain", "Fountain"]); // only if the data says so
+assert.equal(new Set([...velo, ...water].map((p) => p.key)).size, 6);
 // never read, another format, or nothing that makes sense in it: not available. Read, but empty: nothing there
 assert.deepEqual(readOutdoor({ v: 1, parking: null, fountains: [] }), { velo: null, water: [] });
 for (const bad of [null, {}, [], { v: 2, parking: [{ pos: HG }] }, { v: 1, parking: [{ at: HG }] }]) assert.equal(readOutdoor(bad).velo, null);
@@ -82,6 +82,7 @@ assert.match(words({ ...s, bikes: 1, types: ["EScooter", "EBike"] }), /1 vehicle
 clock = later; assert.match(words(s), /Not live Last data 18 minutes ago/); assert.doesNotMatch(words(s), /9 bikes/); assert.equal(shortOf(s, clock), "Not live");
 assert.match(words({ ...v, gone: true }), /Somebody may have taken it/); clock = NOW;
 assert.match(words(velo[0]), /Velo parking 40 places Covered Free of charge 2 min walk/); assert.match(words(velo[1]), /Number of places not known 2 min/); assert.match(words(velo[2]), /Source: OpenStreetMap/);
+assert.match(words(water[0]), /^ ?Drinking water Drinking water Polybrunnen 2 min walk .*Source: City of Zurich/); assert.match(words(water[1]), /Fountain Not known whether you can drink it .*Source: City of Zurich/); assert.match(words(water[2]), /Fountain Not drinking water .*Source: OpenStreetMap/);
 // a name from outside can't become a part of the page
 const evil = { ...s, name: '<img src=x onerror="1">', provider: "<b>x" };
 assert.doesNotMatch(popupHtml(1, evil, app) + listHtml([{ id: 1, p: evil }], app), /<img|<b>x/);
