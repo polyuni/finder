@@ -593,6 +593,7 @@ node scripts/test_login_browser.mjs      # the login in the browser: switched of
 node scripts/test_timetable.mjs          # the timetable: calendar files, slots, a newer file, what is kept
 node scripts/test_dayplan.mjs            # the day plan: every rule, with invented days
 node scripts/test_dayplan_browser.mjs    # its page in the browser (needs Playwright and data)
+node scripts/test_calendar_browser.mjs   # the calendar buttons in "Date and time" and on the day plan (needs Playwright)
 node scripts/test_timetable_browser.mjs  # its page in the browser: phones and desktop, fingers, keyboard, harmful files, nothing is sent (needs Playwright and data)
 node scripts/test_buddy.mjs              # study buddy: the sync service with a pretend KV, and the site's side of it
 node scripts/test_zones.mjs              # study buddy: the circles round the libraries
