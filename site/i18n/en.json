@@ -594,6 +594,7 @@
     "title": "Campus map",
     "building": "Building the campus",
     "weather": "Weather now",
+    "measuredAt": "Measured at {time}",
     "hidePanel": "Hide panel",
     "full": "Full map",
     "list": "Show list",

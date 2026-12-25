@@ -603,6 +603,7 @@
     "title": "Campuskarte",
     "building": "Der Campus wird aufgebaut",
     "weather": "Wetter jetzt",
+    "measuredAt": "Gemessen um {time}",
     "hidePanel": "Leiste ausblenden",
     "full": "Ganze Karte",
     "list": "Liste zeigen",

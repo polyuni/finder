@@ -85,7 +85,7 @@ const popup = (page, n) => page.evaluate((k) => {
 const tap = (page, n, i) => page.evaluate(([k, j]) => { const { stage } = window; stage.tap(stage.steps[k].acts[j], j); }, [n, i]).then(() => settled(page));
 
 // What stays where it is while the page scrolls
-const FIXED = { brand: ".brand", tools: ".tools", bar: "#tabs", wx: "#wxbox", out: ".outbtn", osm: ".osm", zoom: "#mv .mzoom", dock: "#mv.sidehid .mside", handle: "#mv.sidehid .mhide" };
+const FIXED = { brand: ".brand", tools: ".tools", bar: "#tabs", wx: ".wxout", osm: ".osm", zoom: "#mv .mzoom", dock: "#mv.sidehid .mside", handle: "#mv.sidehid .mhide" };
 /* ---- Where things are, in the window, for the page and the popup that are open. Runs in the page ---- */
 const survey = (page, name) => page.evaluate(([tab, parts]) => {
   const { stage } = window, box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, key = (q) => (typeof q === "function" ? q.name : q);
