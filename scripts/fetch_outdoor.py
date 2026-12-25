@@ -1,10 +1,10 @@
 """Velo parking and fountains around the campuses: site/data/outdoor.json, for "Outside" on the map (site/js/outdoor/).
 
-    python3 scripts/fetch_outdoor.py           run by fetch_live.sh with every update; it asks the sources once a week at most
+    python3 scripts/fetch_outdoor.py           run by fetch_live.sh with every update; it asks the sources once a week
     python3 scripts/fetch_outdoor.py --pc      on a PC: reads them now, says what is in them, and keeps it in scripts/outdoor.json
     python3 scripts/fetch_outdoor.py --show    the same, but changes nothing (the workflow "Read the outdoor data now")
 
-The city's servers never took a connection from GitHub's machines so far, overpass-api.de did on 23 December 2026. So for each source the
+The city's servers never took a connection from GitHub's machines so far, overpass-api.de does on some days only. So for each source the
 list that was read last counts: by the update, or on a PC (scripts/outdoor.json).
 
 Sources:
@@ -23,6 +23,7 @@ Writes {"v", "generated", "tried", "src": {"parking", "osm", "fountains", "osmFo
 "fountains": [{"pos", "water"?: true (the data says drinking water) or false (it says that it isn't), "name"?, "osm"?: true}] or null}.
 What isn't known is left out. Only points up to NEAR metres from a building of the site. A source that doesn't answer or looks different
 keeps its last list; null means that it was never read. A source that isn't in "src" yet is new: it is asked with the next update.
+"retried": the day a list of OpenStreetMap that was never read was last tried once more; the others wait for their week ("tried").
 """
 import datetime as dt
 import json
@@ -258,8 +259,8 @@ def curl(url, *more):
 
 
 def overpass(query):
-    """An answer of OpenStreetMap. It is asked again when the server is busy, which it often is"""
-    return curl(OVERPASS, "--retry", "2", "--retry-delay", "10", "--data-urlencode", f"data={query}")
+    """An answer of OpenStreetMap. It is asked again when the server is busy or refuses, which it often does"""
+    return curl(OVERPASS, "--retry", "2", "--retry-connrefused", "--retry-delay", "10", "--data-urlencode", f"data={query}")
 
 
 def city(name, read, houses):
@@ -349,11 +350,11 @@ def newest(old, kept):
     return packed(lists, src, old.get("tried"))
 
 
-def update(old, sources, today):
+def update(old, sources, today, asked=SOURCES):
     """The new outdoor.json from the last one. sources: {"parking", "fountains": () → list, "osm", "osmFountains": (the city's list) → list};
-    one that raises keeps its last list"""
+    one that raises keeps its last list. asked: only these"""
     lists, src, problems = lists_of(old), {k: (old.get("src") or {}).get(k) for k in SOURCES}, []
-    for key in SOURCES:
+    for key in asked:
         try:
             lists[key] = sources[key](lists[CITY[key]]) if key in CITY else sources[key]()
             src[key] = today
@@ -378,9 +379,17 @@ def main(today=None, out=OUT, kept=KEPT, sources=None):
     today = today or dt.datetime.now(ZH).date()
     old, problems = load(out), []
     data = newest(old, load(kept))
+    # OpenStreetMap answers GitHub on some days only: a list of it that was never read is tried again every day until it is there
+    missing = [key for key in CITY if not data["src"][key]]
     is_new = any(key not in (old.get("src") or {}) for key in SOURCES)  # a source that was never asked doesn't wait for a week
     if is_new or not old.get("tried") or today - dt.date.fromisoformat(old["tried"]) >= AGAIN:
         data, problems = update(data, sources or sources_of(buildings()), today.isoformat())
+    elif missing and (old.get("retried") or old["tried"]) < today.isoformat():
+        data, problems = update(data, sources or sources_of(buildings()), today.isoformat(), missing)
+        data["tried"], data["retried"] = old["tried"], today.isoformat()  # the others keep their week
+    elif "retried" in old:
+        data["retried"] = old["retried"]
+    if problems or data["src"] != old.get("src"):
         print(f"outdoor: {len(data['parking'] or [])} velo parkings, {len(data['fountains'] or [])} fountains")
     if data != old:
         out.parent.mkdir(parents=True, exist_ok=True)

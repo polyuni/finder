@@ -160,15 +160,19 @@ with tempfile.TemporaryDirectory() as folder:
     out, kept, day = Path(folder) / "data" / "outdoor.json", Path(folder) / "kept.json", dt.date(2026, 12, 1)
     run = lambda n, **s: fo.main(day + dt.timedelta(days=n), out, kept, {**dict.fromkeys(good, silent), **s})  # noqa: E731
     assert len(run(0)) == 4 and len(asked) == 4 and json.loads(out.read_text())["parking"] is None  # nothing yet, but it was tried
-    assert run(1) == [] and run(6) == [] and len(asked) == 4  # not again within a week
+    assert run(0) == [] and len(asked) == 4  # not again on the same day
+    # OpenStreetMap was never read: only it is tried again, once a day, and the city after its week
+    assert len(run(1)) == 2 and len(asked) == 6 and run(1) == [] and len(asked) == 6
+    assert len(run(6)) == 2 and len(asked) == 8 and json.loads(out.read_text())["tried"] == "2026-12-01"
+    asked.clear()
     kept.write_text(json.dumps(pc))
-    assert run(6) == [] and len(asked) == 4 and json.loads(out.read_text())["parking"] == pc["parking"]  # a PC's list is there at once
+    assert run(6) == [] and not asked and json.loads(out.read_text())["parking"] == pc["parking"]  # a PC's list is there at once
     before = out.stat().st_mtime_ns
     assert run(6) == [] and out.stat().st_mtime_ns == before  # nothing new, nothing written
-    assert len(run(7)) == 4 and len(asked) == 8 and json.loads(out.read_text())["parking"] == pc["parking"]
+    assert len(run(7)) == 4 and len(asked) == 4 and json.loads(out.read_text())["parking"] == pc["parking"]
     assert run(14, parking=lambda: city_list) and json.loads(out.read_text())["parking"] == [*city_list, pc["parking"][1]]  # GitHub got through
     kept.write_text("<html>")
-    assert run(15) == [] and '{"v":1,' in out.read_text()
+    assert len(run(15)) == 1 and '{"v":1,' in out.read_text()  # only the fountains of OpenStreetMap were still never read
 
 # the file of now, from before the fountains of OpenStreetMap: they are asked with the next update, not a week after the last one, and then once a week
 with tempfile.TemporaryDirectory() as folder:
@@ -179,6 +183,13 @@ with tempfile.TemporaryDirectory() as folder:
         fo.main(day, out, Path(folder) / "none.json", answers)
         now = json.loads(out.read_text())
         assert now["fountains"] == want and [p for p in now["parking"] if p.get("osm")] == osm_list, now  # what fails keeps its list
+        asked.clear()
+        problems = fo.main(day + dt.timedelta(days=1), out, Path(folder) / "none.json", dict.fromkeys(good, silent))
+        assert len(problems) == len(asked) == (0 if want else 1), (want, problems)  # only the fountains, and only while they were never read
+        if want is None:  # it answers two days later: then they are there, and nobody is asked again before the week is over
+            assert fo.main(day + dt.timedelta(days=2), out, Path(folder) / "none.json", {**dict.fromkeys(good, silent), "osmFountains": lambda city: osm_water}) == []
+            want = osm_water
+            assert json.loads(out.read_text())["fountains"] == want
         asked.clear()
         assert fo.main(day + dt.timedelta(days=6), out, Path(folder) / "none.json", dict.fromkeys(good, silent)) == [] and not asked
         assert len(fo.main(day + dt.timedelta(days=7), out, Path(folder) / "none.json", dict.fromkeys(good, silent))) == 4 and json.loads(out.read_text())["fountains"] == want
