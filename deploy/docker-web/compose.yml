@@ -10,7 +10,8 @@ services:
     restart: unless-stopped
     volumes:
       - ./:/etc/caddy:ro          # whole folder: Caddyfile + stats-users.caddy, updates seen on reload
-      - ${SITE_DIR}:/srv:ro       # the timers keep site/data fresh
+      - ${SITE_DIR}:/srv:ro       # built from site/ by deploy/build.sh
+      - ${APP_DIR}/site/data:/srv/data:ro   # the timers keep it fresh
     networks: [proxy]
 
   # Anonymous visit statistics (api/), reached through eth-room-finder-web at /api/

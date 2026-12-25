@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install or update PolyUni Room Finder on a Debian/Ubuntu VPS. Same layout as Poly+Uni Agenda.
 #
-#   git clone https://github.com/bquozon/ETH-room-finder.git /opt/eth-room-finder
+#   git clone https://github.com/polyuni/finder.git /opt/eth-room-finder
 #   sudo bash /opt/eth-room-finder/deploy/install.sh rooms.example.ch    # first time: the site's address
 #   /opt/eth-room-finder/scripts/update.sh                               # later: git pull + re-run this
 #
@@ -20,13 +20,13 @@ DIR="$APP/deploy/docker-web"
 
 [[ $EUID -eq 0 ]] || { echo "Please run with sudo."; exit 1; }
 [[ "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" == "$APP" ]] \
-  || { echo "Clone the repo to $APP first:  git clone https://github.com/bquozon/ETH-room-finder.git $APP"; exit 1; }
+  || { echo "Clone the repo to $APP first:  git clone https://github.com/polyuni/finder.git $APP"; exit 1; }
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
 say "System packages"
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 curl >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 curl git rsync tzdata >/dev/null
 
 say "Service user '$SVC_USER'"
 id -u "$SVC_USER" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$SVC_USER"
@@ -53,6 +53,10 @@ python3 -I -m py_compile "$APP/scripts/scrape_rooms.py"
 python3 -I "$APP/scripts/test_stats.py" >/dev/null
 if command -v node >/dev/null; then node "$APP/scripts/test_logic.mjs" >/dev/null; fi
 
+say "Build the site"
+OWNER=$(stat -c %U "$APP")   # who cloned it: builds and pulls
+runuser -u "$OWNER" -- bash "$APP/deploy/build.sh"
+
 say "Scheduled jobs"
 if crontab -u "${SUDO_USER:-root}" -l 2>/dev/null | grep -q 'eth-room-finder/scripts'; then
   echo "  Note: ${SUDO_USER:-root}'s crontab still runs eth-room-finder scripts. Remove those lines (crontab -e); the timers replace them."
@@ -61,8 +65,9 @@ fi
 systemctl disable --now eth-room-finder-stats.timer >/dev/null 2>&1 || true
 rm -rf /etc/systemd/system/eth-room-finder-stats.* /var/log/eth-room-finder "$STATS_DIR/index.html"
 cp "$APP"/deploy/systemd/eth-room-finder-* /etc/systemd/system/
+sed -i "s/^User=CLONE_OWNER$/User=$OWNER/" /etc/systemd/system/eth-room-finder-pull.service
 systemctl daemon-reload
-systemctl enable --now eth-room-finder-live.timer eth-room-finder-rooms.timer >/dev/null
+systemctl enable --now eth-room-finder-{live,rooms,health,pull}.timer >/dev/null
 
 # ------------------------------------------------------------------ web server
 compose() {  # docker compose v2, or the old docker-compose v1
@@ -91,7 +96,7 @@ setup_docker() {
   cat > "$DIR/.env" <<EOF
 DOMAIN=$DOMAIN
 PROXY_NETWORK=$net
-SITE_DIR=$APP/site
+SITE_DIR=$APP/_site
 APP_DIR=$APP
 RF_UID=$(id -u "$SVC_USER")
 RF_GID=$(id -g "$SVC_USER")

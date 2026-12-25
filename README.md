@@ -642,7 +642,7 @@ This is how the original site ran on its creator's server. It isn't used here, b
 2. **Clone and install:**
    ```bash
    sudo mkdir -p /opt/eth-room-finder && sudo chown "$USER": /opt/eth-room-finder
-   git clone https://github.com/bquozon/ETH-room-finder.git /opt/eth-room-finder
+   git clone https://github.com/polyuni/finder.git /opt/eth-room-finder
    sudo bash /opt/eth-room-finder/deploy/install.sh rooms.example.ch
    ```
 
