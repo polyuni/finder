@@ -618,6 +618,7 @@
     "title": "Carte du campus",
     "building": "Construction du campus",
     "weather": "Météo actuelle",
+    "measuredAt": "Mesuré à {time}",
     "hidePanel": "Masquer le panneau",
     "full": "Carte entière",
     "list": "Afficher la liste",

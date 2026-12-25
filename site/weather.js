@@ -21,5 +21,7 @@ export function weatherNow(file, area, { now = nowMs(), forced = forcedSky() } =
 
 // The two parts of the weather box: "6 °C" and "Light rain". What wasn't measured is left out: at night nobody can tell
 // clear from cloudy, but whether it rains is known.
-export const weatherTemp = (w) => w.temp == null ? "" : `${String(Math.round(w.temp) || 0).replace("-", "−")} °C`;
+const degrees = (w) => String(Math.round(w.temp) || 0).replace("-", "−");
+export const weatherTemp = (w) => w.temp == null ? "" : `${degrees(w)} °C`;
+export const weatherShort = (w) => w.temp == null ? "" : `${degrees(w)}°`; // where there is no room for more
 export const weatherWord = (w) => w.sky === "rain" && w.rain <= DRIZZLE ? t("weather.drizzle") : WORDS[w.sky] || (w.rain === 0 ? t("weather.dry") : "");

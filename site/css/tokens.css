@@ -3,7 +3,9 @@
    Every colored background has a paired text color:
    --accent/--on-accent, --selected/--on-selected, --tick/--on-tick, --link-bg/--link,
    --fav-bg/--fav, --fav/--on-fav, --here-bg/--here, --here/--on-here (a dish at one mensa only), --warn-bg/--warn, --danger-bg/--danger,
-   --h1..2/--on-h-lo, --h3..5/--on-h-hi, --tt1-bg/--tt1 to --tt8-bg/--tt8 (the courses of the timetable). Each pair has a contrast of at least 4.5:1
+   --h1..2/--on-h-lo, --h3..5/--on-h-hi, --tt1-bg/--tt1 to --tt8-bg/--tt8 (the courses of the timetable),
+   --sky-cloudy, -clear, -rain, -snow/--on-sky and --on-sky-muted, --sky-night/--on-night and --on-night-muted, --ground/--on-ground
+   (the weather on the map). Each pair has a contrast of at least 4.5:1
    .tour[data-mode]: the guided tour from pictures, which shows a light map over a dark page */
 
 :root, .tour[data-mode=light] {
@@ -64,6 +66,23 @@
   --map-bld: #dde2df;
   --map-water: #cfe2f3;
   --map-park: #d5ecdb;
+  /* the weather on the map: the sky by what is measured, the ground under it, and what is drawn in the sky */
+  --sky-cloudy: #cfe2f3;
+  --sky-clear: #bfe0f7;
+  --sky-rain: #bccddb;
+  --sky-snow: #bccfde;
+  --sky-night: #22304f;
+  --on-sky: #14201a;
+  --on-sky-muted: #33423c;
+  --on-night: #fff;
+  --on-night-muted: #cfdae3;
+  --ground: #d5ecdb;
+  --on-ground: #14201a;
+  --wx-cloud: #fff;
+  --wx-cloud-2: #eaf1f7;
+  --wx-sun: #f6a93b;
+  --wx-moon: #ffe08a;
+  --wx-flake: #fff;
   /* photos: text on a photo is always light on a dark veil, in both modes */
   --photo-veil: rgba(12, 16, 14, .72);
   --on-photo: #fff;
@@ -133,6 +152,17 @@
   --map-bld: #2c3732;
   --map-water: #1b2b3b;
   --map-park: #1c3326;
+  --sky-cloudy: #2b3f52;
+  --sky-clear: #285273;
+  --sky-rain: #27343f;
+  --sky-snow: #36485a;
+  --sky-night: #18233f;
+  --on-sky: #fff;
+  --on-sky-muted: #cfdae3;
+  --ground: #1f4531;
+  --on-ground: #eef3f0;
+  --wx-cloud: #d9e3ea;
+  --wx-cloud-2: #8ba1b2;
   --glow: rgba(255, 255, 255, .06);
   --shadow: rgba(0, 0, 0, .35);
   --sh: 0 8px 24px rgba(0, 0, 0, .28);
