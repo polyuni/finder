@@ -10,8 +10,8 @@ import { boxHtml, languageHtml } from "./js/tour/welcome.js";
 
 /* ==================== THE VALUES: tuned by hand, use them exactly ==================== */
 const V = {
-  walkSpeed: 700,        // px per second, desktop
-  walkSpeedMap: 900,     // px per second, desktop, in the steps on the map, where the ways are long
+  walkSpeed: 750,        // px per second, desktop
+  walkSpeedMap: 1100,     // px per second, desktop, in the steps on the map, where the ways are long
   walkSpeedPhone: 475,   // px per second, phone
   stepLength: 58,        // px, one step
   stepHeight: 11,        // px, how high each step bounces
