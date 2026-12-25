@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 v=$(python3 -I scripts/offline_list.py --stamp site)
 new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
-rsync -a --exclude=/data --exclude='*.tmp' site/ "$new/"
+rsync -a --exclude=/data --exclude=/img/tour --exclude='*.tmp' site/ "$new/"
 chmod 755 "$new"
 (
   cd "$new"
@@ -31,6 +31,15 @@ python3 -I deploy/csp.py "$new" | while read -r hash; do
   grep -qF -- "$hash" deploy/docker-web/Caddyfile || { echo "Not in deploy/docker-web/Caddyfile: $hash" >&2; exit 1; }
 done
 git rev-parse HEAD > "$new/.version"
+# the tour's pictures for iPhones, as in update.yml: from a branch of their own, all of them anew. .pictures says which set (pull.sh)
+keep=()
+if git fetch -q --depth=1 origin tour-pictures && mkdir -p "$new/img/tour" && git archive FETCH_HEAD | tar -x -C "$new/img/tour"; then
+  rm -f "$new/img/tour/made.json"
+  git rev-parse FETCH_HEAD > "$new/.pictures"
+else
+  echo "No new tour pictures: those already there stay, without any iPhones get the live tour"
+  keep=(--exclude=/img/tour --exclude=/.pictures)
+fi
 mkdir -p _site/data # the live data is mounted here (compose.yml)
-rsync -a --checksum --delete --delay-updates --exclude=/data "$new/" _site/
+rsync -a --checksum --delete --delay-updates --exclude=/data "${keep[@]}" "$new/" _site/
 echo "built $v"
