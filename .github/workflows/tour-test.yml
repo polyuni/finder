@@ -1,0 +1,46 @@
+# The guided tour in a real browser, on every pull request that touches what it shows (scripts/test_tour.mjs, README "Guided tour").
+# It makes the pictures for iPhones from the code of the pull request, so it also says whether that still works.
+# It only reads: no secrets, nothing is saved or published. The data is the tour's own, no other server is asked.
+name: Tour test
+
+on:
+  pull_request:
+    paths:
+      - "site/**"
+      - "!site/admin/**"
+      - "!site/wifi-test*"
+      - "!site/buddy-setup*"
+      - "scripts/*tour*"
+      - ".github/workflows/tour-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tour-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [phone, iphone, desktop, map]
+    env:
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Playwright
+        run: |
+          npm install --no-save --no-package-lock --silent playwright@1.63.0
+          npx playwright install --with-deps chromium > /dev/null
+      - name: The pictures for iPhones
+        if: matrix.part == 'iphone' || matrix.part == 'map'
+        run: node scripts/render_tour.mjs en --no-photos
+      - name: The tour (${{ matrix.part }})
+        run: GROUP=${{ matrix.part }} node scripts/test_tour.mjs

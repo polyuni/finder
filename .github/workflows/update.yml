@@ -146,6 +146,16 @@ jobs:
           # last, once every file is as it will be: the list of what a device keeps for offline (site/sw.js)
           python3 scripts/offline_list.py _site
 
+      - name: Add the tour's pictures for iPhones
+        run: |
+          # made by tour-pictures.yml, in a branch of their own. Each phone looks whether they fit its version of the site (site/js/tour/pictures.js)
+          mkdir -p _site/img/tour
+          if git fetch -q --depth=1 origin tour-pictures; then
+            git archive FETCH_HEAD | tar -x -C _site/img/tour && rm -f _site/img/tour/made.json
+          else
+            echo "No pictures yet: iPhones get the live tour"
+          fi
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
