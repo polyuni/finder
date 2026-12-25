@@ -17,6 +17,8 @@ Small changes only. Everything else is the original code.
 - **Map popups:** name and status on the first line, seats and type on the second; long names are cut with "…".
 - **Home-screen app:** pull down to refresh, and the data refreshes by itself when the app is reopened.
 - **Add to phone** (`site/addapp.js`, phone only): a banner on Home and a strip on Classrooms and the Map show how to add the app to the home screen. Once closed, the how-to comes back after an hour, never in the installed app or after "I've added it". It is always in Settings (Phone app), with a switch that turns the reminders off.
+- **Sharing** (`site/js/share.js`): every place, classroom, mensa, dish and food truck by the phone's own menu, with [links that stay right](#sharing-and-fixed-links).
+- **Quick links** (`site/js/quick-links.js`) to the pages of ETH and UZH that students need all the time.
 - **Guided tour** (`site/tour.js`): a little green figure walks over the pages and shows how to find a free seat, lunch and the way there, in 3 or 7 steps. See [Guided tour](#guided-tour).
 - **Saved (♥):** save libraries, lounges and rooms with the heart; they come first when they have space, show as ♥ pins on the map and are listed under Saved with your ♥ dishes. Saved places, ♥ dishes and dish ratings sync across devices. Optional sync across devices with a sync code (see [Favourites sync](#favourites-sync)).
 - **Robustness:** UZH's library sensors are skipped quickly when UZH's server doesn't answer, and publishing is retried once when GitHub is slow.
@@ -89,6 +91,8 @@ site/                 index.html: the page with the header, the search, the icon
                       dish-when.js: when a dish is on again (published menu, or a prediction), the last time, how often
                       sync.js: hearts and ratings on several devices, by a sync code
                       js/service.js: requests to the sync service, and which of its newer parts are on (features()); LOGIN, the switch of the login by email
+                      js/links.js: the addresses people share, there and back, and the only place that knows the site's own address; js/share.js:
+                      sharing; js/quick-links.js: the pages of ETH and UZH; js/flags.js: the flags next to the languages
                       clock.js: the one clock, every time read goes through it (realMs: for what is remembered, also right during the tour); seasons.js: the seasons and events,
                       the only place with their dates
                       sun.js: where the sun stands; weather.js: the measured weather, for the 3D map; js/weather-box.js: what the map says about it, next to
@@ -128,7 +132,7 @@ site/                 index.html: the page with the header, the search, the icon
                       It knows the map only through view(), so it works with another one too (outsideUi in app.js)
                       js/test/: test mode, see docs/TESTING.md
 site/img/             b, bd: a picture of each building (day, night); c, cd: of each campus; h: the photos at the top of the pages;
-                      model/: the 3D models. The night pictures are made with scripts/render_night.html; tour/: the pages for the
+                      flags/, shortcuts/: next to the languages, and of the app's shortcuts; model/: the 3D models. The night pictures are made with scripts/render_night.html; tour/: the pages for the
                       guided tour on iPhones, made with scripts/render_tour.mjs
 site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share), both MIT, loaded when they are needed
 site/data/            generated JSON (git-ignored)
@@ -444,6 +448,21 @@ These are written from memory and weren't tried, the order says nothing: check t
 
 Steps to switch it on: [docs/NIGHT.md](docs/NIGHT.md), "5/8". **Never change `LOGIN_SECRET` afterwards:** every account hangs on it.
 
+## Sharing and fixed links
+
+A share icon stands next to the X in the popups of study places, classrooms, buildings, dishes and food trucks, and on the cards of the map (also the mensas'). Settings and the ⋮ menu share the site itself.
+
+- **How** (`share()` in `site/js/share.js`, the only place): the phone's own menu (`navigator.share`), called right in the tap, or iPhones refuse it. Where there is none, or it fails, a popup with Copy link, WhatsApp, Telegram and Email: plain links, nothing of these companies is loaded.
+- **What:** a title, a short text (name, building, for a dish also mensa, day and the price for students) and a link. Nothing that is old soon, and nothing about who shares.
+- **Fixed links** (`site/js/links.js`) name what they are about: `#place=hg-g-14-1`, `#room=hg-e-3`, `#mensa=eth-9`, `#dish=eth-9-lunch/2026-12-16/rosti`, `#truck-pita-s`, `#bld-HG`, `#map-study-HG`. The address in the browser changes to it when a popup opens. Links with a number (`#place-12`, the position in the list) are only used inside the page; old ones still work.
+- **What is gone** (a place, a truck, a dish of a day that is over) opens its page with a line that says so, never another place. Something of the other university shows although only one is chosen, without changing the setting.
+- **The address of the site** is wherever it is open now (`siteAddress()` in `site/js/links.js`), so nothing has to change with the domain. Only the preview picture in `index.html` (`og:url`, `og:image`) has it written out, see [MOVE.md](docs/MOVE.md).
+- **Shortcuts:** on Android, holding the app's icon offers Study places, Classrooms, Mensa and Map (`shortcuts` in `site/site.webmanifest`, English only). iPhones don't have that for web apps.
+
+## Quick links
+
+myStudies, Moodle, OLAT, course catalogues, library search, webmail, module booking and ASVZ, for the chosen university or both: on the start page (until somebody closes it there) and in Settings. The addresses, and where they are from, are in `site/js/quick-links.js`. To change one, look it up on the university's own page.
+
 ## Languages
 
 English, German (Swiss spelling, "du"), French and Italian ("tu") and simplified Chinese. The first of the browser's languages that the site
@@ -464,6 +483,7 @@ the welcome card comes back, `comeAgain` in `site/tour-due.js`). Only the file o
   don't fit.
 - **Not translated:** names of places, courses, people and dishes, what the food trucks and closures say in their own words, test mode, the owner's
   page and the emails of the login.
+- **Flags** (`site/js/flags.js`, `site/img/flags/`) stand next to the names, for the eyes only. In the select it is the emoji, but only where the device shows it as a flag: Windows doesn't, there the picture stands in front.
 - **Which word for what,** and how each language is written: [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ## Settings
@@ -481,11 +501,12 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 - **Timetable**: opens [its page](#timetable).
 - **Day plan**: opens [its page](#day-plan).
 - **Feedback**: the [form for messages](#feedback), only while the service takes them.
-- **Share** (a QR code) and **About** (the tour, the [privacy page](#privacy-page), credits, how old the data is, Update now).
+- **Quick links**: the [pages of ETH and UZH](#quick-links), and whether they show on the start page.
+- **Share**: the [site itself](#sharing-and-fixed-links), its link and a QR code. **About** (the tour, the [privacy page](#privacy-page), credits, how old the data is, Update now).
 
 ## Health check
 
-Every update run checks that each part of the data is fresh (`scripts/health.py` → `site/data/health.json`): ETH and UZH occupancy (daytime), room bookings (every 8 h), forecast and trends, and that today's occupancy is being saved. The site's footer shows the result, and a warning appears above the list when the runs themselves stopped (the last one more than 40 minutes ago).
+Every update run checks that each part of the data is fresh (`scripts/health.py` → `site/data/health.json`): ETH and UZH occupancy (daytime), room bookings (every 8 h), forecast and trends, and that today's occupancy is being saved. The site's footer shows the result, and a bell with a note ("Data may be out of date") appears next to Today when the runs themselves stopped (the last one more than 60 minutes ago).
 
 When a new problem shows up (or is still there a day later), the run's last step fails on purpose, so **GitHub emails you** (Settings → Notifications → Actions, "failed workflows", on by default). If the timer at cron-job.org stops, nothing runs and nothing can email: turn on cron-job.org's own notifications for the job ("on failure" and "when disabled").
 
@@ -499,9 +520,12 @@ Needs Python 3, curl and (for the tests) Node.
 ./scripts/fetch_live.sh && python3 scripts/scrape_rooms.py
 python3 -m http.server 8765 -d site      # open http://localhost:8765
 npm test                                 # site logic (Node)
+node scripts/test_share.mjs              # links with a fixed address: any order, deleted places, nonsense; and that everything shared is encoded
+node scripts/test_share_browser.mjs      # sharing in the browser: with the phone's menu, without it, closed, refused; links on another device (needs Playwright and data)
+node scripts/test_quick_browser.mjs      # quick links, flags and shortcuts in the browser (needs Playwright and data)
 node scripts/test_places.mjs             # place ratings and reports: the sync service with a pretend KV and D1, and the site's side of it
 node scripts/test_places_browser.mjs     # the same in the browser: every step on phones and desktop, midnight, offline (needs Playwright and data)
-node scripts/test_map_browser.mjs        # the labels on the map: the short name on the chosen one in every mode, and why a card shows all seats (needs Playwright and data)
+node scripts/test_map_browser.mjs        # the labels on the map: the short name on the chosen one in every mode, why a card shows all seats, and Animations against Reduce Motion (needs Playwright and data)
 node scripts/test_feedback.mjs           # messages: the sync service with a pretend KV and D1, what is kept and for how long, and the site's side of it
 node scripts/test_feedback_browser.mjs   # the form in the browser: phones and desktop, keyboard, failures (needs Playwright and data)
 node scripts/test_dashboard.mjs          # counting visits, the check of the site, the owner's routes: what is kept, limits, the key
@@ -562,7 +586,7 @@ This is how the original site ran on its creator's server. It isn't used here, b
    ```
 
 The installer:
-- installs `python3 curl jq goaccess`
+- installs `python3` and `curl`
 - creates the `roomfinder` user
 - writes `/etc/eth-room-finder.env` with the address, a generated stats password and the ntfy topic
 - enables the timers

@@ -351,11 +351,6 @@ Branch `tour-motion-language`. "Continue" means: read this list and go on with t
 - In Chinese the newest iPhones and Macs say 无障碍, older ones 辅助功能. In French older iPhones say "Animation". The texts name both.
 - Not checked: the older names on Macs in German ("Anzeige"), and how Android makers other than Google call their switch. The Android text says it in general words.
 
-**Other bugs I found and didn't fix**
-- Outside the tour, with Animations off on a desktop: a building opened in the map's list scrolls into view one second late (`whenOpen` in `site/app.js` takes the wrong element).
-- With Reduce Motion on and Animations switched on by hand, leaves, petals and seasonal snow still don't fall on the map (`lessMotion()` in `site/app.js`).
-- iPhone, step 1 of the normal tour: Next is only about 70% full when he is done. The guess counts the way before the page has scrolled.
-
 **4. Try this**
 - iPhone, Safari: the full tour with Reduce Motion off. It should be as before.
 - iPhone, Reduce Motion on: the box, "How to turn it off", do it, come back. Does the box change by itself? Then the tour with the switch on, and with it off.
@@ -410,7 +405,6 @@ What is left from the night of 22 to 23 December 2026 (pull requests 41 to 51, a
 - The 14 hour columns in Trends, Classrooms, are 20 px wide on a phone. More would be a redesign.
 - What the sync service keeps under a code can't be deleted by the user, only by you when they write a message. Else it goes about 13 months after the last change. The login of 5/8 has a button for it, once it is switched on.
 - `trends.json` is built and health-checked, but no page reads it. The Trends page uses `forecast.json` only ([UNUSED.md](UNUSED.md)).
-- The README says the "out of date" notice comes after 40 minutes, the site uses 60. It also says the installer installs jq and goaccess, it doesn't.
 
 ## Decisions that may look like mistakes
 
