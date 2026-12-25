@@ -1,0 +1,18 @@
+[Unit]
+Description=PolyUni Room Finder: publish what was merged to main
+After=network-online.target
+Wants=network-online.target
+OnFailure=eth-room-finder-alert@%n.service
+
+[Service]
+Type=oneshot
+# install.sh writes the clone's owner here
+User=CLONE_OWNER
+Environment=GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
+ExecStart=/bin/sh /opt/eth-room-finder/deploy/pull.sh
+TimeoutStartSec=5min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/eth-room-finder

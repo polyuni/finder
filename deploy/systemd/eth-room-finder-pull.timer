@@ -1,0 +1,8 @@
+[Unit]
+Description=PolyUni Room Finder: look for changes on main every 5 minutes
+
+[Timer]
+OnCalendar=*:02/5
+
+[Install]
+WantedBy=timers.target

@@ -64,7 +64,7 @@
 // that also works without a website is "place": a phone's automation sends no Origin, a page of another site always does.
 // Setup: see "Favourites sync" in the README.
 
-const ORIGINS = ["https://polyuni.github.io"]; // the site (http://localhost:<port> is allowed for testing)
+const ORIGINS = ["https://polyuni.github.io", "https://polystudy.ch"]; // the site (http://localhost:<port> is allowed for testing)
 const SITE = "https://polyuni.github.io/finder/"; // its start page, for the check whether it can be reached
 const CODE = /^[a-z]{3,10}-[a-z]{3,10}-\d{4}$/;
 const MAX_FAVS = 300, MAX_LEN = 200, MAX_BODY = 400_000, MAX_LIKES = 1000;
