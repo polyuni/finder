@@ -99,12 +99,12 @@ async function part(name, step) {
   const SAID = { closed: ["3 reported: closed", ""], full: ["4 reported: full", ""], broken: ["5 reported: no Wi-Fi", ""], locked: ["", "3 reported: locked"] };
   // The timetable: what its page says at that time
   const TABLE = {
-    before: /22 to 26 February 2027.*Your first lesson is on Monday 22 February/, week: /12 to 16 April 2027.*Now, 14:05/, free: /29 March to 2 April 2027.*No lessons this week.*Next lessons: 5 Apr/,
+    before: /22 to 26 February 2027.*Your first lesson is on Monday 22 February/, week: /12 to 16 April 2027.*Now, 14:05/, skip: /12 to 16 April 2027.*Juggling for Engineers.*Lecture, Wed 13:15–15:00.*Not going/, free: /29 March to 2 April 2027.*No lessons this week.*Next lessons: 5 Apr/,
     saturday: /19 to 24 April 2027.*Excursion to the Cheese Cellar/, ended: /Your last lesson was on Friday 4 June.*Last lessons: 4 Jun/, none: /Bring your timetable/, "": /Bring your timetable/,
   };
   const PLAN = {
     day: /Tuesday 13 April 2027.*08:15 ?Now.*Study here.*Forecast.*Lunch.*Serves until.*If you want to stay on/i, over: /12:00 12:45 ?Now.*Lunch/i, short: /Stay here.*15 min are too short.*Walk to CAB G 61/, campus: /Go to Hönggerberg.*This doesn’t fit: you need about 30 min, but there are only 15.*Go to Zentrum/,
-    noroom: /Which room is it in\?.*The room before this isn’t known. Planned from CAB/, nomenu: /No menu for this day/, closed: /ETH: Closed until.*No mensa and no food truck is open near lunchtime/, far: /18 May 2027.*room bookings of this day aren’t out yet.*menus of this day aren’t out yet/, none: /Bring your timetable first/, "": /Bring your timetable first/,
+    skip: /Left out, because you aren’t going:.*Snowball Dynamics, 11:15–13:00.*Tea, Biscuits and Logic.*Study here/, skipall: /You aren’t going to any lessons on this day.*Next lessons: Tuesday 13 April/, noroom: /Which room is it in\?.*The room before this isn’t known. Planned from CAB/, nomenu: /No menu for this day/, closed: /ETH: Closed until.*No mensa and no food truck is open near lunchtime/, far: /18 May 2027.*room bookings of this day aren’t out yet.*menus of this day aren’t out yet/, none: /Bring your timetable first/, "": /Bring your timetable first/,
   };
   const THINGS = [["#study", ".card.pc"], ["#rooms", ".bld"], ["#mensa", ":is(.mh, .drow)"]];
 

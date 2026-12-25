@@ -16,6 +16,8 @@
 
 /* What was left out of the plan */
 .dpskip { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; max-width: 820px; margin: 14px auto 0; font-size: 14px; color: var(--text-muted); }
+.dpfree { margin-top: 20px; }
+.dpfree .btn { height: auto; min-height: var(--control-h); padding-block: 8px; line-height: 1.25; white-space: normal; }
 .dpskip .i { flex: none; width: 17px; height: 17px; }
 .dpskip p { margin: 0; }
 .dpskip .dplink { min-height: 40px; font-weight: 700; }

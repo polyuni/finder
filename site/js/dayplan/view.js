@@ -41,7 +41,7 @@ export function notesHtml({ isPast, facts, allDay, noLunch }) {
 const skippedButton = (x) => `<button type="button" class="dplink" data-act="dplesson"${attrs({ key: x.key, v: x.date, k: `${x.key}|${x.date}` })}>${esc(joined(nameOf(x), timeOf(x)))}</button>`;
 export const skippedHtml = (lessons) => (lessons.length ? `<div class="dpskip">${ic("cal")}<p>${TEXT.leftOut}</p>${lessons.map(skippedButton).join("")}</div>` : "");
 // All of them on that day. next: the next day somebody goes somewhere
-export const allSkippedHtml = ({ isPast }, next) => emptyBox(TEXT.allSkipped, isPast ? "" : TEXT.allSkippedText, next ? button(fill(TEXT.next, { day: dayLong(next) }), "dpgo", "main", { v: next }) : "");
+export const allSkippedHtml = ({ isPast }, next) => `<div class="dpfree">${emptyBox(TEXT.allSkipped, isPast ? "" : TEXT.allSkippedText, next ? button(fill(TEXT.next, { day: dayLong(next) }), "dpgo", "main", { v: next }) : "")}</div>`;
 
 /* ---- A lesson, and the question for its room ---- */
 const askHtml = (x) => `<form class="dpask" data-key="${esc(x.key)}" novalidate><label for="dp-${esc(x.key)}">${TEXT.askRoom}</label>

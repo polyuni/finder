@@ -141,6 +141,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | The parts about the login on the privacy page (`privacy.html`) | the login is switched on | Email login: On, then open the page |
 | Timetable (Settings, Timetable): "Your first lesson is on Monday 22 February", its week opens by itself | today is before the first lesson | Invented timetable: Before the semester |
 | The line for now, what is over steps back; two lessons side by side | a lesson is on right now | Invented timetable: In the semester, now a lesson |
+| "Not going": gray and crossed out, on one date, every week, and next to a lecture at the same time; "I’m going" in the list | marked in the popup of a lesson | Invented timetable: Lectures somebody doesn’t go to |
 | "No lessons this week", "Next lessons: 5 Apr" | a week without a lesson | Invented timetable: In the free week |
 | Saturday gets a column; on a weekend without lessons the next week opens | a lesson on Saturday; Saturday or Sunday | Invented timetable: A Saturday with a lesson; then Clock: the day after |
 | "Your last lesson was on Friday 4 June" | after the last lesson | Invented timetable: After the semester |
@@ -153,6 +154,8 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | What is over steps back, "Now" at lunch | the time of day | Day plan: The same, at 12:25 |
 | "Stay here", "Walk to CAB G 61" | breaks that are too short to go somewhere | Day plan: Short breaks |
 | "Go to Hönggerberg … This doesn’t fit" | lessons on two campuses with less than 30 minutes between | Day plan: Two campuses, too little time |
+| "Left out, because you aren’t going: …", the plan without that lecture | a lecture marked "Not going" | Day plan: A lecture left out |
+| "You aren’t going to any lessons on this day" | all lessons of a day marked | Day plan: Not going to any |
 | "Which room is it in?", "The room before this isn’t known. Planned from CAB, …" | a lesson without a room | Day plan: Rooms missing |
 | "No menu for this day" at a mensa | `menus.json` | Day plan: No menus |
 | "ETH: Closed until …", "No mensa and no food truck is open near lunchtime" | a closure on that day | Day plan: Closed on that day |

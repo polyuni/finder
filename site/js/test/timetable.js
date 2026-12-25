@@ -18,13 +18,21 @@ export async function openFile(app, text) {
 }
 async function openFirst(app) { appGone("lessons"); again(); await openFile(app, exampleFile()); }
 
+// Lessons somebody doesn't go to: [[a part of the course number, weekday, { skip, skipOn }], …], written the way data.js keeps them
+export function skipLessons(list) {
+  const all = JSON.parse(localStorage.getItem("lessons"));
+  for (const [no, wd, values] of list) for (const slot of all.slots) if (slot.course.includes(no) && slot.wd === wd && slot.type === "V") all.picks[slot.key] = values;
+  localStorage.setItem("lessons", JSON.stringify(all)); again();
+}
+
 /* ---- The menu: when it is, seen from the invented semester ---- */
-const TIMES = { before: "2027-01-20T11:00", week: "2027-04-14T14:05", free: "2027-03-31T10:00", saturday: "2027-04-24T11:00", ended: "2027-06-22T10:00" };
+const TIMES = { before: "2027-01-20T11:00", week: "2027-04-14T14:05", skip: "2027-04-13T11:00", free: "2027-03-31T10:00", saturday: "2027-04-24T11:00", ended: "2027-06-22T10:00" };
 export async function timetableAt(app, v) {
   setClock(v && v !== "none" ? +new Date(TIMES[v]) : null);
   await app.refresh(); app.ACT.whennow();
   if (!v || v === "none") { if (v) appGone("lessons"); else appReal("lessons"); app.go("#timetable"); await find("#tt"); return again(); }
   await openFirst(app); (await find("[data-act=ttdone]"))?.click();
+  if (v === "skip") skipLessons([["0101", 0, { skipOn: ["2027-04-12"] }], ["0404", 2, { skip: true }], ["0303", 0, { skip: true, goOn: ["2027-04-12"] }]]);
 }
 
 /* ---- The buttons ---- */
