@@ -24,6 +24,8 @@ Repo: polyuni/finder (GitHub Pages, no build step, plain files + ES modules).
 - Code is split by feature (see "Code structure" in README.md). Put new
   code in the matching module; keep functions short and readable.
 - Don't minify or write long one-line functions.
+- Keep the marks data-tour="…" on their elements: the guided tour points at
+  them (list and steps in site/js/tour/steps.js).
 - Remove test mode before release; new time- or event-based features need a
   test control until then (docs/TESTING.md).
 

@@ -42,7 +42,10 @@ export const pickedSeason = () => globalThis.testMode?.season() || seasonInAddre
 // The seasons and events running on a date, or only the picked one ("none": nothing at all)
 export function seasonsOn(date = nowDate(), list = SEASONS) {
   const picked = pickedSeason();
-  if (picked) return list.filter((s) => s.id === picked);
+  return picked ? list.filter((s) => s.id === picked) : seasonsByDate(date, list);
+}
+// The same without what was picked
+export function seasonsByDate(date, list = SEASONS) {
   const day = `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   return list.filter((s) => runsOn(s, day));
 }

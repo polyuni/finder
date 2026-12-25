@@ -100,9 +100,10 @@ site/                 index.html: the page with the header, the search, the icon
                       addapp.js: "Add the app to your phone", when and what it shows
                       focus.js: where the keyboard is when a popup opens or closes and when a page is drawn again
                       photos.js: the photos: smaller ones, what is in view first, at hand on the next page, loaded ahead
-                      tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself; js/tour/: what it shows (content.js,
-                      content.json), which tour runs (motion.js), the language and the box on the welcome card (welcome.js) and the tour from pictures
-                      for iPhones (pictures.js)
+                      tour.js, tour.css: the guided tour; tour-due.js: when it comes by itself; js/tour/: its steps and what they
+                      point at (steps.js), what it shows (content.js, content.json) and in which season (season.js), which tour runs (motion.js), the
+                      language and the box on the welcome card (welcome.js), a tap next to a card (outside.js) and the tour from pictures for iPhones
+                      (pictures.js)
                       sw.js: the site on the device for offline, by versions, and the photos kept there
                       admin/closure.html: a form for a closure (closure.js, closure-line.js), nothing links to it, see Closures
                       admin/dashboard.html: the owner's page, nothing links to it either, see Dashboard. dashboard.js (the key, loading),
@@ -135,7 +136,7 @@ site/                 index.html: the page with the header, the search, the icon
                       js/test/: test mode, see docs/TESTING.md
 site/img/             b, bd: a picture of each building (day, night); c, cd: of each campus; h: the photos at the top of the pages;
                       flags/, shortcuts/: next to the languages, and of the app's shortcuts; model/: the 3D models. The night pictures are made with scripts/render_night.html; tour/: the pages for the
-                      guided tour on iPhones, made with scripts/render_tour.mjs
+                      guided tour on iPhones, not in the repository, see "Guided tour"
 site/vendor/          three.min.js (the 3D map) and qrcode.js (Settings, Share), both MIT, loaded when they are needed
 site/data/            generated JSON (git-ignored)
 api/                  visit statistics: stats.py (counting), server.py (/api/hit, /api/stats), Dockerfile
@@ -150,12 +151,13 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       closures: closures.py (--check), closure_issue.py and closure_pr.sh (from an issue to a pull request)
                       offline_list.py: the list of what a device keeps, and the ?v= (Offline mode)
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
-                      the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures), measure_tour.mjs (how smoothly it runs)
+                      the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures; tour_shots.mjs, tour_site.mjs and
+                      tour_data.mjs help it and the tests), measure_tour.mjs (how smoothly it runs)
                       test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them,
                       browser_help.mjs: visitors, contrast and width for those in a browser, published.mjs and offline_help.mjs: the published
                       site on a server that can be slow or break off
-.github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; closure-issue.yml and
-                      read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
+.github/workflows/    update.yml: data and publishing; check.yml: the tests on every pull request; tour-pictures.yml and tour-test.yml: the
+                      guided tour, its pictures for iPhones and its test; closure-issue.yml and read-lists.yml: closures; read-outdoor.yml: what is in the city's data and OpenStreetMap right now
 deploy/install.sh     installs or updates everything on the VPS (safe to re-run)
 deploy/systemd/       timers: live data, room bookings; failure alert
 deploy/docker-web/    compose.yml and Caddyfile for the site and stats containers
@@ -193,11 +195,18 @@ high-fives the figure on the map, while a text box says what the button is for.
   never again. Never on a link to a place or the map, and never while something else is open. People who already use the app don't get it.
 - **Start it yourself:** ⋮ menu, "Take the tour"; Settings, About; or add `#tour` to the address.
 - **The language** can be changed at the top right of the welcome card ([Languages](#languages)).
-- **Skip** or Escape ends it at any time; arrow keys, the bars at the top and a swipe on the text box change the step.
-- **It always shows the same:** a Wednesday in May at 11:00 with a full menu, every campus, no filters, the figure at the ETH main building. So it
+- **Closing it:** Skip or Escape ends it at any time, on the page it was started on. **Done** on the last card always goes to the top of the start
+  page; Escape, Android's back button and a tap next to that card do the same. A tap next to the welcome card is like Skip, during the steps it
+  does nothing. Only a real tap counts, not in the first half second (`site/js/tour/outside.js`).
+- Arrow keys, the bars at the top and a swipe on the text box change the step.
+- **It always shows the same:** a Wednesday at 11:00 with a full menu, every campus, no filters, the figure at the ETH main building. So it
   works on a holiday and at night, too. The content is `site/js/tour/content.json`, in the format of `data/`; `app.js` reads it like its own files
   (`tourBegin`), and its clock stands still meanwhile (`showMoment` in `clock.js`). `node scripts/make_tour_content.mjs` makes it from the places,
   rooms and mensas in `site/data`; the counts, bookings and most dishes are invented. If it can't be loaded, the tour shows the live data.
+- **The season is the real one:** `site/js/tour/season.js` picks a Wednesday in the middle of the season that runs now, and weather that is usual
+  then. The map, the light and every date follow from that. It reads `site/seasons.js`, so a new or changed season needs nothing in the tour.
+  `?season=`, test mode and the switch in Settings count here as on the map.
+- **Light, Dark and Automatic** are as on the pages, by their own rule (`lookOf` in `index.html`).
 - **It changes nothing:** afterwards your page, filters, campus, picked day, map view and data are as they were (`tourEnd` in `app.js`; what it taps
   is never stored). Only a language picked on the welcome card is kept. What it remembers about you (visits, turned down, started) stays on the device.
 - Without 3D graphics the map step has no high five.
@@ -206,8 +215,9 @@ high-fives the figure on the map, while a text box says what the button is for.
   the switch "All animations" on the welcome card (only for this tour), then Animations in Settings if it was ever set by hand, then the device. If
   the device limits animations and nobody has chosen anything, the welcome card says so and how to turn it off (`site/js/tour/welcome.js`).
 - `site/tour.js`: the times and distances at the top are tuned by hand: `V` for both tours (`walkSpeedMap`: how fast he walks in the map steps on a
-  desktop), `LESS` for the one with Reduce Motion. Each kind of movement has one place that knows both (`this.less`). The steps with their texts are
-  `desktopSteps` and `phoneSteps`. Each step names the elements it frames, so if a class or a button there changes, change it here too: `node scripts/test_tour.mjs` finds it.
+  desktop), `LESS` for the one with Reduce Motion. Each kind of movement has one place that knows both (`this.less`).
+- **If something a step points at is missing,** the step is left out and the tour goes on, in both tours. The console says which one, test mode
+  shows it, and `scripts/test_tour_content.mjs` and `scripts/test_tour.mjs` fail.
 - Scripts that don't want to wait set `globalThis.tourAtOnce = true` before the tour starts: then each step is there at once, without movements and pauses.
 
 **So that it runs smoothly** only transform, translate and opacity move, and the frame, the dimming and the dots are on one canvas; everything is
@@ -216,21 +226,42 @@ animate a size, a place or a color. While the welcome card is read, the pictures
 in small pieces (`js/map/pieces.js`). During the tour nothing on the map moves by itself, so it is only drawn again when the view changes or the figure walks.
 `node scripts/measure_tour.mjs` says for each step how long the frames took and how often the map was drawn; `--site=` measures another copy of the site.
 
-**On an iPhone** (and an iPad as narrow as a phone; every browser there is Safari inside) the same tour runs on pictures of the pages
+### Changing the tour
+
+- **A step:** all of them are in `site/js/tour/steps.js`, one entry each: what is the same everywhere, then `desktop` and `phone`. What each field
+  means is said above them. Its texts are under `tour` in `site/i18n/` (all five languages); the name of the button in the frame is `tour.open` and
+  `tour.close`. The order in the file is the order in the tour, `quick: true` puts it into the quick tour, too.
+- **What a step points at** has a mark in the page: `data-tour="campus"`. Classes may change, marks stay. A new one goes on the element (`app.js`,
+  `index.html`) and on the list `MARKS` at the top of `steps.js`.
+- **Then:** `node scripts/test_tour_content.mjs` (a second, no browser) and `node scripts/test_tour.mjs` (about five minutes; for the iPhone run
+  `node scripts/render_tour.mjs en` once before). A pull request that touches the site runs both. The pictures for iPhones follow by themselves.
+
+### On an iPhone
+
+There (and on an iPad as narrow as a phone; every browser there is Safari inside) the same tour runs on pictures of the pages
 (`site/js/tour/pictures.js`), because Safari can't move it and the real pages smoothly at the same time. Same steps, texts and high five. Only the
-pages and popups are pictures; the text box, the figure and the frames are not. The pictures come with the welcome card (about 1.4 MB, in the
-mode the pages have) and are ready before the first step; if they can't be loaded, or the phone is turned, the live tour takes over at the same step.
-`sw.js` doesn't keep them.
+pages and popups are pictures; the text box, the figure and the frames are not. The 3D map is a picture for each season in light and dark, the same
+for all languages; its labels, the buttons, the weather and the list lie on top. The pictures come with the welcome card (about 1.1 MB: only those of
+the phone's language, mode and season) and are ready before the first step. `sw.js` doesn't keep them.
 
-After a change of the design, of a step on phones or of the content, make them again and look at them. It takes two minutes and needs Playwright:
+**They make themselves.** `.github/workflows/tour-pictures.yml` looks after each push to main whether a file they were made of has changed (updates of
+the data don't count). If so it makes them again (about five minutes), keeps them in the branch `tour-pictures` (only the newest set) and publishes
+the site; `update.yml` adds them to every publishing. If it fails, it says why in one sentence, and the last set stays.
+
+**Pictures and code always fit:** each set knows the steps, texts and seasons it was made for. A phone compares that with its version of the site
+(`fitOf` in `steps.js`). While new ones are being made, the last set is shown if it still fits; if not, or if one can't be loaded, or the phone is
+turned, the live tour takes over at the same step.
+
+By hand (needs Playwright), the result is in `site/img/tour/`, which isn't in the repository:
 
 ```
-node scripts/render_tour.mjs en        # → site/img/tour/en/: dark/, light/ and boxes.json (where everything is on them)
+node scripts/render_tour.mjs                  # every language and season, about four minutes
+node scripts/render_tour.mjs en winter        # only these
 ```
 
-It opens the live tour in Chromium, takes each page and popup apart and measures the frames, so nothing has to be typed in. The first argument is
-the language, one folder each; `--no-photos` leaves out ETH's photos of the rooms and dishes. `scripts/test_tour_content.mjs` finds a missing
-picture, `scripts/test_tour.mjs` a frame that isn't where the live tour has it.
+It opens the live tour in Chromium, takes each page and popup apart and measures the frames, so nothing has to be typed in. `--no-photos` leaves out
+ETH's photos of the rooms and dishes, `--check` only says whether something has changed. In test mode (Guided tour, Runs on: Pictures) every browser
+shows them.
 
 ## Trends tab
 

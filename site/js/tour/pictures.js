@@ -1,38 +1,59 @@
 // The guided tour on an iPhone: Safari can't move the tour and the real pages (with the 3D map) smoothly at the same time, so it runs on
 // pictures of them. The steps, texts, times and the figure are those of tour.js; only the page below is another one: Stage's part "the
-// page below" is replaced here. The pictures and the places of everything on them (boxes.json) are made by scripts/render_tour.mjs from
-// the live site, one folder for each language, "dark" and "light" in it. They are loaded with the welcome card, and never kept by sw.js.
+// page below" is replaced here. scripts/render_tour.mjs makes the pictures from the live site and writes down where everything on them is.
+// They are loaded with the welcome card, and never kept by sw.js.
 //
+// img/tour/<language>.json says which pictures there are. Each has the name of its content (<hash>.webp), so an old one is never taken for
+// a new one, and languages and seasons share those that are the same. In it:
+//   fit      which steps the pictures were made for (fitOf in steps.js). If the site has others by now, the live tour runs
+//   files    what each page needs: { page: [name] }, img: { dark, light: { name: hash } }
+//   seasons  { season: { dark, light: { name: hash } } }: what is another picture then (the weather, the days). Seasons: season.js
+//   scenes   { season: { look, dark, light: [hash] } }: the 3D map, below the labels and buttons. "none": the seasons are switched off
+//   pages    where everything is on them, pops: the same for the popup of each step
 // The pictures are B.width (390) px wide and scaled to the width of the window. What is fixed to the top or the bottom of the window, or
 // takes a share of its height (popups), has its place as [a, b]: a + b * the height of the window. The script measures that at several heights.
 import { lang } from "../i18n.js";
+import { seasonLook } from "../../seasons.js";
+import { tourSeason } from "./season.js";
+import { fitOf, nameOf, stepsFor } from "./steps.js";
 
 const WAIT = 12e3; // ms: pictures that take longer than this aren't waited for
 const MIN = 1.25; // height by width, from here on the window is high enough
 
-const base = new URL("../../img/tour/", import.meta.url).href, version = new URL(import.meta.url).search;
+const base = new URL("../../img/tour/", import.meta.url).href;
 const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; parent?.append(e); return e; };
 const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-const keyOf = (q) => (typeof q === "function" ? q.name : q);
 
 // A phone held upright, and not longer than the pictures (an iPad with two windows)
 export const fits = () => innerWidth <= 760 && innerHeight / innerWidth >= MIN && innerHeight / innerWidth <= 960 / 390;
 
 /* ---- Loading ---- */
-// The map is light unless Dark is chosen, the other pages are dark unless Light is chosen (as in index.html)
-const modeOf = (page) => { const { theme } = document.documentElement.dataset; return theme || (page === "map" ? "light" : "dark"); };
+// Light or dark: the page's own rule (index.html)
+const modeOf = (page) => window.lookOf(`#${page}`);
 // Loaded and ready to be painted. Some versions of Safari refuse to decode a picture that is fine: then it only has to be there
 const there = (im) => new Promise((ok, no) => {
   const done = () => (im.naturalWidth ? ok() : no(new Error(`no picture: ${im.src}`)));
   if (im.complete) done(); else { im.onload = done; im.onerror = done; }
 });
-async function load(language) {
-  const answer = await fetch(`${base}${language}/boxes.json${version}`); if (!answer.ok) throw new Error(`boxes.json: ${answer.status}`);
-  const B = await answer.json(), images = new Map();
-  await Promise.all(Object.entries(B.files).flatMap(([page, names]) => names.map(async (name) => {
-    const im = Object.assign(new Image(), { alt: "", decoding: "sync", draggable: false, src: `${base}${language}/${modeOf(page)}/${name}.webp?v=${B.v}` });
+// The 3D map as it looks now, if there are pictures of just that. wears: the seasons aren't switched off
+function sceneOf(B, season, wears) {
+  const scene = B.scenes[wears ? season.id : "none"], look = wears ? seasonLook(new Date(`${season.day}T12:00`)) : {};
+  if (!scene || !B.seasons[season.id] || scene.look !== JSON.stringify(look)) throw new Error(`no pictures of this season: ${season.id}`);
+  return scene;
+}
+async function load(language, wears) {
+  const answer = await fetch(`${base}${language}.json`, { cache: "no-cache" }); if (!answer.ok) throw new Error(`no pictures: ${answer.status}`);
+  const B = await answer.json(), images = new Map(), season = tourSeason();
+  if (B.fit !== fitOf(stepsFor(true, () => 0))) throw new Error("no pictures for these steps yet");
+  const scene = sceneOf(B, season, wears);
+  const get = async (name, hash) => {
+    const im = Object.assign(new Image(), { alt: "", decoding: "sync", draggable: false, src: `${base}${hash}.webp` });
     images.set(name, im); await im.decode().catch(() => there(im));
-  })));
+  };
+  await Promise.all(Object.entries(B.files).flatMap(([page, names]) => {
+    const mode = modeOf(page), own = { ...B.img[mode], ...B.seasons[season.id][mode] };
+    return [...names.map((name) => get(name, own[name])), ...(B.pages[page].scene || []).map(({ src }, i) => get(src, scene[mode][i]))];
+  }));
   return { B, images };
 }
 
@@ -92,7 +113,7 @@ const stageOf = (Stage) => class extends Stage {
   changes(list = [], parent) { return list.map(({ src, box }) => { const im = this.img(src, box, parent); im.style.opacity = 0; return im; }); }
   layPage(p) {
     const e = el("div", "t-page", this.land), long = el("div", "t-long", e);
-    for (const { src, box } of p.slices) this.img(src, box, long);
+    for (const { src, box } of [...(p.scene || []), ...p.slices]) this.img(src, box, long); // the 3D map is below its labels
     const marks = this.spots(p.marks, long), changed = this.changes(p.changes, long);
     const fixed = p.fixed.map(({ key, src, x, top, w, h, marks: m }) => {
       const f = { key, top, h, e: this.put(el("div", "t-fixed", e), [x * this.z, 0, w * this.z, h * this.z]) };
@@ -122,7 +143,7 @@ const stageOf = (Stage) => class extends Stage {
     this.land.style.visibility = "visible";
     for (const x of Object.values(this.pages)) x.e.classList.toggle("on", x === p);
     this.scrollNow(name === "map" ? this.mapTop(p) : 0);
-    const me = p.marks[".me"]?.getBoundingClientRect();
+    const me = p.marks.me?.getBoundingClientRect();
     this.mate.style.visibility = me ? "visible" : "";
     if (me) { this.matePos = [me.left, me.top]; this.k = 1; this.M({}); }
     // The popups of this page are already painted, but can't be seen yet
@@ -130,8 +151,8 @@ const stageOf = (Stage) => class extends Stage {
   }
   // The picture of the map is higher than the window: moved so that the figure on it stands in the free part
   mapTop(p) {
-    const free = [262, p.marks["#mv .mhide"].getBoundingClientRect().top - 13], want = free[0] + (free[1] - free[0]) * .7;
-    return Math.min(Math.max(0, p.p.marks[".me"][1] * this.z - want), Math.max(0, p.p.h * this.z - this.H0));
+    const free = [262, (p.marks.handle?.getBoundingClientRect().top ?? this.H0 - 73) - 13], want = free[0] + (free[1] - free[0]) * .7;
+    return Math.min(Math.max(0, (p.p.marks.me?.[1] ?? 0) * this.z - want), Math.max(0, p.p.h * this.z - this.H0));
   }
   wipe() { for (const x of [this.page0, this.pop]) for (const im of x?.changed || []) this.show1(im, 0, 200); }
   show1(im, to, ms) { const was = +im.style.opacity; im.style.opacity = to; if (was !== to) this.glide(im, { opacity: [was, to] }, ms, "ease-out"); }
@@ -147,7 +168,7 @@ const stageOf = (Stage) => class extends Stage {
 
   /* ---- Stage's "the page below" ---- */
   find(q) {
-    const key = keyOf(q), { pop, page0 } = this;
+    const key = nameOf(q), { pop, page0 } = this;
     if (pop && key === pop.p.q) return pop.e;
     const mark = pop?.marks[key] || page0?.marks[key];
     return Array.isArray(mark) ? mark[0] : mark || null;
@@ -163,11 +184,11 @@ const stageOf = (Stage) => class extends Stage {
   shows() { return true; }
   click(s) {
     this.pop = this.pops[this.steps.indexOf(s)];
-    this.pop.e.classList.add("on");
+    this.pop?.e.classList.add("on");
     if (s.drag) this.dock(false);
   }
   tap(a, i) { this.show1(this.pop.changed[i], 1, 180); if (this.page0.changed[i]) this.show1(this.page0.changed[i], 1, 320); }
-  async mapReady() { return !!this.page0?.marks[".me"] && this.canMeet(this.matePos); }
+  async mapReady() { return !!this.page0?.marks.me && this.canMeet(this.matePos); }
   mateOn(on) { if (!on) this.mate.classList.remove("busy"); } // the figure on the map is always the tour's own
 };
 
@@ -177,7 +198,7 @@ export function pictureTour(Stage, real) {
   const ui = {
     S: { tab: "" }, // "": the real page
     pics: null, stage: null,
-    motion: real.motion, started: real.started, calm() {}, warm() {}, ahead() {},
+    motion: real.motion, started: real.started, minutes: real.minutes, calm() {}, warm() {}, ahead() {},
     has: () => ({ places: true, dishes: true }),
     begin() {
       const back = real.pause();
@@ -187,6 +208,6 @@ export function pictureTour(Stage, real) {
     redraw() {}, open() {}, unpick() {},
     shut() { ui.stage.shut(); }, panel() {}, clean() { ui.stage.wipe(); },
   };
-  const ready = Promise.race([load(lang), sleep(WAIT)]).then((pics) => { ui.pics = pics || null; return !!pics; }, (e) => { console.warn(e); return false; });
+  const ready = Promise.race([load(lang, real.wearsSeason()), sleep(WAIT)]).then((pics) => { ui.pics = pics || null; return !!pics; }, (e) => { console.warn(e); return false; });
   return { ui, Stage: stageOf(Stage), ready };
 }

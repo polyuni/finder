@@ -1,7 +1,7 @@
 // The tour from pictures (iPhone), what scripts/test_tour.mjs doesn't look at: that the published copy finds its files, that the
 // pictures still look like the site (if not: node scripts/render_tour.mjs), that it needs no network once it has begun, that nothing of
 // it stays in memory, and that every page is afterwards as it was.
-// Needs Linux, Playwright and data in site/data:  node scripts/test_tour_pictures_browser.mjs [folder for screenshots]
+// Needs Linux, Playwright, data in site/data and the pictures (node scripts/render_tour.mjs en):  node scripts/test_tour_pictures_browser.mjs [folder for screenshots]
 import { createServer } from "node:http";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -15,7 +15,8 @@ let chromium;
 try { ({ chromium } = require("playwright")); } catch { try { ({ chromium } = require(join(execSync("npm root -g").toString().trim(), "playwright"))); } catch { /* said below */ } }
 const ROOT = new URL("../", import.meta.url).pathname, BELOW = "/finder/"; // the address on GitHub Pages
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
-if (!chromium || !existsSync(join(ROOT, "site/data/spaces.json"))) { console.log(`tour pictures: skipped, missing: ${chromium ? "site/data" : "Playwright"}`); process.exit(0); }
+const lacks = [!chromium && "Playwright", !existsSync(join(ROOT, "site/data/spaces.json")) && "site/data", !existsSync(join(ROOT, "site/img/tour/en.json")) && "site/img/tour (node scripts/render_tour.mjs en)"].filter(Boolean);
+if (lacks.length) { console.log(`tour pictures: skipped, missing: ${lacks.join(", ")}`); process.exit(0); }
 const problems = []; let count = 0;
 const check = (ok, what) => { count++; if (!ok) problems.push(what); };
 
@@ -66,9 +67,10 @@ async function addresses() {
   check(!v.asked.some((u) => /tour\.js|tour\/|tour\.css/.test(u)), `asked for before the tour: ${v.asked.filter((u) => /tour\.js|tour\/|tour\.css/.test(u))}`);
   v.asked.length = 0; missing.length = 0; await v.start();
   const own = v.asked.filter((u) => u.startsWith(URL0)), code = own.filter((u) => /\.(js|css|json)(\?|$)/.test(u)), pictures = own.filter((u) => /img\/tour\/.*webp/.test(u));
-  for (const file of ["tour.js", "tour.css", "js/tour/pictures.js", "img/tour/en/boxes.json"]) check(code.some((u) => u.endsWith(`/${file}?v=${STAMP}`)), `${file} isn't asked for with the new ?v=: ${code.filter((u) => u.includes(file))}`);
-  const { v: hash } = JSON.parse(readFileSync(join(ROOT, "site/img/tour/en/boxes.json"), "utf8"));
-  check(pictures.length > 25 && pictures.every((u) => u.endsWith(`?v=${hash}`)) && new Set(pictures).size === pictures.length, `the pictures: ${pictures.length}, ${pictures.find((u) => !u.endsWith(`?v=${hash}`)) || "some twice"}`);
+  for (const file of ["tour.js", "tour.css", "js/tour/pictures.js", "js/tour/steps.js", "js/tour/season.js"]) check(code.some((u) => u.endsWith(`/${file}?v=${STAMP}`)), `${file} isn't asked for with the new ?v=: ${code.filter((u) => u.includes(file))}`);
+  // the list of the pictures is asked for anew each time, and they have the names of their content: so they need no ?v=
+  check(code.some((u) => u.endsWith("/img/tour/en.json")), "the list of the pictures isn't asked for");
+  check(pictures.length > 25 && pictures.every((u) => /\/img\/tour\/\w{12}\.webp$/.test(u)) && new Set(pictures).size === pictures.length, `the pictures: ${pictures.length}, ${pictures.find((u) => !/\/\w{12}\.webp$/.test(u)) || "some twice"}`);
   check(!missing.length, `not there: ${missing}`);
   // Nothing more is needed from here on
   await v.context.setOffline(true); v.asked.length = 0;

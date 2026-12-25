@@ -21,6 +21,7 @@ From GitHub Pages (`https://polyuni.github.io/finder/`) to an own address, with 
 | a push to `main` publishes, with the `?v=` stamps | `eth-room-finder-pull`, every 5 minutes: `git pull`, then `deploy/build.sh` into `_site/` |
 | hiding `.history` and `.mtimes` | the Caddyfile answers 404 for hidden files |
 | restore and save the `data` branch | not needed, the files stay on the disk; make a copy now and then (step 9) |
+| add the tour's pictures for iPhones | copy the files of the `tour-pictures` branch into `img/tour/`; without them iPhones get the live tour |
 | `check.yml`, `closure-issue.yml` | stay on GitHub; `closure-issue.yml` reads the list of places from the `data` branch, so keep that branch |
 
 ## Prepare

@@ -5,7 +5,7 @@ import "./words.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { BUILDINGS, distance } from "../site/logic.js";
 
-const DATE = "2027-05-26", WEDNESDAY = 2, SLOTS = 48; // in May no snow, no petals and no holiday: the plain map
+const DATE = "2027-05-26", WEDNESDAY = 2, SLOTS = 48; // only written here: content.js puts a day of the season that runs in its place
 const at = (time) => `${DATE}T${time}:00`; // without a time zone: 11:00 wherever it is opened
 const site = new URL("../site/", import.meta.url);
 const data = async (file) => JSON.parse(await readFile(new URL(`data/${file}.json`, site), "utf8"));

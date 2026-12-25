@@ -1,0 +1,86 @@
+# The pictures of the guided tour for iPhones (README, "Guided tour"). After every push to main that touches the site it looks whether
+# something the pictures were made of has changed (render_tour.mjs --check): the data isn't part of that. If so it makes them again,
+# keeps them in the branch "tour-pictures" (only the newest set, as with the data) and publishes the site. Until then the site has the last
+# set; a phone looks itself whether that still fits, and else shows the live tour. If this fails, the last set stays as it is.
+# Never for pull requests: it may write to the repository. No secrets.
+# By hand: Actions > "Tour pictures" > Run workflow, or node scripts/render_tour.mjs on a computer.
+name: Tour pictures
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "scripts/render_tour.mjs"
+      - "scripts/tour_*.mjs"
+      - ".github/workflows/tour-pictures.yml"
+  workflow_dispatch:
+    inputs:
+      again:
+        description: "Make them even if nothing has changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # push the "tour-pictures" branch
+  actions: write # start "Update data and publish"
+
+# one after the other: an older set never comes after a newer one
+concurrency:
+  group: tour-pictures
+  cancel-in-progress: false
+
+jobs:
+  pictures:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # only the step that saves them may write
+
+      - name: The last set
+        run: |
+          mkdir -p site/img/tour
+          if git fetch -q --depth=1 origin tour-pictures; then git archive FETCH_HEAD | tar -x -C site/img/tour; else echo "There is none yet"; fi
+
+      - name: Has something visible changed?
+        id: check
+        run: node scripts/render_tour.mjs --check
+
+      - name: Playwright
+        if: steps.check.outputs.needed == 'true' || inputs.again
+        run: |
+          { npm install --no-save --no-package-lock --silent playwright@1.63.0 && npx playwright install --with-deps chromium > /dev/null; } ||
+            { echo "::error::The pictures of the guided tour couldn't be made: Playwright couldn't be installed."; exit 1; }
+
+      # says itself in one sentence why it didn't work
+      - name: Make them
+        id: make
+        if: steps.check.outputs.needed == 'true' || inputs.again
+        run: node scripts/render_tour.mjs
+
+      - name: Save them
+        if: steps.make.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd site/img/tour
+          # one commit, force-pushed: the branch never grows
+          git init -q -b tour-pictures
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "tour pictures of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" tour-pictures ||
+            { echo "::error::The pictures of the guided tour were made, but couldn't be saved in the branch tour-pictures."; exit 1; }
+
+      - name: Publish the site with them
+        if: steps.make.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/dispatches" -f ref=main ||
+            echo "::warning::The site couldn't be published right away, the next update of the data does it."
