@@ -191,6 +191,9 @@ assert.deepEqual(weeklyDates({ wd: 0, from: "2027-03-02", to: "2027-03-01" }), [
   assert.deepEqual(look(at(540, 600), at(600, 660)), ["1: 540@0+1", "1: 600@0+1"], "one after the other"); assert.deepEqual(look(at(540, 600), at(540, 600), at(540, 600)), ["3: 540@0+1 540@1+1 540@2+1"]);
   assert.deepEqual(look(at(540, 720), at(540, 600), at(600, 660), at(660, 720)), ["2: 540@0+1 540@1+1 600@1+1 660@1+1"]); assert.deepEqual(look(at(540, 720), at(540, 600), at(540, 600), at(630, 720)), ["3: 540@0+1 540@1+1 540@2+1 630@1+2"], "it takes the free place beside it");
   assert.deepEqual(look(at(540, 540), at(550, 600)), ["2: 540@0+1 550@1+1"], "a lesson without a length still needs a place");
+  // skipped ones stand to the right of the ones somebody goes to, so they go behind the arrow first
+  const off = (start, end) => ({ ...at(start, end), isSkipped: true }); assert.deepEqual(look(off(540, 660), at(555, 660)), ["2: 555@0+1 540@1+1"]); assert.deepEqual(look(off(540, 600), at(600, 660)), ["1: 540@0+1", "1: 600@0+1"], "nothing beside it: the whole width"); assert.deepEqual(look(off(540, 720), at(540, 600), at(630, 720)), ["2: 540@0+1 630@0+1 540@1+1"]);
+  assert.deepEqual(look(at(540, 600), at(570, 720), off(630, 720)), ["3: 540@0+1 570@1+1 630@2+1"], "it never stands before one that overlaps it"); const [many] = sideBySide([off(540, 660), off(540, 660), at(550, 660), at(560, 660)]); assert.deepEqual(inView(many, 2, 0).items.map((x) => x.lesson.start), [550, 560]); assert.deepEqual(inView(many, 1, 0).items.map((x) => x.lesson.start), [550]);
   const [three] = sideBySide([at(540, 720), at(550, 600), at(560, 600)]), seen = (first) => inView(three, 2, first); assert.deepEqual(seen(0).items.map((x) => [x.lesson.start, x.left, x.width]), [[540, 0, .5], [550, .5, .5]]); assert.deepEqual(seen(1).items.map((x) => x.lesson.start), [550, 560]); assert.equal(seen(9).first, 1); assert.equal(seen(0).more, 1); assert.equal(inView(three, 3, 0).more, 0);
 }
 

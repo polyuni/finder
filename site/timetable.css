@@ -8,6 +8,7 @@
 .ttc6 { --tcb: var(--tt6-bg); --tct: var(--tt6); }
 .ttc7 { --tcb: var(--tt7-bg); --tct: var(--tt7); }
 .ttc8 { --tcb: var(--tt8-bg); --tct: var(--tt8); }
+:is(.ttb, .ttrow).off { --tcb: var(--surface-2); --tct: var(--text-muted); } /* "Not going": gray, its name is crossed out */
 
 .tt { --tth: 60px; --ttg: 58px; } /* an hour (HOUR in js/timetable/view.js), and the hours at the side */
 .tt :is(h2, h3, b, p, small, dd, a) { unicode-bidi: isolate; overflow-wrap: anywhere; } /* text of a file can't turn what is beside it */
@@ -107,6 +108,12 @@
 /* what is over steps back, but can still be read */
 .ttb.over .ttin, .ttwhole .ttb.over { background: color-mix(in srgb, var(--tcb) 40%, var(--surface)); }
 .ttb.over .ttin { border-left-color: color-mix(in srgb, var(--tct) 45%, var(--surface)); }
+/* "Not going": a dashed edge and no color, so that it doesn't look like a lesson that is over */
+.ttb.off .ttin, .ttwhole .ttb.off { border: 1px dashed var(--text-muted); }
+.ttb.off .ttin { border-left-width: 4px; }
+:is(.ttb, .ttrow).off b { text-decoration: line-through; }
+.ttn { font-size: 12px; font-weight: 800; }
+.ttb.off.low .ttr { display: none; } /* room for one line: the words, not the room */
 .ttb:focus-visible { outline: 0; }
 .ttb:focus-visible .ttin { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: hover) { .ttb:hover .ttin { box-shadow: var(--sh); } }
@@ -144,9 +151,11 @@
 .tttime { flex: none; width: 88px; font-size: 14px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .ttrow>i { flex: none; width: 4px; border-radius: 2px; background: var(--tct); }
 .ttrow>div { flex: 1; min-width: 0; }
-.ttrow button { display: block; min-height: 28px; text-align: left; font-size: 15px; color: var(--text); }
-.ttrow button b { font-weight: 800; }
-.ttrow.over button { color: var(--text-muted); }
+.ttrow>div button { display: block; min-height: 28px; text-align: left; font-size: 15px; color: var(--text); }
+.ttrow>div b { font-weight: 800; }
+.ttrow:is(.over, .off)>div button { color: var(--text-muted); }
+.ttrow.off>i { width: 0; border-left: 4px dashed var(--tct); border-radius: 0; background: none; }
+.ttrow>.btn { align-self: center; }
 .ttrow p { margin: 0; font-size: 14px; color: var(--text-muted); }
 .ttrow p a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -183,6 +192,16 @@
 .ttfacts dt { flex: none; width: 92px; font-weight: 600; color: var(--text-muted); }
 .ttfacts dd { flex: 1; min-width: 0; margin: 0; font-weight: 700; }
 .ttfacts a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+/* "Not going": a box of its own, because it works at once; the rest of the form waits for "Save" */
+.ttgo { padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.ttgo.set { border-color: var(--tick); background: var(--selected); color: var(--on-selected); }
+.ttgo h3 { font-size: 16px; font-weight: 800; }
+.ttgo p { margin: 3px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-muted); }
+.ttgo.set h3 { display: none; } /* the line under it says it already */
+.ttgo.set p { margin: 0; font-size: 16px; font-weight: 800; color: inherit; }
+.ttgo>div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ttgo .btn { flex: 1 1 200px; height: auto; min-height: 46px; padding: 6px 12px; border-radius: var(--radius-sm); line-height: 1.25; white-space: normal; }
+.ttgo .btn small { display: block; font-size: 12.5px; font-weight: 700; }
 .ttlinks { display: flex; flex-wrap: wrap; gap: 8px; }
 .ttlinks .btn { background: var(--link-bg); color: var(--link); }
 .ttlinks .i { width: 17px; height: 17px; }
@@ -225,5 +244,8 @@
   .ttask { padding: 16px 14px; }
   .ttlist .panel, .ttcourse { padding-inline: 14px; }
   .tttime { width: 84px; }
+  .ttrow.off { flex-wrap: wrap; }
+  .ttrow.off>div { flex-basis: calc(100% - 112px); } /* the time and the line beside it: the button gets a row of its own */
+  .ttrow>.btn { margin-left: 112px; }
   .ttcolors div { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); justify-items: center; }
 }

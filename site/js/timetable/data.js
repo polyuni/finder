@@ -81,6 +81,7 @@ export const goingFrom = (date, step = 1) => nearest(work().going, date, step);
 // What was chosen for a slot or a course itself: { hide, from, to, room, color }
 export const pickOf = (key) => state.picks[key] ?? {};
 export const courseOf = (course) => state.courses[course] ?? {};
+export const isSkipped = (key, date) => isSkippedOn(pickOf(key), date); // date "": every week
 export const fileDay = () => state.day; // when the file was read
 // The courses, each with its slots: [{ course, name, no, link, who, color, isHidden, slots }]
 export function courses() {

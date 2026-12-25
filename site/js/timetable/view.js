@@ -67,23 +67,25 @@ function noteHtml(see) {
 const barHtml = (see) => `<div class="ttbar">
   <div class="ttnav">${icon("left", "ttprev", TEXT.before)}<h2 id="ttweek" tabindex="-1">${weekName(see.days)}</h2>${icon("right", "ttnext", TEXT.after)}</div>
   <div class="ttbar2">${see.isThisWeek ? "" : button(TEXT.now, "ttnow")}${switchHtml(see)}</div></div>${noteHtml(see)}`;
-// The days on a phone, with a point below those that have lessons
+// The days on a phone, with a point below those that have lessons somebody goes to
 function dayButton(date, see) {
-  const isToday = date === see.today ? ' class="tttoday"' : "", point = data.lessonsOn(date).length ? "<i></i>" : "";
+  const isToday = date === see.today ? ' class="tttoday"' : "", point = data.lessonsOn(date).some((x) => !x.isSkipped) ? "<i></i>" : "";
   return `<button type="button"${isToday} data-act="ttday" data-v="${date}" data-k="ttday-${date}" aria-pressed="${date === see.day}" aria-label="${dayLong(date)}">
     <small>${weekdayShort(weekdayOf(date))}</small><b>${dayNumber(date)}</b>${point}</button>`;
 }
 const daysHtml = (see) => `<div class="ttdays" role="group" aria-label="${TEXT.days}">${see.days.map((date) => dayButton(date, see)).join("")}</div>`;
 
 /* ---- A lesson ---- */
-const labelOf = (x) => joined(typeOf(x), nameOf(x), dayLong(x.date), timeOf(x), x.room || TEXT.noRoom, x.who);
+const labelOf = (x) => joined(x.isSkipped && TEXT.skip, typeOf(x), nameOf(x), dayLong(x.date), timeOf(x), x.room || TEXT.noRoom, x.who);
 const about = (x) => `data-act="ttslot" data-key="${esc(x.key)}" data-date="${x.date}" data-k="${esc(`${x.key}|${x.date}`)}"`;
 const isOver = (x, see) => x.date < see.today || (x.date === see.today && (x.allDay ? 1440 : x.end) <= see.minute);
-const classOf = (x, see) => `ttc${x.color}${isOver(x, see) ? " over" : ""}`;
+// A skipped one is gray (.off), whether it is over or not
+const classOf = (x, see) => (x.isSkipped ? "off" : `ttc${x.color}${isOver(x, see) ? " over" : ""}`);
+const skipWord = (x) => (x.isSkipped ? `<span class="ttn">${TEXT.skip}</span>` : "");
 // What stands in it, for so many px. lang: only so that a long word is cut with a hyphen; what is read out is the label of the button
 function lines(x, px) {
   const time = px < 115 && x.type ? "" : px < 175 ? clock(x.start) : timeOf(x), who = x.who ? `<span class="ttw">${esc(x.who)}</span>` : "";
-  return `<small class="ttt">${[typeOf(x), time].filter(Boolean).join(" · ")}</small><b lang="de">${esc(nameOf(x))}</b>
+  return `<small class="ttt">${[typeOf(x), time].filter(Boolean).join(" · ")}</small><b lang="de">${esc(nameOf(x))}</b>${skipWord(x)}
     <span class="ttr${x.room ? "" : " no"}">${esc(x.room || TEXT.noRoom)}</span>${who}`;
 }
 const place = (top, height) => `top:${top.toFixed(1)}px;height:${height.toFixed(1)}px`;
@@ -111,7 +113,7 @@ function dayHtml(date, hours, see) {
     ${isToday ? nowHtml(see, hours) : ""}${blocks}${lessons.length ? "" : `<p class="vh">${TEXT.freeDay}</p>`}</section>`;
 }
 // Whole days stand above the hours
-const wholeButton = (x, see) => `<button type="button" class="ttb ${classOf(x, see)}" ${about(x)} aria-label="${esc(labelOf(x))}"><b>${esc(nameOf(x))}</b></button>`;
+const wholeButton = (x, see) => `<button type="button" class="ttb ${classOf(x, see)}" ${about(x)} aria-label="${esc(labelOf(x))}"><b>${esc(nameOf(x))}</b>${skipWord(x)}</button>`;
 function wholeHtml(days, see) {
   const all = days.map((date) => data.lessonsOn(date).filter((x) => x.allDay)); if (!all.some((list) => list.length)) return "";
   return `<div class="ttwhole"><span class="tthours">${TEXT.allDay}</span>${all.map((list) => `<div>${list.map((x) => wholeButton(x, see)).join("")}</div>`).join("")}</div>`;
@@ -135,8 +137,9 @@ function roomHtml(x, ui) {
   const to = x.room ? ui.roomAt(x.room) : null, at = to?.href || to?.building;
   return at ? `<a href="${at}">${esc(x.room)}</a>` : esc(x.room || TEXT.noRoom);
 }
+const againButton = (x) => `<button type="button" class="btn sm" data-act="ttagain" data-key="${esc(x.key)}" data-date="${x.date}" data-k="${esc(`again|${x.key}|${x.date}`)}" aria-label="${esc(joined(TEXT.going, nameOf(x), dayLong(x.date), timeOf(x)))}">${TEXT.going}</button>`;
 const rowHtml = (x, see, ui) => `<li class="ttrow ${classOf(x, see)}"><span class="tttime">${timeOf(x)}</span><i aria-hidden="true"></i>
-  <div><button type="button" ${about(x)}><b>${esc(nameOf(x))}</b></button><p>${[typeOf(x), roomHtml(x, ui), esc(x.who)].filter(Boolean).join(" · ")}</p></div></li>`;
+  <div><button type="button" ${about(x)}><b>${esc(nameOf(x))}</b></button><p>${[skipWord(x), typeOf(x), roomHtml(x, ui), esc(x.who)].filter(Boolean).join(" · ")}</p></div>${x.isSkipped ? againButton(x) : ""}</li>`;
 function listHtml(see, ui) {
   const days = see.days.filter((date) => data.lessonsOn(date).length), title = (date) => `${dayLong(date)}${date === see.today ? ` <em class="ttnew">${TEXT.today}</em>` : ""}`;
   const all = days.map((date) => `<section class="panel"><h3>${title(date)}</h3><ul>${data.lessonsOn(date).map((x) => rowHtml(x, see, ui)).join("")}</ul></section>`);
@@ -146,8 +149,9 @@ const pagesHtml = (see) => `${see.isPhone ? daysHtml(see) : ""}<div id="ttswipe"
 export const weekHtml = (see, ui) => `${barHtml(see)}<div class="ttin2">${see.asList ? listHtml(see, ui) : pagesHtml(see)}</div>`;
 
 /* ---- The courses ---- */
-const slotRow = (s) => `<li><button type="button" class="ttslot${s.isHidden ? " off" : ""}" data-act="ttslot" data-key="${esc(s.key)}" data-k="row|${esc(s.key)}">
-  <span><b>${joined(typeOf(s), slotTime(s))}</b><small>${esc(s.room || TEXT.noRoom)} · ${spanOf(s.dates)}</small></span>${s.isHidden ? `<em>${TEXT.hidden}</em>` : ic("go")}</button></li>`;
+const slotNote = (s) => (s.isHidden ? `<em>${TEXT.hidden}</em>` : s.isSkipped ? `<em>${TEXT.skip}</em>` : ic("go"));
+const slotRow = (s) => `<li><button type="button" class="ttslot${s.isHidden || s.isSkipped ? " off" : ""}" data-act="ttslot" data-key="${esc(s.key)}" data-k="row|${esc(s.key)}">
+  <span><b>${joined(typeOf(s), slotTime(s))}</b><small>${esc(s.room || TEXT.noRoom)} · ${spanOf(s.dates)}</small></span>${slotNote(s)}</button></li>`;
 const courseButton = (text, act, c) => button(text, act, "sm", ` data-v="${esc(c.course)}" aria-label="${text}: ${esc(nameOf(c))}"`, `course|${esc(c.course)}`);
 const courseHtml = (c) => `<li class="panel ttcourse ttc${c.color}${c.isHidden ? " off" : ""}"><header><i aria-hidden="true"></i>
   <div><h3>${esc(nameOf(c))}</h3><p>${[c.no, ...c.who].filter(Boolean).map(esc).join(" · ")}</p></div>
