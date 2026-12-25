@@ -49,7 +49,7 @@ function device({ month = "2026-12", net = () => answer("opaque"), saveData = fa
   class Day extends Date { constructor(...a) { super(...(a.length ? a : [`${at.month}-15T12:00:00Z`])); } }
   const fetch = async (what) => { const req = typeof what === "string" ? { url: what, mode: "cors" } : what; at.asked.push({ url: req.url, mode: req.mode }); return at.net(req); };
   const self = { addEventListener: (name, f) => { on[name] = f; }, skipWaiting() {}, clients: { claim: async () => {} } };
-  vm.runInNewContext(SW, { self, caches, fetch, Request, URL, Date: Day, location: { origin: SITE, href: `${SITE}/finder/sw.js` }, AbortSignal, Response, Map, Promise, crypto, setTimeout, navigator: { connection: { saveData } } });
+  vm.runInNewContext(SW, { self, caches, fetch, Request, URL, Date: Day, location: { origin: SITE, href: `${SITE}/finder/sw.js` }, AbortSignal, AbortController, Response, crypto, setTimeout, clearTimeout, navigator: { connection: { saveData } } });
   const fire = async (name, more) => {
     const waits = []; let given = null;
     on[name]({ ...more, waitUntil: (p) => waits.push(p), respondWith: (p) => { given = p; } });

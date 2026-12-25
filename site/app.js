@@ -2663,7 +2663,7 @@ const sub = () => {
       ? tx("head.mensaWeekend")
       : mensasNone()
       ? sentence(mensasNone())
-      : tx("head.mensaSub", { n: mensasOpen }),
+      : D.munknown[nowD()] ? sentence(tx("offline.unknown")) : tx("head.mensaSub", { n: mensasOpen }),
     trends: tx("head.trendsSub"),
     predict: tx("head.predictSub"),
     lab: "",

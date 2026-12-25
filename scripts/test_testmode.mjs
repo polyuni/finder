@@ -179,7 +179,7 @@ async function part(name, step) {
         check(/Rate this place/.test(await box()) === !["", "off"].includes(v), `${where}: the popup says "${await box()}"`);
         if (v && v !== "off") {
           await page.evaluate(() => document.querySelector("#sheet [data-k=say5]").click()); await page.waitForTimeout(250); const after = await box();
-          check((v === "fails" ? /couldn’t be sent/ : v === "many" ? /That’s a lot for now/ : /Your rating counts/).test(after), `${where}: after a star it says "${after}"`);
+          check((v === "fails" ? /Saved on this device/ : v === "many" ? /That’s a lot for now/ : /Your rating counts/).test(after), `${where}: after a star it says "${after}"`);
         }
         if (v === "one") {
           await page.evaluate(() => document.querySelector("#sheet [data-act=sayreport]").click()); await page.evaluate(() => { document.querySelector("#sayPopup [data-v=closed]").click(); document.querySelector("#sayPopup [data-act=saysend]").click(); }); await page.waitForTimeout(250);
@@ -286,6 +286,8 @@ async function part(name, step) {
     const look = () => page.evaluate(() => [document.querySelector("dialog[open]")?.id, document.querySelector("#bsheet")?.className, document.querySelector("#dmenu") && "menu", document.querySelector("#stale:popover-open") && "bell", document.querySelector("#toast.on")?.textContent, document.querySelector("#main .ttsay, #main .none-yet h2, #hits .none, #mlist .li.on b")?.textContent, document.querySelector("#nowBtn:not([hidden])") && "back to now"].filter(Boolean).join(" + "));
     let seen = await look(); for (let i = 0; i < 12 && !seen; i++) { await page.waitForTimeout(200); seen = await look(); }
     if (process.env.VERBOSE) console.log(where, "→", seen);
+    // the next buttons are for a day the menus don't cover: offline there would be no dish to open
+    if (id === "belloff") { await page.evaluate(() => { const e = document.querySelector('[data-tset="offline"]'); e.value = ""; e.dispatchEvent(new Event("change", { bubbles: true })); }); await page.waitForTimeout(400); }
     check(seen || ["back", "filtersback", "photos"].includes(id), `button ${id} shows nothing`); check(!/Nothing here to open/.test(seen), `button ${id} finds nothing to open`);
     count++; if (PICTURES.includes(id)) await shot(`button-${id}`);
   }

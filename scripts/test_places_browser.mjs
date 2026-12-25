@@ -154,7 +154,7 @@ for (const [w, h, theme] of [[390, 844, "dark"], [390, 844, "light"], [1440, 900
   await v.press("#sheet [data-k=say4]"); check(LATER.test(await v.text(BOX)) && await lit() === 4 && !!await waits(), `the stars don't wait: "${await v.text(BOX)}"`);
   v.service = "real"; await v.press("#sheet [data-k=say5]"); check(/Your rating counts/.test(await v.text(BOX)) && !Object.keys(JSON.parse(await waits()).stars).length, "the next try doesn't work, or the older one still waits");
   await v.ctx.setOffline(true); await v.press("#sheet [data-k=say2]"); check(LATER.test(await v.text(BOX)), `offline: "${await v.text(BOX)}"`); check(await lit() === 2, "offline: the stars");
-  await v.ctx.setOffline(false); for (let i = 0; i < 20 && await waits(); i++) await v.wait(250); check(await waits() === null, `online again it isn't sent: ${await waits()}`); await v.ctx.close();
+  await v.ctx.setOffline(false); for (let i = 0; i < 20 && await waits(); i++) await page.waitForTimeout(250); check(await waits() === null, `online again it isn't sent: ${await waits()}`); await v.ctx.close();
 }
 
 /* ---- Midnight in Zurich while the page and a popup stay open; another day picked ---- */
