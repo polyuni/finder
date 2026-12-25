@@ -256,6 +256,7 @@ The guided tour has a check of its own: both kinds (the real pages, and pictures
 
 ```bash
 node scripts/test_tour.mjs              # ONLY=phone or GROUP=map runs a part of it, a folder as argument gets screenshots
+node scripts/test_tour_motion_browser.mjs phone   # every frame of it: the green frame and the figure never jump (desktop, small, phone, iphone, less, lessphone; without: all)
 ```
 
 The weather can also be forced without test mode: `?weather=rain` (or `heavy_rain`, `snow`, `fog`, `cloudy`, `clear`) in the address, and [the season](#seasons) with `?season=`; both together work too.

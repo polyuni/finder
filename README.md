@@ -152,7 +152,7 @@ scripts/              fetch_live.sh: gets all data, every 10 minutes. It runs fe
                       offline_list.py: the list of what a device keeps, and the ?v= (Offline mode)
                       make_zones.mjs: the circles of the study buddy (site/zones.js). update.sh: the original server
                       the guided tour: make_tour_content.mjs (what it shows), render_tour.mjs (its pictures; tour_shots.mjs, tour_site.mjs and
-                      tour_data.mjs help it and the tests), measure_tour.mjs (how smoothly it runs)
+                      tour_data.mjs help it and the tests), measure_tour.mjs (how smoothly it runs), test_tour_motion_browser.mjs (that neither frame nor figure jumps)
                       test_*.py, test_*.mjs, check_paths.mjs: the tests, see Run locally. fake_cloudflare.mjs: KV and D1 for them,
                       browser_help.mjs: visitors, contrast and width for those in a browser, published.mjs and offline_help.mjs: the published
                       site on a server that can be slow or break off
@@ -220,8 +220,9 @@ high-fives the figure on the map, while a text box says what the button is for.
   shows it, and `scripts/test_tour_content.mjs` and `scripts/test_tour.mjs` fail.
 - Scripts that don't want to wait set `globalThis.tourAtOnce = true` before the tour starts: then each step is there at once, without movements and pauses.
 
-**So that it runs smoothly** only transform, translate and opacity move, and the frame, the dimming and the dots are on one canvas; everything is
-measured once before it moves. Whoever adds something to the tour: move it with `glide` (the browser does it by itself) or `tw` (each frame), and never
+**So that it runs smoothly** only transform, translate and opacity move, and the frame, the dimming and the dots are on one canvas. Where
+the frame and the figure go is measured in every frame, without the popup's own opening movement (`aim`, `track`, `rectOf` in `site/tour.js`): so they
+reach the real size in one movement, whatever a menu or a card contains, and nothing has to be typed in when a row is added. Whoever adds something to the tour: move it with `glide` (the browser does it by itself) or `tw` (each frame), and never
 animate a size, a place or a color. While the welcome card is read, the pictures of the first pages are loaded and the map is built and drawn once,
 in small pieces (`js/map/pieces.js`). During the tour nothing on the map moves by itself, so it is only drawn again when the view changes or the figure walks.
 `node scripts/measure_tour.mjs` says for each step how long the frames took and how often the map was drawn; `--site=` measures another copy of the site.
