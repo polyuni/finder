@@ -25,6 +25,10 @@
 .dbstay { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 10px 0; font-size: 15px; font-weight: 700; cursor: pointer; }
 .dbstay input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .dbkey .btn { width: 100%; }
+#code { font-size: 22px; font-weight: 800; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+#open { margin-top: 18px; }
+.dbmore { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dbkey .dbmore .btn { flex: 1 1 130px; width: auto; }
 
 /* ---- The tiles ---- */
 .dbgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); transition: opacity .2s; }

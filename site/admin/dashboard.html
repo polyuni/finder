@@ -49,9 +49,16 @@
   <form id="signin" class="panel dbkey" novalidate hidden>
     <label for="key">Admin key</label>
     <input id="key" name="key" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-describedby="keyhint">
-    <p id="keyhint" class="dbhint">The secret ADMIN_KEY of the Worker, at least 20 characters. It is only sent to the sync service, and forgotten when you close this tab.</p>
-    <label class="dbstay"><input id="stay" type="checkbox"><span>Stay signed in on this device</span></label>
-    <button id="enter" class="btn main" type="submit">Open the dashboard</button>
+    <p id="keyhint" class="dbhint">The secret ADMIN_KEY of the Worker, at least 20 characters. It is only sent to the sync service and never saved. Then a code goes to the owner’s mailbox.</p>
+    <label class="dbstay"><input id="stay" type="checkbox"><span>Stay signed in on this device for 30 days</span></label>
+    <button id="enter" class="btn main" type="submit">Send the code</button>
+  </form>
+  <form id="codein" class="panel dbkey" novalidate hidden>
+    <label for="code">Code from the email</label>
+    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="123456" aria-describedby="codehint">
+    <p id="codehint" class="dbhint">6 digits, sent to h…@polystudy.ch. The code works once, for 10 minutes. Leave this page open: after loading it again you need the key and a new code, and there are only 3 a day.</p>
+    <button id="open" class="btn main" type="submit">Open the dashboard</button>
+    <div class="dbmore"><button id="resend" class="btn sm" type="button">Send a new code</button><button id="back" class="btn sm" type="button">Back</button></div>
   </form>
 
   <p id="loading" class="dbwait" role="status" hidden>Loading the numbers…</p>

@@ -1,16 +1,18 @@
-// The owner's page (dashboard.html): asks for the admin key, gets the numbers from the sync service and shows them. With ?demo=1 it
-// shows invented ones (dashboard-demo.js) and asks nobody. dashboard-service.js: the key and the requests, dashboard-numbers.js: the
-// arithmetic, dashboard-tiles.js and dashboard-charts.js: what is seen, dashboard-inbox.js: the messages.
+// The owner's page (dashboard.html): gets the numbers from the sync service and shows them, once the owner is signed in. With ?demo=1 it
+// shows invented ones (dashboard-demo.js) and asks nobody. dashboard-signin.js: the key and the code, dashboard-service.js: the token and the
+// requests, dashboard-numbers.js: the arithmetic, dashboard-tiles.js and dashboard-charts.js: what is seen, dashboard-inbox.js: the messages.
 import { followLines, paint } from "./dashboard-charts.js";
 import { loadInbox, showNew, startInbox } from "./dashboard-inbox.js";
 import { numbersOf } from "./dashboard-numbers.js";
-import { canBeKey, forgetKey, keepKey, keptKey, problemOf, withKey } from "./dashboard-service.js";
+import { dropOldKey, endLogin, forgetToken, keptToken, problemOf, withToken } from "./dashboard-service.js";
+import { hideSignIn, showSignIn, startSignIn } from "./dashboard-signin.js";
 import { board } from "./dashboard-tiles.js";
 import { demo } from "./dashboard-demo.js";
 
 const $ = (id) => document.getElementById(id);
 const isDemo = new URLSearchParams(location.search).get("demo") === "1";
-let ask = null, days = 30, loads = 0, resize = null, mail = null; // ask(path, body): the service with the key, or the demo; mail: how many messages
+let token = keptToken(); // of this login, "" for none
+let ask = null, days = 30, loads = 0, resize = null, mail = null; // ask(path, body): the service with the token, or the demo; mail: how many messages
 
 // Dark unless the site is set to light, like its pages (the script in index.html)
 try { if (JSON.parse(localStorage.getItem("theme")) === "light") document.documentElement.dataset.mode = "light"; } catch { /* dark */ }
@@ -19,25 +21,25 @@ const show = (id, on) => { $(id).hidden = !on; };
 const problem = (text) => { $("problem").textContent = text; show("problem", !!text); };
 const say = (text, bad = false) => { $("said").textContent = text; problem(bad ? text : ""); };
 
-/* ---- Signed out: only the field for the key ---- */
+/* ---- Signed out: only the two steps of dashboard-signin.js ---- */
 function signedOut(text = "") {
-  ask = null; loads++;
+  ask = null; token = ""; loads++; forgetToken();
   for (const id of ["controls", "board", "inbox", "loading"]) show(id, false);
-  $("board").innerHTML = ""; $("inbox").innerHTML = ""; $("when").textContent = "For the owner of this site"; $("enter").disabled = false;
-  show("signin", true); problem(text); $("key").focus();
+  $("board").innerHTML = ""; $("inbox").innerHTML = ""; $("when").textContent = "For the owner of this site";
+  showSignIn(text);
 }
-async function signIn(e) {
-  e.preventDefault();
-  const key = $("key").value.trim();
-  if (!canBeKey(key)) { problem(key ? "This can’t be the key: it has at least 20 characters, and only plain letters, digits and signs." : "Type the admin key first."); $("key").focus(); return; }
-  $("enter").disabled = true; problem("");
-  if (await open(withKey(key))) { keepKey(key, $("stay").checked); $("key").value = ""; $("title").focus(); }
+function signedIn(given) { token = given; open(withToken(token)); $("title").focus(); }
+// Here it is over at once, whatever the service answers. 401: it was over there already
+async function signOut() {
+  const mine = token; signedOut();
+  const { status } = await endLogin(mine);
+  if (status === 200 || status === 401) say("Signed out"); else problem("Signed out in this browser. But the service couldn’t end the login: it ends by itself after 30 days at most, or at once with a new ADMIN_KEY.");
 }
 
 /* ---- Signed in ---- */
-// The key isn't right any more, or too many were tried: back to the field
-const isLost = (status) => [401, 404, 429].includes(status);
-async function lost(got) { if (isLost(got.status)) { forgetKey(); signedOut(await problemOf(got)); } }
+// The login is over, or the Worker has no key any more: back to the start. After anything else the token may still be good
+const isLost = (status) => [401, 404].includes(status);
+async function lost(got) { if (isLost(got.status)) signedOut(await problemOf(got)); }
 
 function draw(summary) {
   const n = numbersOf(summary), now = Date.now();
@@ -50,19 +52,23 @@ function draw(summary) {
   mail = n.messages; showNew(mail);
 }
 // False if the numbers couldn't be had. What is there stays meanwhile, only paler
-async function load(how = ask) {
+async function load() {
   const mine = ++loads; show("loading", $("board").hidden); $("board").setAttribute("aria-busy", "true");
-  const got = await how(`/admin/summary?days=${days}`), text = got.status === 200 && got.answer ? "" : await problemOf(got);
+  const got = await ask(`/admin/summary?days=${days}`), text = got.status === 200 && got.answer ? "" : await problemOf(got);
   if (mine !== loads) return false;
-  show("loading", false); $("board").removeAttribute("aria-busy"); $("enter").disabled = false;
-  if (text) { if (isLost(got.status)) { forgetKey(); signedOut(text); } else problem(text); return false; }
-  problem(""); draw(got.answer); return true;
-}
-async function open(how) {
-  if (!await load(how)) { show("signin", !ask); return false; }
-  ask = how; show("signin", false); show("controls", true); show("leave", !isDemo); show("inbox", true);
-  startInbox({ el: $("inbox"), ask, say, lost, changed: countNew }); showNew(mail);
+  show("loading", false); $("board").removeAttribute("aria-busy");
+  if (text) { if (isLost(got.status)) signedOut(text); else problem(text); return false; }
+  problem(""); draw(got.answer); if ($("inbox").hidden) openInbox();
   return true;
+}
+function openInbox() {
+  show("inbox", true);
+  startInbox({ el: $("inbox"), ask, say, lost, changed: countNew }); showNew(mail);
+}
+// If the numbers can't be had now, "Reload" tries again: that needs no new code
+function open(how) {
+  ask = how; hideSignIn(); show("controls", true); show("leave", !isDemo);
+  return load();
 }
 // After a message was marked or deleted: how many are new now
 async function countNew() {
@@ -76,11 +82,12 @@ function pickDays(b) {
   load().then((ok) => { if (ok) say(`The numbers of ${days} days`); });
 }
 
-$("signin").addEventListener("submit", signIn);
+dropOldKey();
+startSignIn({ problem, say, done: signedIn });
 $("spans").addEventListener("click", (e) => pickDays(e.target.closest("button")));
 $("again").addEventListener("click", async () => { if (await load()) { say("Loaded again"); loadInbox(); } });
-$("leave").addEventListener("click", () => { forgetKey(); signedOut(); });
+$("leave").addEventListener("click", signOut);
 let width = innerWidth;
 addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; resize?.(); } });
 
-if (isDemo) { show("demo", true); open(demo); } else if (keptKey()) { open(withKey(keptKey())).then((ok) => { if (!ok) show("signin", true); }); } else signedOut();
+if (isDemo) { show("demo", true); open(demo); } else if (token) open(withToken(token)); else signedOut();

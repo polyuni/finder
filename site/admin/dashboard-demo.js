@@ -69,7 +69,7 @@ function change(body) {
   return { changed: hit.length };
 }
 
-// Answers as withKey() in dashboard-service.js does
+// Answers as withToken() in dashboard-service.js does
 export async function demo(path, body = null) {
   const { pathname, searchParams: how } = new URL(path, location.origin);
   if (pathname === "/admin/summary") return { status: 200, answer: summary(Number(how.get("days"))) };

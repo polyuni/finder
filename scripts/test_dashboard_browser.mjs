@@ -90,13 +90,23 @@ for (const phone of [true, false]) {
 /* ==== The owner's page ==== */
 const KEY = "a key made up for these tests", PAGE = "admin/dashboard.html", BAD = "#problem", HOSTILE = "<img src=x onerror=\"window.hacked = 1\"><script>window.hacked = 1</script> & <b>bold</b> </td></table>";
 const owner = async (how = {}, address = PAGE) => { const v = await visitor({ published: true, width: 1440, height: 900, ...how }); v.go = async (to = address) => { await v.page.goto(`${v.home}${to}`); await v.wait(500); }; await v.go(); return v; };
-const signIn = async (v, key = KEY, stay = false) => { await v.page.fill("#key", key); if (stay) await v.page.check("#stay"); await v.page.click("#enter"); await v.wait(500); };
-const kept = (v) => v.page.evaluate(() => [sessionStorage.getItem("adminKey"), localStorage.getItem("adminKey")]);
+// What the owner's login needs in the Worker. minuteOver: as if the last code had been sent a while ago
+const forOwner = () => Object.assign(service.env, { ADMIN_KEY: KEY, LOGIN_SECRET: "0123456789abcdef".repeat(4), LOGIN_SENDER: "test", TEST_MAILS: [] });
+const lastCode = () => service.env.TEST_MAILS.at(-1).text.match(/\b\d{6}\b/)[0], wrongCode = (n = 1) => String((Number(lastCode()) + n) % 1e6).padStart(6, "0");
+const minuteOver = () => service.env.DB.exec("UPDATE login_codes SET sent_at = 0");
+// The two steps
+const giveKey = async (v, key = KEY, stay = false) => { await v.page.fill("#key", key); if (stay) await v.page.check("#stay"); await v.page.click("#enter"); await v.wait(400); };
+const giveCode = async (v, code = lastCode()) => { await v.page.fill("#code", code); await v.wait(500); };
+const signIn = async (v, stay = false) => { minuteOver(); await giveKey(v, KEY, stay); await giveCode(v); };
+// Everything the browser keeps: what is in both storages but the site's own settings
+const kept = (v) => v.page.evaluate(() => [sessionStorage, localStorage].map((s) => Object.fromEntries(Object.entries({ ...s }).filter(([k]) => /admin/i.test(k)))));
+const everything = (v) => v.page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }, document.cookie, location.href, performance.getEntriesByType("resource").map((e) => e.name)]));
+const isToken = (x) => /^[0-9a-f]{64}$/.test(x?.adminToken) && Object.keys(x).length === 1;
 const send = (path, body) => service.worker.fetch(new Request(`https://sync.example${path}`, { method: "POST", headers: { Origin: "https://polyuni.github.io" }, body: JSON.stringify(body) }), service.env);
 const message = (text, more) => send("/feedback", { kind: "feedback", text, open: 9000, ...more });
 // Everything there is to see, in a database that the real routes have filled
 const filled = async () => {
-  await service.fresh(); service.env.ADMIN_KEY = KEY;
+  await service.fresh(); forOwner();
   await send("/hits", { hits: [{ t: "first", device: "phone", app: true }, { t: "view", page: "study", n: 3 }, { t: "view", page: "home" }, { t: "error", at: "app.js:7", what: "TypeError: x is <not> a function" }, { t: "failed", file: "menus.json" }] });
   for (const [i, stars] of [5, 2].entries()) { await send("/places/rate", { device: `device0000000000000${i}`, place: "space:HG E 30.7", stars }); await send("/places/report", { device: `device0000000000000${i}`, place: "room:HG E 5", kind: "locked" }); }
   await message(HOSTILE, { kind: "problem", email: "kim+a&b=c?d%e@example.ch" }); await message("The second message\nwith two lines"); service.env.DB.exec("UPDATE feedback SET page = 'map', device = 'phone' WHERE id = 2"); /* as from before 2027 */ await message("The third message", { kind: "request", email: "KIM+A&b=c?d%e@example.ch" });
@@ -104,20 +114,52 @@ const filled = async () => {
 };
 const messages = () => service.env.DB.rows("feedback").map((m) => `${m.id} ${m.state}`).join();
 
-/* ---- Without the key there is nothing ---- */
-{
-  test.where = "key"; await filled(); const v = await owner();
-  check(await v.there("#signin") && !await v.there("#board") && !await v.there("#inbox") && !await v.there("#controls"), "something is there without the key"); check(!v.asked.length, `asked: ${v.asked}`); check(await v.focus() === "#key", "the focus isn't in the field");
-  check(await v.page.getAttribute("#key", "type") === "password" && !await v.page.isChecked("#stay"), "the key can be read, or staying signed in is on by itself");
-  await signIn(v, ""); check(/Type the admin key/.test(await v.text(BAD)), "an empty key"); await signIn(v, "too short"); check(/at least 20/.test(await v.text(BAD)), "a short key"); await signIn(v, "ü".repeat(25)); check(/at least 20/.test(await v.text(BAD)) && !v.asked.length, "sends what can't be a key");
-  await signIn(v, "this is not the right key at all"); check(/key is wrong/.test(await v.text(BAD)) && await v.there("#signin") && !await v.there("#board"), `a wrong key: ${await v.text(BAD)}`); same(await kept(v), [null, null], "a wrong key is kept");
-  await signIn(v, ` ${KEY} `); check(!await v.there("#signin") && !await v.there(BAD) && await v.there("#board") && await v.there("#inbox"), "the right key opens nothing"); same(await kept(v), [KEY, null], "kept"); check(await v.focus() === "#title", `the focus is ${await v.focus()}`);
-  check(v.asked.every((x) => /^(GET|POST) \/(admin\/(summary|feedback)|ratings)$/.test(x)) && !(await v.page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).join() + location.href)).includes("made"), "the key is in an address"); check(await v.page.inputValue("#key") === "", "the key stays in the field");
-  await v.go(); check(await v.there("#board"), "signed out by loading the page again"); await v.press("#leave"); check(await v.there("#signin") && !await v.there("#board") && await v.page.evaluate(() => !document.querySelector("#board").innerHTML && !document.querySelector("#inbox").innerHTML), "something stays after signing out"); same(await kept(v), [null, null], "kept after signing out"); await v.go(); check(await v.there("#signin"), "still signed in");
-  await signIn(v, KEY, true); same(await kept(v), [null, KEY], "kept with a tick"); await v.go(); check(await v.there("#board"), "doesn't stay signed in");
-  // another key was set in the Worker meanwhile
-  service.env.ADMIN_KEY = "another key made up for the tests"; await v.press("#again"); check(await v.there("#signin") && /key is wrong/.test(await v.text(BAD)) && !await v.there("#board"), "a key that isn't right any more"); same(await kept(v), [null, null], "the old key is kept");
+/* ---- Without the key and the code there is nothing ---- */
+for (const phone of [false, true]) {
+  test.where = `signing in, ${phone ? "phone" : "desktop"}`; await filled(); const v = await owner(phone ? { width: 390, height: 844 } : {}), mails = () => service.env.TEST_MAILS.length;
+  const closed = async (what) => check(!await v.there("#board") && !await v.there("#inbox") && !await v.there("#controls") && await v.page.evaluate(() => !document.querySelector("#board").innerHTML && !document.querySelector("#inbox").innerHTML), `something is there: ${what}`);
+  const atKey = async (what) => { check(await v.there("#signin") && !await v.there("#codein") && await v.focus() === "#key" && await v.page.inputValue("#key") === "", `not at the key: ${what}`); await closed(what); };
+  const atCode = async (what) => { check(await v.there("#codein") && !await v.there("#signin") && await v.focus() === "#code", `not at the code: ${what}, ${await v.text(BAD)}`); await closed(what); same(await kept(v), [{}, {}], `kept: ${what}`); check(!(await everything(v)).includes("made"), `the key is somewhere: ${what}`); };
+  // the key
+  await atKey("at first"); check(!v.asked.length, `asked: ${v.asked}`); check(await v.page.getAttribute("#key", "type") === "password" && !await v.page.isChecked("#stay") && /^Stay signed in on this device for 30 days$/.test(await v.text(".dbstay")), "the key can be read, or staying signed in is on by itself");
+  await giveKey(v, ""); check(/Type the admin key/.test(await v.text(BAD)), "an empty key"); await giveKey(v, "too short"); check(/at least 20/.test(await v.text(BAD)), "a short key"); await giveKey(v, "ü".repeat(25)); check(/at least 20/.test(await v.text(BAD)) && !v.asked.length, "sends what can't be a key");
+  await giveKey(v, "this is not the right key at all"); check(/key is wrong/.test(await v.text(BAD)) && await v.there("#signin") && !await v.there("#codein") && !mails(), `a wrong key: ${await v.text(BAD)}`); await closed("a wrong key");
+  await giveKey(v, ` ${KEY} `); await atCode("the right key"); check(mails() === 1 && !await v.there(BAD) && await v.page.inputValue("#key") === "", "no code, or the key stays in the field"); check(!/hello@/.test(await v.page.content()), "the address is shown in full");
+  // the code: only digits, and only the right one
+  same(await v.page.evaluate(() => { const c = document.querySelector("#code"); return [c.autocomplete, c.inputMode]; }), ["one-time-code", "numeric"], "the field"); await v.page.keyboard.type("1a2 b3"); check(await v.page.inputValue("#code") === "123", "letters in the code"); await v.press("#open"); check(/Type the 6 digits/.test(await v.text(BAD)) && v.asked.at(-1) === "POST /admin/start", "sends half a code");
+  await giveCode(v, wrongCode()); check(/This code is wrong\. 4 tries are left/.test(await v.text(BAD)), `a wrong code: ${await v.text(BAD)}`); await atCode("a wrong code");
+  await v.press("#resend"); check(/less than a minute ago/.test(await v.text(BAD)) && mails() === 1, `too early: ${await v.text(BAD)}`); await atCode("a new code too early"); for (const n of [2, 3]) await giveCode(v, wrongCode(n)); await giveCode(v, wrongCode(4)); check(/One try is left/.test(await v.text(BAD)), `the last try: ${await v.text(BAD)}`);
+  await giveCode(v, wrongCode(5)); check(/Too many wrong codes/.test(await v.text(BAD)), `5 wrong ones: ${await v.text(BAD)}`); await giveCode(v); check(/Too many wrong codes/.test(await v.text(BAD)), "the right one after 5 wrong ones"); await atCode("too many tries");
+  const old = lastCode(); minuteOver(); await v.press("#resend"); check(mails() === 2 && !await v.there(BAD) && /new code is on its way/.test(await v.page.textContent("#said")) && await v.page.inputValue("#code") === "", "no new code"); await atCode("a new code");
+  if (old !== lastCode()) { await giveCode(v, old); check(/This code is wrong/.test(await v.text(BAD)), "the old code"); }
+  service.env.DB.exec("UPDATE login_codes SET until = 1"); await giveCode(v); check(/older than 10 minutes/.test(await v.text(BAD)), `too old: ${await v.text(BAD)}`); await atCode("too old");
+  // back: the key is forgotten. Then the right way, with a code as it is pasted; it goes on by itself
+  await v.press("#back"); await atKey("back"); check(!await v.there(BAD), "back with a message"); minuteOver(); await giveKey(v); check(mails() === 3, "the third code"); const code = lastCode(); await giveCode(v, `Your code is ${code.slice(0, 3)} ${code.slice(3)}`);
+  check(!await v.there("#signin") && !await v.there("#codein") && !await v.there(BAD) && await v.there("#board") && await v.there("#inbox") && await v.there("#leave"), `the right code opens nothing: ${await v.text(BAD)}`); check(await v.focus() === "#title", `the focus is ${await v.focus()}`);
+  let now = await kept(v); check(isToken(now[0]) && !Object.keys(now[1]).length, `kept: ${JSON.stringify(now)}`); check(!(await everything(v)).includes("made"), "the key is kept or in an address"); check(await v.page.inputValue("#key") + await v.page.inputValue("#code") === "", "the key or the code stays in its field");
+  check(v.asked.every((x) => /^((GET|POST) \/admin\/(summary|feedback)|POST \/admin\/(start|check))$/.test(x)), `asked: ${v.asked}`);
+  // loading it again, signing out, a 4th code
+  await v.go(); check(await v.there("#board") && !await v.there("#signin"), "signed out by loading the page again"); await v.press("#leave"); await atKey("signed out"); same(await kept(v), [{}, {}], "kept after signing out"); check(!service.env.DB.rows("login_sessions").length && v.asked.at(-1) === "POST /admin/out", "the login goes on on the server"); await v.go(); await atKey("still signed in");
+  minuteOver(); await giveKey(v); check(/No more codes today/.test(await v.text(BAD)) && mails() === 3, `the 4th code: ${await v.text(BAD)}`); await closed("the 4th code");
+  // with a tick; then the login ends in the Worker
+  service.env.DB.exec("DELETE FROM login_codes"); await signIn(v, true); now = await kept(v); check(!Object.keys(now[0]).length && isToken(now[1]), `kept with a tick: ${JSON.stringify(now)}`); await v.go(); check(await v.there("#board"), "doesn't stay signed in");
+  service.env.ADMIN_KEY = "another key made up for the tests"; await v.press("#again"); check(/Your login has ended/.test(await v.text(BAD)), `ended: ${await v.text(BAD)}`); await atKey("another key was set"); same(await kept(v), [{}, {}], "the old token is kept");
+  // the key is changed between the two steps
+  service.env.ADMIN_KEY = KEY; service.env.DB.exec("DELETE FROM login_codes"); await giveKey(v); service.env.ADMIN_KEY = "another key made up for the tests"; await giveCode(v); check(/key is wrong/.test(await v.text(BAD)), "the key was changed meanwhile"); await atKey("the key was changed");
   await v.ctx.close();
+}
+
+/* ---- A key from before there were codes is deleted, wherever it is ---- */
+for (const address of [PAGE, `${PAGE}?demo=1`]) {
+  test.where = `old key, ${address}`; await filled(); const v = await visitor({ published: true, width: 1440, height: 900, kept: { adminKey: KEY } }); await v.ctx.addInitScript((key) => { if (!sessionStorage.getItem("was")) { sessionStorage.setItem("adminKey", key); sessionStorage.setItem("was", "1"); } }, KEY);
+  await v.page.goto(`${v.home}${address}`); await v.wait(500); same(await kept(v), [{}, {}], "still there"); check(!v.asked.length, `asked: ${v.asked}`); await v.ctx.close();
+}
+
+/* ---- Signed in, but the service can't be reached: no new code is needed. Signing out then says what is left ---- */
+{
+  test.where = "away while signed in"; await filled(); const v = await owner({ width: 390, height: 844 }); await signIn(v); v.service = (r) => r.abort(); await v.go(); check(/can’t be reached/.test(await v.text(BAD)) && !await v.there("#signin") && await v.there("#again"), `says ${await v.text(BAD)}`); check(isToken((await kept(v))[0]), "the token is gone"); same(await tooWide(v.page, ".db *:not(.vh, svg *)"), [], "too wide");
+  v.service = answers({ why: "often" }, 429); await v.press("#again"); check(/Wait 10 minutes/.test(await v.text(BAD)) && isToken((await kept(v))[0]), "too many tries from here"); v.service = "real"; await v.press("#again"); check(await v.there("#board") && await v.there("#inbox [data-row]") && !await v.there(BAD), "Reload doesn't help");
+  v.service = (r) => r.abort(); await v.press("#leave"); check(await v.there("#signin") && /couldn’t end the login/.test(await v.text(BAD)), `signing out without the service: ${await v.text(BAD)}`); same(await kept(v), [{}, {}], "kept after signing out"); await v.ctx.close();
 }
 
 /* ---- Possible spam: among the new messages, with a mark that stays when it is done ---- */
@@ -130,18 +172,20 @@ const messages = () => service.env.DB.rows("feedback").map((m) => `${m.id} ${m.s
 /* ---- What is wrong, in words ---- */
 for (const [where, how, text, setUp] of [
   ["no secret", "real", /isn’t set up yet/, () => { delete service.env.ADMIN_KEY; }], ["secret too short", "real", /shorter than 20/, () => { service.env.ADMIN_KEY = "short"; }], ["no database", "real", /no database/, () => { delete service.env.DB; }],
+  ["no LOGIN_SECRET", "real", /stays closed.*LOGIN_SECRET/, () => { delete service.env.LOGIN_SECRET; }], ["no mail service", "real", /stays closed.*LOGIN_SENDER/, () => { delete service.env.LOGIN_SENDER; }], ["the mail isn't sent", "real", /email couldn’t be sent/, () => { service.env.TEST_MAILS.push = () => { throw new Error("made to fail"); }; }],
+  ["service without codes", (r) => { const old = r.request().url().endsWith("/admin/summary"); return answers(old ? { why: "key" } : { error: "unknown path or invalid code" }, old ? 401 : 404)(r); }, /Worker is too old/],
   ["older service", (r) => (/\/admin\//.test(r.request().url()) ? r.abort() : answers({ ratings: {} })(r)), /newest sync\/worker\.js/], ["not reachable", (r) => r.abort(), /can’t be reached/], ["nonsense", answers("<html>", 500), /couldn’t answer/], ["no JSON", (r) => r.fulfill({ status: 200, body: "<html>", headers: { "access-control-allow-origin": "*" } }), /couldn’t answer/],
   ["too many keys", answers({ why: "often" }, 429), /Wait 10 minutes/],
 ]) {
-  test.where = where; await filled(); setUp?.(); const v = await owner({ service: how, width: 390, height: 844 }); await signIn(v); const said = await v.text(BAD);
-  check(text.test(said), `says ${said}`); check(await v.there("#signin") && !await v.there("#board") && !await v.page.isDisabled("#enter"), "no way to try again"); same(await tooWide(v.page, ".db *:not(.vh, svg *)"), [], "too wide"); await v.ctx.close();
+  test.where = where; await filled(); setUp?.(); const v = await owner({ service: how, width: 390, height: 844 }); await giveKey(v); const said = await v.text(BAD);
+  check(text.test(said), `says ${said}`); same(await lowContrast(v.page, ".db *:not(svg)"), [], "contrast"); check(await v.there("#signin") && !await v.there("#codein") && !await v.there("#board") && !await v.page.isDisabled("#enter"), "no way to try again"); same(await tooWide(v.page, ".db *:not(.vh, svg *)"), [], "too wide"); await v.ctx.close();
 }
 
 /* ---- The numbers, and the messages as text ---- */
 for (const [width, height, theme] of [[1440, 900, "dark"], [1440, 900, "light"], [390, 844, "dark"], [390, 844, "light"], [320, 640, "light"]]) {
   test.where = `page ${width} ${theme}`; await filled(); const v = await owner({ width, height, theme }); check(await v.page.evaluate(() => document.documentElement.dataset.mode) === theme, "the wrong mode");
   const looksRight = async (part) => { same(await lowContrast(v.page, ".db *:not(svg)"), [], `${part}: contrast`); same(await tooWide(v.page, ".db *:not(.vh, svg *, thead, thead *)"), [], `${part}: too wide`); same(await tooLow(v.page, ".db :is(button, a.btn, select, summary, .dbstay)"), [], `${part}: too low`); await v.shot(`${width}-${theme}-${part}`); };
-  await looksRight("key"); await signIn(v); await looksRight("board");
+  await looksRight("key"); await giveKey(v); await looksRight("code"); await giveCode(v, wrongCode()); await looksRight("wrong code"); await giveCode(v); await looksRight("board");
   const board = await v.text("#board"); for (const want of [/Visitors 1 /, /Page views 4 /, /Uptime 100% /, /Up, checked just now/, /Age of the data 8 min /, /Errors 1 /, /Failed requests 1 /, /Ratings 2 /, /3\.5 study places \(2\)/, /Reports 2 /, /No comparison yet/, /Study places 3/, /Phone 100%/, /100% used the app/, /HG E 30\.7/, /HG E 5 Room was locked 2 people/, /app\.js:7 TypeError: x is <not> a function/, /menus\.json 1/]) check(want.test(board), `${want} isn't in: ${board}`);
   check(await v.page.evaluate(() => [...document.querySelectorAll("#board svg[role=img]")].every((s) => s.getAttribute("aria-label").length > 15)), "a chart without words"); check((await v.page.evaluate(() => getComputedStyle(document.querySelector(".bars i")).width)) !== "2px", "the bars have no width");
   check(await v.text("#inboxnew") === "3 NEW" || await v.text("#inboxnew") === "3 new", `new: ${await v.text("#inboxnew")}`);
@@ -180,14 +224,14 @@ for (const width of [1440, 390]) {
 
 /* ---- Nothing counted yet, or an older database ---- */
 {
-  test.where = "empty"; await service.fresh(); service.env.ADMIN_KEY = KEY; let v = await owner({ width: 390, height: 844 }); await signIn(v); let text = await v.text(".db"); check(/No numbers yet/.test(text) && /Uptime – Not set up: the Worker needs the cron trigger/.test(text) && /No new messages/.test(text) && /Nobody has reported/.test(text) && !/NaN|undefined|null|Infinity/.test(text), text); same(await lowContrast(v.page, ".db *:not(svg)"), [], "contrast"); await v.shot("empty"); await v.ctx.close();
+  test.where = "empty"; await service.fresh(); forOwner(); let v = await owner({ width: 390, height: 844 }); await signIn(v); let text = await v.text(".db"); check(/No numbers yet/.test(text) && /Uptime – Not set up: the Worker needs the cron trigger/.test(text) && /No new messages/.test(text) && /Nobody has reported/.test(text) && !/NaN|undefined|null|Infinity/.test(text), text); same(await lowContrast(v.page, ".db *:not(svg)"), [], "contrast"); await v.shot("empty"); await v.ctx.close();
   test.where = "older database"; service.env.DB.exec("DROP TABLE hits; DROP TABLE checks;"); v = await owner(); await signIn(v); text = await v.text(".db"); check(/run sync\/schema\.sql again/.test(text) && /No new messages/.test(text) && !/NaN|undefined|null|Infinity/.test(text), text); await v.ctx.close();
 }
 
 /* ---- The demo: invented numbers, and nobody is asked ---- */
 for (const [width, theme] of [[1440, "dark"], [1440, "light"], [390, "dark"], [320, "light"]]) {
   test.where = `demo ${width} ${theme}`; await service.fresh(); const v = await owner({ width, height: 844, theme }, `${PAGE}?demo=1`);
-  check(/is invented/.test(await v.text("#demo")) && /Invented numbers/.test(await v.text("#when")), "doesn't say that it is invented"); check(await v.there("#board") && !await v.there("#leave") && !await v.there("#signin"), "no board"); check(!v.asked.length, `asked: ${v.asked}`); same(await kept(v), [null, null], "kept");
+  check(/is invented/.test(await v.text("#demo")) && /Invented numbers/.test(await v.text("#when")), "doesn't say that it is invented"); check(await v.there("#board") && !await v.there("#leave") && !await v.there("#signin"), "no board"); check(!v.asked.length, `asked: ${v.asked}`); same(await kept(v), [{}, {}], "kept");
   for (const days of [7, 90]) { await v.press(`[data-days="${days}"]`); const text = (await v.text("#board")).replace(/properties of null|undefined is not/g, ""); check(!/NaN|undefined|null|Infinity|No comparison/.test(text), text.match(/.{0,40}(NaN|undefined|null|Infinity|No comparison).{0,40}/)?.[0]); same(await lowContrast(v.page, ".db *:not(svg)"), [], `contrast, ${days} days`); same(await tooWide(v.page, ".db *:not(.vh, svg *, thead, thead *)"), [], `too wide, ${days} days`); }
   await v.press("[data-do=ask]"); await v.press("[data-do=delete]"); check(await v.page.evaluate(() => document.querySelectorAll("[data-row]").length) === 4 && !v.asked.length, "deleting in the demo"); await v.ctx.close();
 }
