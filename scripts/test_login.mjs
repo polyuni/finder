@@ -227,11 +227,11 @@ async function limits() {
   }
   worker = await freshWorker(); let r;
   for (let i = 0; i < 61; i++) r = await check("kim@example.ch", "123456", "a".repeat(32), "", { ip: "192.0.2.9" }); assert.deepEqual(says(r), [429, "often"], "typing codes too");
-  // everybody together: 90 a day, also when they come at once
+  // everybody together: 97 a day, also when they come at once
   at += DAY; const sent = env.TEST_MAILS.length;
-  for (let i = 0; i < 85; i++) assert.equal((await start(`all${i}@example.ch`)).status, 200);
+  for (let i = 0; i < 92; i++) assert.equal((await start(`all${i}@example.ch`)).status, 200);
   const rush = await Promise.all(Array.from({ length: 40 }, (_, i) => start(`rush${i}@example.ch`).then(says)));
-  assert.equal(rush.filter(([s]) => s === 200).length, 5); assert.ok(rush.every(([s, why]) => s === 200 || why === "today")); assert.equal(env.TEST_MAILS.length, sent + 90);
+  assert.equal(rush.filter(([s]) => s === 200).length, 5); assert.ok(rush.every(([s, why]) => s === 200 || why === "today")); assert.equal(env.TEST_MAILS.length, sent + 97);
   assert.equal((await call("GET", "/ratings")).json.features.login, true, "who is logged in still needs it"); at += DAY; assert.equal((await start("all1@example.ch")).status, 200);
 }
 // The same mailbox under other names doesn't get more mails, but each address is an account of its own

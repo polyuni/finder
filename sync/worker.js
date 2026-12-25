@@ -234,7 +234,7 @@ function tooOften(who, most) {
 const address = (req) => req.headers.get("CF-Connecting-IP") || "";
 
 // For everybody together per day, so that the free limits of D1 (100,000 rows written a day) hold
-const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200, "feedback-spam": 50, hits: 60_000, "login-code": 90 }; // login-code: mails sent, set it below the free limit of the sending service
+const DAY_MOST = { "place-rate": 2000, "place-report": 1000, feedback: 200, "feedback-spam": 50, hits: 60_000, "login-code": 97 }; // login-code: mails sent, set it below the free limit of the sending service
 const dayIsFull = async (db, what) => ((await db.prepare("SELECT n FROM day_counts WHERE day = ? AND what = ?").bind(zurichDay(), what).first("n")) ?? 0) >= DAY_MOST[what];
 const countOne = (db, what, n = 1) => db.prepare("INSERT INTO day_counts (day, what, n) VALUES (?, ?, ?) ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n").bind(zurichDay(), what, n);
 

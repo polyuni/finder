@@ -469,13 +469,13 @@ Type an email address, get a code of 6 digits, type it: logged in, without a pas
 - **What the service keeps** (`login_…` in `sync/schema.sql`): no email address. Only an HMAC-SHA-256 of it with `LOGIN_SECRET`, the sync code, and two days (made, last used). Of a code only an HMAC, of a login only the SHA-256 of its random number. The address is used for the one mail and never logged. Codes are deleted on the next day, a login after 12 months, an account 400 days after it was last used.
 - **What a device keeps** (localStorage): `login`, the secret number and the sync code; `loginAsk`, the address and what belongs to a code, for 10 minutes at most.
 - **A code** works for 10 minutes, once, 5 tries, and only in the browser that asked for it. A new one makes the old one void. Tries are counted in the database before the code is looked at, so guessing from many places at once doesn't help.
-- **Limits:** one code a minute and 5 a day per mailbox (`kim+1@` counts as `kim@`), 10 per network in 10 minutes (only in the Worker's memory), 90 a day for everybody (`DAY_MOST["login-code"]`).
+- **Limits:** one code a minute and 5 a day per mailbox (`kim+1@` counts as `kim@`), 10 per network in 10 minutes (only in the Worker's memory), 97 a day for everybody (`DAY_MOST["login-code"]`).
 - **Log out everywhere** ends every login and gives the account a new sync code; the old one is blocked (`410`), so a lost device can't sync any more. **Delete my account** asks whether what is saved under the sync code goes too. Then that code is blocked as well, or another device would put its copy back.
 - **The answers don't tell** whether an address has an account: that is only looked up once its code was right.
 
 What is left, on purpose or because it can't be helped without a captcha:
 
-- Somebody can ask for codes for an address that isn't theirs: at most 5 mails a day arrive there, and its owner may have to wait until the next day to log in anew. With many addresses somebody can use up the 90 of a day: then nobody can log in anew until midnight. Who is logged in, and sync codes, aren't affected.
+- Somebody can ask for codes for an address that isn't theirs: at most 5 mails a day arrive there, and its owner may have to wait until the next day to log in anew. With many addresses somebody can use up the 97 of a day: then nobody can log in anew until midnight. Who is logged in, and sync codes, aren't affected.
 - 5 codes with 5 tries are 25 guesses a day per mailbox: a chance of 1 in 40,000 a day.
 - A lost and unlocked phone shows the sync code, and its mail app gets new codes. "Log out everywhere" helps against the first, not against the second.
 - The sync code is still a key by itself, as before: whoever knows it can use it, also as the code of their own account, and block it from there. The favorites on the devices stay.
@@ -488,7 +488,7 @@ What is left, on purpose or because it can't be helped without a captcha:
 - **What it needs:** the secret `MAIL_KEY` (its key) and the variable `MAIL_FROM` (`hello@polystudy.ch`). The domain polystudy.ch must be verified at Resend, by entries in its DNS.
 - **What it gets:** the address, the subject and the mail as HTML and as plain text, nothing else. Its request has a `User-Agent`, because Resend refuses requests without one and Workers don't send one by themselves.
 - **When it refuses** or takes longer than 8 seconds, people read that the email couldn't be sent. The reason is not logged: look it up in Resend's dashboard.
-- **Limit:** its free plan sends 100 mails a day (December 2026), so `DAY_MOST["login-code"]` is 90.
+- **Limit:** its free plan sends 100 mails a day (December 2026), so `DAY_MOST["login-code"]` is 97.
 - **Where the data is:** in the USA, with the texts of the mails, kept for 30 days (Resend's own pages, December 2026). The privacy page names it. Leave the tracking of opens and clicks off there.
 - **The mail** (`MAIL`, next to it) is in English, from PolyStudy, with a link to https://polystudy.ch/. It has an HTML version with a big code, light and dark as the mail app wants it, and a plain text version for mail apps without HTML. The HTML loads one picture, the icon, from polystudy.ch. The login only has to work there.
 

@@ -139,7 +139,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Login by email (on, with Resend; switch: `LOGIN` in `site/js/service.js`): Settings, Sync, "Email login": the whole way from the address to "Logged in", log out, log out everywhere, delete the account | the service has it | Email login: On (every code works but 000000) |
 | "We sent a code to …", with the time until the next one can be sent | a code was asked for | Email login: Code sent |
 | "This code is wrong", "Too many wrong codes", "This code doesn't work any more" after typing 6 digits | wrong 5 times; older than 10 minutes, used, or a newer one was sent | Email login: Code wrong, Too many wrong codes, Code too old |
-| "No more codes can be sent today" | 90 codes a day for everybody | Email login: No more codes today |
+| "No more codes can be sent today" | 97 codes a day for everybody | Email login: No more codes today |
 | "Switch to your account's sync code?" | this device has another sync code than the account | Email login: Logged in, another sync code |
 | "You were logged out" | logged out everywhere, the account deleted, or 12 months over | Email login: Logged out elsewhere |
 | "The service doesn't answer" after typing a code | no connection | Email login: Can't be reached |
