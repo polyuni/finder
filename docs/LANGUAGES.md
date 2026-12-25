@@ -43,6 +43,7 @@ Short and friendly, to one person: German "du", French and Italian "tu", Chinese
 | timetable | Stundenplan | horaire | orario | 课表 |
 | day plan | Tagesplan | plan du jour | piano del giorno | 日计划 |
 | lesson | Lektion | cours | lezione | 课 |
+| not going, I’m going (to a lesson) | nicht dabei, ich bin dabei | je n’y vais pas, j’y vais | non ci vado, ci vado | 不去, 我会去 |
 | exercise | Übung | exercices | esercitazione | 习题课 |
 | home base | Mein Ort | point de départ | punto di partenza | 默认位置 |
 | settings | Einstellungen | paramètres | impostazioni | 设置 |

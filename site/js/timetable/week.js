@@ -19,24 +19,34 @@ export function hoursOf(slots) {
 }
 
 // The lessons of a day → groups of those that overlap: [{ start, end, cols, items: [{ lesson, col, span }] }]. Each one has a column, and takes
-// the free ones to its right too
+// the free ones to its right too. A skipped lesson (isSkipped) stands to the right of all it overlaps that somebody goes to: so it is also the
+// first one that has no room
 const SHORTEST = 30; // minutes: a shorter lesson is drawn as long as this
 const endOf = (lesson) => Math.max(lesson.end, lesson.start + SHORTEST);
+const isMeeting = (a, b) => a.start < endOf(b) && b.start < endOf(a);
+function placed(lessons) {
+  const items = [];
+  for (const lesson of [...lessons.filter((x) => !x.isSkipped), ...lessons.filter((x) => x.isSkipped)]) {
+    const beside = items.filter((x) => isMeeting(x.lesson, lesson)), before = lesson.isSkipped ? beside.filter((x) => !x.lesson.isSkipped) : [];
+    let col = Math.max(0, ...before.map((x) => x.col + 1)); while (beside.some((x) => x.col === col)) col++;
+    items.push({ lesson, col, span: 1 });
+  }
+  return items;
+}
 export function sideBySide(lessons) {
   const groups = [];
   for (const lesson of lessons.filter((x) => !x.allDay).sort((a, b) => a.start - b.start || endOf(b) - endOf(a))) {
     let group = groups.at(-1);
-    if (!group || lesson.start >= group.end) groups.push(group = { start: lesson.start, end: 0, ends: [], items: [] });
-    const free = group.ends.findIndex((end) => end <= lesson.start), col = free < 0 ? group.ends.length : free;
-    group.ends[col] = group.end = endOf(lesson); group.end = Math.max(...group.ends);
-    group.items.push({ lesson, col, span: 1 });
+    if (!group || lesson.start >= group.end) groups.push(group = { start: lesson.start, end: 0, lessons: [] });
+    group.end = Math.max(group.end, endOf(lesson)); group.lessons.push(lesson);
   }
-  return groups.map(({ start, end, ends, items }) => {
+  return groups.map(({ start, end, lessons: own }) => {
+    const items = placed(own), cols = Math.max(...items.map((x) => x.col + 1));
     for (const x of items) {
-      const isFree = (col) => !items.some((y) => y.col === col && y.lesson.start < endOf(x.lesson) && x.lesson.start < endOf(y.lesson));
-      while (x.col + x.span < ends.length && isFree(x.col + x.span)) x.span++;
+      const isFree = (col) => !items.some((y) => y.col === col && isMeeting(x.lesson, y.lesson));
+      while (x.col + x.span < cols && isFree(x.col + x.span)) x.span++;
     }
-    return { start, end, cols: ends.length, items };
+    return { start, end, cols, items };
   });
 }
 // Only some columns have room (most): those from "first" on. → { items: [{ lesson, left, width }], more } with parts of 1

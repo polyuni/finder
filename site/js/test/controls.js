@@ -129,12 +129,12 @@ export const CONTROLS = [
   { id: "motion", label: "Reduce motion", options: [["", "Real"], ["1", "On"]], then: "reload", hint: "The pages and the map stand still, and the guided tour moves only a little. Not if Animations was ever set by hand in Settings." },
 
   { group: "Timetable" },
-  { id: "timetable", label: "Invented timetable", options: [["", "Real"], ["before", "Before the semester"], ["week", "In the semester, now a lesson"], ["free", "In the free week"], ["saturday", "A Saturday with a lesson"], ["ended", "After the semester"], ["none", "None yet"]], then: timetableAt, hint: "Opens an invented file on the page and sets the clock. Yours stays as it is." },
+  { id: "timetable", label: "Invented timetable", options: [["", "Real"], ["before", "Before the semester"], ["week", "In the semester, now a lesson"], ["skip", "Lectures somebody doesn’t go to"], ["free", "In the free week"], ["saturday", "A Saturday with a lesson"], ["ended", "After the semester"], ["none", "None yet"]], then: timetableAt, hint: "Opens an invented file on the page and sets the clock. Yours stays as it is." },
   { fire: "ttask", label: "Which exercise times?", run: askTimes },
   { fire: "ttnewer", label: "A newer file with changes", run: newerFile },
   { fire: "ttbroken", label: "A broken file", run: brokenFile },
   { fire: "ttharm", label: "A file that wants to do harm", run: harmfulFile },
-  { id: "dayplan", label: "Day plan", options: [["", "Real"], ["day", "A day with time between"], ["over", "The same, at 12:25"], ["short", "Short breaks"], ["campus", "Two campuses, too little time"], ["noroom", "Rooms missing"], ["nomenu", "No menus"], ["closed", "Closed on that day"], ["far", "Far away: no menu, no bookings"], ["none", "No timetable"]], then: dayPlanAt, hint: "Opens an invented timetable, sets the clock and opens the plan. Yours stays as it is." },
+  { id: "dayplan", label: "Day plan", options: [["", "Real"], ["day", "A day with time between"], ["over", "The same, at 12:25"], ["short", "Short breaks"], ["campus", "Two campuses, too little time"], ["noroom", "Rooms missing"], ["skip", "A lecture left out"], ["skipall", "Not going to any"], ["nomenu", "No menus"], ["closed", "Closed on that day"], ["far", "Far away: no menu, no bookings"], ["none", "No timetable"]], then: dayPlanAt, hint: "Opens an invented timetable, sets the clock and opens the plan. Yours stays as it is." },
 
   { group: "Add to phone" },
   { id: "addapp", label: "State", options: [["", "Real"], ["first", "First visit"], ["hour", "Dismissed 1 hour ago"], ["day", "1 day away"], ["installed", "Installed"], ["off", "Reminders switched off"]], then: addToPhone, hint: "Sets the state once, the app goes on from there. Only shown up to 760 px wide." },

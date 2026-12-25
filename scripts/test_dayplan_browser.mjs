@@ -67,6 +67,27 @@ async function way(width, height, theme) {
   check((await v.stored("lessons")).includes("ML F 36"), "the room isn't kept"); v.nothingSent(); await v.ctx.close();
 }
 
+/* ---- Lessons somebody doesn't go to: marked in the timetable's popup on top of the plan, or in another tab ---- */
+async function skip() {
+  for (const [width, theme] of [[390, "light"], [1440, "dark"], [320, "dark"]]) {
+    test.where = `not going, ${width}`; const v = await person({ width, height: 844, theme }, "2027-04-12T07:40"), { page } = v, GO = "#ttGo"; await v.open("#timetable", 300); await page.waitForSelector("#tt");
+    await page.setInputFiles("#tt input[type=file]", { name: "t.ics", mimeType: "text/calendar", buffer: Buffer.from(exampleFile({ days: true })) }); await page.waitForSelector("#tt .ttsay"); await v.wait(200);
+    // Monday: HG, then HCI on the other campus, then HG. The second tab does the marking
+    const tab = await v.ctx.newPage(), mark = (key, values) => tab.evaluate(([k, x]) => { const all = JSON.parse(localStorage.getItem("lessons")), name = all.slots.find((s) => s.course.includes(k) && s.wd === 0).key; if (x) all.picks[name] = x; else delete all.picks[name]; localStorage.setItem("lessons", JSON.stringify(all)); }, [key, values]).then(() => v.wait(300));
+    await tab.goto(`${v.home}privacy.html`); await v.plan(); check(await v.day() === "Monday 12 April 2027" && /way/.test(await v.kinds()) && !await v.there(".dpskip"), `before: ${await v.day()}, ${await v.kinds()}`);
+    await mark("0303", { skipOn: ["2027-04-12"] }); let text = await v.text(".dplist"); check(!/way/.test(await v.kinds()) && !/HCI|Snowball|Hönggerberg/.test(text) && /^lesson study lunch/.test(await v.kinds()), `in the middle: ${await v.kinds()}`); has(await v.text(".dpskip"), /^Left out, because you aren’t going: Snowball Dynamics, 11:15–13:00$/, "the line"); await v.looks("one left out");
+    // the line opens the lesson on top of the plan; going again, and the plan is right behind it
+    await v.press(".dpskip button"); check(await v.text(GO) === "Not going on Monday 12 April I’m going" && page.url().endsWith("#dayplan"), `the popup says "${await v.text(GO)}" at ${page.url()}`); await v.press(`${GO} .main`); check(/way/.test(await v.kinds()) && !await v.there(".dpskip"), "the plan didn't follow"); await v.press("#ttPopup [data-act=ttclose]"); check(await v.focus() === "#dpday", `afterwards the keyboard is at ${await v.focus()}`);
+    await mark("0606", { skip: true }); check(/^lesson/.test(await v.kinds()) && !/09:15/.test(await v.text(".dplist")), `at the start: ${await v.steps()}`); await v.press(".dpskip button"); await v.press("#ttPopup [data-act=ttclose]"); check(await v.focus() === "dplesson", `closed without a change: ${await v.focus()}`);
+    await mark("0404", { skip: true }); check((await v.steps()).filter((s) => /Juggling/.test(s)).length === 0 && await page.locator(".dp-lesson").count() === 1, `at the end: ${await v.kinds()}`); check(await page.locator(".dpskip button").count() === 2, "two are left out, but not in the line");
+    // all of them: a friendly word, no plan, and on to the next day somebody goes to
+    await mark("0303", { skip: true }); text = await v.text(DP); has(text, /You aren’t going to any lessons on this day So the whole day is yours\. Next lessons: Tuesday 13 April Left out, because you aren’t going: Tea, Biscuits and Logic, 09:15–11:00 Snowball Dynamics, 11:15–13:00 Juggling for Engineers, 15:15–17:00$/, "the whole day"); check(!await v.there(".dplist") && !await v.there(".dpnotes"), "there is a plan for it"); await v.looks("all left out"); await v.act("dpgo", ".main"); check(await v.day() === "Tuesday 13 April 2027", `on to ${await v.day()}`);
+    // a room that is missing isn't asked for, when nobody goes there
+    await page.fill("#dpdate", "2027-04-15"); await v.wait(200); check(await page.locator(".dpask").count() === 2, "Thursday asks for two rooms"); await tab.evaluate(() => { const all = JSON.parse(localStorage.getItem("lessons")); all.picks[all.slots.find((s) => s.course.includes("0505")).key] = { skipOn: ["2027-04-15"] }; localStorage.setItem("lessons", JSON.stringify(all)); }); await v.wait(300); check(await page.locator(".dpask").count() === 1, `it asks for ${await page.locator(".dpask").count()}`);
+    v.nothingSent(); await v.ctx.close();
+  }
+}
+
 /* ---- With the keyboard alone; when its files can't be loaded ---- */
 async function keyboard() {
   test.where = "keyboard"; const v = await person({ width: 1440, height: 900 }, "2027-04-13T08:40"), { page } = v; await v.open("#timetable", 300); await page.waitForSelector("#tt");
@@ -82,5 +103,5 @@ async function trouble() {
 
 const part = (run) => run.catch((e) => test.problems.push(`${test.where}: stopped, ${e.message.split("\n").slice(0, 3).join(" ")}`));
 if (process.env.ONLY !== "keys") for (const [w, h, theme] of [[390, 844, "dark"], [390, 844, "light"], [1440, 900, "dark"], [1440, 900, "light"], [320, 568, "dark"], [320, 568, "light"], [820, 1180, "dark"]]) await part(way(w, h, theme));
-await part(keyboard()); await part(trouble());
+await part(skip()); await part(keyboard()); await part(trouble());
 await finish("day plan in the browser");

@@ -135,6 +135,10 @@ export const actions = {
   ttlook(b) { page.asList = b.dataset.v === "list"; draw(); },
   ttturn(b) { page.turns[b.dataset.v] = +b.dataset.to; draw(); },
   ttslot(b) { popup.openLesson(b.dataset.key, b.dataset.date ?? ""); },
+  ttagain(b) {
+    const { key, date } = b.dataset, text = popup.goingText(data.isSkipped(key, ""), date), isKept = data.goAgain(key, date);
+    orFull(isKept, text); if (isKept) $(`[data-k="${CSS.escape(`${key}|${date}`)}"]`)?.focus({ preventScroll: true });
+  },
   ttcourse(b) { popup.openCourse(b.dataset.v); },
   ttshow(b) { const isKept = data.setCourse(b.dataset.v, { hide: false }); orFull(isKept, TEXT.shownNow); },
   ttall() { page.allCourses = !page.allCourses; draw(); },
