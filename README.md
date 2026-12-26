@@ -116,7 +116,8 @@ site/                 index.html: the page with the header, the search, the icon
                       js/feedback/: the form for messages, loaded when somebody opens it. data.js (what a message may be, the one that isn't sent
                       yet, sending), main.js (the popup)
                       js/login/: the login by email (switch: LOGIN in js/service.js). data.js (what the device keeps, what the service is
-                      asked), main.js (its part of Settings, Sync), login.css
+                      asked), main.js (its part of Settings, Sync, and what is typed, sent and wrong, for the panel too), button.js (the account button in
+                      the top bar), panel.js (the panel under it), login.css
                       js/timetable/, timetable.css: the timetable (#timetable, opened in Settings), loaded only then. ics.js (reads a calendar file), rules.js
                       (its repetitions), days.js, slots.js (weekly slots, an older and a newer file), data.js (what is kept in this browser, and what
                       other pages may ask), week.js (what stands where), view.js, popup.js, texts.js (every text), main.js (the page)
@@ -468,7 +469,9 @@ Never put a real timetable into this public repository, also not in a test or a 
 
 ## Email login
 
-Type an email address, get a code of 6 digits, type it: logged in, without a password. **It is switched on**, with Resend as the mail service. Two things must be on before anything of it shows: `LOGIN` in `site/js/service.js` (it is `true`), and the Worker (the secret `LOGIN_SECRET`, a sending service and the tables). Until the Worker says `login: true`, nothing of it is loaded, shown or asked.
+Type an email address, get a code of 6 digits, type it: logged in, without a password. **It is switched on**, with Resend as the mail service. Two things must be on before anything of it shows: `LOGIN` in `site/js/service.js` (it is `true`), and the Worker (the secret `LOGIN_SECRET`, a sending service and the tables). Until the Worker says `login: true`, nothing of it is loaded, shown or asked. Only who is logged in already keeps the account button while the service can't be reached.
+
+It is in two places, which share what is typed and sent: **the account button** in the top bar (the word "Log in", or a person with a check) with its panel, and Settings, Sync, which also has "Log out everywhere" and "Delete my account". The button measures the bar (`fit()` in `site/js/login/button.js`): where the word doesn't fit there is a person instead, and if that isn't enough (a tablet, or another time picked and the bell) the location and the time get shorter too, as on a phone.
 
 - **What it is for:** an account only knows which sync code is its own. Logging in connects a device to that code, the rest stays with [the sync](#favourites-sync), and sync codes go on working without any account. The first device's code becomes the account's, or a new one is made. A later device with another code is asked before it switches, and the favorites of both are kept.
 - **What the service keeps** (`login_…` in `sync/schema.sql`): no email address. Only an HMAC-SHA-256 of it with `LOGIN_SECRET`, the sync code, and two days (made, last used). Of a code only an HMAC, of a login only the SHA-256 of its random number. The address is used for the one mail and never logged. Codes are deleted on the next day, a login after 12 months, an account 400 days after it was last used.
@@ -543,7 +546,7 @@ In the ⋮ menu at the top right. Everything is saved on the device (localStorag
 
 - **Sync**: the code that connects your devices, the last changes, undo.
 - **Study buddy**: only when it is [switched on](#study-buddy-off).
-- **Email login** (under Sync): only once the service has [the login](#email-login).
+- **Email login** (under Sync, and behind the account button in the top bar): only once the service has [the login](#email-login).
 - **Appearance**: the [language](#languages), the look (Default: every page dark, only the map light, whatever the system says; Light or Dark: all of them), one or both
   universities, exam mode, the price group for the mensas, food trucks, and your favorites.
 - **Phone app** (phones only): how to add it to the home screen, and the reminder for it.
