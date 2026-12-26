@@ -1,0 +1,148 @@
+{
+ "v": 1,
+ "tried": "2026-12-26",
+ "sources": {
+  "eth": {
+   "name": "ETH's academic calendar",
+   "read": "2026-12-26",
+   "lines": [
+    "2026-12-25 2027-01-03 ETH uni=eth reason=holiday src=auto Christmas",
+    "2027-03-26 2027-03-29 ETH uni=eth reason=holiday src=auto Easter",
+    "2027-05-01 2027-05-01 ETH uni=eth reason=holiday src=auto Labour Day",
+    "2027-05-06 2027-05-06 ETH uni=eth reason=holiday src=auto Ascension",
+    "2027-05-16 2027-05-17 ETH uni=eth reason=holiday src=auto Whitsun",
+    "2027-08-01 2027-08-01 ETH uni=eth reason=holiday src=auto National Day",
+    "2027-11-20 2027-11-20 HG reason=other src=auto ETH Day",
+    "2027-12-25 2028-01-02 ETH uni=eth reason=holiday src=auto Christmas"
+   ],
+   "problem": null,
+   "since": null,
+   "odd": false
+  },
+  "uzh": {
+   "name": "UZH's list of holidays",
+   "read": "2026-12-23",
+   "lines": [
+    "2026-12-24 2027-01-03 UZH uni=uzh reason=holiday src=auto Christmas",
+    "2027-03-26 2027-03-29 UZH uni=uzh reason=holiday src=auto Easter",
+    "2027-05-01 2027-05-01 UZH uni=uzh reason=holiday src=auto Labour Day",
+    "2027-05-06 2027-05-06 UZH uni=uzh reason=holiday src=auto Ascension",
+    "2027-05-16 2027-05-17 UZH uni=uzh reason=holiday src=auto Whitsun",
+    "2027-08-01 2027-08-01 UZH uni=uzh reason=holiday src=auto National Day"
+   ],
+   "problem": "URLError: <urlopen error timed out>",
+   "since": "2026-12-23",
+   "odd": false
+  },
+  "public": {
+   "name": "Public holidays in the canton of Zurich",
+   "read": "2026-12-26",
+   "lines": [
+    "2026-12-25 2026-12-26 ALL uni=all reason=holiday src=auto Christmas",
+    "2026-12-25 2026-12-26 ZB reason=holiday src=auto Christmas",
+    "2027-01-01 2027-01-01 ALL uni=all reason=holiday src=auto New Year",
+    "2027-01-01 2027-01-01 ZB reason=holiday src=auto New Year",
+    "2027-03-26 2027-03-26 ALL uni=all reason=holiday src=auto Easter",
+    "2027-03-26 2027-03-26 ZB reason=holiday src=auto Easter",
+    "2027-03-29 2027-03-29 ALL uni=all reason=holiday src=auto Easter",
+    "2027-03-29 2027-03-29 ZB reason=holiday src=auto Easter",
+    "2027-05-01 2027-05-01 ALL uni=all reason=holiday src=auto Labour Day",
+    "2027-05-01 2027-05-01 ZB reason=holiday src=auto Labour Day",
+    "2027-05-06 2027-05-06 ALL uni=all reason=holiday src=auto Ascension",
+    "2027-05-06 2027-05-06 ZB reason=holiday src=auto Ascension",
+    "2027-05-17 2027-05-17 ALL uni=all reason=holiday src=auto Whitsun",
+    "2027-05-17 2027-05-17 ZB reason=holiday src=auto Whitsun",
+    "2027-08-01 2027-08-01 ALL uni=all reason=holiday src=auto National Day",
+    "2027-08-01 2027-08-01 ZB reason=holiday src=auto National Day",
+    "2027-12-25 2027-12-26 ALL uni=all reason=holiday src=auto Christmas",
+    "2027-12-25 2027-12-26 ZB reason=holiday src=auto Christmas",
+    "2028-01-01 2028-01-01 ALL uni=all reason=holiday src=auto New Year",
+    "2028-01-01 2028-01-01 ZB reason=holiday src=auto New Year"
+   ],
+   "problem": null,
+   "since": null,
+   "odd": false
+  },
+  "ethlib": {
+   "name": "ETH Library, special opening hours",
+   "read": "2026-12-25",
+   "lines": [
+    "2026-12-23 2026-12-23 HGH30.1 reason=renovation src=auto Maintenance",
+    "2026-12-24 2027-01-03 CHNH43 reason=holiday src=auto Christmas",
+    "2026-12-24 2027-01-03 HGH30.1 reason=holiday src=auto Christmas",
+    "2026-12-24 2027-01-03 HILE2.1 reason=holiday src=auto Christmas",
+    "2026-12-24 2027-01-03 IFWB35.1 reason=holiday src=auto Christmas"
+   ],
+   "problem": "there is no place CHNH43; there is no place HILE2.1; there is no place IFWB35.1",
+   "since": "2026-12-26",
+   "odd": true
+  },
+  "mathlib": {
+   "name": "Mathematics Library, opening hours",
+   "read": "2026-12-26",
+   "lines": [
+    "2026-12-23 2027-01-03 uzh:MathBib reason=holiday src=auto Christmas",
+    "2027-03-25 2027-03-25 uzh:MathBib open=08:00-16:30 src=auto",
+    "2027-03-26 2027-03-29 uzh:MathBib reason=holiday src=auto Easter",
+    "2027-03-30 2027-04-02 uzh:MathBib open=08:00-16:30 src=auto",
+    "2027-04-19 2027-04-19 uzh:MathBib reason=holiday src=auto Sechseläuten",
+    "2027-05-01 2027-05-01 uzh:MathBib reason=holiday src=auto Labour Day",
+    "2027-05-06 2027-05-09 uzh:MathBib reason=holiday src=auto Ascension",
+    "2027-05-17 2027-05-17 uzh:MathBib reason=holiday src=auto Whitsun",
+    "2027-08-01 2027-08-01 uzh:MathBib reason=holiday src=auto National Day",
+    "2027-09-06 2027-09-09 uzh:MathBib open=08:00-16:30 src=auto",
+    "2027-09-13 2027-09-13 uzh:MathBib reason=holiday src=auto Knabenschiessen",
+    "2027-12-22 2027-12-22 uzh:MathBib open=08:00-16:30 src=auto",
+    "2027-12-23 2028-01-03 uzh:MathBib reason=holiday src=auto Christmas"
+   ],
+   "problem": null,
+   "since": null,
+   "odd": false
+  },
+  "zb": {
+   "name": "Zentralbibliothek, special opening hours",
+   "read": "2026-12-26",
+   "lines": [
+    "2026-12-24 2026-12-25 uzh:Zentralbibliothek reason=holiday src=auto Christmas",
+    "2026-12-26 2026-12-26 uzh:Zentralbibliothek reason=holiday open=09:00-19:00 src=auto Christmas",
+    "2026-12-31 2026-12-31 uzh:Zentralbibliothek reason=holiday open=08:00-17:00 src=auto New Year",
+    "2027-01-01 2027-01-02 uzh:Zentralbibliothek reason=holiday src=auto New Year",
+    "2027-03-26 2027-03-29 uzh:Zentralbibliothek reason=holiday src=auto Easter",
+    "2027-04-19 2027-04-19 uzh:Zentralbibliothek reason=holiday src=auto Sechseläuten",
+    "2027-05-01 2027-05-01 uzh:Zentralbibliothek reason=holiday src=auto Labour Day",
+    "2027-05-16 2027-05-16 uzh:Zentralbibliothek reason=holiday src=auto Whitsun",
+    "2027-05-17 2027-05-17 uzh:Zentralbibliothek reason=holiday open=09:00-19:00 src=auto Whitsun",
+    "2027-07-11 2027-07-11 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-07-18 2027-07-18 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-07-25 2027-07-25 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-08-01 2027-08-01 uzh:Zentralbibliothek reason=holiday src=auto National Day",
+    "2027-08-01 2027-08-01 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-08-15 2027-08-15 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-08-22 2027-08-22 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-08-29 2027-08-29 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-09-05 2027-09-05 uzh:Zentralbibliothek reason=other src=auto Summer",
+    "2027-09-25 2027-10-03 uzh:Zentralbibliothek reason=renovation src=auto Building maintenance",
+    "2027-12-24 2027-12-25 uzh:Zentralbibliothek reason=holiday src=auto Christmas",
+    "2027-12-26 2027-12-26 uzh:Zentralbibliothek reason=holiday open=09:00-19:00 src=auto Christmas",
+    "2027-12-31 2027-12-31 uzh:Zentralbibliothek reason=holiday open=08:00-17:00 src=auto New Year",
+    "2028-01-01 2028-01-02 uzh:Zentralbibliothek reason=holiday src=auto New Year"
+   ],
+   "problem": null,
+   "since": null,
+   "odd": false
+  }
+ },
+ "notes": [
+  "25 Mar 2027, Zentralbibliothek: Gründonnerstag 2027 Do., 25.03.2027 - ZB ab 17 Uhr geschlossen.",
+  "19 Apr 2027, ETH: Sechseläuten (Local Spring festival/holday in Zurich): no classes from 12.00 h: No classes from 12.00 h, buildings closed from 12.00 h!",
+  "27 Nov 2027, ETH: Polyball (annual student prom): Buildings HG and MM closed starting Saturday, 17:00 h and Sunday",
+  "24 Dec 2027, ETH: Christmas break: Buildings closed throughout starting Friday, December 24, 12:00 pm"
+ ],
+ "open_anyway": [
+  "Mensa Irchel, lunch on 28 Dec 2026: 3 dishes published (UZH closed, Christmas)",
+  "Mensa Irchel, lunch on 29 Dec 2026: 3 dishes published (UZH closed, Christmas)",
+  "Mensa Irchel, lunch on 30 Dec 2026: 3 dishes published (UZH closed, Christmas)",
+  "Mensa Irchel, lunch on 31 Dec 2026: 3 dishes published (UZH closed, Christmas)"
+ ],
+ "hour": 12
+}
