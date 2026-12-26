@@ -1,5 +1,6 @@
 // The login by email in the browser: the real site and the real Worker (sync/worker.js) behind it, with a pretend sending service, KV and D1.
-// First with LOGIN off, or a service that isn't ready: nothing of it is loaded, shown or asked. Then with both on: the whole way.
+// First with LOGIN off, or a service that isn't ready: nothing of it is loaded, shown or asked. Then with both on: the whole way in Settings,
+// and the account button in the top bar with its panel.
 // Needs Playwright, data in site/data and the SQLite of Node (22.5 or newer):  node scripts/test_login_browser.mjs [folder for screenshots]
 import { readFile } from "node:fs/promises";
 import { answers, check, finish, lowContrast, service, test, tooLow, tooWide, URL0, visitor } from "./browser_help.mjs";
@@ -25,6 +26,8 @@ async function device(on, options) {
     await v.page.evaluate(() => { document.querySelector("#menuBtn").click(); document.querySelector("#dmenu [data-act=prefs]").click(); });
     await v.wait(400);
   };
+  v.look = () => v.page.evaluate(() => { const b = document.querySelector("#accountBtn"); return b?.checkVisibility() ? b.dataset.look : ""; }); // "word", "person", "in", "": not there
+  v.panel = async () => { await v.page.waitForSelector("#accountBtn:not([hidden])"); await v.press("#accountBtn"); };
   v.close = () => v.page.evaluate(() => document.querySelector("#prefs").close());
   v.says = async (like, where = "#login") => { // waits until it does
     const ok = await v.page.waitForFunction(([q, x]) => new RegExp(x).test(document.querySelector(q)?.innerText.replace(/\s+/g, " ")), [where, like.source], { timeout: 8000 }).then(() => true, () => false);
@@ -59,7 +62,10 @@ async function off() {
     check(!await v.page.locator("#login").count(), "there is a place for it");
     await v.page.goto(`${URL0}privacy.html`); await v.wait(500);
     check(!await v.there("[data-login]") && await v.there("[data-nologin]"), "the privacy page speaks of it");
-    check(!v.loaded.some((x) => /js\/login\/|login\.css/.test(x)), `loaded: ${v.loaded.filter((x) => /login/.test(x))}`);
+    if (how === away) { // who is logged in keeps the account button, and only that
+      await v.open("#study"); check(await v.look() === "in", "not reachable: the logged-in button is gone"); await v.ctx.close(); continue;
+    }
+    check(!v.loaded.some((x) => /js\/login\/|login\.css/.test(x)), `loaded: ${v.loaded.filter((x) => /login/.test(x))}`); check(await v.look() === "", "there is an account button");
     check(!v.asked.some((x) => /\/login/.test(x)), `asked: ${v.asked}`); await v.ctx.close();
   }
 }
@@ -141,7 +147,85 @@ async function failures(width) {
   await page.fill("#lgEmail", "half@exam"); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await v.wait(600); check(await page.inputValue("#lgEmail") === "half@exam" && await v.focus() === "#lgEmail", "what was typed is gone"); await v.ctx.close();
 }
 
+/* ---- The account button and its panel ---- */
+const PANEL = "#account", WORDS = { en: "Log in", de: "Anmelden", fr: "Connexion", it: "Accedi", zh: "登录" };
+async function panelLooks(v, what) {
+  const thin = await lowContrast(v.page, "#account *, #accountBtn"), wide = await tooWide(v.page, "#account, #account *"), low = await tooLow(v.page, "#account :is(button, input)");
+  check(!thin.length && !wide.length && !low.length, `panel, ${what}: ${JSON.stringify([thin, wide, low])}`);
+  check(await v.page.evaluate(() => [...document.querySelectorAll("[id^=lg]")].every((e, _, all) => all.filter((x) => x.id === e.id).length === 1)), `panel, ${what}: an id is there twice`);
+  await v.shot(`${test.where.replaceAll(" ", "-")}-${what}`);
+}
+const isShut = async (v) => !await v.there(PANEL) && await v.page.getAttribute("#accountBtn", "aria-expanded") === "false" && !await v.page.locator("#account *").count();
+async function panelWay(width, height, theme) {
+  test.where = `panel ${width} ${theme}`; await freshService(); const v = await device(true, { width, height, theme, kept: { favs: JSON.stringify([HG]) } }), { page } = v, field = (id) => (v.phone ? PANEL : id);
+  await v.open("#study"); await page.waitForSelector("#accountBtn:not([hidden])"); check(await v.look() === "word" && await v.text("#accountBtn") === "Log in", `the button: ${await v.look()}`);
+  check(await page.evaluate(() => { const b = document.querySelector("#accountBtn"); return b.previousElementSibling.id === "savedBtn" && b.nextElementSibling.className === "tdiv" && b.getBoundingClientRect().height === 38; }), "the button isn't at its place");
+  // open, closed in every way, and the keyboard is back at the button
+  await v.panel(); await v.says(/^Log in with your email The same saved places, .* Your email Send me a code Your address is only used to send the code\. It isn’t kept\.$/, PANEL); check(await v.focus() === field("#lgEmail"), `the keyboard is at ${await v.focus()}`); await panelLooks(v, "email");
+  const at = await page.evaluate(() => { const p = document.querySelector("#account").getBoundingClientRect(), bar = document.querySelector(".nav .tools").getBoundingClientRect(); return [p.left, p.width, Math.abs(p.right - bar.right) < 1, p.top > bar.bottom]; });
+  check(v.phone ? at[0] === 16 && at[1] === width - 32 && at[3] : at[1] === 360 && at[2] && at[3], `the panel is at ${at}`);
+  for (const [how, shut] of [["X", () => v.press("[data-act=lgclose]")], ["Escape", () => page.keyboard.press("Escape")], ["outside", () => page.mouse.click(width / 2, height - 90)], ["button", () => v.press("#accountBtn")]]) {
+    if (!await v.there(PANEL)) await v.panel(); await shut(); await v.wait(100); check(await isShut(v), `${how} doesn't close it`); if (how !== "outside") check(await v.focus() === "#accountBtn", `${how}: the keyboard is at ${await v.focus()}`);
+    if (how === "outside") await v.open("#study");
+  }
+  await v.panel(); for (let i = 0; i < 6; i++) { await page.keyboard.press("Tab"); check(await page.evaluate(() => document.querySelector("#account").contains(document.activeElement)), "Tab leaves the panel"); }
+  // a wrong address, then the code. What is typed and sent is the same in Settings
+  await page.fill("#lgEmail", "kim@"); await v.press("#lgSend"); await v.says(/doesn’t look like an email address/, PANEL); check(await page.getAttribute("#lgEmail", "aria-invalid") === "true" && await v.focus() === "#lgEmail", "the mistake isn't marked"); await panelLooks(v, "mistake");
+  await v.settings(); check(await isShut(v) && await page.inputValue("#lgEmail") === "kim@" && /doesn’t look like/.test(await v.text("#lgBad")), "Settings don't go on where the panel was"); await v.close();
+  await v.panel(); check(await page.inputValue("#lgEmail") === "kim@" && !await v.text("#lgBad"), "the panel doesn't go on where Settings were"); await panelLooks(v, "after-settings");
+  let go; const { worker } = service, slow = new Promise((ok) => { go = ok; }); service.worker = { fetch: async (q, env) => { if (/start/.test(q.url)) await slow; return worker.fetch(q, env); } };
+  await page.fill("#lgEmail", KIM); await v.press("#lgSend"); await v.says(/Sending…/, PANEL); await panelLooks(v, "sending");
+  await page.keyboard.press("Escape"); await v.panel(); await v.says(/Sending…/, PANEL); check(await page.evaluate(() => document.querySelector("#lgEmail").readOnly), "closed and opened: it forgot that it is sending"); go(); service.worker = worker;
+  await v.says(/^Log in with your email We sent you a code\. It works for 10 minutes\. .* Code from the email, 6 digits Log in New code in (1:00|0:5\d) Use another email$/, PANEL); check(!(await v.text(PANEL)).includes("kim"), "the address is shown"); check(await v.focus() === "#lgCode", `the keyboard is at ${await v.focus()}`); await panelLooks(v, "code");
+  check(await page.$eval("#lgCode", (e) => [e.inputMode, e.autocomplete].join()) === "numeric,one-time-code", "the field for the code");
+  await v.type(other()); await v.says(/This code is wrong\. You can try 4 more times\./, PANEL); await panelLooks(v, "wrong");
+  if (v.phone) { // its keyboard leaves less than half of the screen
+    await page.setViewportSize({ width, height: 270 }); await v.wait(300); await v.shot(`${test.where.replaceAll(" ", "-")}-keyboard`);
+    check(await page.evaluate(() => ["#lgCode", "#lgSend"].every((q) => { const r = document.querySelector(q).getBoundingClientRect(), p = document.querySelector("#account").getBoundingClientRect(); return r.top >= Math.max(0, p.top) && r.bottom <= Math.min(innerHeight, p.bottom); })), "over the keyboard the field or its button can't be seen"); await page.setViewportSize({ width, height });
+  }
+  await page.fill("#lgCode", code()); await v.says(/^Logged in Synced just now Account settings Log out$/, PANEL); check(await v.look() === "in" && await page.getAttribute("#accountBtn", "aria-label") === "Logged in", "the button doesn't change after the login"); check(await v.focus() === PANEL, `logged in: the keyboard is at ${await v.focus()}`); await panelLooks(v, "in");
+  // when the last sync was, and that it didn't work
+  await page.evaluate(() => localStorage.setItem("syncedAt", Date.now() - 61e3)); await page.keyboard.press("Escape"); await v.panel(); await v.says(/^Logged in Last synced · today \d\d:\d\d/, PANEL);
+  v.service = (r) => r.abort(); await v.open("#study"); check(await v.look() === "in", "not reachable: the button is gone"); await v.panel(); await v.says(/^Logged in Couldn’t reach the sync service\. Account settings/, PANEL); await panelLooks(v, "unreachable"); v.service = "real";
+  await v.open("#study"); await v.panel(); await v.press("[data-act=lgsettings]"); check(await isShut(v) && await v.there("#prefs #syncsec #lgIn"), "Account settings don't open Settings, Sync"); await v.close(); check(await v.focus() === "#accountBtn", `after Settings the keyboard is at ${await v.focus()}`);
+  await v.panel(); await v.press("[data-act=lgout]"); await v.says(/^Log in with your email .*Send me a code/, PANEL); check(await v.look() === "word" && rows("login_sessions") === 0 && /Logged out/.test(await v.text("#toast")), "not logged out"); await v.ctx.close();
+}
+// Logged out elsewhere, another sync code on this device, and an account that this device couldn't be connected to
+async function panelStates(width) {
+  test.where = `panel states, ${width}`; await freshService(); await put("red-fox-1111", [ZB], 5); const v = await device(true, { width, kept: { favs: JSON.stringify([ZB]), syncCode: '"red-fox-1111"', favsRev: "5", likesSeeded: "true" } }), { page } = v;
+  await v.open("#study"); await v.panel(); await page.fill("#lgEmail", KIM); await v.press("#lgSend"); await v.says(/We sent you a code/, PANEL); await page.fill("#lgCode", code()); await v.says(/^Logged in Synced/, PANEL);
+  const mine = JSON.parse(await v.stored("login")); await put("blue-owl-2222", [HG], 6); await page.evaluate(() => { localStorage.setItem("syncCode", '"blue-owl-2222"'); }); await v.open("#study"); check(await v.look() === "in", "another sync code: the button");
+  await v.panel(); await v.says(/^Switch to your account’s sync code\? .* red-fox-1111, this device uses blue-owl-2222\. .* Switch, keep all favorites Not now, log out$/, PANEL); await panelLooks(v, "question"); await v.press("[data-act=lgjoin]"); await v.says(/^Logged in Synced just now/, PANEL); check(await v.favs() === [HG, ZB].sort().join(), "not the favorites of both");
+  const { worker } = service; service.worker = { fetch: async (q, env) => (/\/favs\//.test(q.url) ? new Response("{}", { status: 500, headers: { "access-control-allow-origin": "*" } }) : worker.fetch(q, env)) };
+  await page.evaluate(() => localStorage.removeItem("syncCode")); await v.open("#study"); await v.panel(); await v.says(/^Logged in This device isn’t connected to your account yet\. .* Connect Log out$/, PANEL); await panelLooks(v, "apart");
+  await v.press("[data-act=lgjoin]"); await v.says(/The service doesn’t answer/, PANEL); service.worker = worker; await v.press("[data-act=lgjoin]"); await v.says(/^Logged in Synced just now/, PANEL);
+  // logged out everywhere on another device: the button changes by itself, as soon as the site asks for the favorites
+  await page.keyboard.press("Escape"); await worker.fetch(new Request("https://x.example/login/out", { method: "POST", headers: { Origin: "http://localhost:1", Authorization: `Bearer ${mine.token}` }, body: '{"everywhere":true}' }), service.env);
+  await v.open("#study"); await page.waitForFunction(() => document.querySelector("#accountBtn")?.dataset.look !== "in", null, { timeout: 8000 }).catch(() => {}); check(["word", "person"].includes(await v.look()), "the login has ended, the button doesn't know");
+  await v.panel(); await v.says(/You were logged out\. Your favorites are still on this device\. Your email/, PANEL); await panelLooks(v, "ended"); await v.ctx.close();
+}
+// The bar: nothing of it is cut off, on every screen and in every language, now and with another time picked
+async function bar(lang) {
+  await freshService(); const v = await device(true, { width: 1280, kept: { lang: JSON.stringify(lang) } }), { page } = v; test.where = `bar, ${lang}`; await v.open("#study"); await page.waitForSelector("#accountBtn:not([hidden])"); const seen = {};
+  for (const when of ["now", "later"]) {
+    if (when === "later") { await page.evaluate(() => document.querySelector("#todayBtn").click()); await v.wait(200); await page.evaluate(() => { document.querySelectorAll("[data-act=tdday]")[2].click(); document.querySelector("[data-act=tdgo]").click(); }); await v.wait(300); }
+    for (const width of [360, 390, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 }); await v.wait(150);
+      const wrong = await page.evaluate(() => {
+        const nav = document.querySelector("header.nav"), tools = nav.querySelector(".tools"), day = document.querySelector("#todayL"), parts = [nav.querySelector(".brand"), ...(innerWidth > 760 ? [document.querySelector("#tabs")] : []), ...tools.children].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+        return [tools.getBoundingClientRect().right > innerWidth - parseFloat(getComputedStyle(nav).paddingRight) + 1 && "past the edge", day.scrollWidth > day.clientWidth && "the time is cut off", parts.some((r, i) => i && r.left < parts[i - 1].right - .5) && "parts overlap"].filter(Boolean);
+      });
+      seen[`${when} ${width}`] = await v.look(); check(!wrong.length && seen[`${when} ${width}`], `${when}, ${width}: ${wrong}`);
+    }
+  }
+  check(await page.getAttribute("#accountBtn", "aria-label") === WORDS[lang], "its label"); check(seen["now 390"] === "word" && seen["later 360"] === "person", `word or person: ${JSON.stringify(seen)}`);
+  await page.evaluate(() => document.querySelector("#nowBtn").click()); await page.setViewportSize({ width: 390, height: 800 }); await v.wait(200); check(await v.look() === "word" && await v.text("#accountBtn") === WORDS[lang], "back to now: the word doesn't come back"); await v.ctx.close();
+}
+
 await off();
 for (const size of [[390, 844, "dark"], [320, 640, "light"], [1440, 900, "light"], [1440, 900, "dark"]]) await wholeWay(...size);
 for (const width of [390, 1440]) await failures(width);
+for (const size of [[390, 844, "dark"], [360, 740, "light"], [1280, 800, "light"], [1440, 900, "dark"]]) await panelWay(...size);
+for (const width of [390, 1280]) await panelStates(width);
+for (const lang of Object.keys(WORDS)) await bar(lang);
 await finish("login in the browser");

@@ -136,7 +136,7 @@ Temporary: it triggers everything on the site that normally depends on the time,
 | Only the photos in view are loaded: nothing further down, nothing ahead for the other pages (to see in the browser's network tools) | data saver, a very slow connection | Connection: Data saver, Very slow |
 | ♥ first, ♥ pins, Saved page, ♥ dish on the plates | saved places and dishes | Saved: Some places and dishes |
 | Settings, Sync: not connected, connected, recent changes, undo, errors | sync code, service | Sync |
-| Login by email (on, with Resend; switch: `LOGIN` in `site/js/service.js`): Settings, Sync, "Email login": the whole way from the address to "Logged in", log out, log out everywhere, delete the account | the service has it | Email login: On (every code works but 000000) |
+| Login by email (on, with Resend; switch: `LOGIN` in `site/js/service.js`): the account button in the top bar with its panel, and Settings, Sync, "Email login": the whole way from the address to "Logged in", log out, log out everywhere, delete the account | the service has it | Email login: On (every code works but 000000) |
 | "We sent a code to …", with the time until the next one can be sent | a code was asked for | Email login: Code sent |
 | "This code is wrong", "Too many wrong codes", "This code doesn't work any more" after typing 6 digits | wrong 5 times; older than 10 minutes, used, or a newer one was sent | Email login: Code wrong, Too many wrong codes, Code too old |
 | "No more codes can be sent today" | 97 codes a day for everybody | Email login: No more codes today |

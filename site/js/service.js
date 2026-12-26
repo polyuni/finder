@@ -9,11 +9,14 @@ const WAIT = 10e3; // milliseconds
 // the service says
 export const LOGIN = true;
 
-// From the answer of GET /ratings, which the site asks for at its start anyway: { places: true }. {} until it is there
-let on = {};
-export const features = () => on;
+// From the answer of GET /ratings, which the site asks for at its start anyway: { places: true }. null until it is there
+let on = null;
+export const features = () => on ?? {};
 export const learnFeatures = (answer) => { on = answer?.features && typeof answer.features === "object" ? answer.features : {}; };
-export const loginOn = () => (globalThis.testMode?.login() ?? LOGIN) && on.login === true; // test mode can switch it
+const loginIf = (has) => (globalThis.testMode?.login() ?? LOGIN) && has; // test mode can switch it
+export const loginOn = () => loginIf(features().login === true);
+// The same, but also while the service hasn't said anything: it can't be reached. For who is logged in already
+export const loginMayBeOn = () => loginIf(on === null || loginOn());
 
 // A GET, or a POST with a body (or another method). token: of a login. status: 0 when the service can't be reached, answer: its JSON, else null
 export async function askService(path, body = null, { method = "POST", token = "" } = {}) {

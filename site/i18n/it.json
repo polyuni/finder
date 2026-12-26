@@ -1432,6 +1432,12 @@
     }
   },
   "login": {
+    "button": "Accedi",
+    "title": "Accedi con la tua e-mail",
+    "why": "Gli stessi luoghi salvati, cuori e voti su tutti i tuoi dispositivi.",
+    "sentYou": "Ti abbiamo inviato un codice. Vale 10 minuti. Se non lo vedi, guarda nella cartella spam.",
+    "syncedNow": "Sincronizzato adesso",
+    "settings": "Impostazioni dell’account",
     "cap": "ACCESSO CON E-MAIL",
     "intro": "La stessa cosa senza ricordare un codice: accedi con la tua e-mail su ogni dispositivo. Ricevi un codice per e-mail, nessuna password.",
     "email": "La tua e-mail",

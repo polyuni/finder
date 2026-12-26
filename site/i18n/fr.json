@@ -1432,6 +1432,12 @@
     }
   },
   "login": {
+    "button": "Connexion",
+    "title": "Se connecter par e-mail",
+    "why": "Les mêmes lieux enregistrés, cœurs et notes sur tous tes appareils.",
+    "sentYou": "Nous t’avons envoyé un code. Il est valable 10 minutes. Si tu ne le vois pas, regarde dans le dossier spam.",
+    "syncedNow": "Synchronisé à l’instant",
+    "settings": "Paramètres du compte",
     "cap": "CONNEXION PAR E-MAIL",
     "intro": "La même chose sans retenir de code : connecte-toi avec ton e-mail sur chaque appareil. Tu reçois un code par e-mail, pas de mot de passe.",
     "email": "Ton e-mail",

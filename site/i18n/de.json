@@ -1405,6 +1405,12 @@
     }
   },
   "login": {
+    "button": "Anmelden",
+    "title": "Mit deiner E-Mail anmelden",
+    "why": "Dieselben gemerkten Orte, Herzen und Bewertungen auf allen deinen Geräten.",
+    "sentYou": "Wir haben dir einen Code gesendet. Er gilt 10 Minuten. Wenn du ihn nicht siehst, schau im Spam-Ordner nach.",
+    "syncedNow": "Gerade abgeglichen",
+    "settings": "Kontoeinstellungen",
     "cap": "ANMELDEN MIT E-MAIL",
     "intro": "Dasselbe, ohne dir einen Code zu merken: Melde dich auf jedem Gerät mit deiner E-Mail an. Du bekommst einen Code per E-Mail, kein Passwort.",
     "email": "Deine E-Mail",

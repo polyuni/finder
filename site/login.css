@@ -1,4 +1,4 @@
-/* "Log in with your email" in Settings, Sync (js/login/main.js loads this together with itself, only while the login is switched on) */
+/* The login by email: in Settings, Sync, and further down the account button and its panel (js/login/main.js loads this together with itself, only while the login is on) */
 #login :is(p, b) { overflow-wrap: anywhere; }
 #login .fnote { margin: 4px 0 0; }
 .pset .lgform { align-items: flex-end; }
@@ -27,3 +27,71 @@
 @media (max-width: 760px) {
   .pset .lgform { align-items: stretch; }
 }
+
+/* ---- The account button in the top bar (js/login/button.js) ---- */
+.tools .account { display: flex; align-items: center; justify-content: center; flex: none; height: 38px; border-radius: 19px; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.tools .account[hidden] { display: none; }
+.account[data-look=word] { padding: 0 12px; }
+.account:not([data-look=word]) { width: 38px; }
+.account svg { flex: none; width: 20px; height: 20px; }
+.account[data-look=in] svg { width: 22px; height: 22px; }
+.tools.tight .loc span { display: none; } /* no room: only its icon, the words stay in its label */
+.tools.tighter :is(.tdiv, .when .i) { display: none; }
+.tools.tighter .tchip { padding: 0 9px; }
+@media (max-width: 760px) { .tools.tools.tighter .tchip { padding: 0 6px; } .tools.tighter { gap: 3px; } }
+@media (max-width: 374px) { .tools.tighter { gap: 2px; padding: 4px 3px; } .tools.tighter .tool { width: 28px; } .tools.tighter .bell { width: 30px; } }
+
+/* ---- Its panel (js/login/panel.js). --seen and --from: the part of the screen that a phone's keyboard leaves free (keepAbove() in focus.js) ---- */
+.account-panel {
+  --under: 72px; /* the bar and a gap */
+  position: fixed; z-index: 60; inset: calc(var(--from, 0px) + var(--under)) 24px auto auto; box-sizing: border-box; width: 360px; margin: 0; padding: 20px;
+  max-height: calc(var(--seen, 100dvh) - var(--under) - 8px); overflow: auto; overscroll-behavior: contain;
+  border: 1px solid var(--border); border-radius: 24px; background: var(--surface); color: var(--text); box-shadow: 0 24px 60px var(--shadow);
+}
+.account-panel[open] { display: flex; flex-direction: column; gap: 16px; animation: mpop .18s var(--out); }
+.account-panel > * { flex: none; }
+.account-panel:focus { outline: 0; }
+.account-panel :is(p, h2) { margin: 0; overflow-wrap: anywhere; }
+.lghead { display: flex; align-items: center; margin-right: -8px; } /* the X has room around it */
+.lghead h2 { flex: 1; font-size: 19px; font-weight: 900; line-height: 24px; letter-spacing: normal; }
+.lgword { white-space: nowrap; }
+.lghead:has(.lgok) { gap: 14px; }
+.lghead > div { flex: 1; min-width: 0; }
+.lghead p { margin-top: 1px; }
+.lgok { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--selected); color: var(--on-selected); }
+.lgok .i { width: 22px; height: 22px; stroke-width: 2.6; }
+.lgx { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -8px 0; border-radius: 50%; color: var(--text-muted); }
+.lgx .i { width: 20px; height: 20px; }
+.account-panel :is(.lgwhy, .lghead p) { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--text-muted); }
+.lghead + .lgwhy { margin-top: -8px; }
+.lgended { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 700; line-height: 19px; }
+.account-panel form { display: flex; flex-direction: column; }
+.account-panel label { margin: 0 0 6px 4px; font-size: 14px; font-weight: 700; }
+.account-panel input {
+  box-sizing: border-box; width: 100%; height: 48px; padding: 0 18px; border: 1px solid var(--text-muted); border-radius: 24px;
+  background: var(--surface-2); color: var(--text); font-size: 16px; font-weight: 600;
+}
+.account-panel input::placeholder { color: var(--text-muted); opacity: 1; }
+.account-panel input:focus { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; border-radius: 24px; }
+.account-panel input[aria-invalid=true] { border-color: var(--danger); outline: 1px solid var(--danger); outline-offset: 0; }
+.account-panel #lgCode { font-size: 22px; font-weight: 800; }
+.account-panel #lgCode::placeholder { font-weight: 800; }
+.account-panel .lgbad { margin: 0 4px; font-weight: 700; line-height: 19px; color: var(--danger); }
+.account-panel form .lgbad:not(:empty) { margin-top: 8px; }
+.account-panel .btn { width: 100%; height: 48px; border-radius: 24px; font-size: 16px; font-weight: 800; }
+.account-panel form .btn { margin-top: 16px; }
+#account .btn[aria-disabled=true] { background: var(--surface-2) !important; color: var(--text-muted) !important; cursor: default; }
+.account-panel .lgkept { margin-top: -4px; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--text-muted); text-wrap: balance; }
+.lgtwo { display: flex; flex-wrap: wrap; justify-content: space-between; margin: -8px -4px -10px; }
+.lgsmallbtn { min-height: 44px; padding: 0 8px; border-radius: 22px; color: var(--text); font-size: 14px; font-weight: 800; }
+.account-panel > .lgsmallbtn { margin: -8px 0 -10px; text-align: center; }
+.lgsmallbtn[aria-disabled=true] { color: var(--text-muted); cursor: default; }
+.account-panel hr { width: 100%; height: 1px; margin: 0; border: 0; background: var(--border); }
+.lgrows { display: flex; flex-direction: column; margin: -8px -8px -10px; }
+.lgrow { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border-radius: 24px; color: var(--text); font-size: 15px; font-weight: 800; }
+.lgrow .i { width: 20px; height: 20px; }
+@media (hover: hover) { :is(.lgrow, .lgx, .lgsmallbtn:not([aria-disabled=true])):hover { background: var(--surface-2); } }
+@media (max-width: 760px) {
+  .account-panel { --under: calc(68px + env(safe-area-inset-top)); left: 16px; right: 16px; width: auto; }
+}
+.account-panel.low { --under: 8px; } /* a phone held sideways, with its keyboard open */

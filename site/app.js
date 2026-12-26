@@ -14,7 +14,7 @@ import { ALLERGENS, TRACES, allergenNote, isAllergenKey, keyOf, leftOut, sayName
 import { mensaPlan } from "./mensa-plan.js";
 import { dishWhen } from "./dish-when.js";
 import * as sync from "./sync.js";
-import { askService, features, learnFeatures, loginOn } from "./js/service.js";
+import { askService, features, learnFeatures, loginMayBeOn, loginOn } from "./js/service.js";
 import { dishLink, dishOf, mensaLink, mensaOf, placeLink, placeOf, readLink, roomLink, roomOf, siteAddress, slug, wordsOf } from "./js/links.js";
 import { shareActions, shareButton } from "./js/share.js";
 import { flag, flagSelect } from "./js/flags.js";
@@ -1078,7 +1078,7 @@ const askRatings = async () => {
   if (!sync.SYNC_URL) return;
   ratingsAt = nowMs();
   const { answer } = await askService("/ratings");
-  if (!answer?.ratings || typeof answer.ratings !== "object") return keptAnswer(); // the service has no ratings: your own stars
+  if (!answer?.ratings || typeof answer.ratings !== "object") { keptAnswer(); useLogin().catch((e) => console.warn(e)); return; } // the service has no ratings: your own stars
   store.set("service", answer); takeAnswer(answer);
 };
 // What the service said last, for when it can't be reached: the averages, and that there are stars and a form at all
@@ -2901,7 +2901,7 @@ const syncHtml = () => {
   const code = sync.syncCode(), h = sync.history().slice(0, 5), name = (k) => esc(k.slice(k.indexOf(":") + 1));
   return `<section class="pg" data-pg="sync" id="syncsec"><div class="psh"><h3>${tx("settings.sync")}</h3>${code ? `<span class="ok2"><i></i>${tx("sync.connected")}</span>` : ""}</div>${code ? `<small class="cap">${tx("sync.capsCode")}</small><div class="codebox"><code>${esc(code)}</code><button class="btn blt" type="button" data-act="copycode">${ic("card")}${tx("sync.copy")}</button></div>${kv(tx("sync.last"), sync.lastSynced() ? stamp(new Date(sync.lastSynced())) : tx("sync.notYet"))}<p class="fnote">${tx("sync.codeNote")}</p>
     ${h.length ? `<small class="cap">${tx("sync.capsChanges")}</small><div class="kvl">${h.map((e) => kv(`${e.from === "here" ? "" : `${tx("sync.otherDevice")} `}${e.note ? esc(e.note) : [...e.add.map((k) => tx("sync.favorited", { name: name(k) })), ...e.del.map((k) => tx("sync.removed", { name: name(k) }))].join(", ")}`, stamp(new Date(e.t)))).join("")}</div>` : ""}
-    <div class="pbtns">${vers.length ? `<button class="btn blt" type="button" data-act="undo"${offAttr()}>${ic("refresh")}${needsNet(tx("sync.undo"))}</button>` : ""}${loginPart?.isIn() ? "" : `<button class="btn ort" type="button" data-act="syncoff">${ic("x")}${tx("sync.stop")}</button>`}</div>`
+    <div class="pbtns">${vers.length ? `<button class="btn blt" type="button" data-act="undo"${offAttr()}>${ic("refresh")}${needsNet(tx("sync.undo"))}</button>` : ""}${loginOn() && loginPart?.isIn() ? "" : `<button class="btn ort" type="button" data-act="syncoff">${ic("x")}${tx("sync.stop")}</button>`}</div>`
   : `<p class="fnote">${tx("sync.what")}</p><div class="pbtns"><button class="btn main" type="button" data-act="syncnew"${offAttr()}>${ic("refresh")}${needsNet(tx("sync.create"))}</button></div><form class="join" data-join><label class="pks"><input name="code" placeholder="${tx("sync.placeholder")}" autocomplete="off" autocapitalize="none" spellcheck="false"${offAttr()}></label><button class="btn blt" type="submit"${offAttr()}>${needsNet(tx("sync.connect"))}</button></form>`}${syncErr ? `<p class="err">${esc(syncErr)}</p>` : ""}${loginPart && loginOn() ? loginPart.html() : ""}</section>`;
 };
 // What the update couldn't get (data/health.json), without its reasons
@@ -2979,6 +2979,7 @@ const prefsHtml = () => {
 };
 const openPrefs = (to) => {
   if (to === "syncsec") S.ppage = "sync";
+  loginPart?.closePanel(); // the same fields are in Settings
   prefs.innerHTML = prefsHtml();
   if (!prefs.open) { prefs.showModal(); $(".pset", prefs).focus({ preventScroll: true }); /* not the X: iPhones draw a ring around it */ }
   if (to) $(`#${to}`, prefs)?.scrollIntoView({ block: "start" });
@@ -3470,11 +3471,12 @@ const savedNote = (t) => {
   if (t && S.tab !== "map" && !$("#main > .savedat") && $("#main").firstChild) $("#main").insertAdjacentHTML("beforeend", `<p class="savedat wrap" hidden></p>`);
   for (const el of $$(".savedat")) { const html = store.trial || WITHOUT_NUMBERS.includes(S.tab) ? "" : savedLine(); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html; }
 };
+let syncFailedAt = 0; // when the sync service couldn't be reached the last time, for the account's panel (js/login/panel.js)
 const pullFavs = async () => {
   try { const ch = await sync.pull(); if (ch) favs = new Set(store.get("favs", [])); return ch; } catch (e) {
-    if (e.code === "gone") syncErr = tx("sync.gone");
+    if (e.code === "gone") { syncErr = tx("sync.gone"); loginPart?.opened(); } /* perhaps the login is over too */ else syncFailedAt = realMs();
     return false;
-  }
+  } finally { loginPart?.drawSync(); }
 };
 const refresh = async () => {
   if (await load()) { index(); bubbles(); stale(); quiet(); }
@@ -3549,13 +3551,18 @@ const usePlaces = async (now) => {
   said?.learn(features().places ? now : null);
 };
 
-/* ---- Login by email (js/login/), in Settings, Sync: null while LOGIN in js/service.js is off or the service doesn't have it, then nothing
-   of it is loaded or shown ---- */
-let loginPart = null;
+/* ---- Login by email (js/login/), in Settings, Sync, and behind the account button in the top bar: null while LOGIN in js/service.js is off or
+   the service doesn't have it, then nothing of it is loaded or shown. Who is logged in keeps the button while the service can't be reached ---- */
+let loginPart = null, loginComes = null; // loginComes: while it is loaded, so that it starts only once
 const useLogin = async () => {
-  if (!loginOn() || loginPart) return;
+  if (loginPart) return loginPart.drawButton();
+  if (!loginOn() && !(loginMayBeOn() && localStorage.getItem("login"))) return;
+  await (loginComes ??= startLogin().finally(() => { loginComes = null; }));
+};
+const startLogin = async () => {
   loginPart = await (await import("./js/login/main.js")).start({
-    esc, ic, typing, toast: (t) => toast(t), changed: () => reprefs(),
+    esc, ic, stamp, typing, isPhone: smallMap, toast: (t) => toast(t), changed: () => reprefs(), settings: () => openPrefs("syncsec"),
+    syncFailed: () => isOff() || syncFailedAt > sync.lastSynced(),
     synced(done = true) { if (done) { syncErr = ""; vers = []; } favs = new Set(store.get("favs", [])); quiet(); head(); },
   });
   Object.assign(ACT, loginPart.actions); if (!typing()) reprefs();
@@ -3874,6 +3881,7 @@ const mapFirst = () => {
   // TEST MODE: what its panel (js/test/) may use of the app; nothing without it
   globalThis.testMode?.connect({ S, ACT, SEASONS, data: () => D, map3d: () => E3, refresh, showWhen, render, go, toast });
   if (isPoor()) keptAnswer();
+  if (store.get("service", null)?.features?.login) useLogin().catch((e) => console.warn(e)); // who is logged in doesn't wait for the service
   loadRatings().then(() => { if (Object.keys(RAT).length) quiet(); });
   sendWaiting(); pullFavs().then((changed) => { if (changed) quiet(); });
   if (store.get("geoOk", false) && navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(true); }).catch(() => {});
