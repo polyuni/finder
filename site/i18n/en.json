@@ -1393,6 +1393,12 @@
     }
   },
   "login": {
+    "button": "Log in",
+    "title": "Log in with your email",
+    "why": "The same saved places, hearts and ratings on all your devices.",
+    "sentYou": "We sent you a code. It works for 10 minutes. If you don’t see it, look in the spam folder.",
+    "syncedNow": "Synced just now",
+    "settings": "Account settings",
     "cap": "EMAIL LOGIN",
     "intro": "The same without remembering a code: log in with your email on each device. You get a code by email, no password.",
     "email": "Your email",
